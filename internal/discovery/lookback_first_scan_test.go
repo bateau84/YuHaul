@@ -332,3 +332,76 @@ func TestUnusableLookbackSettingStopsAFirstUseRunBeforeAnyUploadsRequest(t *test
 		})
 	}
 }
+
+// withDetails replaces an item's contentDetails with an arbitrary JSON value.
+func withDetails(it map[string]any, details any) map[string]any {
+	it["contentDetails"] = details
+	return it
+}
+
+// malformedEvidence builds three items whose optional publication evidence is
+// unusable in different ways, none of which touches the snippet.
+func malformedEvidence(channel byte, added time.Time) []map[string]any {
+	return []map[string]any{
+		// A publication time of the wrong JSON type.
+		withDetails(item(channel, "numeric-date", added, added), map[string]any{"videoId": "numeric-date", "videoPublishedAt": 1700000000}),
+		// contentDetails of the wrong JSON type altogether.
+		withDetails(item(channel, "string-details", added, added), "not an object"),
+		// A date for a different video: the item's own video is not dated.
+		withDetails(item(channel, "conflicting-id", added, added), map[string]any{"videoId": "someone-else", "videoPublishedAt": "2001-02-03T04:05:06Z"}),
+	}
+}
+
+// Same response, legacy channel: optional publication evidence, however
+// malformed, neither aborts the page nor changes what the insertion rule admits.
+func TestMalformedPublicationEvidenceDoesNotChangeAnEstablishedChannelsPage(t *testing.T) {
+	h, clock := newLookbackHarness(t, "", 1000, srcSpec{id: chID('A')})
+	w := clock.at.Add(-2 * time.Hour)
+	seedWatermark(t, h.db, chID('A'), w)
+	added := clock.at.Add(-time.Hour)
+	page := append(malformedEvidence('A', added),
+		item('A', "valid-peer", added, clock.at.AddDate(-3, 0, 0)),
+		withDetails(item('A', "at-watermark", w, clock.at), map[string]any{"videoPublishedAt": []int{1}}),
+	)
+	h.setItems('A', page)
+
+	res, err := h.run()
+	require.NoError(t, err, "optional evidence must not fail the page")
+	require.Equal(t, 1, res.SourcesCompleted)
+	require.Equal(t, []string{"conflicting-id", "numeric-date", "string-details", "valid-peer"}, h.imported(t),
+		"every item the insertion rule admits is admitted; the strict tie is unchanged")
+	require.True(t, h.channel(t, chID('A')).floor.Time.Equal(clock.at))
+}
+
+// First use: malformed or contradictory evidence makes only that item's date
+// unresolved. The valid peer is imported, the scan point is not saved, and a
+// corrected retry still imports the item the old date would have hidden.
+func TestUnresolvedFirstUseEvidenceKeepsPeersAndTheScanPointUntilCorrected(t *testing.T) {
+	h, clock := newLookbackHarness(t, "", 1000, srcSpec{id: chID('A')})
+	earlier := clock.at.Add(-48 * time.Hour)
+	h.setItems('A', append(malformedEvidence('A', earlier),
+		item('A', "valid-peer", clock.at.Add(-time.Hour), clock.at.AddDate(0, -1, 0))))
+
+	res, err := h.run()
+	require.NoError(t, err)
+	require.Equal(t, 1, res.SourcesCompleted)
+	require.Equal(t, []string{"valid-peer"}, h.imported(t), "the peer is preserved; nothing is imported on a bad date")
+	row := h.channel(t, chID('A'))
+	require.True(t, row.exists)
+	require.False(t, row.floor.Valid, "a peer's import must not advance the scan point past unresolved items")
+	require.Contains(t, h.logs.String(), "undated_uploads=3")
+
+	// YouTube corrects the evidence. The items' insertion times are older than
+	// the peer's, so a scan point saved by the first run would have hidden them.
+	clock.at = clock.at.Add(time.Hour)
+	h.runID = h.newRun(t)
+	corrected := func(id string) map[string]any { return item('A', id, earlier, clock.at.AddDate(0, -2, 0)) }
+	h.setItems('A', []map[string]any{
+		corrected("numeric-date"), corrected("string-details"), corrected("conflicting-id"),
+		item('A', "valid-peer", clock.at.Add(-2*time.Hour), clock.at.AddDate(0, -1, 0)),
+	})
+	_, err = h.run()
+	require.NoError(t, err)
+	require.Equal(t, []string{"conflicting-id", "numeric-date", "string-details", "valid-peer"}, h.imported(t))
+	require.True(t, h.channel(t, chID('A')).floor.Time.Equal(clock.at), "the scan point is saved once nothing is unresolved")
+}

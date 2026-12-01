@@ -589,7 +589,7 @@ func (c *Client) ListPlaylistItems(ctx context.Context, playlistID, nextPageToke
 			PublishedAt:  pub,
 			ThumbnailURL: bestThumbnail(it.Snippet.Thumbnails),
 		}
-		if t, err := parseTime(it.ContentDetails.VideoPublishedAt); err == nil {
+		if t, ok := playlistItemPublication(it.ContentDetails, item.VideoID); ok {
 			item.VideoPublishedAt, item.VideoPublishedAtValid = t, true
 		}
 		out = append(out, item)
@@ -607,9 +607,38 @@ type playlistItem struct {
 		} `json:"resourceId"`
 		Thumbnails thumbnails `json:"thumbnails"`
 	} `json:"snippet"`
-	ContentDetails struct {
-		VideoPublishedAt string `json:"videoPublishedAt"`
-	} `json:"contentDetails"`
+	// ContentDetails is optional evidence. It stays raw so that a value of the
+	// wrong type, anywhere inside it, cannot fail the page's decode and so cannot
+	// change what the item's snippet alone yields.
+	ContentDetails json.RawMessage `json:"contentDetails"`
+}
+
+// playlistItemPublication reads the video's publication time from an item's raw
+// contentDetails. It reports false, never an error, when the time cannot be
+// trusted for videoID (the ID the item's snippet names): contentDetails absent
+// or not an object, a repeated key, a videoId that is not a string or names a
+// different video, or a videoPublishedAt that is missing, not a string or not a
+// time. Optional evidence that fails any of these tests leaves the item without
+// a publication time; the item itself and its snippet are untouched.
+func playlistItemPublication(details json.RawMessage, videoID string) (time.Time, bool) {
+	fields, duplicates, ok := readJSONObject(details)
+	if !ok || duplicates["videoId"] || duplicates["videoPublishedAt"] {
+		return time.Time{}, false
+	}
+	if raw, present := fields["videoId"]; present {
+		if id, ok := jsonString(raw); !ok || id != videoID {
+			return time.Time{}, false
+		}
+	}
+	text, ok := jsonString(fields["videoPublishedAt"])
+	if !ok {
+		return time.Time{}, false
+	}
+	t, err := parseTime(text)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t, true
 }
 
 // VideoDetail is the metadata returned by videos.list.
