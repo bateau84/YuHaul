@@ -2,6 +2,7 @@ import '@testing-library/jest-dom'
 import { configure } from '@testing-library/react'
 import * as mock from '../api/mock'
 import { deferredReasons } from '../types'
+import { ApiError } from '../api/core'
 import type { Route, Settings } from '../types'
 
 // Async queries resolve as soon as the condition holds; the larger ceiling only
@@ -200,6 +201,16 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     const body = JSON.parse(String(init?.body)) as { threshold: number }
     await mock.setDuplicateThreshold(body.threshold)
     return jsonResponse({ ok: true })
+  }
+  if (path === '/api/settings/initial-upload-lookback' && method === 'PUT') {
+    try {
+      const body = JSON.parse(String(init?.body)) as { value: string }
+      return jsonResponse(await mock.setInitialUploadLookback(body.value))
+    } catch (err) {
+      // A spied mock may reject with a refusal; other failures reject the fetch.
+      if (err instanceof ApiError) return jsonResponse({ error: err.message, reason: err.reason }, err.status)
+      throw err
+    }
   }
   if (path === '/api/settings/retention-playlists' && method === 'GET') {
     return jsonResponse({ playlists: await mock.listRetentionPlaylists() })

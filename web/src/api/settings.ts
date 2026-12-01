@@ -55,3 +55,15 @@ export async function setDuplicateThreshold(threshold: number): Promise<void> {
     body: JSON.stringify({ threshold }),
   })
 }
+
+/**
+ * Saves the initial upload lookback (BR-002 AC12). A rejected value throws an
+ * ApiError with status 400 and a closed `reason`; any other failure leaves the
+ * outcome unknown. It sends only this one field.
+ */
+export async function setInitialUploadLookback(value: string): Promise<{ initial_upload_lookback: string }> {
+  return api<{ initial_upload_lookback: string }>('/api/settings/initial-upload-lookback', {
+    method: 'PUT',
+    body: JSON.stringify({ value }),
+  })
+}

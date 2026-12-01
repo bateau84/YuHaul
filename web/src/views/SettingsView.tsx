@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, Loader2 } from 'lucide-react'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
@@ -54,6 +54,36 @@ const CORPUS_ERROR_STYLE: React.CSSProperties = {
   borderLeftColor: 'var(--color-status-failed)',
 }
 
+// Initial upload lookback card (BR-002 AC12; Settings design). The wording of a
+// rejection is chosen by the server's closed reason code, never by its text; an
+// unknown code gets the generic sentence.
+const LOOKBACK_REJECTIONS: Record<string, string> = {
+  blank: 'Enter a duration, such as 1 year or 30 days and 24 hours.',
+  not_positive: 'Use a whole number greater than zero.',
+  fractional: 'Use whole numbers, such as 2 days, not 1.5 days.',
+  unsupported: 'Use years, days or hours, such as 1 year or 30 days and 24 hours.',
+  repeated_unit: 'Use each unit once, such as 1 year and 2 days.',
+  unrepresentable: 'That duration is too long to use. Enter a shorter one.',
+}
+const LOOKBACK_GENERIC_REJECTION = LOOKBACK_REJECTIONS.unsupported
+
+type LookbackMessage = { kind: 'saved' | 'error'; text: string }
+
+// The saved lookback has its own owner (the state and its Save button below).
+// Every response carrying general settings goes through this split, so a
+// general save or load that was in flight while the lookback was saved can
+// never put its older copy back.
+type GeneralSettings = Omit<Settings, 'initial_upload_lookback'>
+type SavedLookback = string | null | undefined // undefined: not reported; null: unreadable
+
+function splitSettings(s: Settings): { general: GeneralSettings; lookback: SavedLookback } {
+  const { initial_upload_lookback: reported, ...general } = s
+  // Anything but a non-blank string cannot be shown as a value, so it is the
+  // repair state, never the default.
+  const lookback = reported === undefined ? undefined : typeof reported === 'string' && reported.trim() !== '' ? reported : null
+  return { general, lookback }
+}
+
 function isTerminalImportStatus(status: CorpusImportJobStatus): boolean {
   return status === 'cancelled' || status === 'completed' || status === 'failed'
 }
@@ -90,7 +120,8 @@ function formatCorpusRecency(iso: string): string | null {
 }
 
 export function SettingsView() {
-  const [settings, setSettings] = useState<Settings | null>(null)
+  const [settings, setSettings] = useState<GeneralSettings | null>(null)
+  const [lookbackSaved, setLookbackSaved] = useState<SavedLookback>(undefined)
   const [playlists, setPlaylists] = useState<RetentionPlaylist[]>([])
   // User's own YouTube playlists (GET /api/playlists) backing the retention
   // selector, mirroring the RouteEditor picker's loading/empty/error contract.
@@ -101,6 +132,13 @@ export function SettingsView() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [retryKey, setRetryKey] = useState(0)
+  // The lookback is edited and saved on its own: neither its saved value nor its
+  // draft is part of `settings`, so no other field's save can carry or replace
+  // it (Settings design).
+  const [lookbackDraft, setLookbackDraft] = useState<string | null>(null)
+  const [lookbackSaving, setLookbackSaving] = useState(false)
+  const [lookbackMessage, setLookbackMessage] = useState<LookbackMessage | null>(null)
+  const lookbackInput = useRef<HTMLInputElement>(null)
   const { addToast } = useToast()
 
   useEffect(() => {
@@ -108,7 +146,9 @@ export function SettingsView() {
     Promise.all([api.getSettings(), api.listRetentionPlaylists()])
       .then(([s, p]) => {
         if (cancelled) return
-        setSettings(s)
+        const split = splitSettings(s)
+        setSettings(split.general)
+        setLookbackSaved(split.lookback)
         setPlaylists(p)
         setLoading(false)
       })
@@ -415,10 +455,43 @@ export function SettingsView() {
     if (!settings) return
     try {
       const updated = await api.updateSettings({ ...settings, ...patch })
-      setSettings(updated)
+      setSettings(splitSettings(updated).general)
       addToast('Settings saved', 'success')
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Failed to save settings', 'error')
+    }
+  }
+
+  // Validation happens on the server only when Save is pressed, never per
+  // keystroke or on blur. The field then shows the server's canonical value.
+  async function saveLookback() {
+    if (lookbackSaved === undefined) return
+    const saved = lookbackSaved
+    const entered = lookbackDraft ?? saved ?? ''
+    const savedSentence = saved ? `The saved lookback is still ${saved}.` : 'No readable lookback is saved.'
+    setLookbackSaving(true)
+    setLookbackMessage(null)
+    try {
+      const result = await api.setInitialUploadLookback(entered)
+      setLookbackSaved(result.initial_upload_lookback)
+      setLookbackDraft(null)
+      setLookbackMessage({ kind: 'saved', text: `Saved: ${result.initial_upload_lookback}.` })
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 400) {
+        const reason = (err.reason && LOOKBACK_REJECTIONS[err.reason]) || LOOKBACK_GENERIC_REJECTION
+        setLookbackMessage({ kind: 'error', text: `Not saved. ${reason} ${savedSentence}` })
+      } else {
+        // The server may have committed before the failure was reported, so
+        // never say nothing was saved. Saving the same value again is safe.
+        const maybe = saved ? `${saved} or ${entered}` : entered
+        setLookbackMessage({
+          kind: 'error',
+          text: `Could not confirm the save. The saved lookback may be ${maybe}. Press Save lookback to try again, or reload Settings to check.`,
+        })
+      }
+    } finally {
+      setLookbackSaving(false)
+      lookbackInput.current?.focus()
     }
   }
 
@@ -481,6 +554,10 @@ export function SettingsView() {
   }
   if (!settings) return null
 
+  const lookbackSavedText = lookbackSaved ?? ''
+  const lookbackValue = lookbackDraft ?? lookbackSavedText
+  const lookbackError = lookbackMessage?.kind === 'error' ? lookbackMessage.text : null
+
   return (
     <>
       <div className="page-header">
@@ -497,6 +574,69 @@ export function SettingsView() {
           onChange={(e) => setSettings({ ...settings, schedule: e.target.value })}
           onBlur={() => saveSettings({ schedule: settings.schedule })}
         />
+      </div>
+
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h2 className="section-title">Discovery</h2>
+        {lookbackSaved === undefined ? (
+          <p style={MUTED_STYLE}>Saved lookback: unavailable. Reload Settings.</p>
+        ) : (
+          <form
+            aria-busy={lookbackSaving}
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!lookbackSaving && lookbackValue !== lookbackSavedText) void saveLookback()
+            }}
+          >
+            <label className="form-label" htmlFor="initial-upload-lookback">Initial upload lookback</label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <input
+                id="initial-upload-lookback"
+                ref={lookbackInput}
+                type="text"
+                className="form-input"
+                style={{ flex: '1 1 14rem', minWidth: 0, width: 'auto' }}
+                autoComplete="off"
+                spellCheck={false}
+                value={lookbackValue}
+                readOnly={lookbackSaving}
+                aria-invalid={lookbackError ? true : undefined}
+                aria-describedby={lookbackError ? 'initial-upload-lookback-hint initial-upload-lookback-error' : 'initial-upload-lookback-hint'}
+                onChange={(e) => {
+                  setLookbackDraft(e.target.value)
+                  setLookbackMessage(null)
+                }}
+              />
+              <button
+                type="submit"
+                className="button button--primary"
+                disabled={lookbackSaving || lookbackValue === lookbackSavedText}
+              >
+                {lookbackSaving ? 'Saving…' : 'Save lookback'}
+              </button>
+            </div>
+            <p id="initial-upload-lookback-hint" style={MUTED_STYLE}>
+              Whole years, days and hours, joined by “and”. Examples: 1 year, 30 days and 24 hours. The default is 1 year.
+            </p>
+            <p style={{ margin: '0 0 4px' }}>
+              {lookbackSaved === null
+                ? 'Saved lookback: unreadable. Save a new value to repair it.'
+                : `Saved lookback: ${lookbackSaved}`}
+            </p>
+            <p role="status" id="initial-upload-lookback-status" style={{ margin: 0 }}>
+              {lookbackMessage?.kind === 'saved' ? lookbackMessage.text : ''}
+            </p>
+            {lookbackError && (
+              <p id="initial-upload-lookback-error" className="form-error">{lookbackError}</p>
+            )}
+          </form>
+        )}
+        <p style={MUTED_STYLE}>
+          Used only the first time YuHaul scans a channel it has no scan record for. YuHaul counts back from when that scan starts, using the date YouTube says each video was published, and imports uploads published since then.
+        </p>
+        <p style={MUTED_STYLE}>
+          Saving does not start a scan or change any saved scan point. This limits which videos are imported, not how many pages YouTube has to be asked for. Backtest and other simulations are not affected.
+        </p>
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>

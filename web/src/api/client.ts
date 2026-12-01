@@ -73,6 +73,7 @@ export {
   updateSettings,
   getDuplicateThreshold,
   setDuplicateThreshold,
+  setInitialUploadLookback,
 } from './settings'
 
 // Run video and decision detail endpoints are wired to the real backend.

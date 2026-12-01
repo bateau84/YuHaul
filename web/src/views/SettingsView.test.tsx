@@ -734,3 +734,275 @@ describe('SettingsView corpus import recency', () => {
     expect(mock.getCorpusImportMetadata).toHaveBeenCalledTimes(1)
   })
 })
+
+// BR-002 AC12: the Discovery card saves the initial upload lookback by itself,
+// shows only server-returned values, and never lets another field carry a draft.
+describe('SettingsView initial upload lookback', () => {
+  const BASE = {
+    schedule: '0 6 * * *',
+    initial_upload_lookback: '1 year' as string | null | undefined,
+    quota_limit: 10000,
+    duplicate_threshold: 0.5,
+    duplicate_behavior: 'continue',
+    account_connected: false,
+  }
+
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/settings')
+    sessionStorage.clear()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function renderCard(settings = BASE) {
+    vi.spyOn(mock, 'getSettings').mockResolvedValue({ ...settings } as never)
+    renderWithToast(<SettingsView />)
+    return (await screen.findByLabelText('Initial upload lookback')) as HTMLInputElement
+  }
+
+  const saveButton = () => screen.getByRole('button', { name: /^Sav(e lookback|ing…)$/ })
+
+  it('shows the effective value, the guidance and a disabled Save until the text changes', async () => {
+    const input = await renderCard()
+    expect(input).toHaveValue('1 year')
+    expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Discovery' })).toBeInTheDocument()
+    expect(screen.getByText('Whole years, days and hours, joined by “and”. Examples: 1 year, 30 days and 24 hours. The default is 1 year.')).toBeInTheDocument()
+    expect(screen.getByText(/Used only the first time YuHaul scans a channel it has no scan record for\./)).toBeInTheDocument()
+    // Settings design note 2 (saved scan point; an unfinished first scan) is
+    // deliberately absent until the combined release settles that behavior.
+    expect(screen.queryByText(/started but not finished/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/saves how far it got/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Saving does not start a scan or change any saved scan point\./)).toBeInTheDocument()
+    expect(input).toHaveAttribute('aria-describedby', 'initial-upload-lookback-hint')
+    expect(saveButton()).toBeDisabled()
+
+    fireEvent.change(input, { target: { value: '2 days' } })
+    expect(saveButton()).toBeEnabled()
+    fireEvent.change(input, { target: { value: '1 year' } })
+    expect(saveButton()).toBeDisabled()
+  })
+
+  it('saves only the lookback, shows the server value, announces it as status and keeps focus in the field', async () => {
+    const save = vi.spyOn(mock, 'setInitialUploadLookback').mockResolvedValue({ initial_upload_lookback: '30 days and 24 hours' })
+    const update = vi.spyOn(mock, 'updateSettings')
+    const input = await renderCard()
+    fireEvent.change(input, { target: { value: '  30 DAYS and 24 hours ' } })
+    fireEvent.click(saveButton())
+
+    await waitFor(() => expect(document.getElementById('initial-upload-lookback-status')).toHaveTextContent('Saved: 30 days and 24 hours.'))
+    expect(save).toHaveBeenCalledWith('  30 DAYS and 24 hours ')
+    expect(update).not.toHaveBeenCalled()
+    expect(input).toHaveValue('30 days and 24 hours')
+    expect(screen.getByText('Saved lookback: 30 days and 24 hours')).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled()
+    expect(input).toHaveFocus()
+    expect(screen.queryByText('Settings saved')).toBeNull()
+  })
+
+  it('shows Saving… and a read-only field while the save is in flight, and Enter saves', async () => {
+    let finish!: (v: { initial_upload_lookback: string }) => void
+    const save = vi.spyOn(mock, 'setInitialUploadLookback').mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    const input = await renderCard()
+    fireEvent.change(input, { target: { value: '3 days' } })
+    fireEvent.submit(input.closest('form')!)
+
+    await waitFor(() => expect(saveButton()).toHaveTextContent('Saving…'))
+    expect(saveButton()).toBeDisabled()
+    expect(input).toHaveAttribute('readonly')
+    expect(input.closest('form')).toHaveAttribute('aria-busy', 'true')
+    fireEvent.submit(input.closest('form')!)
+    expect(save).toHaveBeenCalledTimes(1)
+
+    finish({ initial_upload_lookback: '3 days' })
+    await waitFor(() => expect(screen.getByText('Saved lookback: 3 days')).toBeInTheDocument())
+    expect(input).not.toHaveAttribute('readonly')
+  })
+
+  it.each([
+    ['blank', 'Enter a duration, such as 1 year or 30 days and 24 hours.'],
+    ['not_positive', 'Use a whole number greater than zero.'],
+    ['fractional', 'Use whole numbers, such as 2 days, not 1.5 days.'],
+    ['unsupported', 'Use years, days or hours, such as 1 year or 30 days and 24 hours.'],
+    ['repeated_unit', 'Use each unit once, such as 1 year and 2 days.'],
+    ['unrepresentable', 'That duration is too long to use. Enter a shorter one.'],
+    ['a_future_code', 'Use years, days or hours, such as 1 year or 30 days and 24 hours.'],
+  ])('rejection %s keeps the typed text, the saved value, and moves focus to the field', async (reason, sentence) => {
+    vi.spyOn(mock, 'setInitialUploadLookback').mockRejectedValue(new ApiError(400, 'server prose that is not shown', { reason }))
+    const input = await renderCard()
+    fireEvent.change(input, { target: { value: '1.5 years' } })
+    fireEvent.click(saveButton())
+
+    const message = await screen.findByText(`Not saved. ${sentence} The saved lookback is still 1 year.`)
+    expect(message).toHaveClass('form-error')
+    expect(screen.queryByText(/server prose/)).toBeNull()
+    expect(input).toHaveValue('1.5 years')
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input.getAttribute('aria-describedby')).toBe('initial-upload-lookback-hint initial-upload-lookback-error')
+    expect(message).toHaveAttribute('id', 'initial-upload-lookback-error')
+    expect(input).toHaveFocus()
+    expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
+
+    fireEvent.change(input, { target: { value: '1.5 years x' } })
+    expect(screen.queryByText(/^Not saved\./)).toBeNull()
+    expect(input).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('treats a network or server failure as an unknown outcome and a retry of the same value is allowed', async () => {
+    const save = vi.spyOn(mock, 'setInitialUploadLookback')
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce({ initial_upload_lookback: '2 days' })
+    const input = await renderCard()
+    fireEvent.change(input, { target: { value: '2 days' } })
+    fireEvent.click(saveButton())
+
+    expect(await screen.findByText('Could not confirm the save. The saved lookback may be 1 year or 2 days. Press Save lookback to try again, or reload Settings to check.')).toBeInTheDocument()
+    expect(screen.queryByText(/nothing was saved/i)).toBeNull()
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('2 days')
+    expect(saveButton()).toBeEnabled()
+
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(screen.getByText('Saved lookback: 2 days')).toBeInTheDocument())
+    expect(save).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not send a lookback draft with another field save, and keeps the draft', async () => {
+    const lookback = vi.spyOn(mock, 'setInitialUploadLookback')
+    const update = vi.spyOn(mock, 'updateSettings').mockImplementation(async (s) => ({ ...BASE, ...s }) as never)
+    const input = await renderCard()
+    fireEvent.change(input, { target: { value: '9 years' } })
+
+    const schedule = screen.getByLabelText('Cron expression')
+    fireEvent.change(schedule, { target: { value: '0 7 * * *' } })
+    fireEvent.blur(schedule)
+
+    await waitFor(() => expect(update).toHaveBeenCalled())
+    const sent = update.mock.calls[0][0] as Record<string, unknown>
+    expect(sent).not.toHaveProperty('initial_upload_lookback')
+    expect(JSON.stringify(sent)).not.toContain('9 years')
+    expect(lookback).not.toHaveBeenCalled()
+    await waitFor(() => expect(document.querySelector('.toast-region')).toHaveTextContent('Settings saved'))
+    expect(input).toHaveValue('9 years')
+    expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
+  })
+
+  it('never guesses a value: an unreported lookback shows no field, an unreadable one can be repaired', async () => {
+    vi.spyOn(mock, 'getSettings').mockResolvedValue({ ...BASE, initial_upload_lookback: undefined } as never)
+    const view = renderWithToast(<SettingsView />)
+    expect(await screen.findByText('Saved lookback: unavailable. Reload Settings.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Initial upload lookback')).toBeNull()
+    view.unmount()
+    vi.restoreAllMocks()
+
+    const save = vi.spyOn(mock, 'setInitialUploadLookback').mockResolvedValue({ initial_upload_lookback: '1 year' })
+    const input = await renderCard({ ...BASE, initial_upload_lookback: null })
+    expect(input).toHaveValue('')
+    expect(screen.getByText('Saved lookback: unreadable. Save a new value to repair it.')).toBeInTheDocument()
+    expect(saveButton()).toBeDisabled()
+    fireEvent.change(input, { target: { value: '1 year' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument())
+    expect(save).toHaveBeenCalledWith('1 year')
+  })
+
+  // The saved lookback belongs to the lookback card alone: a general Settings
+  // save that was started earlier and answers later carries an older copy and
+  // must not put it back.
+  it('keeps a lookback saved while a general Settings save is still in flight', async () => {
+    let answer!: (v: never) => void
+    const update = vi.spyOn(mock, 'updateSettings').mockReturnValue(new Promise((resolve) => { answer = resolve as never }))
+    vi.spyOn(mock, 'setInitialUploadLookback').mockResolvedValue({ initial_upload_lookback: '2 days' })
+    const input = await renderCard()
+
+    const schedule = screen.getByLabelText('Cron expression')
+    fireEvent.change(schedule, { target: { value: '0 7 * * *' } })
+    fireEvent.blur(schedule)
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+
+    fireEvent.change(input, { target: { value: '2 days' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(screen.getByText('Saved lookback: 2 days')).toBeInTheDocument())
+
+    // The general save answers last, with the lookback it read before the save.
+    await act(async () => {
+      answer({ ...BASE, schedule: '0 7 * * *', initial_upload_lookback: '1 year' } as never)
+    })
+    await waitFor(() => expect(document.querySelector('.toast-region')).toHaveTextContent('Settings saved'))
+    expect(screen.getByLabelText('Cron expression')).toHaveValue('0 7 * * *')
+    expect(screen.getByText('Saved lookback: 2 days')).toBeInTheDocument()
+    expect(input).toHaveValue('2 days')
+    expect(saveButton()).toBeDisabled()
+  })
+
+  it('keeps a general Settings save that finished while the lookback save was still in flight', async () => {
+    let finish!: (v: { initial_upload_lookback: string }) => void
+    vi.spyOn(mock, 'setInitialUploadLookback').mockReturnValue(new Promise((resolve) => { finish = resolve }))
+    vi.spyOn(mock, 'updateSettings').mockImplementation(async (s) => ({ ...BASE, ...s, initial_upload_lookback: '1 year' }) as never)
+    const input = await renderCard()
+
+    fireEvent.change(input, { target: { value: '2 days' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(saveButton()).toHaveTextContent('Saving…'))
+
+    const schedule = screen.getByLabelText('Cron expression')
+    fireEvent.change(schedule, { target: { value: '0 7 * * *' } })
+    fireEvent.blur(schedule)
+    await waitFor(() => expect(document.querySelector('.toast-region')).toHaveTextContent('Settings saved'))
+    expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
+
+    await act(async () => {
+      finish({ initial_upload_lookback: '2 days' })
+    })
+    expect(screen.getByText('Saved lookback: 2 days')).toBeInTheDocument()
+    expect(screen.getByLabelText('Cron expression')).toHaveValue('0 7 * * *')
+  })
+
+  it('does not let a general save response change or damage the lookback state', async () => {
+    const update = vi.spyOn(mock, 'updateSettings')
+    const input = await renderCard()
+    const schedule = screen.getByLabelText('Cron expression')
+    let n = 0
+    for (const reported of [null, '', undefined, 5] as unknown[]) {
+      update.mockResolvedValueOnce({ ...BASE, initial_upload_lookback: reported } as never)
+      fireEvent.change(schedule, { target: { value: `0 ${++n} * * *` } })
+      fireEvent.blur(schedule)
+      await waitFor(() => expect(update).toHaveBeenCalledTimes(n))
+      await waitFor(() => expect(screen.getByLabelText('Cron expression')).toHaveValue('0 6 * * *'))
+      expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
+      expect(input).toBeInTheDocument()
+    }
+  })
+
+  // Only a missing value is "not reported". A damaged readback is the repair
+  // state and is never shown as, or saved as, the 1 year default.
+  it.each([
+    ['null', null],
+    ['an empty string', ''],
+    ['blank text', '   '],
+    ['a non-string', 5],
+  ])('shows the repair state when the saved lookback is %s', async (_name, reported) => {
+    const save = vi.spyOn(mock, 'setInitialUploadLookback').mockResolvedValue({ initial_upload_lookback: '1 year' })
+    const input = await renderCard({ ...BASE, initial_upload_lookback: reported as never })
+    expect(input).toHaveValue('')
+    expect(screen.getByText('Saved lookback: unreadable. Save a new value to repair it.')).toBeInTheDocument()
+    expect(screen.queryByText(/Saved lookback: 1 year/)).toBeNull()
+    expect(saveButton()).toBeDisabled()
+    fireEvent.submit(input.closest('form')!)
+    expect(save).not.toHaveBeenCalled()
+
+    fireEvent.change(input, { target: { value: '1 year' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument())
+    expect(save).toHaveBeenCalledWith('1 year')
+    expect(screen.queryByText(/unreadable/)).toBeNull()
+  })
+
+  it('shows the 1 year default as a value when the server reports it for an absent row', async () => {
+    const input = await renderCard({ ...BASE, initial_upload_lookback: '1 year' })
+    expect(input).toHaveValue('1 year')
+    expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
+    expect(screen.queryByText(/unreadable|unavailable/)).toBeNull()
+  })
+})
