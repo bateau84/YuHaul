@@ -31,7 +31,8 @@ func exclusionDiscovery(t *testing.T, deps *exclusionDeps, service *auth.Service
 		case "/channels":
 			items = []any{map[string]any{"id": "ch1", "contentDetails": map[string]any{"relatedPlaylists": map[string]any{"uploads": "uploads"}}}}
 		case "/playlistItems":
-			items = []any{map[string]any{"snippet": map[string]any{"resourceId": map[string]any{"videoId": "candidate"}, "channelId": "ch1", "publishedAt": time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)}}}
+			// The video's own publication time is what a first scan filters by.
+			items = []any{map[string]any{"snippet": map[string]any{"resourceId": map[string]any{"videoId": "candidate"}, "channelId": "ch1", "publishedAt": time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)}, "contentDetails": map[string]any{"videoPublishedAt": time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)}}}
 		case "/videos":
 			items = []any{map[string]any{"id": "candidate", "snippet": map[string]any{"title": "Jazz Session", "channelId": "ch1", "publishedAt": time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)}, "contentDetails": map[string]any{"duration": "PT3M"}, "status": map[string]any{"privacyStatus": "public"}}}
 		default:

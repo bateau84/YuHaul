@@ -3,10 +3,18 @@ type: Log
 title: User and Operator Documentation Change Log
 description: Changes to the user and operator documentation bundle.
 tags: [changelog, user-docs, operations]
-timestamp: 2026-11-24T00:00:00Z
+timestamp: 2026-12-01T00:00:00Z
 ---
 
 # User and Operator Documentation Change Log
+
+## 2026-12-01
+
+**Corrected (second review `3cab69f6-6ecc-4ca7-803b-29ad2e8f1c8d`):** [Upgrade notes](/docs/user-docs/upgrade-notes.md). The moving-window example now uses non-leap 2025 attempts and leap-year 2024 bounds (24 hours and 1 second apart), the lost stretch is stated as the earlier bound included to the new bound excluded and only when the bound moves later, and the rollback names `v1.3.0` (database version 32) as the no-restore target, with older images still needing a restore.
+
+**Corrected:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). After independent review `bee8ed6a-fcce-494b-9c0c-15cf8067093e`: the moving-window bullet no longer says the lost stretch is at most the time between attempts (calendar-year arithmetic and a changed lookback can make it larger); the no-migration statement is scoped to `v1.3.0` (database version 32); and the version 32 section and status line now say the re-queue release shipped as `v1.3.0` (tag on `41a1423`, GitHub release published 2026-11-24).
+
+**Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). Added the initial upload lookback section for the lookback-only release candidate: no migration, what a channel with and without a saved scan point does, the accepted moving window, undated uploads, the unreadable setting, and rollback by starting the previous image.
 
 ## 2026-11-24
 

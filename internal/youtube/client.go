@@ -525,24 +525,34 @@ type channelItem struct {
 }
 
 // PlaylistItem represents a video returned from a channel's uploads playlist.
+//
+// It carries two different times. PublishedAt is snippet.publishedAt, which
+// YouTube defines as when the item was added to the playlist, not when the
+// video was published. VideoPublishedAt is contentDetails.videoPublishedAt, when
+// the video was published; VideoPublishedAtValid reports whether the response
+// held a usable value. The parser reports what the response held, so a caller
+// that needs a publication date never has to substitute the insertion time.
 type PlaylistItem struct {
-	VideoID      string
-	Title        string
-	ChannelID    string
-	PublishedAt  time.Time
-	ThumbnailURL string
+	VideoID               string
+	Title                 string
+	ChannelID             string
+	PublishedAt           time.Time
+	VideoPublishedAt      time.Time
+	VideoPublishedAtValid bool
+	ThumbnailURL          string
 }
 
-// ListPlaylistItems retrieves videos from a channel's uploads playlist. It
-// returns the items, the next page token, and any error. Only items whose
-// publishedAt time is after watermark are included when watermark is non-zero.
+// ListPlaylistItems retrieves one page of a channel's uploads playlist: the
+// items, the next page token, and any error. It requests snippet and
+// contentDetails in one call, which costs the same single quota unit as snippet
+// alone.
 func (c *Client) ListPlaylistItems(ctx context.Context, playlistID, nextPageToken string) ([]PlaylistItem, string, error) {
 	if playlistID == "" {
 		return nil, "", fmt.Errorf("list playlist items: playlistID is required")
 	}
 
 	q := url.Values{}
-	q.Set("part", "snippet")
+	q.Set("part", "snippet,contentDetails")
 	q.Set("playlistId", playlistID)
 	q.Set("maxResults", "50")
 	if nextPageToken != "" {
@@ -562,8 +572,19 @@ func (c *Client) ListPlaylistItems(ctx context.Context, playlistID, nextPageToke
 		return nil, "", fmt.Errorf("decode playlist items: %w", invalidResponseError(err, OpPlaylistItemsList))
 	}
 
+	// The optional publication evidence is read from each item's own bytes, not
+	// from the struct above: a struct decode keeps the last of a repeated member
+	// and matches names without regard to case, which would let one value
+	// silently replace another. Item i here is item i above.
+	var rawItems struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	if err := json.Unmarshal(body, &rawItems); err != nil || len(rawItems.Items) != len(raw.Items) {
+		rawItems.Items = nil
+	}
+
 	out := make([]PlaylistItem, 0, len(raw.Items))
-	for _, it := range raw.Items {
+	for i, it := range raw.Items {
 		if it.Snippet.ResourceID.VideoID == "" {
 			continue
 		}
@@ -572,13 +593,19 @@ func (c *Client) ListPlaylistItems(ctx context.Context, playlistID, nextPageToke
 			c.logger.DebugContext(ctx, "skipping playlist item with invalid publishedAt")
 			continue
 		}
-		out = append(out, PlaylistItem{
+		item := PlaylistItem{
 			VideoID:      it.Snippet.ResourceID.VideoID,
 			Title:        it.Snippet.Title,
 			ChannelID:    it.Snippet.ChannelID,
 			PublishedAt:  pub,
 			ThumbnailURL: bestThumbnail(it.Snippet.Thumbnails),
-		})
+		}
+		if i < len(rawItems.Items) {
+			if t, ok := playlistItemPublication(rawItems.Items[i], item.VideoID); ok {
+				item.VideoPublishedAt, item.VideoPublishedAtValid = t, true
+			}
+		}
+		out = append(out, item)
 	}
 	return out, raw.NextPageToken, nil
 }
@@ -593,6 +620,66 @@ type playlistItem struct {
 		} `json:"resourceId"`
 		Thumbnails thumbnails `json:"thumbnails"`
 	} `json:"snippet"`
+}
+
+// playlistItemPublication reads the video's publication time from one raw
+// playlist item. It reports false, never an error, when the time cannot be
+// trusted for videoID (the ID the item's snippet names): the item or its
+// contentDetails is not an object, contentDetails, videoId or videoPublishedAt
+// is repeated (in any letter case) or appears only in another case, videoId is
+// not a string or names a different video, or videoPublishedAt is missing, not
+// a string or not a time. Optional evidence that fails any test leaves the item
+// without a publication time; the item itself and its snippet are untouched.
+func playlistItemPublication(item json.RawMessage, videoID string) (time.Time, bool) {
+	members, duplicates, ok := readJSONObject(item)
+	if !ok {
+		return time.Time{}, false
+	}
+	details, present, ok := optionalMember(members, duplicates, "contentDetails")
+	if !ok || !present {
+		return time.Time{}, false
+	}
+	fields, duplicates, ok := readJSONObject(details)
+	if !ok {
+		return time.Time{}, false
+	}
+	if raw, present, ok := optionalMember(fields, duplicates, "videoId"); !ok {
+		return time.Time{}, false
+	} else if present {
+		if id, ok := jsonString(raw); !ok || id != videoID {
+			return time.Time{}, false
+		}
+	}
+	raw, present, ok := optionalMember(fields, duplicates, "videoPublishedAt")
+	if !ok || !present {
+		return time.Time{}, false
+	}
+	text, ok := jsonString(raw)
+	if !ok {
+		return time.Time{}, false
+	}
+	t, err := parseTime(text)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t, true
+}
+
+// optionalMember returns the one member of an object that is named name. It
+// reports ok=false when that cannot be decided without choosing between values:
+// the name is repeated, or a member matches it only in a different letter case
+// (which a struct decode would silently accept). An absent member is present=false.
+func optionalMember(members map[string]json.RawMessage, duplicates map[string]bool, name string) (raw json.RawMessage, present, ok bool) {
+	for key, value := range members {
+		if !strings.EqualFold(key, name) {
+			continue
+		}
+		if key != name || duplicates[key] || present {
+			return nil, false, false
+		}
+		raw, present = value, true
+	}
+	return raw, present, true
 }
 
 // VideoDetail is the metadata returned by videos.list.

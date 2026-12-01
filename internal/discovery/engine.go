@@ -17,8 +17,10 @@ import (
 	"time"
 
 	"github.com/bateau84/YuHaul/internal/auth"
+	"github.com/bateau84/YuHaul/internal/config"
 	"github.com/bateau84/YuHaul/internal/diag"
 	"github.com/bateau84/YuHaul/internal/duplicate"
+	"github.com/bateau84/YuHaul/internal/lookback"
 	"github.com/bateau84/YuHaul/internal/metadata"
 	"github.com/bateau84/YuHaul/internal/quota"
 	"github.com/bateau84/YuHaul/internal/state"
@@ -48,6 +50,9 @@ type Engine struct {
 	logger    *slog.Logger
 	batchSize int
 	baseURL   string
+	// now is the run clock. A run's start time is the origin of the first-use
+	// lookback bound and of every scan point it saves.
+	now func() time.Time
 }
 
 // Option configures an Engine.
@@ -97,6 +102,7 @@ func NewEngine(auth TokenProvider, machine *state.Machine, ledger *quota.Ledger,
 		db:        db,
 		logger:    slog.Default(),
 		batchSize: 50,
+		now:       time.Now,
 	}
 	for _, opt := range opts {
 		opt(e)
@@ -168,7 +174,7 @@ func (e *Engine) Run(ctx context.Context, runID int64) (*Result, error) {
 func (e *Engine) runWithClient(ctx context.Context, runID int64, client *youtube.Client, byID, isolateSources bool) (*Result, error) {
 
 	result := &Result{}
-	runStart := time.Now().UTC()
+	runStart := e.now().UTC()
 
 	subChannelIDs, err := e.fetchSubscriptions(ctx, client, result)
 	if err != nil {
@@ -180,7 +186,7 @@ func (e *Engine) runWithClient(ctx context.Context, runID int64, client *youtube
 		return e.preScanOutcome(ctx, runID, result, quota.OpChannelsList, err)
 	}
 
-	newVideos, err := e.fetchNewVideos(ctx, runID, client, channels, result, isolateSources)
+	newVideos, err := e.fetchNewVideos(ctx, runID, runStart, client, channels, result, isolateSources)
 	if err != nil {
 		return nil, err
 	}
@@ -448,10 +454,38 @@ func (e *Engine) logSourceSkipped(ctx context.Context, runID int64, ch youtube.C
 	e.logger.WarnContext(ctx, "discovery: uploads source skipped", attrs...)
 }
 
+// firstUseBound returns the earliest video publication time a first-use channel
+// scan imports, counted back from runStart by the saved initial upload lookback
+// (BR-002 AC12 and AC13). A saved value that is unreadable is an error and is
+// never replaced by the default, so a damaged setting cannot silently widen or
+// shorten a first scan.
+func (e *Engine) firstUseBound(ctx context.Context, runStart time.Time) (time.Time, error) {
+	v, present, err := config.NewStore(e.db).LookupSetting(ctx, lookback.SettingKey)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("discovery: read initial upload lookback: %w", err)
+	}
+	l, err := lookback.Resolve(v, present)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("discovery: %w", err)
+	}
+	bound, err := l.Bound(runStart)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("discovery: initial upload lookback: %w", err)
+	}
+	return bound, nil
+}
+
 // fetchNewVideos scans each channel's uploads. isolate enables source-local
 // skipping and is set only on the guarded RunBound path: the legacy unguarded
 // Run never isolates a source.
-func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, client *youtube.Client, channels []youtube.Channel, result *Result, isolate bool) ([]*discoveredVideo, error) {
+//
+// A channel with a watermark is scanned by the playlist-insertion rule alone.
+// A channel with none is on its first use: only an upload whose own publication
+// date (contentDetails.videoPublishedAt) is at or after the lookback bound from
+// runStart is imported, and the insertion time is never used in its place. The
+// bound is not saved, so an interrupted or unresolved first scan recomputes it
+// from the next run's start.
+func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.Time, client *youtube.Client, channels []youtube.Channel, result *Result, isolate bool) ([]*discoveredVideo, error) {
 	var out []*discoveredVideo
 	// A video listed twice (in one playlist page or by two channels) is
 	// discovered once; persisting it twice would violate video.video_id. It
@@ -474,6 +508,29 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, client *youtub
 			return nil, fmt.Errorf("discovery: %w", err)
 		}
 	}
+	// Watermarks are read, and the lookback resolved, before the first uploads
+	// request, so an unusable setting stops a run that needs it before any
+	// quota is spent. A run whose channels all have a watermark never reads it.
+	watermarks := make(map[string]*time.Time, len(channels))
+	firstUse := false
+	for _, ch := range channels {
+		if ch.UploadsPlaylistID == "" || recorded[ch.ID] {
+			continue
+		}
+		w, err := e.channelWatermark(ctx, ch.ID)
+		if err != nil {
+			return nil, fmt.Errorf("discovery: load watermark for %s: %w", ch.ID, err)
+		}
+		watermarks[ch.ID] = w
+		firstUse = firstUse || w == nil
+	}
+	var lowerBound time.Time
+	if firstUse {
+		var err error
+		if lowerBound, err = e.firstUseBound(ctx, runStart); err != nil {
+			return nil, err
+		}
+	}
 	for _, ch := range channels {
 		if ch.UploadsPlaylistID == "" {
 			e.logger.DebugContext(ctx, "discovery: channel has no uploads playlist")
@@ -484,10 +541,7 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, client *youtub
 			result.SourcesFailedLocal++
 			continue
 		}
-		watermark, err := e.channelWatermark(ctx, ch.ID)
-		if err != nil {
-			return nil, fmt.Errorf("discovery: load watermark for %s: %w", ch.ID, err)
-		}
+		watermark := watermarks[ch.ID]
 
 		// The channel's items stay in a local buffer until its pagination
 		// ends, so a source-local failure leaves no page behind.
@@ -495,6 +549,10 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, client *youtub
 		bufSeen := make(map[string]bool)
 		var pageToken string
 		complete, attempted, skipped, pages := false, false, false, 0
+		// unresolved counts first-use items whose publication date is missing
+		// or unusable and that are not yet known. They cannot be admitted or
+		// ruled out, so the channel's scan point must not advance past them.
+		unresolved := 0
 		for {
 			if err := e.requireBudget(ctx, quota.OpPlaylistItemsList, 1); err != nil {
 				if !quotaStop(err) {
@@ -533,7 +591,13 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, client *youtub
 			pages++
 
 			for _, it := range items {
-				if watermark != nil && !it.PublishedAt.After(*watermark) {
+				// Out-of-window items are decided before any database read.
+				switch {
+				case watermark != nil:
+					if !it.PublishedAt.After(*watermark) {
+						continue
+					}
+				case it.VideoPublishedAtValid && it.VideoPublishedAt.Before(lowerBound):
 					continue
 				}
 				exists, err := e.videoExists(ctx, it.VideoID)
@@ -541,6 +605,12 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, client *youtub
 					return nil, err
 				}
 				if exists || bufSeen[it.VideoID] {
+					continue
+				}
+				if watermark == nil && !it.VideoPublishedAtValid {
+					// No publication date, and the insertion time is not one:
+					// the item can be neither admitted nor ruled out.
+					unresolved++
 					continue
 				}
 				bufSeen[it.VideoID] = true
@@ -568,13 +638,17 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, client *youtub
 		// A run-time timestamp is a safe watermark only after the uploads
 		// playlist was fully enumerated, and only for the scanned channel's
 		// own videos. Otherwise older unseen pages could be filtered forever
-		// on the next run.
+		// on the next run. An undated first-use item is unseen evidence too.
+		if unresolved > 0 {
+			e.logger.WarnContext(ctx, "discovery: uploads without a publication date were not imported and the channel's scan point was not saved",
+				"run_id", runID, "undated_uploads", unresolved)
+		}
 		for _, v := range buf {
 			if listed[v.VideoID] {
 				continue
 			}
 			listed[v.VideoID] = true
-			v.EnumerationComplete = complete && v.ChannelID == v.SourceChannelID
+			v.EnumerationComplete = complete && unresolved == 0 && v.ChannelID == v.SourceChannelID
 			out = append(out, v)
 		}
 	}

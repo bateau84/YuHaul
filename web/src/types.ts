@@ -474,6 +474,11 @@ export interface ConfigVersion {
 
 export interface Settings {
   schedule: string
+  /**
+   * Canonical initial upload lookback (BR-002 AC12). Absent: the server did not
+   * report it. Null: the saved value cannot be read and must be saved again.
+   */
+  initial_upload_lookback?: string | null
   quota_limit: number
   duplicate_threshold: number
   duplicate_behavior: string

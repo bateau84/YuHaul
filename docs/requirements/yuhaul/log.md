@@ -3,10 +3,14 @@ type: Log
 title: YuHaul Requirements Change Log
 description: Chronological record of changes to the YuHaul behavioral requirement bundle.
 tags: [changelog, log, okf, requirements, yuhaul]
-timestamp: 2026-11-21T00:00:00Z
+timestamp: 2026-12-01T00:00:00Z
 ---
 
 # YuHaul Requirements Update Log
+
+## 2026-12-01
+
+**Initial upload lookback recorded (BR-002 AC12–AC16) with the release status of its first, narrower implementation.** Source: the user's prioritized decision relayed in the specification assignment of 2026-11-24 (requirements handoff `1cc50fcd-1957-4cfd-b188-0dd44407be9b`, Loom Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`; the original human conversation was not inspected), and the user's acceptance on 2026-12-01 of one narrow loss, relayed in the dispatcher's assignment after the architect's disclosure `ed4ad204-ec2e-45bb-9955-770937c5405b`. [BR-002](br-002-subscription-discovery-without-live-monitoring.md) gains AC12 (editable lookback, default 1 year), AC13 (first-use window by publication time, inclusive), AC14 (completed coverage beats the legacy floor and the lookback), AC15 (coverage saved through the scan's cutoff) and AC16 (a first-use bound is kept until the first completed coverage), and a new “Release status” section. AC1's “last known state” is now defined. AC11 is a reserved marker for the multi-source recovery criterion accepted separately on 2026-11-22. The first release meets AC12 and AC13 and the legacy rule of AC14; AC15 and AC16 are not implemented, and the section states the accepted moving-window loss (an interrupted, resumed, undated or empty first scan counts back again from the next run's start) without relaxing AC16. No requirement text was weakened to match the implementation. Corrected after independent review `bee8ed6a-fcce-494b-9c0c-15cf8067093e`: the AC16 limitation no longer claims the lost stretch is bounded by the time between attempts; it names the recomputed bound, the calendar-year and changed-lookback effects, and that the user accepted a moving window, not a bound on it. [Subscription Discovery](subscription-discovery.md) now points to BR-002 for “since the last discovery run”. Realized by the discovery engine's first-use filter and the Settings Discovery card.
 
 ## 2026-11-21
 

@@ -762,7 +762,7 @@ Captured when the run is created, before the processing phases begin:
 
 1. Retrieve subscription list via `subscriptions.list` (1 unit/page)
 2. For each channel, retrieve uploads playlist ID via `channels.list` (1 unit, cached), fetch recent uploads via `playlistItems.list` (1 unit/page)
-3. Filter to videos published since last discovery watermark
+3. Filter new uploads per channel. A channel with a watermark (`channel.last_discovered_at`) keeps the established rule: an item is new when its playlist-insertion time (`snippet.publishedAt`) is strictly after the watermark. A channel without one is on its first use: an item is imported only when its own publication time (`contentDetails.videoPublishedAt`, requested in the same `playlistItems.list` call at the same cost) is at or after the run's start minus the saved initial upload lookback (BR-002 AC12–AC13, default 1 year; the setting is read, and an unreadable one fails the run, only when some channel is first-use). The insertion time is never used for the first-use decision. An item with no usable publication time (missing, malformed, repeated, or naming a different video than the item's snippet) is not imported, and malformed optional `contentDetails` never fails the page, and its channel's watermark is not advanced while it is unknown, so the next run reads it again. The first-use bound is not saved, so it is recomputed from each run's start (BR-002 release status: AC15 and AC16 are not implemented). Every page is still read; the lookback limits imports, not pages.
 4. For each new video: create Video record with processing_state = not_yet_evaluated
 5. Pre-fetch metadata via `videos.list` (1 unit per 50 IDs)
 6. Store raw metadata in TransientMetadata (Store A)
@@ -1093,8 +1093,9 @@ Diffs are computed as structural JSON comparison of the snapshot objects, highli
 | `GET` | `/api/config/versions/:id` | Specific snapshot |
 | `GET` | `/api/config/versions/:id/diff` | Diff between versions |
 | `POST` | `/api/config/versions/:id/restore` | Restore historical config |
-| `GET` | `/api/settings` | Current settings |
-| `PUT` | `/api/settings` | Update settings |
+| `GET` | `/api/settings` | Current settings, including `initial_upload_lookback` (canonical text; `null` if the saved value is unreadable) |
+| `PUT` | `/api/settings` | Update settings (ignores `initial_upload_lookback`) |
+| `PUT` | `/api/settings/initial-upload-lookback` | Save the initial upload lookback `{"value": text}` in the existing `settings` table (key `initial_upload_lookback`, no migration): `200 {"initial_upload_lookback": canonical}`, `400 {error, reason}` (`blank`, `not_positive`, `fractional`, `unsupported`, `repeated_unit`, `unrepresentable`), or a 5xx whose outcome is unknown. Creates no ConfigVersion and starts no run |
 | `GET` | `/api/settings/duplicate-threshold` | Current threshold |
 | `PUT` | `/api/settings/duplicate-threshold` | Update threshold (creates ConfigVersion) |
 | `GET` | `/api/settings/retention-playlists` | Designated playlists |

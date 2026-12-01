@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/bateau84/YuHaul/internal/duplicate"
+	"github.com/bateau84/YuHaul/internal/lookback"
 	"github.com/bateau84/YuHaul/internal/router"
 )
 
@@ -23,6 +25,7 @@ type ConfigStore interface {
 	List(ctx context.Context) ([]ConfigVersion, error)
 	MatchingID(ctx context.Context, snapshot Snapshot) (*int64, error)
 	GetSetting(ctx context.Context, key string) (string, error)
+	LookupSetting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
 	RouteIdentities(ctx context.Context) (map[int64]string, error)
 }
@@ -170,6 +173,47 @@ func (s *Service) SetDuplicateThreshold(ctx context.Context, threshold float64) 
 		return err
 	}
 	return s.Snapshot(ctx, fmt.Sprintf("duplicate threshold changed to %.3f", threshold))
+}
+
+// InitialUploadLookback returns the effective initial upload lookback (BR-002
+// AC12): the saved value, or the default of 1 year when no row was ever saved.
+// A saved row that does not parse, including an empty one, or that parses but
+// whose bound cannot be computed (a value a save would have refused as
+// unrepresentable), is an error carrying a lookback.Error and is never
+// replaced by the default, so a value read as effective is one a first scan can
+// use.
+func (s *Service) InitialUploadLookback(ctx context.Context) (lookback.Lookback, error) {
+	v, present, err := s.store.LookupSetting(ctx, lookback.SettingKey)
+	if err != nil {
+		return lookback.Lookback{}, err
+	}
+	l, err := lookback.Resolve(v, present)
+	if err != nil {
+		return lookback.Lookback{}, err
+	}
+	if _, err := l.Bound(time.Now()); err != nil {
+		return lookback.Lookback{}, err
+	}
+	return l, nil
+}
+
+// SetInitialUploadLookback validates text and saves its canonical form. It
+// validates completely before the one write, so a rejection (a *lookback.Error)
+// changes nothing. It does not start a scan, create a configuration version, or
+// touch any channel's saved scan point (last_discovered_at).
+func (s *Service) SetInitialUploadLookback(ctx context.Context, text string) (lookback.Lookback, error) {
+	l, err := lookback.Parse(text)
+	if err != nil {
+		return lookback.Lookback{}, err
+	}
+	// A value whose bound would fall before year 1 could never be applied.
+	if _, err := l.Bound(time.Now()); err != nil {
+		return lookback.Lookback{}, err
+	}
+	if err := s.store.SetSetting(ctx, lookback.SettingKey, l.String()); err != nil {
+		return lookback.Lookback{}, err
+	}
+	return l, nil
 }
 
 // DuplicateBehavior returns fixed continuation. Legacy settings are inert;

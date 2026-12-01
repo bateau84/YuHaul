@@ -172,16 +172,23 @@ func (s *Store) RouteIdentities(ctx context.Context) (map[int64]string, error) {
 // GetSetting reads a setting value by key. If the key is absent, an empty
 // string and no error are returned so that callers can apply defaults.
 func (s *Store) GetSetting(ctx context.Context, key string) (string, error) {
+	v, _, err := s.LookupSetting(ctx, key)
+	return v, err
+}
+
+// LookupSetting reads a setting and reports whether a row exists. A row holding
+// an empty string is present; only a missing row is absent.
+func (s *Store) LookupSetting(ctx context.Context, key string) (string, bool, error) {
 	var value string
 	err := s.db.QueryRowContext(ctx,
 		`SELECT value FROM settings WHERE key = ?;`, key).Scan(&value)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return "", nil
+			return "", false, nil
 		}
-		return "", fmt.Errorf("config: get setting %s: %w", key, err)
+		return "", false, fmt.Errorf("config: get setting %s: %w", key, err)
 	}
-	return value, nil
+	return value, true, nil
 }
 
 // SetSetting writes a setting value, replacing any existing value.

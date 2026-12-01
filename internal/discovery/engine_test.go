@@ -255,15 +255,27 @@ func (s *stubTokenProvider) ActiveToken(ctx context.Context) (*oauth2.Token, err
 	return s.token, nil
 }
 
-// playlistItemJSON builds a playlistItems.list snippet item.
+// playlistItemJSON builds a playlistItems.list item. The one time is both the
+// playlist insertion time (snippet.publishedAt) and the video's publication
+// time (contentDetails.videoPublishedAt); a first-use scan needs the latter.
 func playlistItemJSON(videoID, title, channelID string, publishedAt time.Time) map[string]any {
+	return playlistItemWithTimes(videoID, title, channelID, publishedAt, publishedAt)
+}
+
+// playlistItemWithTimes builds a playlistItems.list item whose insertion time
+// and video publication time differ.
+func playlistItemWithTimes(videoID, title, channelID string, addedAt, videoPublishedAt time.Time) map[string]any {
 	return map[string]any{
 		"snippet": map[string]any{
 			"title":       title,
 			"channelId":   channelID,
-			"publishedAt": publishedAt.Format(time.RFC3339Nano),
+			"publishedAt": addedAt.Format(time.RFC3339Nano),
 			"resourceId":  map[string]any{"videoId": videoID},
 			"thumbnails":  map[string]any{"default": map[string]any{"url": "https://i.ytimg.com/default.jpg"}},
+		},
+		"contentDetails": map[string]any{
+			"videoId":          videoID,
+			"videoPublishedAt": videoPublishedAt.Format(time.RFC3339Nano),
 		},
 	}
 }

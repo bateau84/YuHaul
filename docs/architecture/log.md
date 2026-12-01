@@ -3,10 +3,14 @@ type: Log
 title: Architecture Change Log
 description: Chronological record of changes to the docs/architecture/ bundle.
 tags: [changelog, log, okf, architecture]
-timestamp: 2026-11-24T00:00:00Z
+timestamp: 2026-12-01T00:00:00Z
 ---
 
 # Architecture Update Log
+
+## 2026-12-01
+
+**Initial upload lookback recorded in the [system architecture](yuhaul-system-architecture.md).** The settings API gains `initial_upload_lookback` on the read and `PUT /api/settings/initial-upload-lookback` (stored in the existing `settings` table; no migration). Discovery phase step 3 now describes the first-use filter by `contentDetails.videoPublishedAt` at the run's start minus the lookback, the unchanged insertion-time rule for a channel with a watermark, the withheld watermark while an upload is undated, and that the first-use bound is not saved (BR-002 release status: AC15 and AC16 are not implemented). No ADR: the choice follows the architect's split contract `08cf30da-cd1b-4b84-a740-d871c6184fbe` (Loom Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`) and adds no new durable state.
 
 ## 2026-11-24
 

@@ -338,6 +338,7 @@ const mockConfigVersions: ConfigVersion[] = [
 
 let mockSettings: Settings = {
   schedule: '0 6 * * *',
+  initial_upload_lookback: '1 year',
   quota_limit: 10000,
   duplicate_threshold: 0.5,
   duplicate_behavior: 'continue',
@@ -806,6 +807,12 @@ export async function getDuplicateThreshold() {
 export async function setDuplicateThreshold(threshold: number): Promise<void> {
   await delay()
   mockSettings.duplicate_threshold = threshold
+}
+
+export async function setInitialUploadLookback(value: string): Promise<{ initial_upload_lookback: string }> {
+  await delay()
+  mockSettings.initial_upload_lookback = value.trim()
+  return { initial_upload_lookback: mockSettings.initial_upload_lookback }
 }
 
 export async function listRetentionPlaylists(): Promise<RetentionPlaylist[]> {
