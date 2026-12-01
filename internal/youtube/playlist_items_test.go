@@ -89,6 +89,12 @@ func TestListPlaylistItemsOptionalContentDetailsNeverChangesTheLegacyItem(t *tes
 		{"conflicting video id", `"contentDetails":{"videoId":"other",` + old + `}`, false},
 		{"repeated date key", `"contentDetails":{"videoPublishedAt":"2001-02-03T04:05:06Z","videoPublishedAt":"2030-01-01T00:00:00Z"}`, false},
 		{"repeated id key", `"contentDetails":{"videoId":"subject","videoId":"subject",` + old + `}`, false},
+		{"repeated contentDetails, last matches", `"contentDetails":{"videoId":"other","videoPublishedAt":"2001-02-03T04:05:06Z"},"contentDetails":{"videoId":"subject","videoPublishedAt":"2001-02-03T04:05:06Z"}`, false},
+		{"repeated contentDetails, both agree", `"contentDetails":{` + old + `},"contentDetails":{` + old + `}`, false},
+		{"contentDetails repeated in another case", `"contentDetails":{` + old + `},"ContentDetails":{"videoPublishedAt":"2030-01-01T00:00:00Z"}`, false},
+		{"contentDetails only in another case", `"contentdetails":{` + old + `}`, false},
+		{"date repeated in another case", `"contentDetails":{` + old + `,"VideoPublishedAt":"2030-01-01T00:00:00Z"}`, false},
+		{"date only in another case", `"contentDetails":{"videopublishedat":"2001-02-03T04:05:06Z"}`, false},
 		{"matching video id", `"contentDetails":{"videoId":"subject",` + old + `}`, true},
 		{"no video id", `"contentDetails":{` + old + `}`, true},
 	}

@@ -405,3 +405,92 @@ func TestUnresolvedFirstUseEvidenceKeepsPeersAndTheScanPointUntilCorrected(t *te
 	require.Equal(t, []string{"conflicting-id", "numeric-date", "string-details", "valid-peer"}, h.imported(t))
 	require.True(t, h.channel(t, chID('A')).floor.Time.Equal(clock.at), "the scan point is saved once nothing is unresolved")
 }
+
+func (h *isoHarness) setRawItems(c byte, pages ...string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	s := h.specs["UU"+strings.Repeat(string(c), 22)]
+	s.rawPages = pages
+	h.specs[s.playlist()] = s
+}
+
+// rawItem is one playlist item written by hand, so a member can be repeated.
+// details is the exact text of the item's contentDetails members (zero, one or
+// several "contentDetails":{...} pairs, comma separated).
+func rawItem(videoID string, added time.Time, details string) string {
+	if details != "" {
+		details = "," + details
+	}
+	return `{"snippet":{"title":"Title ` + videoID + `","channelId":"` + chID('A') + `","publishedAt":"` + added.Format(time.RFC3339Nano) +
+		`","resourceId":{"videoId":"` + videoID + `"}}` + details + `}`
+}
+
+func detailsFor(videoID string, published time.Time) string {
+	return `"contentDetails":{"videoId":"` + videoID + `","videoPublishedAt":"` + published.Format(time.RFC3339Nano) + `"}`
+}
+
+// A repeated outer contentDetails member is ambiguous optional evidence: a
+// struct decode would keep the last one and import or skip on it silently. Only
+// that item's date is unresolved; the valid peer is kept, the scan point is
+// withheld, and a corrected retry still imports the item.
+func TestRepeatedContentDetailsMemberIsUnresolvedAndRetries(t *testing.T) {
+	for name, variant := range map[string]func(string, time.Time, time.Time) string{
+		// First names another video, last names this one with a date outside
+		// the lookback: trusting the last would call the upload reliably old.
+		"first conflicts, last is old": func(id string, added, _ time.Time) string {
+			return rawItem(id, added, detailsFor("someone-else", added)+","+detailsFor(id, added.AddDate(-5, 0, 0)))
+		},
+		"both agree": func(id string, added, inWindow time.Time) string {
+			return rawItem(id, added, detailsFor(id, inWindow)+","+detailsFor(id, inWindow))
+		},
+		"other letter case repeats it": func(id string, added, inWindow time.Time) string {
+			return rawItem(id, added, detailsFor(id, inWindow)+","+strings.Replace(detailsFor(id, added.AddDate(-5, 0, 0)), "contentDetails", "ContentDetails", 1))
+		},
+		"only another letter case": func(id string, added, inWindow time.Time) string {
+			return rawItem(id, added, strings.Replace(detailsFor(id, inWindow), "contentDetails", "contentdetails", 1))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h, clock := newLookbackHarness(t, "", 1000, srcSpec{id: chID('A')})
+			earlier := clock.at.Add(-48 * time.Hour)
+			peerAdded := clock.at.Add(-time.Hour)
+			inWindow := clock.at.AddDate(0, -2, 0)
+			h.setRawItems('A', "["+variant("ambiguous", earlier, inWindow)+","+rawItem("valid-peer", peerAdded, detailsFor("valid-peer", clock.at.AddDate(0, -1, 0)))+"]")
+
+			res, err := h.run()
+			require.NoError(t, err, "optional evidence must not fail the page")
+			require.Equal(t, 1, res.SourcesCompleted)
+			require.Equal(t, []string{"valid-peer"}, h.imported(t))
+			require.False(t, h.channel(t, chID('A')).floor.Valid, "the peer must not advance the scan point past the ambiguous item")
+			require.Contains(t, h.logs.String(), "undated_uploads=1")
+
+			// Corrected: one contentDetails, in the window. Its insertion time is
+			// older than the peer's, so a scan point saved above would hide it.
+			clock.at = clock.at.Add(time.Hour)
+			h.runID = h.newRun(t)
+			h.setRawItems('A', "["+rawItem("ambiguous", earlier, detailsFor("ambiguous", clock.at.AddDate(0, -2, 0)))+","+
+				rawItem("valid-peer", peerAdded, detailsFor("valid-peer", clock.at.AddDate(0, -1, 0)))+"]")
+			_, err = h.run()
+			require.NoError(t, err)
+			require.Equal(t, []string{"ambiguous", "valid-peer"}, h.imported(t))
+			require.True(t, h.channel(t, chID('A')).floor.Time.Equal(clock.at))
+		})
+	}
+}
+
+// Same response, legacy channel: a repeated contentDetails member changes
+// nothing about what the insertion rule admits.
+func TestRepeatedContentDetailsMemberDoesNotChangeAnEstablishedChannelsPage(t *testing.T) {
+	h, clock := newLookbackHarness(t, "", 1000, srcSpec{id: chID('A')})
+	w := clock.at.Add(-2 * time.Hour)
+	seedWatermark(t, h.db, chID('A'), w)
+	added := clock.at.Add(-time.Hour)
+	h.setRawItems('A', "["+
+		rawItem("repeated", added, detailsFor("x", added)+","+detailsFor("repeated", added.AddDate(-5, 0, 0)))+","+
+		rawItem("at-watermark", w, detailsFor("at-watermark", clock.at))+"]")
+
+	_, err := h.run()
+	require.NoError(t, err)
+	require.Equal(t, []string{"repeated"}, h.imported(t))
+	require.True(t, h.channel(t, chID('A')).floor.Time.Equal(clock.at))
+}

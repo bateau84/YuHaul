@@ -39,6 +39,9 @@ type srcSpec struct {
 	pages [][]string // video IDs per page; every item carries this channel as snippet channel
 	// pageItems, when set, replaces pages: the exact playlistItems items per page.
 	pageItems [][]map[string]any
+	// rawPages, when set, replaces both: the exact JSON text of each page's
+	// items array, for payloads a Go map cannot express (repeated members).
+	rawPages []string
 	// failAt is the 1-based page whose request fails with failStatus/failBody (0: none).
 	failAt     int
 	failStatus int
@@ -150,6 +153,14 @@ func newIsoHarness(t *testing.T, specs []srcSpec, limit int) *isoHarness {
 		snippetChannel := s.id
 		if s.snippetChannel != "" {
 			snippetChannel = s.snippetChannel
+		}
+		if s.rawPages != nil {
+			body := `{"items":` + s.rawPages[page-1]
+			if page < len(s.rawPages) {
+				body += fmt.Sprintf(`,"nextPageToken":"p%d"`, page+1)
+			}
+			_, _ = w.Write([]byte(body + `}`))
+			return
 		}
 		pageCount := len(s.pages)
 		if s.pageItems != nil {

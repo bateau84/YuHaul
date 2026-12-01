@@ -572,8 +572,19 @@ func (c *Client) ListPlaylistItems(ctx context.Context, playlistID, nextPageToke
 		return nil, "", fmt.Errorf("decode playlist items: %w", invalidResponseError(err, OpPlaylistItemsList))
 	}
 
+	// The optional publication evidence is read from each item's own bytes, not
+	// from the struct above: a struct decode keeps the last of a repeated member
+	// and matches names without regard to case, which would let one value
+	// silently replace another. Item i here is item i above.
+	var rawItems struct {
+		Items []json.RawMessage `json:"items"`
+	}
+	if err := json.Unmarshal(body, &rawItems); err != nil || len(rawItems.Items) != len(raw.Items) {
+		rawItems.Items = nil
+	}
+
 	out := make([]PlaylistItem, 0, len(raw.Items))
-	for _, it := range raw.Items {
+	for i, it := range raw.Items {
 		if it.Snippet.ResourceID.VideoID == "" {
 			continue
 		}
@@ -589,8 +600,10 @@ func (c *Client) ListPlaylistItems(ctx context.Context, playlistID, nextPageToke
 			PublishedAt:  pub,
 			ThumbnailURL: bestThumbnail(it.Snippet.Thumbnails),
 		}
-		if t, ok := playlistItemPublication(it.ContentDetails, item.VideoID); ok {
-			item.VideoPublishedAt, item.VideoPublishedAtValid = t, true
+		if i < len(rawItems.Items) {
+			if t, ok := playlistItemPublication(rawItems.Items[i], item.VideoID); ok {
+				item.VideoPublishedAt, item.VideoPublishedAtValid = t, true
+			}
 		}
 		out = append(out, item)
 	}
@@ -607,30 +620,41 @@ type playlistItem struct {
 		} `json:"resourceId"`
 		Thumbnails thumbnails `json:"thumbnails"`
 	} `json:"snippet"`
-	// ContentDetails is optional evidence. It stays raw so that a value of the
-	// wrong type, anywhere inside it, cannot fail the page's decode and so cannot
-	// change what the item's snippet alone yields.
-	ContentDetails json.RawMessage `json:"contentDetails"`
 }
 
-// playlistItemPublication reads the video's publication time from an item's raw
-// contentDetails. It reports false, never an error, when the time cannot be
-// trusted for videoID (the ID the item's snippet names): contentDetails absent
-// or not an object, a repeated key, a videoId that is not a string or names a
-// different video, or a videoPublishedAt that is missing, not a string or not a
-// time. Optional evidence that fails any of these tests leaves the item without
-// a publication time; the item itself and its snippet are untouched.
-func playlistItemPublication(details json.RawMessage, videoID string) (time.Time, bool) {
-	fields, duplicates, ok := readJSONObject(details)
-	if !ok || duplicates["videoId"] || duplicates["videoPublishedAt"] {
+// playlistItemPublication reads the video's publication time from one raw
+// playlist item. It reports false, never an error, when the time cannot be
+// trusted for videoID (the ID the item's snippet names): the item or its
+// contentDetails is not an object, contentDetails, videoId or videoPublishedAt
+// is repeated (in any letter case) or appears only in another case, videoId is
+// not a string or names a different video, or videoPublishedAt is missing, not
+// a string or not a time. Optional evidence that fails any test leaves the item
+// without a publication time; the item itself and its snippet are untouched.
+func playlistItemPublication(item json.RawMessage, videoID string) (time.Time, bool) {
+	members, duplicates, ok := readJSONObject(item)
+	if !ok {
 		return time.Time{}, false
 	}
-	if raw, present := fields["videoId"]; present {
+	details, present, ok := optionalMember(members, duplicates, "contentDetails")
+	if !ok || !present {
+		return time.Time{}, false
+	}
+	fields, duplicates, ok := readJSONObject(details)
+	if !ok {
+		return time.Time{}, false
+	}
+	if raw, present, ok := optionalMember(fields, duplicates, "videoId"); !ok {
+		return time.Time{}, false
+	} else if present {
 		if id, ok := jsonString(raw); !ok || id != videoID {
 			return time.Time{}, false
 		}
 	}
-	text, ok := jsonString(fields["videoPublishedAt"])
+	raw, present, ok := optionalMember(fields, duplicates, "videoPublishedAt")
+	if !ok || !present {
+		return time.Time{}, false
+	}
+	text, ok := jsonString(raw)
 	if !ok {
 		return time.Time{}, false
 	}
@@ -639,6 +663,23 @@ func playlistItemPublication(details json.RawMessage, videoID string) (time.Time
 		return time.Time{}, false
 	}
 	return t, true
+}
+
+// optionalMember returns the one member of an object that is named name. It
+// reports ok=false when that cannot be decided without choosing between values:
+// the name is repeated, or a member matches it only in a different letter case
+// (which a struct decode would silently accept). An absent member is present=false.
+func optionalMember(members map[string]json.RawMessage, duplicates map[string]bool, name string) (raw json.RawMessage, present, ok bool) {
+	for key, value := range members {
+		if !strings.EqualFold(key, name) {
+			continue
+		}
+		if key != name || duplicates[key] || present {
+			return nil, false, false
+		}
+		raw, present = value, true
+	}
+	return raw, present, true
 }
 
 // VideoDetail is the metadata returned by videos.list.
