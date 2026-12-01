@@ -8,7 +8,7 @@ timestamp: 2026-12-01T00:00:00Z
 
 ## 2026-12-01
 
-- Recorded the Settings **Discovery** card (initial upload lookback) in the [admin interface design](/docs/design/yuhaul-admin-ui-design.md) from the accepted designer result `7bd7ee24-9502-475e-bd4a-4845819b04b4`. For the lookback-only release the original note 2 (a saved scan point; an unfinished first scan keeps its window) is withdrawn, and notes 1 and 2 are reworded to disclose that a first scan that stops, finds an undated upload or imports nothing saves no scan point and the next scan counts back again. The designer has not reviewed the new wording, and no browser, keyboard, screen-reader or 320 px check was run.
+- Recorded the Settings **Discovery** card (initial upload lookback) in the [admin interface design](/docs/design/yuhaul-admin-ui-design.md) from the accepted designer result `7bd7ee24-9502-475e-bd4a-4845819b04b4`. For the lookback-only release the original note 2 (a saved scan point; an unfinished first scan keeps its window) is withdrawn, and notes 1 and 2 are reworded to disclose that a first scan that stops, finds an undated upload or imports nothing saves no scan point and the next scan counts back again. Note 2 also says the next scan uses the lookback saved then and names the lost stretch as between the earlier window's start and the new start (review `bee8ed6a-fcce-494b-9c0c-15cf8067093e`). The designer has not reviewed the new wording, and no browser, keyboard, screen-reader or 320 px check was run.
 
 ## 2026-11-24
 

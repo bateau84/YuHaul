@@ -635,7 +635,7 @@ export function SettingsView() {
           Used when YuHaul scans a channel that has no saved scan point. YuHaul counts back from when that scan starts, using the date YouTube says each video was published, and imports uploads published since then. An upload YouTube returns without a publication date is not imported, and the channel's scan point is not saved until it can be dated.
         </p>
         <p style={MUTED_STYLE}>
-          A channel's scan point is saved only when its scan finishes and imports at least one upload. Later scans look only at uploads added since that point, whatever this setting says. A scan that stops before it finishes, or finishes with nothing to import, saves no scan point, so the next scan of that channel counts back again from its own start. Uploads from the oldest part of the earlier window that were not yet imported can then be missed.
+          A channel's scan point is saved only when its scan finishes and imports at least one upload. Later scans look only at uploads added since that point, whatever this setting says. A scan that stops before it finishes, or finishes with nothing to import, saves no scan point, so the next scan of that channel counts back again from its own start, using the lookback saved then. Uploads published between the earlier window's start and the new start, and not yet imported, can then be missed.
         </p>
         <p style={MUTED_STYLE}>
           Saving does not start a scan or change any saved scan point. This limits which videos are imported, not how many pages YouTube has to be asked for. Backtest and other simulations are not affected.

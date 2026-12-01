@@ -774,7 +774,7 @@ describe('SettingsView initial upload lookback', () => {
     // The lookback-only release saves no first-use window, so the card must
     // disclose the moving window and must not promise a kept one.
     expect(screen.getByText(/saves no scan point, so the next scan of that channel counts back again from its own start/)).toBeInTheDocument()
-    expect(screen.getByText(/Uploads from the oldest part of the earlier window that were not yet imported can then be missed\./)).toBeInTheDocument()
+    expect(screen.getByText(/counts back again from its own start, using the lookback saved then\. Uploads published between the earlier window's start and the new start, and not yet imported, can then be missed\./)).toBeInTheDocument()
     expect(screen.queryByText(/keeps the window it started with/)).not.toBeInTheDocument()
     expect(screen.getByText(/Saving does not start a scan or change any saved scan point\./)).toBeInTheDocument()
     expect(input).toHaveAttribute('aria-describedby', 'initial-upload-lookback-hint')
