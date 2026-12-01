@@ -769,11 +769,13 @@ describe('SettingsView initial upload lookback', () => {
     expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Discovery' })).toBeInTheDocument()
     expect(screen.getByText('Whole years, days and hours, joined by “and”. Examples: 1 year, 30 days and 24 hours. The default is 1 year.')).toBeInTheDocument()
-    expect(screen.getByText(/Used only the first time YuHaul scans a channel it has no scan record for\./)).toBeInTheDocument()
-    // Settings design note 2 (saved scan point; an unfinished first scan) is
-    // deliberately absent until the combined release settles that behavior.
-    expect(screen.queryByText(/started but not finished/)).not.toBeInTheDocument()
-    expect(screen.queryByText(/saves how far it got/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Used when YuHaul scans a channel that has no saved scan point\./)).toBeInTheDocument()
+    expect(screen.getByText(/An upload YouTube returns without a publication date is not imported/)).toBeInTheDocument()
+    // The lookback-only release saves no first-use window, so the card must
+    // disclose the moving window and must not promise a kept one.
+    expect(screen.getByText(/saves no scan point, so the next scan of that channel counts back again from its own start/)).toBeInTheDocument()
+    expect(screen.getByText(/Uploads from the oldest part of the earlier window that were not yet imported can then be missed\./)).toBeInTheDocument()
+    expect(screen.queryByText(/keeps the window it started with/)).not.toBeInTheDocument()
     expect(screen.getByText(/Saving does not start a scan or change any saved scan point\./)).toBeInTheDocument()
     expect(input).toHaveAttribute('aria-describedby', 'initial-upload-lookback-hint')
     expect(saveButton()).toBeDisabled()
