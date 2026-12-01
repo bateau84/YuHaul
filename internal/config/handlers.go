@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/bateau84/YuHaul/internal/auth"
+	"github.com/bateau84/YuHaul/internal/lookback"
 	"github.com/bateau84/YuHaul/internal/router"
 	"github.com/bateau84/YuHaul/internal/scheduler"
 	"github.com/bateau84/YuHaul/internal/state"
@@ -80,6 +81,7 @@ func (h *Handler) Handler() http.Handler {
 	mux.HandleFunc("PUT /api/settings/{$}", h.handleUpdateSettings)
 	mux.HandleFunc("GET /api/settings/duplicate-threshold", h.handleGetThreshold)
 	mux.HandleFunc("PUT /api/settings/duplicate-threshold", h.handleSetThreshold)
+	mux.HandleFunc("PUT /api/settings/initial-upload-lookback", h.handleSetInitialUploadLookback)
 	return mux
 }
 
@@ -291,6 +293,43 @@ func (h *Handler) handleSetThreshold(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusNoContent, nil)
 }
 
+// lookbackRejections is the actionable text of each rejection. The reason code
+// is the contract; clients choose their own wording from it.
+var lookbackRejections = map[lookback.Reason]string{
+	lookback.ReasonBlank:           "enter a duration, such as 1 year or 30 days and 24 hours",
+	lookback.ReasonNotPositive:     "use a whole number greater than zero",
+	lookback.ReasonFractional:      "use whole numbers, such as 2 days",
+	lookback.ReasonUnsupported:     "use years, days or hours, such as 1 year or 30 days and 24 hours",
+	lookback.ReasonRepeatedUnit:    "use each unit once, such as 1 year and 2 days",
+	lookback.ReasonUnrepresentable: "that duration is too long to use",
+}
+
+// handleSetInitialUploadLookback saves the initial upload lookback (BR-002
+// AC12). A rejection is 400 {error, reason} and changes nothing. Success
+// returns the canonical value built from the parse, not a reload of every
+// setting, so no later read can turn a committed save into a 5xx. Any other
+// failure is a 5xx whose outcome the client must treat as unknown.
+func (h *Handler) handleSetInitialUploadLookback(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Value string `json:"value"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	l, err := h.service.SetInitialUploadLookback(r.Context(), body.Value)
+	if reason, rejected := lookback.ReasonOf(err); rejected {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": lookbackRejections[reason], "reason": string(reason)})
+		return
+	}
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "set initial upload lookback failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to save initial upload lookback")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"initial_upload_lookback": l.String()})
+}
+
 func (h *Handler) handleSettings(w http.ResponseWriter, r *http.Request) {
 	resp, err := h.settingsResponse(r.Context())
 	if err != nil {
@@ -410,17 +449,36 @@ func (h *Handler) settingsResponse(ctx context.Context) (map[string]any, error) 
 		}
 	}
 
+	// A saved value that does not parse reads as null, never as the default:
+	// showing 1 year would claim a value that is not in effect.
+	var initialLookback any
+	l, err := h.service.InitialUploadLookback(ctx)
+	switch {
+	case err == nil:
+		initialLookback = l.String()
+	case isLookbackRejection(err):
+		h.logger.WarnContext(ctx, "saved initial upload lookback is unreadable; first-use scans will fail until it is saved again")
+	default:
+		return nil, err
+	}
+
 	return map[string]any{
-		"schedule":            schedule,
-		"quota_limit":         quotaLimit,
-		"duplicate_threshold": threshold,
-		"duplicate_behavior":  behavior,
-		"account_connected":   accountConnected,
+		"schedule":                schedule,
+		"initial_upload_lookback": initialLookback,
+		"quota_limit":             quotaLimit,
+		"duplicate_threshold":     threshold,
+		"duplicate_behavior":      behavior,
+		"account_connected":       accountConnected,
 		// authorization_state is the truthful account state; account_connected
 		// is only a convenience boolean derived from it.
 		"authorization_state":  authorizationState,
 		"authorization_reason": authorizationReason,
 	}, nil
+}
+
+func isLookbackRejection(err error) bool {
+	_, ok := lookback.ReasonOf(err)
+	return ok
 }
 
 func parseID(s string) (int64, error) {
