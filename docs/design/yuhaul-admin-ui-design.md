@@ -4,7 +4,7 @@ title: YuHaul Admin Interface Design Specification
 description: "Human-centered design specification for the YuHaul web administration interface — a responsive, device-aware operational dashboard for managing YouTube subscription routing, inspecting processing decisions, and analyzing content discovery performance."
 tags: [design-spec, web-ui, admin-dashboard, youtube]
 status: accepted
-timestamp: 2026-11-07T00:00:00Z
+timestamp: 2026-12-01T00:00:00Z
 ---
 
 ## Design Spec: YuHaul Admin Interface
@@ -1865,13 +1865,46 @@ For Deferred/Failed in simulations, visible adjacent explanation is respectively
 **View: Settings** — System configuration; user job: configure scheduling, quota limits, account, data management, and retention playlists.
 - **Regions:**
   - Schedule region: cron-like schedule configuration
+  - Discovery region: initial upload lookback (see Initial Upload Lookback — Settings)
   - Quota region: API quota limits, current usage, and quota ledger
   - Account region: usable access, renewal and recovery status; connect/reconnect when appropriate (see Account Access — Automatic Renewal and Safe Recovery)
   - Retention playlists region: designate which playlists represent the user's actual keep signal
   - Duplicate detection region: fuzzy matching threshold configuration
   - Data region: historical corpus import, data management
   - Danger zone region: disconnect account
-- **Components:** Schedule form, quota display with ledger breakdown, account status card, retention playlist selector (multi-select from user's YouTube playlists), threshold slider with numeric display and explanation, import controls, danger action buttons
+- **Components:** Schedule form, initial upload lookback field with its own Save button, quota display with ledger breakdown, account status card, retention playlist selector (multi-select from user's YouTube playlists), threshold slider with numeric display and explanation, import controls, danger action buttons
+
+#### Initial Upload Lookback — Settings
+
+**Accepted design (2026-11-25):** the Settings interaction for [BR-002](/docs/requirements/yuhaul/br-002-subscription-discovery-without-live-monitoring.md) AC12 (designer result `7bd7ee24-9502-475e-bd4a-4845819b04b4`, Loom Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`). Realized in `SettingsView`; browser, keyboard, screen-reader and 320 px checks have not been run. **Release scope (2026-12-01):** the lookback-only release applies the setting to a channel's first scan but does not save a first-use window or per-channel completed coverage (BR-002 AC15 and AC16 are not implemented; see its release status). Notes 1 and 2 below were reworded for that release so they do not promise a kept window; the original note 2 (a saved scan point; an unfinished first scan keeps its window) is withdrawn until AC16 is implemented. The designer has not reviewed this wording.
+
+**Walkthrough:** An administrator opens Settings and sees a **Discovery** card under Schedule. The field reads “1 year” and the card says “Saved lookback: 1 year”. They change it to “30 days and 24 hours” and press **Save lookback**. The button says “Saving…”, then the card says “Saved: 30 days and 24 hours.” and the saved line updates. They type “1.5 years” and press Save. The card says “Not saved. Use whole numbers, such as 2 days, not 1.5 days. The saved lookback is still 30 days and 24 hours.” Their text stays so they can fix it. Nothing starts a scan.
+
+**Decision:** its own card with an explicit Save button, a text field and inline errors. Save-on-blur like Schedule and Quota is rejected: a half-typed duration would be saved on Tab, and a rejected value would show only a transient toast while the bad text stayed in the field. A preset list is rejected because it contradicts the editable examples and would invent allowed values. The deviation is deliberate, so the card does not auto-save and the button is the only save. Edits are held in the card's own draft state, never in the settings object, so another field's save cannot send them.
+
+**Content, in reading order:** the heading “Discovery”; label “Initial upload lookback”; a text field (autocomplete off, spellcheck off) and the button “Save lookback”; a muted hint “Whole years, days and hours, joined by “and”. Examples: 1 year, 30 days and 24 hours. The default is 1 year.” referenced by `aria-describedby`; “Saved lookback: {value}”; one message line; three muted notes:
+
+1. “Used when YuHaul scans a channel that has no saved scan point. YuHaul counts back from when that scan starts, using the date YouTube says each video was published, and imports uploads published since then. An upload YouTube returns without a publication date is not imported, and the channel's scan point is not saved until it can be dated.”
+2. “A channel's scan point is saved only when its scan finishes and imports at least one upload. Later scans look only at uploads added since that point, whatever this setting says. A scan that stops before it finishes, or finishes with nothing to import, saves no scan point, so the next scan of that channel counts back again from its own start. Uploads from the oldest part of the earlier window that were not yet imported can then be missed.”
+3. “Saving does not start a scan or change any saved scan point. This limits which videos are imported, not how many pages YouTube has to be asked for. Backtest and other simulations are not affected.”
+
+Other surfaces that mention the lookback point here and do not restate it.
+
+**States and interactions:**
+
+- *Loading and read failure:* the existing page states apply. The field shows the value the server returned. If the read does not report a lookback at all, the card shows “Saved lookback: unavailable. Reload Settings.” and no field. It never shows “1 year” unless the server supplied it.
+- *Saved value cannot be read (server returns null):* the field is shown empty with “Saved lookback: unreadable. Save a new value to repair it.” Without this a damaged value would leave no way to repair it. This extends the accepted design; it is an implementation decision recorded here for review. A value that is not a non-blank string (null, empty, blank text) is this state; only a missing value is “unavailable”.
+- *Ownership of the saved value (2026-11-26):* the saved lookback is held apart from the other settings. A general Settings save or load that answers after the lookback was saved never replaces it, and a general save does not send the lookback.
+- *Idle:* Save is disabled while the text equals the saved value and enabled once it differs. Leaving, Tab, reload or another field's save keeps or discards the draft; there is no leave guard, as elsewhere in Settings.
+- *Press Save or Enter:* the button becomes “Saving…” and disabled, the field read-only (not disabled), the form busy. The server validates; the page does not validate per keystroke or on blur.
+- *Success:* the field shows the value the server returns, not the typed text; “Saved lookback” updates; “Saved: {value}.” is a polite status that stays until the next edit. There is no toast, because toasts are also live regions and would announce twice. Focus ends in the field.
+- *Rejected (known not saved):* “Not saved.” plus one sentence chosen by the server's closed reason code, never by its text, then “The saved lookback is still {value}.” The message uses form-error styling and the “Not saved.” prefix, so it is not colour alone. The field is `aria-invalid`, described by the hint and the message, and takes focus; the typed text is kept and the message clears when the text next changes. Reasons: `blank` “Enter a duration, such as 1 year or 30 days and 24 hours.” · `not_positive` “Use a whole number greater than zero.” · `fractional` “Use whole numbers, such as 2 days, not 1.5 days.” · `unsupported` “Use years, days or hours, such as 1 year or 30 days and 24 hours.” · `repeated_unit` “Use each unit once, such as 1 year and 2 days.” · `unrepresentable` “That duration is too long to use. Enter a shorter one.” An unknown code, or a 400 without one, gets the `unsupported` sentence.
+- *Outcome unknown (network failure, timeout, any other failure):* “Could not confirm the save. The saved lookback may be {previous} or {entered}. Press Save lookback to try again, or reload Settings to check.” Focus moves to the field and Save stays enabled. Saving the same value again is safe. It never says nothing was saved, because the server can fail after it has committed.
+- *Not designed:* a save during a running scan, two tabs editing, a reset-to-default control (typing “1 year” does that).
+
+**Accessibility (WCAG 2.2 AA; to be verified in the rendered interface):** a visible label bound to the field; the error names the field's purpose, says what is wrong and how to fix it (3.3.1, 3.3.3) and is not colour alone (1.4.1); validation only on explicit Save (3.2.1, 3.2.2); tab order field then Save; the button is at least 24 px (2.5.8); text 4.5:1; the field is full width and the button wraps beneath it at 320 CSS px and 200% resize (1.4.3, 1.4.4, 1.4.10).
+
+**Open, not blocking:** the vocabulary “saved scan point” here and “Covered through” in the Subscriptions list design should be aligned if either changes; the grammar beyond years, days and hours and any maximum are specification choices recorded in [BR-002](/docs/requirements/yuhaul/br-002-subscription-discovery-without-live-monitoring.md) AC12.
 
 #### Account Access — Automatic Renewal and Safe Recovery
 

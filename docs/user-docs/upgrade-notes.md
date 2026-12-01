@@ -3,7 +3,7 @@ type: guide
 title: Upgrade Notes
 description: Operator steps for releases that change the YuHaul database, including backups and rollback.
 tags: [operations, upgrade, rollback, migration, release-notes]
-timestamp: 2026-11-24T00:00:00Z
+timestamp: 2026-12-01T00:00:00Z
 ---
 
 **Status:** current for releases up to and including database version 31 (migration `031`). Migration `030` ships in PR #4 (`2930a2d`; on `main` as `eed90f1`). Release check `6d65f7ef` proved the version 30 steps on real binaries, upgrading over a `debad57` (version 29) database and rolling back to `debad57`. Migration `031` ships in PR #5; release check `df803f9f` passed for it. The **database version 32** section below is written for the re-queue release candidate. That release is not shipped. A bounded rehearsal of its upgrade and rollback on real binaries and synthetic data passed, and an operator reported a clean version 31 production database; the section below states what each of those does and does not show (2026-11-24). No production backup, deployment or release approval has been recorded.
@@ -207,3 +207,24 @@ This section describes the re-queue release candidate. It is not shipped. Its up
 - Before any production upgrade, you still need to stop YuHaul, take the backup in step 2 above, and start only from a clean version 31 database. The operator's `31|0` and zero-retry report is not a substitute for the backup. If a later count of future-dated pending retries is not zero, the claim order must be revisited before release (ADR-006 decision 5).
 
 Technical contract: [run-initiation ARS-005](../architecture/run-initiation/specifications/ars-005-requeue-stranded-videos.md) sections 4, 6.1.3, 11.9 and 12.
+
+## Initial upload lookback: no database change (release candidate)
+
+This section describes the lookback-only release candidate. It is not shipped. It has no migration, so the database version does not change and no backup beyond the one in **Before any upgrade** is needed for this release. It has not been rehearsed on real binaries or against YouTube (2026-12-01); do not read it as approval to deploy.
+
+**What changes.** Settings gains a **Discovery** card with the **Initial upload lookback**, 1 year until you save another value (for example `30 days and 24 hours`). The value is one row in the existing `settings` table. Discovery now asks YouTube for each upload's own publication date in the same uploads call, at the same quota cost, and uses it for a channel that has no saved scan point.
+
+**What you will see after upgrading.**
+
+- A channel YuHaul has scanned before and that has a saved scan point is not affected. It keeps its old rule (the playlist-insertion time since its last scan), whatever the lookback says. No saved scan point is reset or expired, and nothing is re-imported or re-queued.
+- A channel with no saved scan point imports only uploads published at or after the run's start minus the lookback, by the date YouTube says each video was published. Before this release it imported every upload in its playlist. The lookback limits what is imported, not how many pages YouTube is asked for, so each such channel's uploads are still read to the end at one quota unit per 50 uploads.
+- **The window moves.** The window is not saved. A first scan that stops (for example on the daily quota), is resumed later, meets an upload YouTube returns without a publication date, or finishes with nothing to import saves no scan point, so the next run counts back again from its own start. An upload published in the oldest stretch of the earlier window, by no more than the time between the attempts, and not yet imported can be missed. The user accepted this narrow loss on 2026-12-01 ([BR-002](../requirements/yuhaul/br-002-subscription-discovery-without-live-monitoring.md) release status). A channel that never stores one of its own uploads stays first-use and is read to the end on every run.
+- An upload returned without a usable publication date is not imported, and its channel's scan point is not saved until the upload is stored or dated, so a later run can still import it. A run that meets one writes one warning with a count and no video or channel ID.
+- If the stored lookback value is ever damaged, a run that has a channel needing a first scan fails in discovery before any uploads request, with a generic error, and Settings shows "Saved lookback: unreadable". The same happens to a value that reads correctly but is too large to count back from today (for example `999999 years`). The default is never used instead. Save a valid value to repair it. A run whose channels all have a saved scan point does not read the setting and is not affected.
+- Saving the lookback does not start a run, does not create a configuration version and does not change any saved scan point.
+
+**Upgrade steps.** Stop YuHaul, copy the database as under **Before any upgrade**, deploy the new image.
+
+**Rollback.** Start the previous image. The older image ignores the `initial_upload_lookback` row, and the database needs no restore. After a rollback, a channel with no saved scan point is imported in full again, as before.
+
+**Not established.** The behavior is tested against a controlled provider and a migrated SQLite database; it was not run against YouTube. Screen-reader, 200% zoom and 320 px checks of the new Settings card were not run. Independent review, hosted CI and the user's approval to merge and deploy have not been recorded.

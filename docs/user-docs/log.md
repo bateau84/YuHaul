@@ -3,10 +3,14 @@ type: Log
 title: User and Operator Documentation Change Log
 description: Changes to the user and operator documentation bundle.
 tags: [changelog, user-docs, operations]
-timestamp: 2026-11-24T00:00:00Z
+timestamp: 2026-12-01T00:00:00Z
 ---
 
 # User and Operator Documentation Change Log
+
+## 2026-12-01
+
+**Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). Added the initial upload lookback section for the lookback-only release candidate: no migration, what a channel with and without a saved scan point does, the accepted moving window, undated uploads, the unreadable setting, and rollback by starting the previous image.
 
 ## 2026-11-24
 
