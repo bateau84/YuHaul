@@ -216,7 +216,10 @@ func (f *fakeYouTube) handlePlaylistItems(w http.ResponseWriter, r *http.Request
 			"publishedAt": published.Add(time.Duration(i) * time.Minute).Format(time.RFC3339Nano),
 			"resourceId":  map[string]any{"videoId": id, "kind": "youtube#video"},
 			"thumbnails":  map[string]any{"default": map[string]any{"url": "http://example.com/t.jpg"}},
-		}}
+		},
+			// A first scan filters by the video's own publication time.
+			"contentDetails": map[string]any{"videoPublishedAt": published.Add(time.Duration(i) * time.Minute).Format(time.RFC3339Nano)},
+		}
 	}
 	fakeJSON(w, map[string]any{"items": items})
 }

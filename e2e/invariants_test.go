@@ -309,6 +309,8 @@ func (m *mockYouTubeServer) handlePlaylistItems(w http.ResponseWriter, r *http.R
 					"default": map[string]any{"url": v.ThumbnailURL},
 				},
 			},
+			// A first scan filters by the video's own publication time.
+			"contentDetails": map[string]any{"videoPublishedAt": v.PublishedAt.Format(time.RFC3339Nano)},
 		}
 	}
 	writeJSON(w, map[string]any{"items": items})

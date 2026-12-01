@@ -525,24 +525,34 @@ type channelItem struct {
 }
 
 // PlaylistItem represents a video returned from a channel's uploads playlist.
+//
+// It carries two different times. PublishedAt is snippet.publishedAt, which
+// YouTube defines as when the item was added to the playlist, not when the
+// video was published. VideoPublishedAt is contentDetails.videoPublishedAt, when
+// the video was published; VideoPublishedAtValid reports whether the response
+// held a usable value. The parser reports what the response held, so a caller
+// that needs a publication date never has to substitute the insertion time.
 type PlaylistItem struct {
-	VideoID      string
-	Title        string
-	ChannelID    string
-	PublishedAt  time.Time
-	ThumbnailURL string
+	VideoID               string
+	Title                 string
+	ChannelID             string
+	PublishedAt           time.Time
+	VideoPublishedAt      time.Time
+	VideoPublishedAtValid bool
+	ThumbnailURL          string
 }
 
-// ListPlaylistItems retrieves videos from a channel's uploads playlist. It
-// returns the items, the next page token, and any error. Only items whose
-// publishedAt time is after watermark are included when watermark is non-zero.
+// ListPlaylistItems retrieves one page of a channel's uploads playlist: the
+// items, the next page token, and any error. It requests snippet and
+// contentDetails in one call, which costs the same single quota unit as snippet
+// alone.
 func (c *Client) ListPlaylistItems(ctx context.Context, playlistID, nextPageToken string) ([]PlaylistItem, string, error) {
 	if playlistID == "" {
 		return nil, "", fmt.Errorf("list playlist items: playlistID is required")
 	}
 
 	q := url.Values{}
-	q.Set("part", "snippet")
+	q.Set("part", "snippet,contentDetails")
 	q.Set("playlistId", playlistID)
 	q.Set("maxResults", "50")
 	if nextPageToken != "" {
@@ -572,13 +582,17 @@ func (c *Client) ListPlaylistItems(ctx context.Context, playlistID, nextPageToke
 			c.logger.DebugContext(ctx, "skipping playlist item with invalid publishedAt")
 			continue
 		}
-		out = append(out, PlaylistItem{
+		item := PlaylistItem{
 			VideoID:      it.Snippet.ResourceID.VideoID,
 			Title:        it.Snippet.Title,
 			ChannelID:    it.Snippet.ChannelID,
 			PublishedAt:  pub,
 			ThumbnailURL: bestThumbnail(it.Snippet.Thumbnails),
-		})
+		}
+		if t, err := parseTime(it.ContentDetails.VideoPublishedAt); err == nil {
+			item.VideoPublishedAt, item.VideoPublishedAtValid = t, true
+		}
+		out = append(out, item)
 	}
 	return out, raw.NextPageToken, nil
 }
@@ -593,6 +607,9 @@ type playlistItem struct {
 		} `json:"resourceId"`
 		Thumbnails thumbnails `json:"thumbnails"`
 	} `json:"snippet"`
+	ContentDetails struct {
+		VideoPublishedAt string `json:"videoPublishedAt"`
+	} `json:"contentDetails"`
 }
 
 // VideoDetail is the metadata returned by videos.list.

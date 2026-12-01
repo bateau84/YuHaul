@@ -37,6 +37,8 @@ func chID(c byte) string { return "UC" + strings.Repeat(string(c), 22) }
 type srcSpec struct {
 	id    string
 	pages [][]string // video IDs per page; every item carries this channel as snippet channel
+	// pageItems, when set, replaces pages: the exact playlistItems items per page.
+	pageItems [][]map[string]any
 	// failAt is the 1-based page whose request fails with failStatus/failBody (0: none).
 	failAt     int
 	failStatus int
@@ -149,11 +151,16 @@ func newIsoHarness(t *testing.T, specs []srcSpec, limit int) *isoHarness {
 		if s.snippetChannel != "" {
 			snippetChannel = s.snippetChannel
 		}
-		for i, id := range s.pages[page-1] {
-			items = append(items, playlistItemJSON(id, "Title "+id, snippetChannel, now.Add(-time.Duration(page*10+i+1)*time.Hour)))
+		pageCount := len(s.pages)
+		if s.pageItems != nil {
+			items, pageCount = s.pageItems[page-1], len(s.pageItems)
+		} else {
+			for i, id := range s.pages[page-1] {
+				items = append(items, playlistItemJSON(id, "Title "+id, snippetChannel, now.Add(-time.Duration(page*10+i+1)*time.Hour)))
+			}
 		}
 		resp := map[string]any{"items": items}
-		if page < len(s.pages) {
+		if page < pageCount {
 			resp["nextPageToken"] = fmt.Sprintf("p%d", page+1)
 		}
 		_ = json.NewEncoder(w).Encode(resp)
