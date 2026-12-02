@@ -119,6 +119,24 @@ type Overview struct {
 	Quota         any        `json:"quota"`
 	ErrorCount    int        `json:"error_count"`
 	DeferredCount int        `json:"deferred_count"`
+
+	// Timings is how long each provider step took. It feeds only the
+	// slow-overview log line and is never serialized, so the response body is
+	// the same whether or not a provider sets it.
+	Timings *OverviewTimings `json:"-"`
+}
+
+// OverviewTimings is the per-step cost of one Overview call. The counts are
+// the sizes of the lists the steps loaded, which is what makes a step slow.
+type OverviewTimings struct {
+	ListRuns        time.Duration
+	QuotaBudget     time.Duration
+	ActiveErrors    time.Duration
+	PendingDeferred time.Duration
+
+	Runs                 int
+	ActiveErrorCount     int
+	PendingDeferredCount int
 }
 
 // OverviewProvider returns the dashboard summary data.
@@ -170,9 +188,12 @@ type Server struct {
 	runBase context.Context
 	// runTimeLimit bounds one Run Now execution (defaultRunTimeLimit).
 	runTimeLimit time.Duration
-	runMu        sync.Mutex
-	runWG        sync.WaitGroup
-	closing      bool
+	// overviewSlowAfter is the handler time from which GET /api/overview logs
+	// one WARN (overviewSlowThreshold).
+	overviewSlowAfter time.Duration
+	runMu             sync.Mutex
+	runWG             sync.WaitGroup
+	closing           bool
 }
 
 // WithRunContext derives manual production runs from ctx so process shutdown
@@ -188,6 +209,11 @@ func WithRunContext(ctx context.Context) Option {
 // defaultRunTimeLimit is how long one Run Now execution may run before it is
 // interrupted with the time-limit cause.
 const defaultRunTimeLimit = 30 * time.Minute
+
+// overviewSlowThreshold is the GET /api/overview handler time from which it
+// logs "overview slow". It is an engineering diagnostic threshold chosen to be
+// well above the local p99 (about 40 ms), not a product latency promise.
+const overviewSlowThreshold = 500 * time.Millisecond
 
 // WithRunTimeLimit overrides the Run Now execution time limit. It exists so
 // tests can reach the real expiry path; production uses defaultRunTimeLimit.
@@ -412,6 +438,7 @@ func NewServer(pipeline Pipeline, broadcast *pipeline.Broadcaster, opts ...Optio
 		logger:              slog.Default(),
 		runBase:             context.Background(),
 		runTimeLimit:        defaultRunTimeLimit,
+		overviewSlowAfter:   overviewSlowThreshold,
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -929,16 +956,68 @@ func (s *Server) handleGetRun(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+	began := time.Now()
 	overview, err := s.overviewProvider.Overview(r.Context())
+	providerDur := time.Since(began)
 	if err != nil {
 		if s.clientAborted(r.Context(), "overview failed", err) {
+			s.logOverviewSlow(r.Context(), "client_aborted", time.Since(began), providerDur, 0, nil)
 			return
 		}
 		s.logger.ErrorContext(r.Context(), "overview failed", "diagnostic", diag.Encode(err, "unknown", "inspect_run"))
 		writeError(w, http.StatusInternalServerError, "failed to load overview")
+		s.logOverviewSlow(r.Context(), "error", time.Since(began), providerDur, 0, nil)
 		return
 	}
-	writeJSON(w, http.StatusOK, s.projectOverview(r.Context(), overview))
+	projectionBegan := time.Now()
+	body := s.projectOverview(r.Context(), overview)
+	projectionDur := time.Since(projectionBegan)
+	// A client that left during projection is not written to. After the
+	// write, a request that has ended is client_aborted whatever the write
+	// returned (a buffered write can succeed after the disconnect); a failed
+	// write with the client still connected is error.
+	outcome := "ok"
+	var writeErr error
+	if r.Context().Err() == nil {
+		writeErr = writeJSONLogged(w, http.StatusOK, body)
+	}
+	switch {
+	case r.Context().Err() != nil:
+		outcome = "client_aborted"
+	case writeErr != nil:
+		outcome = "error"
+	}
+	s.logOverviewSlow(r.Context(), outcome, time.Since(began), providerDur, projectionDur, overview.Timings)
+}
+
+// logOverviewSlow writes one WARN when a GET /api/overview handler took at
+// least s.overviewSlowAfter in total. total includes writing the response;
+// projection is the run-control projection of last_run. Only fixed names,
+// integer milliseconds and integer counts are logged, never identifiers,
+// titles, paths, SQL or error text. The step timings and list sizes are
+// present when the provider reported them.
+func (s *Server) logOverviewSlow(ctx context.Context, outcome string, total, provider, projection time.Duration, t *OverviewTimings) {
+	if total < s.overviewSlowAfter {
+		return
+	}
+	attrs := []any{
+		"outcome", outcome,
+		"total_ms", total.Milliseconds(),
+		"provider_ms", provider.Milliseconds(),
+		"projection_ms", projection.Milliseconds(),
+	}
+	if t != nil {
+		attrs = append(attrs,
+			"list_runs_ms", t.ListRuns.Milliseconds(),
+			"quota_budget_ms", t.QuotaBudget.Milliseconds(),
+			"active_errors_ms", t.ActiveErrors.Milliseconds(),
+			"pending_deferred_ms", t.PendingDeferred.Milliseconds(),
+			"runs", t.Runs,
+			"active_errors", t.ActiveErrorCount,
+			"pending_deferred", t.PendingDeferredCount,
+		)
+	}
+	s.logger.WarnContext(ctx, "overview slow", attrs...)
 }
 
 func (s *Server) handleListPlaylists(w http.ResponseWriter, r *http.Request) {
@@ -1715,11 +1794,20 @@ func writeSSE(w http.ResponseWriter, ev pipeline.Event) error {
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
+	_ = writeJSONLogged(w, status, v)
+}
+
+// writeJSONLogged is writeJSON that also returns the encode or write error,
+// for the caller that classifies the outcome. The error is logged here exactly
+// as writeJSON always has; it is not for the caller to log again.
+func writeJSONLogged(w http.ResponseWriter, status int, v any) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
+	err := json.NewEncoder(w).Encode(v)
+	if err != nil {
 		slog.Error("failed to encode response", "error", err)
 	}
+	return err
 }
 
 // clientAborted reports whether err is the client abandoning the request: the

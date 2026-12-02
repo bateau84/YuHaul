@@ -921,22 +921,23 @@ func (l *Ledger) bucketCalculator(ctx context.Context) (func(time.Time) string, 
 // nextReset returns the next reset time, if one can be determined.
 func (l *Ledger) nextReset(ctx context.Context, now time.Time) (time.Time, bool, error) {
 	// A provider-reported absolute reset time takes precedence while it is still
-	// in the future.
+	// in the future. This is a read path (dashboard and stats GETs reach it), so
+	// it never writes: an expired value is simply ignored in favour of the
+	// schedule, and it is replaced or cleared by the writers (RecordAPIReset,
+	// SetResetSchedule). An empty value is the "cleared" marker earlier builds
+	// wrote when they dropped an expired value on read; treat it as absent
+	// rather than as a parse error. Any other unparsable value is a real error.
 	v, ok, err := l.getSetting(ctx, "reset_next_at")
 	if err != nil {
 		return time.Time{}, false, err
 	}
-	if ok {
+	if ok && v != "" {
 		t, err := time.Parse(time.RFC3339, v)
 		if err != nil {
 			return time.Time{}, false, fmt.Errorf("quota: parse reset_next_at: %w", err)
 		}
 		if t.After(now) {
 			return t, true, nil
-		}
-		// Expired; drop it and fall back to the schedule.
-		if err := l.setSetting(ctx, "reset_next_at", ""); err != nil {
-			return time.Time{}, false, err
 		}
 	}
 

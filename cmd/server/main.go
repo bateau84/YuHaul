@@ -65,6 +65,7 @@ type appConfig struct {
 }
 
 func main() {
+	startup := newStartupTimer(time.Now())
 	cfg := loadConfig()
 	logger := newLogger(cfg.LogLevel)
 	logger.Info("yuhaul starting", "version", buildinfo.Version, "commit", buildinfo.Commit, "built_at", buildinfo.BuiltAt)
@@ -74,15 +75,18 @@ func main() {
 	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopSignals()
 
+	stageStart := time.Now()
 	db, err := store.Open(ctx, cfg.DBPath)
 	if err != nil {
 		logger.ErrorContext(ctx, "failed to open database", "error", err, "path", cfg.DBPath)
 		os.Exit(1)
 	}
 	defer func() { _ = db.Close() }()
+	startup.finished(ctx, logger, stageOpenDatabase, stageStart)
 
 	// Build or repair the title search index before any worker or listener
 	// starts, so it is complete before any request (ARS-001 §10.4).
+	stageStart = time.Now()
 	if prep, err := metadata.PrepareSearchIndex(ctx, db, time.Now().UTC()); err != nil {
 		logger.ErrorContext(ctx, "failed to prepare title search index", "error", err)
 		os.Exit(1)
@@ -101,6 +105,7 @@ func main() {
 			}
 		}
 		logger.Log(ctx, level, "title search index ready", attrs...)
+		startup.finished(ctx, logger, stagePrepareSearchIndex, stageStart)
 	}
 
 	var authSvc *auth.Service
@@ -242,6 +247,7 @@ func main() {
 	// The deployment must stop the previous owner before this startup boundary.
 	// The producer gate closes before classification; classification is the
 	// only recovery work done before the listener starts (ADR-007 §1).
+	stageStart = time.Now()
 	recovered, err := pl.BeginStartupRecovery(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -253,6 +259,8 @@ func main() {
 		logger.ErrorContext(ctx, "startup recovery failed", "diagnostic", pipeline.StartupFailureDiagnostic(err))
 		os.Exit(1)
 	}
+
+	startup.finished(ctx, logger, stageStartupClassification, stageStart, "recovered_runs", len(recovered))
 
 	sch := scheduler.NewScheduler(schedulerStore, pl, stateStore, scheduler.WithLogger(logger))
 	openProducers := func() {
@@ -284,7 +292,7 @@ func main() {
 		os.Exit(1)
 	}
 	go func() {
-		logger.InfoContext(ctx, "starting http server", "addr", listener.Addr().String())
+		logger.InfoContext(ctx, "starting http server", "addr", listener.Addr().String(), "since_start_ms", startup.sinceStartMS())
 		if err := httpServer.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.ErrorContext(ctx, "http server failed", "error", err)
 			os.Exit(1)
@@ -538,10 +546,17 @@ type overviewProvider struct {
 }
 
 func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, error) {
+	// The timings are diagnostics for the slow-overview log only; they are
+	// never serialized (server.Overview.Timings is json:"-").
+	var timings server.OverviewTimings
+
+	began := time.Now()
 	runs, err := o.stateStore.ListRuns(ctx)
+	timings.ListRuns = time.Since(began)
 	if err != nil {
 		return nil, fmt.Errorf("overview: list runs: %w", err)
 	}
+	timings.Runs = len(runs)
 
 	var lastRun *state.Run
 	var runsToday int
@@ -557,7 +572,9 @@ func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, erro
 		}
 	}
 
+	began = time.Now()
 	budget, err := o.ledger.Budget(ctx)
+	timings.QuotaBudget = time.Since(began)
 	if err != nil {
 		return nil, fmt.Errorf("overview: quota budget: %w", err)
 	}
@@ -570,14 +587,21 @@ func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, erro
 		quotaResp["reset_at"] = budget.NextReset.UTC().Format(time.RFC3339)
 	}
 
+	began = time.Now()
 	activeErrors, err := o.queueSvc.ListActiveErrors(ctx)
+	timings.ActiveErrors = time.Since(began)
 	if err != nil {
 		return nil, fmt.Errorf("overview: list active errors: %w", err)
 	}
+	timings.ActiveErrorCount = len(activeErrors)
+
+	began = time.Now()
 	pendingDeferred, err := o.queueSvc.ListPendingDeferred(ctx)
+	timings.PendingDeferred = time.Since(began)
 	if err != nil {
 		return nil, fmt.Errorf("overview: list pending deferred: %w", err)
 	}
+	timings.PendingDeferredCount = len(pendingDeferred)
 
 	return &server.Overview{
 		LastRun:       lastRun,
@@ -585,6 +609,7 @@ func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, erro
 		Quota:         quotaResp,
 		ErrorCount:    len(activeErrors),
 		DeferredCount: len(pendingDeferred),
+		Timings:       &timings,
 	}, nil
 }
 

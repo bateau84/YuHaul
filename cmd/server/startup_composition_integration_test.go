@@ -60,6 +60,9 @@ func TestMain(m *testing.M) {
 			}
 			testServerOptions = append(testServerOptions, server.WithRunTimeLimit(d))
 		}
+		if v := os.Getenv(childOverviewEnv); v != "" {
+			testServerOptions = append(testServerOptions, server.WithOverviewProvider(stuckOverview{mode: v}))
+		}
 		main()
 		os.Exit(0)
 	}
