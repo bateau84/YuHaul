@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"strings"
 	"testing"
 )
 
@@ -41,5 +43,26 @@ func TestHandlerReportsInjectedValues(t *testing.T) {
 	_, body := serve(t)
 	if body["version"] != "1.2.3" || body["commit"] != "abc1234" || body["built_at"] != "2026-01-02T03:04:05Z" {
 		t.Fatalf("body = %v", body)
+	}
+}
+
+// V2: the handler every probe uses cannot reach the database, quota, queue,
+// auth, provider or pipeline code, even transitively. A change that makes
+// buildinfo import any of them would let a slow database make the probe slow.
+func TestHandlerHasNoApplicationDependencies(t *testing.T) {
+	out, err := exec.Command("go", "list", "-deps", "-f", "{{.ImportPath}}", ".").Output()
+	if err != nil {
+		t.Fatalf("go list -deps: %v", err)
+	}
+	const module = "github.com/bateau84/YuHaul"
+	for _, dep := range strings.Fields(string(out)) {
+		switch {
+		case dep == module+"/internal/buildinfo":
+		case strings.HasPrefix(dep, module+"/"):
+			t.Errorf("buildinfo depends on application package %s", dep)
+		case dep == "database/sql", strings.HasPrefix(dep, "database/sql/"),
+			strings.HasPrefix(dep, "modernc.org/"), strings.Contains(dep, "sqlite"):
+			t.Errorf("buildinfo depends on database package %s", dep)
+		}
 	}
 }

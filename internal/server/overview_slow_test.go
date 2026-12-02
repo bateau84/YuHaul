@@ -1,0 +1,186 @@
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/bateau84/YuHaul/internal/pipeline"
+	"github.com/bateau84/YuHaul/internal/state"
+)
+
+// delayedOverviewProvider takes delay to answer, then returns overview or err.
+type delayedOverviewProvider struct {
+	delay    time.Duration
+	overview *Overview
+	err      error
+}
+
+func (p *delayedOverviewProvider) Overview(context.Context) (*Overview, error) {
+	time.Sleep(p.delay)
+	return p.overview, p.err
+}
+
+// slowOverviewServer builds a server whose logger writes JSON lines to buf.
+func slowOverviewServer(p OverviewProvider, slowAfter time.Duration) (*Server, *bytes.Buffer) {
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	srv := NewServer(&fakePipeline{}, pipeline.NewBroadcaster(), WithServerLogger(logger), WithOverviewProvider(p))
+	if slowAfter >= 0 {
+		srv.overviewSlowAfter = slowAfter
+	}
+	return srv, &buf
+}
+
+func getOverview(srv *Server, ctx context.Context) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodGet, "/api/overview", nil).WithContext(ctx)
+	rec := httptest.NewRecorder()
+	srv.Handler().ServeHTTP(rec, req)
+	return rec
+}
+
+// logLines decodes every JSON log line whose msg is msg.
+func logLines(t *testing.T, buf *bytes.Buffer, msg string) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+		if line == "" {
+			continue
+		}
+		var m map[string]any
+		require.NoError(t, json.Unmarshal([]byte(line), &m), line)
+		if m["msg"] == msg {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func keysOf[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	return keys
+}
+
+// requireWhole requires k to be a JSON number with a whole value.
+func requireWhole(t *testing.T, line map[string]any, k string) float64 {
+	t.Helper()
+	v, ok := line[k].(float64)
+	require.True(t, ok, "%s must be a number: %v", k, line[k])
+	require.Equal(t, float64(int64(v)), v, "%s must be a whole number", k)
+	return v
+}
+
+// The default threshold is the documented 500 ms.
+func TestOverviewSlowThresholdIsFiveHundredMilliseconds(t *testing.T) {
+	srv, _ := slowOverviewServer(&fakeOverviewProvider{overview: &Overview{}}, -1)
+	assert.Equal(t, 500*time.Millisecond, srv.overviewSlowAfter)
+}
+
+// V5: at or above the default threshold the handler writes exactly one WARN
+// with only the allowed keys, and the response body carries no timing.
+func TestHandleOverviewSlowWarnsOnceWithSafeKeysAndLeavesBodyUnchanged(t *testing.T) {
+	last := &state.Run{ID: 7, Status: state.RunStatusCompleted, StartedAt: time.Now().UTC()}
+	timings := &OverviewTimings{
+		ListRuns: 410 * time.Millisecond, QuotaBudget: 3 * time.Millisecond,
+		ActiveErrors: 70 * time.Millisecond, PendingDeferred: 40 * time.Millisecond,
+		Runs: 1234, ActiveErrorCount: 56, PendingDeferredCount: 78,
+	}
+	overview := func(tm *OverviewTimings) *Overview {
+		return &Overview{LastRun: last, RunsToday: 3, Quota: map[string]any{"remaining": 10}, ErrorCount: 56, DeferredCount: 78, Timings: tm}
+	}
+
+	srv, buf := slowOverviewServer(&delayedOverviewProvider{delay: 520 * time.Millisecond, overview: overview(timings)}, -1)
+	rec := getOverview(srv, context.Background())
+	require.Equal(t, http.StatusOK, rec.Code)
+
+	lines := logLines(t, buf, "overview slow")
+	require.Len(t, lines, 1, "exactly one slow line:\n%s", buf.String())
+	line := lines[0]
+	assert.Equal(t, "WARN", line["level"])
+	assert.Equal(t, "ok", line["outcome"])
+	assert.ElementsMatch(t, []string{
+		"time", "level", "msg", "outcome", "total_ms", "provider_ms", "projection_ms",
+		"list_runs_ms", "quota_budget_ms", "active_errors_ms", "pending_deferred_ms",
+		"runs", "active_errors", "pending_deferred",
+	}, keysOf(line))
+	total := requireWhole(t, line, "total_ms")
+	provider := requireWhole(t, line, "provider_ms")
+	projection := requireWhole(t, line, "projection_ms")
+	assert.GreaterOrEqual(t, total, float64(500))
+	assert.GreaterOrEqual(t, provider, float64(500))
+	assert.LessOrEqual(t, provider+projection, total)
+	assert.Equal(t, float64(410), requireWhole(t, line, "list_runs_ms"))
+	assert.Equal(t, float64(1234), requireWhole(t, line, "runs"))
+	assert.Equal(t, float64(56), requireWhole(t, line, "active_errors"))
+	assert.Equal(t, float64(78), requireWhole(t, line, "pending_deferred"))
+
+	// The timings never reach the client: the body is byte-identical to the
+	// body of the same overview without timings, and has the documented keys.
+	plainSrv, _ := slowOverviewServer(&fakeOverviewProvider{overview: overview(nil)}, -1)
+	plain := getOverview(plainSrv, context.Background())
+	assert.Equal(t, plain.Body.String(), rec.Body.String())
+	var body map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.ElementsMatch(t, []string{"last_run", "runs_today", "quota", "error_count", "deferred_count"}, keysOf(body))
+	assert.NotContains(t, rec.Body.String(), "timings")
+	assert.NotContains(t, rec.Body.String(), "_ms")
+}
+
+// V5: below the threshold nothing is logged.
+func TestHandleOverviewBelowThresholdLogsNothing(t *testing.T) {
+	srv, buf := slowOverviewServer(&fakeOverviewProvider{overview: &Overview{Timings: &OverviewTimings{}}}, -1)
+	require.Equal(t, http.StatusOK, getOverview(srv, context.Background()).Code)
+	assert.Empty(t, logLines(t, buf, "overview slow"), buf.String())
+
+	// A call that is slow relative to a raised threshold is also not logged.
+	srv, buf = slowOverviewServer(&delayedOverviewProvider{delay: 20 * time.Millisecond, overview: &Overview{}}, time.Hour)
+	require.Equal(t, http.StatusOK, getOverview(srv, context.Background()).Code)
+	assert.Empty(t, logLines(t, buf, "overview slow"), buf.String())
+}
+
+// V5: a provider error is one slow WARN with outcome=error, no per-step keys,
+// no error text, and the existing ERROR line and 500 response are unchanged.
+func TestHandleOverviewSlowErrorOutcome(t *testing.T) {
+	const secret = "token=abc123 /data/yuhaul.db SELECT title"
+	srv, buf := slowOverviewServer(&fakeOverviewProvider{err: errors.New(secret)}, 0)
+	rec := getOverview(srv, context.Background())
+
+	require.Equal(t, http.StatusInternalServerError, rec.Code)
+	assert.JSONEq(t, `{"error":"failed to load overview"}`, rec.Body.String())
+	require.Len(t, logLines(t, buf, "overview failed"), 1)
+	lines := logLines(t, buf, "overview slow")
+	require.Len(t, lines, 1)
+	assert.Equal(t, "error", lines[0]["outcome"])
+	assert.ElementsMatch(t, []string{"time", "level", "msg", "outcome", "total_ms", "provider_ms", "projection_ms"}, keysOf(lines[0]))
+	slow, _ := json.Marshal(lines[0])
+	assert.NotContains(t, string(slow), "abc123")
+}
+
+// V5: a client that left is outcome=client_aborted, still nothing written and
+// still no ERROR line.
+func TestHandleOverviewSlowClientAbortedOutcome(t *testing.T) {
+	srv, buf := slowOverviewServer(&fakeOverviewProvider{err: context.Canceled}, 0)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := getOverview(srv, ctx)
+
+	assert.Empty(t, rec.Body.String())
+	assert.Empty(t, logLines(t, buf, "overview failed"))
+	lines := logLines(t, buf, "overview slow")
+	require.Len(t, lines, 1)
+	assert.Equal(t, "client_aborted", lines[0]["outcome"])
+	assert.ElementsMatch(t, []string{"time", "level", "msg", "outcome", "total_ms", "provider_ms", "projection_ms"}, keysOf(lines[0]))
+}

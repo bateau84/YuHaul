@@ -84,18 +84,41 @@ spec:
             limits:
               memory: "512Mi"
               cpu: "500m"
+          # All three probes use GET /api/version: static JSON with no
+          # database, quota, queue or provider dependency, so a probe answers
+          # whenever the process can accept and serve a connection. The
+          # listener opens only after the title search index is built and
+          # startup classification has finished (video-search ARS-001 §10.4,
+          # authorization ADR-007 §1), so a 200 means the process is past the
+          # pre-listen work. The startup probe allows 60 x 5 s = 300 s for that
+          # work (the prod boot that reached the listener at 52.6 s, local fresh
+          # index backfills up to 47 s and a startup optimize bounded at 60 s);
+          # it is a configured budget, not the exact earliest kill. Liveness
+          # and readiness begin only after it succeeds. Readiness deliberately
+          # has no database check: with one replica an unready Pod routes
+          # nowhere, which would turn slowness into a total outage
+          # (authorization ADR-008).
+          startupProbe:
+            httpGet:
+              path: /api/version
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 60
           livenessProbe:
             httpGet:
-              path: /api/overview
+              path: /api/version
               port: http
-            initialDelaySeconds: 10
             periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: /api/overview
+              path: /api/version
               port: http
-            initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
       volumes:
         - name: data
           persistentVolumeClaim:
