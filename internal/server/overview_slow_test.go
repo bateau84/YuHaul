@@ -275,3 +275,33 @@ func TestHandleOverviewSlowResponseWriteFailure(t *testing.T) {
 	get(srv, ctx, cancel)
 	requireSafeSlowLine(t, buf, "client_aborted")
 }
+
+// cancelOnWriteResponseWriter ends the request while the body is written and
+// still accepts the bytes with a nil error, as a buffered net/http writer does
+// after the client disconnected.
+type cancelOnWriteResponseWriter struct {
+	*httptest.ResponseRecorder
+	cancel context.CancelFunc
+}
+
+func (w *cancelOnWriteResponseWriter) Write(b []byte) (int, error) {
+	w.cancel()
+	return w.ResponseRecorder.Write(b)
+}
+
+// A request that ends during the body write is client_aborted even though the
+// write returned nil; the body is still the unchanged overview JSON.
+func TestHandleOverviewSlowCancelledDuringSuccessfulWrite(t *testing.T) {
+	overview := &Overview{RunsToday: 3, Timings: &OverviewTimings{}}
+	srv, buf := slowOverviewServer(&fakeOverviewProvider{overview: overview}, 0)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w := &cancelOnWriteResponseWriter{ResponseRecorder: httptest.NewRecorder(), cancel: cancel}
+	req := httptest.NewRequest(http.MethodGet, "/api/overview", nil).WithContext(ctx)
+	srv.Handler().ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	plainSrv, _ := slowOverviewServer(&fakeOverviewProvider{overview: overview}, -1)
+	assert.Equal(t, getOverview(plainSrv, context.Background()).Body.String(), w.Body.String())
+	requireSafeSlowLine(t, buf, "client_aborted")
+}

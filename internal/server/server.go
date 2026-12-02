@@ -972,18 +972,20 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	projectionBegan := time.Now()
 	body := s.projectOverview(r.Context(), overview)
 	projectionDur := time.Since(projectionBegan)
-	// A client that left during projection is not written to. A response that
-	// could not be written is not "ok": it is client_aborted when the client
-	// is gone, else error.
+	// A client that left during projection is not written to. After the
+	// write, a request that has ended is client_aborted whatever the write
+	// returned (a buffered write can succeed after the disconnect); a failed
+	// write with the client still connected is error.
 	outcome := "ok"
+	var writeErr error
+	if r.Context().Err() == nil {
+		writeErr = writeJSONLogged(w, http.StatusOK, body)
+	}
 	switch {
 	case r.Context().Err() != nil:
 		outcome = "client_aborted"
-	case writeJSONLogged(w, http.StatusOK, body) != nil:
+	case writeErr != nil:
 		outcome = "error"
-		if r.Context().Err() != nil {
-			outcome = "client_aborted"
-		}
 	}
 	s.logOverviewSlow(r.Context(), outcome, time.Since(began), providerDur, projectionDur, overview.Timings)
 }
