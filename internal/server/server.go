@@ -972,8 +972,20 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	projectionBegan := time.Now()
 	body := s.projectOverview(r.Context(), overview)
 	projectionDur := time.Since(projectionBegan)
-	writeJSON(w, http.StatusOK, body)
-	s.logOverviewSlow(r.Context(), "ok", time.Since(began), providerDur, projectionDur, overview.Timings)
+	// A client that left during projection is not written to. A response that
+	// could not be written is not "ok": it is client_aborted when the client
+	// is gone, else error.
+	outcome := "ok"
+	switch {
+	case r.Context().Err() != nil:
+		outcome = "client_aborted"
+	case writeJSONLogged(w, http.StatusOK, body) != nil:
+		outcome = "error"
+		if r.Context().Err() != nil {
+			outcome = "client_aborted"
+		}
+	}
+	s.logOverviewSlow(r.Context(), outcome, time.Since(began), providerDur, projectionDur, overview.Timings)
 }
 
 // logOverviewSlow writes one WARN when a GET /api/overview handler took at
@@ -1780,11 +1792,20 @@ func writeSSE(w http.ResponseWriter, ev pipeline.Event) error {
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
+	_ = writeJSONLogged(w, status, v)
+}
+
+// writeJSONLogged is writeJSON that also returns the encode or write error,
+// for the caller that classifies the outcome. The error is logged here exactly
+// as writeJSON always has; it is not for the caller to log again.
+func writeJSONLogged(w http.ResponseWriter, status int, v any) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
+	err := json.NewEncoder(w).Encode(v)
+	if err != nil {
 		slog.Error("failed to encode response", "error", err)
 	}
+	return err
 }
 
 // clientAborted reports whether err is the client abandoning the request: the

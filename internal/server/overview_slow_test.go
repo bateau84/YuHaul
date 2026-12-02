@@ -184,3 +184,94 @@ func TestHandleOverviewSlowClientAbortedOutcome(t *testing.T) {
 	assert.Equal(t, "client_aborted", lines[0]["outcome"])
 	assert.ElementsMatch(t, []string{"time", "level", "msg", "outcome", "total_ms", "provider_ms", "projection_ms"}, keysOf(lines[0]))
 }
+
+// blockingReadPipeline blocks the run-control read that projects last_run
+// until the request context ends, as a slow database read does for a client
+// that disconnects.
+type blockingReadPipeline struct{ *fakePipeline }
+
+func (blockingReadPipeline) DiscardableRun(ctx context.Context) (int64, string, bool, error) {
+	<-ctx.Done()
+	return 0, "", false, ctx.Err()
+}
+
+// failingResponseWriter accepts the header and then fails every body write,
+// as a connection that closed under the handler. onWrite runs before the
+// failure is returned.
+type failingResponseWriter struct {
+	*httptest.ResponseRecorder
+	onWrite func()
+}
+
+func (w *failingResponseWriter) Write([]byte) (int, error) {
+	if w.onWrite != nil {
+		w.onWrite()
+	}
+	return 0, errors.New("write: token=abc123 broken pipe")
+}
+
+// requireSafeSlowLine requires exactly one slow WARN with the given outcome
+// and only the allowed keys (the step timings are present: the provider
+// answered), and no raw error text.
+func requireSafeSlowLine(t *testing.T, buf *bytes.Buffer, outcome string) {
+	t.Helper()
+	lines := logLines(t, buf, "overview slow")
+	require.Len(t, lines, 1, buf.String())
+	assert.Equal(t, outcome, lines[0]["outcome"])
+	assert.ElementsMatch(t, []string{
+		"time", "level", "msg", "outcome", "total_ms", "provider_ms", "projection_ms",
+		"list_runs_ms", "quota_budget_ms", "active_errors_ms", "pending_deferred_ms",
+		"runs", "active_errors", "pending_deferred",
+	}, keysOf(lines[0]))
+	raw, _ := json.Marshal(lines[0])
+	assert.NotContains(t, string(raw), "abc123")
+	assert.NotContains(t, string(raw), "broken pipe")
+}
+
+// A client that disconnects while last_run is projected is outcome
+// client_aborted, not ok, and nothing is written to it.
+func TestHandleOverviewSlowClientAbortedDuringProjection(t *testing.T) {
+	overview := &Overview{
+		LastRun: &state.Run{ID: 7, Status: state.RunStatusCompleted, StartedAt: time.Now().UTC()},
+		Timings: &OverviewTimings{},
+	}
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	srv := NewServer(blockingReadPipeline{&fakePipeline{}}, pipeline.NewBroadcaster(),
+		WithServerLogger(logger), WithOverviewProvider(&fakeOverviewProvider{overview: overview}))
+	srv.overviewSlowAfter = 0
+
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(20*time.Millisecond, cancel)
+	rec := getOverview(srv, ctx)
+
+	assert.Empty(t, rec.Body.String(), "nothing is written after the client left")
+	assert.Empty(t, rec.Header().Get("Content-Type"))
+	assert.Empty(t, logLines(t, &buf, "overview failed"))
+	requireSafeSlowLine(t, &buf, "client_aborted")
+}
+
+// A response that cannot be written is outcome error, or client_aborted when
+// the client is gone, never ok. The response contract is unchanged: the
+// handler still encodes the same JSON body.
+func TestHandleOverviewSlowResponseWriteFailure(t *testing.T) {
+	overview := &Overview{RunsToday: 3, Timings: &OverviewTimings{}}
+	get := func(srv *Server, ctx context.Context, onWrite func()) *failingResponseWriter {
+		w := &failingResponseWriter{ResponseRecorder: httptest.NewRecorder(), onWrite: onWrite}
+		req := httptest.NewRequest(http.MethodGet, "/api/overview", nil).WithContext(ctx)
+		srv.Handler().ServeHTTP(w, req)
+		return w
+	}
+
+	srv, buf := slowOverviewServer(&fakeOverviewProvider{overview: overview}, 0)
+	w := get(srv, context.Background(), nil)
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+	requireSafeSlowLine(t, buf, "error")
+
+	srv, buf = slowOverviewServer(&fakeOverviewProvider{overview: overview}, 0)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	get(srv, ctx, cancel)
+	requireSafeSlowLine(t, buf, "client_aborted")
+}
