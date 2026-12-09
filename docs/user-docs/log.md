@@ -10,7 +10,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 ## 2026-12-09
 
-**Corrected:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). The **Which section applies** row "Before `v1.1.0` (for example `debad57`) → 29" was wrong for `v1.0.0`, which ships migrations up to `015` (database version 15). It is now two rows: `v1.0.0` (`019db14`) → 15, and untagged `main` builds between `v1.0.0` and `v1.1.0` → 16 to 29 (`debad57` is 29, the rehearsed starting point for version 30). Read from `internal/store/migrations` in each tag and in `debad57` on 2026-12-09.
+**Corrected:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). The **Which section applies** row "Before `v1.1.0` (for example `debad57`) → 29" was wrong for `v1.0.0`, which ships migrations up to `015` (database version 15). It is now two rows: `v1.0.0` (`019db14`) → 15, and `debad57` → 29, described as an untagged build from a non-`main` branch (`wip/receipt-fence`, `yutube-connect-problems-debug`; not an ancestor of `v1.1.0`) that the version 30 rehearsal upgraded from and rolled back to. `main` has no commit between `v1.0.0` and `v1.1.0`: `v1.1.0` (`eed90f1`) is a squash merge at migration `030`. Read from `internal/store/migrations` in each tag and in `debad57`, and from `git rev-list` and `git branch --contains`, on 2026-12-09.
 
 **Updated (documentation review, restructure stage 2):** [Upgrade notes](/docs/user-docs/upgrade-notes.md). Reviewed against the current documentation method and the repository's tags. Release facts were corrected and the page now leads with what an operator needs; no step, command, check, warning or rollback instruction changed.
 

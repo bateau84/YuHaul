@@ -15,7 +15,7 @@ Find the release you are deploying. Each section says which database version it 
 | Release (tag on commit) | Database version after it starts | Section |
 |---|---|---|
 | `v1.0.0` (`019db14`) | 15 | none: this page records no upgrade path from version 15 |
-| Untagged `main` builds after `v1.0.0` and before `v1.1.0` | 16 to 29, depending on the build (`debad57` is 29) | none: version 29 is the rehearsed starting point for version 30 |
+| `debad57` (untagged build from a non-`main` branch, not an ancestor of `v1.1.0`) | 29 | none: the production build that the version 30 rehearsal upgraded from and rolled back to |
 | `v1.1.0` (`eed90f1`) | 30 | [Database version 30](#database-version-30-failed-channel-scans) |
 | `v1.2.0` (`d1eba51`) to `v1.2.3` (`487eb7e`) | 31 | [Database version 31](#database-version-31-exact-retry-claims) |
 | `v1.3.0` (`41a1423`) | 32 | [Database version 32](#database-version-32-run-dispatch-stop-and-re-queue-of-stranded-videos-v130) |
