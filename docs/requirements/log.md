@@ -10,6 +10,8 @@ timestamp: 2026-12-09T00:00:00Z
 
 ## 2026-12-09
 
+**BR-043 implementation status corrected after independent review (no criterion changed).** [BR-043](requirements/br-043-no-silent-reevaluation-after-configuration-change.md)'s Implementation status and the matching [index](index.md) item now say that every ARS-018 §13.9 test passes (`3e2d312` closed K32 and K33) and that the send-guard review is closed (`a0d4879`). The only open item is the release counts on a production copy, owned by the user.
+
 **BR-043 implementation status updated again (no criterion changed).** [BR-043](requirements/br-043-no-silent-reevaluation-after-configuration-change.md)'s Implementation status gains a dated note: the ARS-018 §13.9 tests K23–K39 are written and pass except two variants, and the send-guard condition is met (`139f558`). The production-copy release counts and independent review remain.
 
 **BR-043 implementation status updated (no criterion changed).** [BR-043](requirements/br-043-no-silent-reevaluation-after-configuration-change.md)'s Implementation status gains a dated note: AC6 and AC7 are implemented in `1f11887` (ADR-038, ARS-018 §13), with test references, and an automatic retry reaches a failed video through a deferred item. Still open: some ARS-018 §13.9 tests, the §13.8 release counts and the send-guard condition. The two downstream [index](index.md) items carry matching notes; their earlier status text is kept.
