@@ -28,7 +28,7 @@ The system SHALL measure user-retention and value signals when reliable evidence
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC22)
-- Retention/Value Signals and Retention-Signal Configuration and Provenance, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC22). Retention/Value Signals AC4 maps to AC2, AC6 to AC6 and AC7 to AC3 and AC7. Its AC5 differs from AC4 here and is kept under Unresolved legacy conflicts below. Their designated-playlist clauses are kept under Legacy criteria awaiting reconciliation below.
+- Retention/Value Signals and Retention-Signal Configuration and Provenance, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC22). Retention/Value Signals AC4 maps to AC2, AC6 to AC6 and AC7 to AC3 and AC7. Its AC5 differed from AC4 here, and their designated-playlist clauses conflicted with the Statement here. The user decided on 2026-12-09 that the accepted text wins; those clauses are kept as superseded under Superseded legacy designated-playlist criteria and Resolved legacy conflicts below.
 
 ## Verified by
 
@@ -45,9 +45,11 @@ The system SHALL measure user-retention and value signals when reliable evidence
 - [BR-001](br-001-secure-youtube-account-connection.md) (the connected account gives access to playlists; from legacy Retention/Value Signals and Retention-Signal Configuration)
 - [BR-003](br-003-multiple-ordered-route-definition.md) (routes to which signals are attributed; from legacy Retention/Value Signals and Retention-Signal Configuration)
 
-## Legacy criteria awaiting reconciliation
+## Superseded legacy designated-playlist criteria
 
-These clauses come from two superseded legacy requirements that were accepted. They are kept word for word. The index already recorded them as conflicting with this requirement: they make designated-playlist membership the primary and unconditional retention signal, while the Statement here requires a signal only when reliable provider evidence permits, and they call retention data durable while the retention policy is unsettled. The 2026-12-09 merge does not reconcile them; see Open questions below and the [index](../index.md#open-questions).
+These clauses come from two superseded legacy requirements that were accepted. The index recorded them as conflicting with this requirement: they make designated-playlist membership the primary and unconditional retention signal, while the Statement here requires a signal only when reliable provider evidence permits, and they call retention data durable while the retention policy is unsettled.
+
+**Resolved 2026-12-09 (user decision 2026-12-09, reply “accept recommended”):** the newer accepted text wins. Every clause below is **superseded** by the Statement and AC1–AC7 here and states no requirement; it is kept word for word as history only. Designating playlists as retention/rotation playlists, and treating their membership as the primary or unconditional retention signal, are not required. The Statement and AC1–AC7 were not changed by this decision. Two questions stay open and are not settled by it: which provider signals and evidence count as reliable (Open questions below), and the retention-data lifecycle against the compliance analysis ([index](../index.md#open-questions)).
 
 From Retention/Value Signals:
 
@@ -69,11 +71,11 @@ From Retention-Signal Configuration and Provenance:
 - AC7: “The provenance (YuHaul-routed vs. user-driven) is retained alongside the retention signal for audit and inspection.”
 - Tests: “the user can designate a playlist as a retention playlist through the admin interface”; “a video routed by YuHaul to a designated retention playlist does not generate a retention signal”; “a video manually added to a designated retention playlist by the user generates a retention signal”; “the provenance of each retention signal (YuHaul-routed vs. user-driven) is recorded and visible”; “usefulness metrics in channel statistics use only genuine retention signals.”
 
-## Unresolved legacy conflicts
+## Resolved legacy conflicts
 
-These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+These clauses come from a superseded legacy requirement that was accepted. They conflicted with the accepted text named beside them. On 2026-12-09 the user decided that in each such conflict the newer accepted text wins (user decision 2026-12-09, reply “accept recommended”). The legacy clauses are kept word for word as history only; they are **superseded** and state no requirement. The accepted criteria named below were not changed by this decision.
 
-- **What a retention signal is associated with.** Legacy Retention/Value Signals AC5: “Retention signals are associated with the specific video and route that matched.” AC4 here associates a signal with “the route and channel that discovered the content”. The legacy clause names the video and the route that matched it; AC4 names the discovering route and channel and does not name the video. Where the route that matched a video differs from the route and channel credited with discovering it ([BR-010](br-010-duplicate-provenance-for-discovery-credit.md)), the two clauses attribute the same signal differently. The owner must decide whether a signal is attributed to the matching route, the discovering route and channel, or both.
+- **What a retention signal is associated with — superseded 2026-12-09 by AC4 (user decision 2026-12-09).** Legacy Retention/Value Signals AC5: “Retention signals are associated with the specific video and route that matched.” AC4 here associates a signal with “the route and channel that discovered the content”. The legacy clause names the video and the route that matched it; AC4 names the discovering route and channel and does not name the video. Where the route that matched a video differs from the route and channel credited with discovering it ([BR-010](br-010-duplicate-provenance-for-discovery-credit.md)), the two clauses attribute the same signal differently. Under the decision a signal is attributed to the route and channel that discovered the content, as AC4 says.
 
 ## Open questions
 

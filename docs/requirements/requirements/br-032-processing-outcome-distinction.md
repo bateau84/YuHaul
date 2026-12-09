@@ -34,7 +34,7 @@ The system SHALL distinguish between rejected, deferred, failed, and not-yet-eva
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md), §View: Run Detail (AC5's filter by outcome type)
 - AC1 amendment, the *unavailable on YouTube* category: the user's decision of 2026-11-11 that a re-queued video that YouTube no longer returns gets that final outcome and stays visible in run details and outcome counts as its own category ([BR-037](br-037-requeue-stranded-videos.md), Derived from). AC4–5 then apply to it as to every other category.
 - AC7: the user's decision of 2026-11-12 that a final outcome is never overwritten or reprocessed, relayed in the requirements assignment; the normative home is [BR-039](br-039-final-outcomes-are-never-reprocessed.md).
-- Outcome Distinction, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC32). Its three-level model becomes AC8–AC10. The first part of its AC2 conflicts with accepted text and is kept under Unresolved legacy conflicts below.
+- Outcome Distinction, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC32). Its three-level model becomes AC8–AC10. The first part of its AC2 conflicted with accepted text; the user decided on 2026-12-09 that the accepted text wins, and it is kept as superseded under Resolved legacy conflicts below.
 
 ## Verified by
 
@@ -51,9 +51,9 @@ The system SHALL distinguish between rejected, deferred, failed, and not-yet-eva
 - BR-020 (run and route statistics show the three tiers; from legacy Outcome Distinction)
 - BR-028 (run inspection shows the three tiers; from legacy Outcome Distinction)
 
-## Unresolved legacy conflicts
+## Resolved legacy conflicts
 
-These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+These clauses come from a superseded legacy requirement that was accepted. They conflicted with the accepted text named beside them. On 2026-12-09 the user decided that in each such conflict the newer accepted text wins (user decision 2026-12-09, reply “accept recommended”). The legacy clauses are kept word for word as history only; they are **superseded** and state no requirement. The accepted criteria named below were not changed by this decision.
 
-- **Quota-stopped videos: deferred or not-yet-evaluated.** Legacy Outcome Distinction AC2, first part: “`not-yet-evaluated` means the video has not begun or completed routing for operational reasons (quota exhaustion, interruption, or other system-level reasons).” Its test: “a video not yet processed due to quota exhaustion is labeled as not-yet-evaluated.” [OC-002](../obligation-contracts/oc-002-route-evaluation-outcome-semantics.md) Guarantee 5, [BR-013](br-013-quota-limited-work-deferral.md) AC2 and legacy Quota Deferral AC2 classify such a video as deferred, and AC10 here (legacy AC8) shows a deferred processing state for it. The legacy document disagrees with itself on this point.
+- **Quota-stopped videos: deferred or not-yet-evaluated — superseded 2026-12-09 by [OC-002](../obligation-contracts/oc-002-route-evaluation-outcome-semantics.md) Guarantee 5, [BR-013](br-013-quota-limited-work-deferral.md) AC2 and AC10 here (user decision 2026-12-09).** Legacy Outcome Distinction AC2, first part: “`not-yet-evaluated` means the video has not begun or completed routing for operational reasons (quota exhaustion, interruption, or other system-level reasons).” Its test: “a video not yet processed due to quota exhaustion is labeled as not-yet-evaluated.” [OC-002](../obligation-contracts/oc-002-route-evaluation-outcome-semantics.md) Guarantee 5, [BR-013](br-013-quota-limited-work-deferral.md) AC2 and legacy Quota Deferral AC2 classify such a video as deferred, and AC10 here (legacy AC8) shows a deferred processing state for it. The legacy document disagreed with itself on this point. A video stopped by quota exhaustion is deferred, not not-yet-evaluated.
 

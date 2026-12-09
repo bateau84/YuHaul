@@ -3,7 +3,7 @@ type: requirement
 title: BR-039 — Final Outcomes Are Never Reprocessed or Overwritten
 description: Only videos without a final outcome are ever routed again; a final outcome (accepted, rejected, excluded, unavailable on YouTube) never changes in either direction; a retry of a partly done video finishes only its missing actions under the original decision and never reverses a recorded success.
 tags: [requirement, outcomes, lifecycle, retry, deferred-queue, error-queue, send-guard, idempotency, priority:MUST]
-timestamp: 2026-11-18T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
 # BR-039 — Final Outcomes Are Never Reprocessed or Overwritten
@@ -44,6 +44,7 @@ Video W was rejected in run 12. Later, a stale deferred item for W is claimed by
 ### Videos without a final outcome
 
 6. **They may be evaluated again.** A video without a final outcome that is not partly done MAY be evaluated again by the run that processes it, under that run's configuration, as [BR-035](br-035-stop-active-run.md) AC14 and [BR-037](br-037-requeue-stranded-videos.md) AC11 say. Its earlier decisions stay as history. This requirement does not oblige a re-evaluation; it only limits which videos can have one.
+   *Exception added 2026-12-09 (user decision 2026-12-09, reply “accept recommended”):* an automatic retry of a video whose action failed ([BR-014](br-014-failed-work-retention-and-retry.md) AC6) does not evaluate the video again, even when it is not partly done; it completes the original routing decision as [BR-043](br-043-no-silent-reevaluation-after-configuration-change.md) AC6 requires. The wording of AC6 above is unchanged.
 7. **A partly done video finishes under its original decision.** When a run or retry processes a partly done video, it SHALL:
    - not evaluate the video's exclusions or routes again, whatever the current configuration says;
    - attempt only the missing additions of the original decision, each under the existing send safety rules ([BR-012](br-012-idempotent-playlist-actions.md), [OC-006](../obligation-contracts/oc-006-refresh-authorization-and-call-safety.md)); an addition those rules refuse SHALL NOT be sent;

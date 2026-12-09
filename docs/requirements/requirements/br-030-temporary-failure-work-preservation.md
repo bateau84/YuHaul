@@ -29,7 +29,7 @@ The system SHALL ensure that temporary failures — including API errors, quota 
 
 - Anchor: youtube-discovery-routing.md (AC30)
 - User's 2026-11-07 refresh amendment recorded in [BR-034](br-034-automatic-youtube-token-refresh.md); changes expiry remediation only, preserving the existing work-retention promise.
-- Failure Retention, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC30). Its AC1–AC2 become AC7, AC3 maps to AC5, and AC5 to [BR-032](br-032-processing-outcome-distinction.md) AC3. Its AC4 may conflict with accepted text and is kept under Unresolved legacy conflicts below.
+- Failure Retention, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC30). Its AC1–AC2 become AC7, AC3 maps to AC5, and AC5 to [BR-032](br-032-processing-outcome-distinction.md) AC3. Its AC4 conflicted with accepted text; the user decided on 2026-12-09 that the accepted text wins, and it is kept as superseded under Resolved legacy conflicts below.
 
 ## Verified by
 
@@ -47,9 +47,9 @@ The system SHALL ensure that temporary failures — including API errors, quota 
 - BR-014 (failed work retention)
 - OC-001 (failure semantics contract)
 
-## Unresolved legacy conflicts
+## Resolved legacy conflicts
 
-These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+These clauses come from a superseded legacy requirement that was accepted. They conflicted with the accepted text named beside them. On 2026-12-09 the user decided that in each such conflict the newer accepted text wins (user decision 2026-12-09, reply “accept recommended”). The legacy clauses are kept word for word as history only; they are **superseded** and state no requirement. The accepted criteria named below were not changed by this decision.
 
-- **Who ends a failed item's retention.** Legacy Failure Retention AC4: “Failed work remains in an inspectable state until explicitly retried or removed by the user.” [BR-014](br-014-failed-work-retention-and-retry.md) AC6 makes transient failures eligible for automatic retry, and AC2 here retains them “for retry”. If “explicitly retried” means a retry by the user, an automatic retry that succeeds would end the item's retention without user action. The owner must say whether automatic retry satisfies the legacy clause.
+- **Who ends a failed item's retention — superseded 2026-12-09 by [BR-014](br-014-failed-work-retention-and-retry.md) AC6 and AC2 here (user decision 2026-12-09).** Legacy Failure Retention AC4: “Failed work remains in an inspectable state until explicitly retried or removed by the user.” [BR-014](br-014-failed-work-retention-and-retry.md) AC6 makes transient failures eligible for automatic retry, and AC2 here retains them “for retry”. If “explicitly retried” means a retry by the user, an automatic retry that succeeds would end the item's retention without user action. Under the decision a failed item's retention may also end through an automatic retry; a retry by the user is not required.
 

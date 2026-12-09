@@ -24,7 +24,7 @@ The system SHALL present useful historical statistical trends graphically in the
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC24; v1 Scope states that the acceptance criteria above define v1)
-- Trend Visualization, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC24). Its AC1–AC2 map to AC1–AC2. Its AC3–AC4 conflict with AC3 and are kept under Unresolved legacy conflicts below.
+- Trend Visualization, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC24). Its AC1–AC2 map to AC1–AC2. Its AC3–AC4 conflicted with AC3; the user decided on 2026-12-09 that AC3 wins, and they are kept as superseded under Resolved legacy conflicts below.
 
 ## Verified by
 
@@ -35,9 +35,9 @@ The system SHALL present useful historical statistical trends graphically in the
 - [BR-023](br-023-historical-statistics-over-time.md) (historical statistics provide data for visualization)
 - [BR-020](br-020-run-level-and-route-level-statistics.md) (run and route statistics; from legacy Trend Visualization)
 
-## Unresolved legacy conflicts
+## Resolved legacy conflicts
 
-These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+These clauses come from a superseded legacy requirement that was accepted. They conflicted with the accepted text named beside them. On 2026-12-09 the user decided that in each such conflict the newer accepted text wins (user decision 2026-12-09, reply “accept recommended”). The legacy clauses are kept word for word as history only; they are **superseded** and state no requirement. The accepted criteria named below were not changed by this decision.
 
-- **Refresh and interaction.** Legacy Trend Visualization AC3: “Visualizations update to reflect newly processed data.” AC4: “The user can interact with visualizations to explore specific time ranges or data points.” Its test: “the visualizations update after new runs complete.” AC3 here, corrected on 2026-10-24 to match Anchor AC24, says this requirement prescribes no interaction controls and no refresh cadence. That correction did not record superseding the legacy clauses.
+- **Refresh and interaction — superseded 2026-12-09 by AC3 (user decision 2026-12-09).** Legacy Trend Visualization AC3: “Visualizations update to reflect newly processed data.” AC4: “The user can interact with visualizations to explore specific time ranges or data points.” Its test: “the visualizations update after new runs complete.” AC3 here, corrected on 2026-10-24 to match Anchor AC24, says this requirement prescribes no interaction controls and no refresh cadence. That correction did not record superseding the legacy clauses; the user's 2026-12-09 decision does. No refresh cadence or interaction control is required.
 

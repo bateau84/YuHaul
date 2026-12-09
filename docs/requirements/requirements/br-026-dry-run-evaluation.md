@@ -31,7 +31,7 @@ The system SHALL support dry-run evaluation mode in which routes are evaluated a
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC26)
-- Dry-Run Evaluation, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC26). Its AC1, AC3, AC6 and AC9 map to AC1, AC3 and AC7; AC4–AC5, AC7–AC8 and AC10 become AC8–AC10. Its pending-workload scope (Statement, AC2, AC11) conflicts with accepted text and is kept under Unresolved legacy conflicts below.
+- Dry-Run Evaluation, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC26). Its AC1, AC3, AC6 and AC9 map to AC1, AC3 and AC7; AC4–AC5, AC7–AC8 and AC10 become AC8–AC10. Its pending-workload scope (Statement, AC2, AC11) conflicted with accepted text; the user decided on 2026-12-09 that the accepted text wins, and it is kept as superseded under Resolved legacy conflicts below.
 
 ## Verified by
 
@@ -46,9 +46,9 @@ The system SHALL support dry-run evaluation mode in which routes are evaluated a
 - BR-003–BR-006 (route evaluation logic)
 - BR-015 (decision evidence for dry-run outcomes)
 
-## Unresolved legacy conflicts
+## Resolved legacy conflicts
 
-These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+These clauses come from a superseded legacy requirement that was accepted. They conflicted with the accepted text named beside them. On 2026-12-09 the user decided that in each such conflict the newer accepted text wins (user decision 2026-12-09, reply “accept recommended”). The legacy clauses are kept word for word as history only; they are **superseded** and state no requirement. The accepted criteria named below were not changed by this decision.
 
-- **Which videos a dry run evaluates.** Legacy Dry-Run Evaluation Statement: routing rules are applied “to the current pending workload (newly discovered videos not yet processed)” and “Dry-run does not operate on previously rejected or previously processed videos.” AC2: “During a dry-run, the system evaluates only the current pending workload against all routing rules and reports outcomes.” AC11: “Dry-run does not reprocess previously rejected or previously processed videos.” Its test: “a dry-run does not reprocess videos that were already processed or rejected in prior runs.” Legacy [Historical Backtesting (now BR-027)](br-027-historical-backtesting.md) AC9 repeats that dry-run evaluates current pending workload. [BR-039](br-039-final-outcomes-are-never-reprocessed.md) AC12 says dry runs MAY evaluate videos that have a final outcome “as BR-026 … allow[s]”, which these legacy clauses forbid. AC2 here names no video scope.
+- **Which videos a dry run evaluates — superseded 2026-12-09 by AC2 and [BR-039](br-039-final-outcomes-are-never-reprocessed.md) AC12 (user decision 2026-12-09).** Legacy Dry-Run Evaluation Statement: routing rules are applied “to the current pending workload (newly discovered videos not yet processed)” and “Dry-run does not operate on previously rejected or previously processed videos.” AC2: “During a dry-run, the system evaluates only the current pending workload against all routing rules and reports outcomes.” AC11: “Dry-run does not reprocess previously rejected or previously processed videos.” Its test: “a dry-run does not reprocess videos that were already processed or rejected in prior runs.” Legacy [Historical Backtesting (now BR-027)](br-027-historical-backtesting.md) AC9 repeats that dry-run evaluates current pending workload. [BR-039](br-039-final-outcomes-are-never-reprocessed.md) AC12 says dry runs MAY evaluate videos that have a final outcome “as BR-026 … allow[s]”, which these legacy clauses forbid. AC2 here names no video scope. Under the decision a dry run is not limited to the pending workload and may evaluate previously processed, rejected or final videos, still without changing any production state (AC7, AC9–AC10; BR-039 AC12).
 
