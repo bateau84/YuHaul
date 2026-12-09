@@ -6,7 +6,7 @@ tags: [architecture, authentication, youtube, token-refresh, concurrency, idempo
 timestamp: 2026-11-07T00:00:00Z
 ---
 
-**Status:** decided technical design; bounded critique approved/SOUND. Not implemented or runtime-verified by this artifact.
+**Status:** accepted technical design; bounded critique approved/SOUND. Not implemented or runtime-verified by this artifact.
 
 Production work will renew expired YouTube access automatically, then use the saved replacement for each actual request. One shared authorization owner serves scheduled runs, manual runs and other production callers. It also prevents a late renewal from undoing Disconnect or replacing a newer account. Renewal restores access; it does not prove that an earlier playlist insert failed to apply.
 

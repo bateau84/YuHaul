@@ -6,7 +6,7 @@ tags: [architecture, decision, retry, concurrency, idempotency]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
-**Status:** decided technical correction; implementation and independent conformance proof outstanding.
+**Status:** accepted technical correction; implementation and independent conformance proof outstanding.
 
 Carry the exact queue rows claimed for a retry through execution, restart and disposition. For example, a claim of row 1 still names only row 1 after restart even if row 2 now has the same owner. Row 2 blocks exact validation; it cannot become part of the claim. A removed retry is never reinterpreted as fresh work. Removing one sibling does not, by itself, invalidate another still-owned sibling; the applicable disposition still decides whether a new sink is permitted.
 
@@ -23,7 +23,7 @@ Carry the exact queue rows claimed for a retry through execution, restart and di
 |---|---|
 | BR-014 AC3–5; existing explicit-removal rule in authorization ARS-021 | Satisfied by exact claimed-row validation, preserved removal/history and suppression of fallback resurrection. |
 | BR-013 AC2–3/6; ARS-005 sibling and ownership rules | Satisfied by one still-owned group handoff/requeue, not duplicate insertion or same-execution retry. |
-| [BR-011 AC1, AC3–7](../../requirements/requirements/br-011-processing-state-persistence.md); [BR-035 AC9–13, AC16](../../requirements/requirements/br-035-stop-active-run.md) | Durable exact identity closes the restart ambiguity. Startup classification and the atomic Stop/Discard handoff are specified in authorization ADR-034 and run-initiation ARS-015/005. |
+| [BR-011 AC1, AC3–7](../../requirements/requirements/br-011-processing-state-persistence.md); [BR-035 AC9–13, AC16](../../requirements/requirements/br-035-stop-active-run.md) | Durable exact identity closes the restart ambiguity. Startup classification and the atomic Stop/Discard handoff are specified in authorization ADR-034 and run-initiation ARS-015/017. |
 | BR-030 AC1–6; BR-034 AC7; OC-006 G4–5 | This artifact satisfies the ownership boundary: one pipeline-owned ordinary failure handoff, preserved eligible work and independent guard without defeating explicit removal. Renewal, adapter facts and full work-recovery proofs are satisfied elsewhere by authorization ARS-021 and its implementation obligations. |
 | Requested-run outcome, action evidence, quota accounting, status/UI and simulation isolation | Satisfied elsewhere by authorization ARS-021 and ARS-005/006; unchanged. |
 | Date selection, historical recovery permission and other unresolved product policy | Outside this correction; not resolved or authorized here. |

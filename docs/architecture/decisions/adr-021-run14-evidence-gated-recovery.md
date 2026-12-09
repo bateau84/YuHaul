@@ -6,7 +6,7 @@ tags: [architecture, decision, incident, recovery, quota, run-history]
 timestamp: 2026-11-06T00:00:00Z
 ---
 
-**Status:** proposed incident recommendation — source inspection only. No live endpoint, credential, production database, deployment operation, mutation or test execution was used. This document does not authorize repair or change accepted recovery policy.
+**Status:** proposed incident recommendation, **declined by the user on 2026-11-10**: run 14 is left as it is, with no recovery and no backfill (see the [requirements proposal](../../requirements/index.md#run-14-recovery--declined)). On 2026-11-11 the user approved re-queuing stranded videos ([BR-037](../../requirements/requirements/br-037-requeue-stranded-videos.md)), so run 14's backlog can be processed by normal runs after run 14 is marked as ended ([ADR-026](adr-026-mark-legacy-run-as-ended.md), [ADR-027](adr-027-requeue-stranded-videos.md)); that path, not this recommendation, applies. This record is kept as history and is not to be implemented. The recommendation was based on source inspection only. No live endpoint, credential, production database, deployment operation, mutation or test execution was used. This document does not authorize repair or change accepted recovery policy.
 
 ## Recommendation
 

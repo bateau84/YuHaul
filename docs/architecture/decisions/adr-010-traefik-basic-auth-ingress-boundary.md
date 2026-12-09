@@ -8,6 +8,8 @@ timestamp: 2026-10-25T00:00:00Z
 
 **Status:** accepted
 
+**In brief:** Every non-local YuHaul ingress path is protected by Traefik BasicAuth on HTTPS, with externally provisioned credentials, cert-manager-managed TLS in `default/yuhaul-tls` and a redirect-only HTTP route; local port-forward is an explicit bypass. The price is that an authenticated user has full single-user administrative authority, BasicAuth does not identify an individual operator, and direct in-cluster paths bypass the middleware.
+
 YuHaul's named-host access remains HTTPS with a shared Traefik BasicAuth challenge; ordinary HTTP only redirects and never selects the app. For example, HTTPS `/api/routes` without credentials must receive 401 before any app request. The 2026-10-25 independent provider review found the previous realization incomplete: a TLS Secret reference did not activate router TLS, and Traefik omitted the empty-sink HTTP router. The correction below retains the existing boundary and certificate lifecycle, without adding application authentication or another workload. Cluster provisioning and the exact corrected request-path proof remain required.
 
 ## Derived from

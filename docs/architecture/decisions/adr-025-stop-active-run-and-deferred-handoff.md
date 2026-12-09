@@ -185,6 +185,10 @@ The query adds `initiated_by`, `interrupt_cause` and `stop_requested_at`. Usable
 | `writable_schema` availability in modernc SQLite. | [unverified]; the spike test (ARS-015 M0) decides between the chosen procedure and the rebuild fallback. | Implementer | Blocks the migration task only |
 | Settle failure inside the live process leaves the run "stopping" until the next start. | Accepted: work is still owned by the run and not lost; startup settles it. | — | No |
 
+## Confirmation
+
+[ARS-015](../spec/ars-015-stop-run-and-deferred-handoff.md) §7 is the full test list. Implementation deviations and unproven behavior are recorded in ARS-015 §9; independent review of the implementation is pending (see the status above).
+
 ## Revisit triggers
 
 - More than one process or writer.

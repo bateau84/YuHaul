@@ -8,6 +8,8 @@ timestamp: 2026-11-05T00:00:00Z
 
 **Status:** accepted
 
+**In brief:** YuHaul threads the existing `youtube.WithBaseURL` option through the shipped binary behind the `YUHAUL_YOUTUBE_BASE_URL` environment variable, so Product Acceptance can run the assembled artifact against a fake YouTube endpoint without modifying the binary. Only the base URL is substitutable: the real OAuth token source and quota recorder stay on the production path. The price is that three client-construction sites carry the base URL, and a future fourth site must add it deliberately.
+
 ## Depends on
 
 - [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)

@@ -6,18 +6,7 @@ tags: [architecture, decision, discovery, interim, recovery, diagnostics]
 timestamp: 2026-11-20T00:00:00Z
 ---
 
-**Status:** accepted as an interim (architecture). User answers on 2026-11-20 (relayed by the dispatcher): G2 and G3 accepted; G1 declined ("there is no rush, implement the proper fix"). G1 is therefore closed by [ARS-010](../spec/ars-010-durable-source-failure-record.md), which ships with this interim and adds migration `030`. That supersedes Option 1's "no migration" premise and withdraws D6. D1–D5 and D7 stand. It does not supersede [ARD-006](../design/ard-006-isolate-uploads-source-failures.md) or [ARS-009](../spec/ars-009-durable-discovery-page-handoff.md). **Implementation:** D1–D5 and D7 are implemented in `5f849ea`. ARS-010 §1–§4.4 are implemented in `1a0bf19` (local candidate on `interim-uploads-isolation`); evidence: review record `833a06fb` ("with fixes", session `ses_e09c5a500ffepaBHsFYpJCNTXG`), not rerun by the architect. The explicit `isolateSources` flag and [ARS-010 §4.5](../spec/ars-010-durable-source-failure-record.md#45-per-run-channel-scan-outcome-added-2026-11-20-review-833a06fb-major-1) are implemented in `f88ada9`; evidence coder-run on `f88ada9`: `go test -race` on store, state, discovery, pipeline, server, stats and diag, `go test ./...`, and the web suite (865 tests) all pass; see below.
-
-Assembled evidence: reviewer recheck `0a9116c4` (PASS, real binary at `fa26c33`) proved:
-- every scan-outcome variant, including budget stop, quota, AC8, Stop and crash-resume;
-- the 029→030 upgrade and the older binary refusing version 30;
-- the Errors page at 320 px.
-Release check `6d65f7ef` (PASS, PR #4 at `2930a2d` over a `debad57` database) proved:
-- upgrade and rollback on real binaries;
-- the A/B/C production run with B's 404 recorded and shown in Errors and Run Detail;
-- Errors, Deferred, Runs, Run Detail, Videos and Settings in a browser at 1280 and 320 px, with no overflow and no new console errors;
-- the full Go, race, integration and web suites, and CI run `44648517615`.
-Still not run: screen-reader and 200% zoom checks. The designer still owes the `in_progress` copy.
+**Status:** accepted as an interim (architecture). User answers on 2026-11-20 (relayed by the dispatcher): G2 and G3 accepted; G1 declined ("there is no rush, implement the proper fix"). G1 is therefore closed by [ARS-010](../spec/ars-010-durable-source-failure-record.md), which ships with this interim and adds migration `030`. That supersedes Option 1's "no migration" premise and withdraws D6. D1–D5 and D7 stand. It does not supersede [ARD-006](../design/ard-006-isolate-uploads-source-failures.md) or [ARS-009](../spec/ars-009-durable-discovery-page-handoff.md). **Implementation:** D1–D5 and D7 are implemented in `5f849ea`. ARS-010 §1–§4.4 are implemented in `1a0bf19` (local candidate on `interim-uploads-isolation`); evidence: review record `833a06fb` ("with fixes", session `ses_e09c5a500ffepaBHsFYpJCNTXG`), not rerun by the architect. The explicit `isolateSources` flag and [ARS-010 §4.5](../spec/ars-010-durable-source-failure-record.md#45-per-run-channel-scan-outcome-added-2026-11-20-review-833a06fb-major-1) are implemented in `f88ada9`; evidence coder-run on `f88ada9`: `go test -race` on store, state, discovery, pipeline, server, stats and diag, `go test ./...`, and the web suite (865 tests) all pass; see [Implementation evidence](#implementation-evidence).
 
 Production builds up to `debad57` fail every run when one subscribed channel's uploads list returns `404 playlistNotFound`. Runs 52 and 53 each failed after about 13 minutes of reads. This interim keeps the run alive. If channels A and C list successfully and B returns `404 playlistNotFound`, the run saves and routes A's and C's new videos and advances only their floors. It keeps none of B's pages and does not move B's floor. It records B's failure durably ([ARS-010](../spec/ars-010-durable-source-failure-record.md)), ends **Completed** with an explicit incomplete-discovery note, and the next fresh run polls B again. If every attempted channel fails this way and no run-wide stop happened, the run ends **Failed** with "No channels were scanned successfully." This decision was first written to need no schema migration. After the user declined G1 on 2026-11-20, it ships with [ARS-010](../spec/ars-010-durable-source-failure-record.md), which adds migration `030`. The decision rules below (D1–D5, D7) need no schema of their own.
 
@@ -164,7 +153,6 @@ After discovery, the pipeline decides as follows:
 
 **Withdrawn.** Don't implement this section. [ARS-010 §4](../spec/ars-010-durable-source-failure-record.md#4-authorized-readers-and-api) replaces the ledger-derived `discovery_incomplete` flag with the durable source-failure rows, which are exact, contain the channel, and don't over-report on resume. The original text is kept below for history.
 
-
 - The Run read projection adds `discovery_incomplete` (boolean). It is true for a production run (`scheduled`/`manual`) when `quota_ledger` has a row with that `run_id`, `operation_type='playlist_items_list'`, `outcome_category='permanent'` and `http_status=404`.
   - The ledger is durable, append-only, never pruned in source, and survives resume.
   - **Premise, guarded path only.** For production runs on this build, a completed run has such a row only after an isolated D1 skip. On `RunBound`, every admitted read is finalized into the ledger. D1 applies only when that finalization succeeded, because a finalization failure yields a `*ReadError`. Any other permanent 404 fails the run. The legacy `Run` path isolates nothing, and its `RecordCalls` rows carry no category or status, so it cannot satisfy the predicate. If another caller of `playlist_items_list` or another isolation path is added, revisit this derivation.
@@ -273,6 +261,19 @@ Reconsider the interim when any of these happens:
 - Production shows a source-local error other than `404 playlistNotFound` repeatedly failing runs. That would widen D1, with evidence.
 - ~~A migration slot is assigned.~~ *Done 2026-11-20:* `030` is assigned and [ARS-010](../spec/ars-010-durable-source-failure-record.md) replaces D6.
 - The user declines G1 or G2.
+
+## Implementation evidence
+
+The status above names the implementing commits. Assembled evidence: reviewer recheck `0a9116c4` (PASS, real binary at `fa26c33`) proved:
+- every scan-outcome variant, including budget stop, quota, AC8, Stop and crash-resume;
+- the 029→030 upgrade and the older binary refusing version 30;
+- the Errors page at 320 px.
+Release check `6d65f7ef` (PASS, PR #4 at `2930a2d` over a `debad57` database) proved:
+- upgrade and rollback on real binaries;
+- the A/B/C production run with B's 404 recorded and shown in Errors and Run Detail;
+- Errors, Deferred, Runs, Run Detail, Videos and Settings in a browser at 1280 and 320 px, with no overflow and no new console errors;
+- the full Go, race, integration and web suites, and CI run `44648517615`.
+Still not run: screen-reader and 200% zoom checks. The designer still owes the `in_progress` copy.
 
 ## Open questions
 

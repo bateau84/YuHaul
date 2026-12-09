@@ -17,7 +17,7 @@ timestamp: 2026-11-22T00:00:00Z
 ## Derived from
 
 - [BR-017 AC7–12](../../requirements/requirements/br-017-manual-run-initiation.md) and [BR-027 AC8–13](../../requirements/requirements/br-027-historical-backtesting.md), both accepted 2026-11-10.
-- ADR-022 and ADR-023 in this topic; authorization [ADR-034](../decisions/adr-034-startup-recovery-for-guarded-production-runs.md)/[ADR-036](../decisions/adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) for startup classification and the producer gate; [run-diagnostics ARD-010](../design/ard-010-durable-run-diagnostics-and-input-visibility.md) for the write-once selected count; [decision-evidence ARS-007](ars-007-current-local-run-video-metadata.md) for the local-metadata release rule.
+- ADR-022 and ADR-023 (run initiation); authorization [ADR-034](../decisions/adr-034-startup-recovery-for-guarded-production-runs.md)/[ADR-036](../decisions/adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) for startup classification and the producer gate; [run-diagnostics ARD-010](../design/ard-010-durable-run-diagnostics-and-input-visibility.md) for the write-once selected count; [decision-evidence ARS-007](ars-007-current-local-run-video-metadata.md) for the local-metadata release rule.
 
 ## Satisfies
 
@@ -252,7 +252,7 @@ A stored value that is not canonical (impossible past the triggers) is projected
 
 ## 5. Failure behavior
 
-- A crash after the admission commits leaves `status='running'` with the checkpoint kept. Startup classification reclassifies it (`interrupt_cause=NULL`) and resumes it before producers open (unchanged ADR-034/007 behavior).
+- A crash after the admission commits leaves `status='running'` with the checkpoint kept. Startup classification reclassifies it (`interrupt_cause=NULL`) and resumes it before producers open (unchanged ADR-034/036 behavior).
 - If `admission.Execute`'s auth binding or authority check fails, the existing `failRun`/`retainAuthorityFailure` paths apply unchanged.
 - If the time limit expires again, `failRun` writes `interrupt_cause='time_limit'` again. The run becomes the eligible candidate again, ordered by its original `started_at`.
 - Shutdown during a resumed run → `interrupt_cause='shutdown'` → not eligible for Run Now; startup resumes it.

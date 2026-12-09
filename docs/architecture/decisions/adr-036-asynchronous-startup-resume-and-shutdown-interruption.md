@@ -6,7 +6,7 @@ tags: [architecture, startup, recovery, shutdown, kubernetes, availability]
 timestamp: 2026-11-09T00:00:00Z
 ---
 
-**Status:** decided technical contract. Implemented 2026-11-09 with the nine required tests (see Realization notes). Independent final review (round 4, 2026-11-09; reviewer session `ses_e3e8dc3feffeedsw0eB59kxvM3`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`) verified this decision, with ADR-034 and ADR-035 and their follow-up fixes, on the assembled binary using child-process kill and SIGTERM tests. It found no material defect. The proof gaps below remain. This decision does not authorize live rollout. **Amended 2026-11-10** with §3 rule 5a (user stop), implemented, review pending (2026-11-10). **Amended 2026-12-02 by [ADR-037](adr-037-database-free-probes-and-startup-protection.md):** the probes now use `GET /api/version` and a startup probe is added; §6's "existing probes stay" and "startup probe not required" and required test 9's "probes are unchanged" are superseded. Nothing else here changes.
+**Status:** accepted technical contract. Implemented 2026-11-09 with the nine required tests (see Realization notes). Independent final review (round 4, 2026-11-09; reviewer session `ses_e3e8dc3feffeedsw0eB59kxvM3`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`) verified this decision, with ADR-034 and ADR-035 and their follow-up fixes, on the assembled binary using child-process kill and SIGTERM tests. It found no material defect. The proof gaps below remain. This decision does not authorize live rollout. **Amended 2026-11-10** with §3 rule 5a (user stop), implemented, review pending (2026-11-10). **Amended 2026-12-02 by [ADR-037](adr-037-database-free-probes-and-startup-protection.md):** the probes now use `GET /api/version` and a startup probe is added; §6's "existing probes stay" and "startup probe not required" and required test 9's "probes are unchanged" are superseded. Nothing else here changes.
 
 Startup recovery is split into two parts. Classification stays a short synchronous step before the server listens. Resuming recovered runs moves to a background worker that starts **after** the HTTP listener is up. Until that worker finishes, a gate inside the pipeline refuses new production runs and queue retries with `503`. Read endpoints, and the probe path (`/api/overview` when this ADR was written; `/api/version` since [ADR-037](adr-037-database-free-probes-and-startup-protection.md)), keep working throughout. The scheduler starts only after the worker finishes. SIGTERM cancels one process-wide context, and a run stopped by that cancellation becomes `interrupted`, not `failed`.
 
@@ -28,7 +28,7 @@ For example, a pod restarts with one interrupted run whose discovery takes 40 mi
 | ADR-034 §1, §6 | Preserved. No producer acts before classification commits. New runs and retries cannot overtake the recovery set. |
 | BR-030 AC1; BR-011 | Satisfied for graceful shutdown. Cancellation becomes resumable `interrupted`. A hard kill is still covered by ADR-034. |
 | BR-012; OC-006 G4–5 | Preserved. Cancellation never releases a guard of unknown outcome and never repeats a POST. |
-| Quota (BR-013; OC-001) | Satisfied for the reported risk. Probe-driven kill loops no longer re-spend discovery reads. Crash-complete accounting is still the ADR-032/004 boundary. |
+| Quota (BR-013; OC-001) | Satisfied for the reported risk. Probe-driven kill loops no longer re-spend discovery reads. Crash-complete accounting is still the ADR-032/033 boundary. |
 
 ## Source findings (read 2026-11-09)
 

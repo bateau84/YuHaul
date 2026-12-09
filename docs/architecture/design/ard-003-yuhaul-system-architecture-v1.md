@@ -7,7 +7,7 @@ status: superseded
 timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** superseded by [yuhaul-system-architecture.md](ard-001-yuhaul-system-architecture.md)
+**Status:** superseded by [ARD-001 — YuHaul System Architecture](ard-001-yuhaul-system-architecture.md)
 
 ## Superseded by
 

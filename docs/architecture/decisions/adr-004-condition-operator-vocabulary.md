@@ -7,6 +7,8 @@ tags: [architecture, decision, yuhaul, routes, conditions, operators, vocabulary
 
 **Status:** accepted
 
+**In brief:** The engine's single canonical condition-operator set is the accepted design specification's vocabulary: `contains`, `equals`, `starts_with`, `ends_with` and `matches_regex` for text, and `equals`, `greater_than`, `less_than` and `between` for numbers. The drifted `gt`/`gte`/`lt`/`lte`/`not_*`/`in_list` operators are retired. The price is a real narrowing: negations and `in_list` are no longer first-class condition operators.
+
 ## Depends on
 
 - [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)

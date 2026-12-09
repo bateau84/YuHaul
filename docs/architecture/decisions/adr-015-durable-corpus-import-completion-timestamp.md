@@ -7,6 +7,8 @@ tags: [architecture, decision, yuhaul, corpus-import, persistence, metadata]
 
 **Status:** accepted
 
+**In brief:** Migration 013 adds one durable timestamp of the latest normally completed corpus import, written only after the whole import has committed. No job state, import history or source content is stored. The price is that existing databases start with a null value until their next successful import; no historical completion time is fabricated.
+
 Settings must show when the current YuHaul corpus was most recently imported. This is the time an import into YuHaul completed, not a video's publication date or the date a source row was first observed. The source database may contain dates for videos and old processing runs, but those do not identify completion of an import into the current destination. Persist one timestamp in the existing SQLite database; do not retain job history or raw source content.
 
 For example, a successful import that inserts only new rows, skips every row as already present, or accounts for row-level errors still updates the timestamp when it reaches the normal completed outcome. Preview, cancellation, and fatal failure leave the prior timestamp unchanged. The in-process job status remains temporary and may disappear on restart; the timestamp remains readable from SQLite.

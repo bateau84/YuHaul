@@ -6,7 +6,7 @@ tags: [architecture, decision, youtube, quota, concurrency, transport]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
-**Status:** decided technical contract; bounded critique approved/SOUND; implementation and runtime proof outstanding.
+**Status:** accepted technical contract; bounded critique approved/SOUND; implementation and runtime proof outstanding.
 
 The final sending boundary reserves capacity, rather than merely reading a budget. All production callers share the ledger's small in-memory admission guard. Renewal finishes before acquisition. Each admitted request retains capacity until its actual-call entry commits. Standard Go Data API transports use HTTP/1 only without connection reuse, preventing one admission from silently becoming two requests.
 

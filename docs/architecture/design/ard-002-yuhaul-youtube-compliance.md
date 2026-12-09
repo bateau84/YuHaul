@@ -7,6 +7,8 @@ tags: [compliance, youtube, api-policy, data-retention, yuhaul]
 
 **Status:** proposed
 
+**In brief:** YouTube's Developer Policies limit most stored API metadata to 30 days, while YuHaul's duplicate detection needs a long-lived title corpus. The analysis concludes that a two-store model keeps YuHaul compliant: raw API metadata in Store A expires per policy, and Store B keeps non-reversible title fingerprints and YuHaul-owned operational data. Every capability in the [Compliance Status Summary](#compliance-status-summary) is compliant except the display of historical video titles, which is degraded: titles older than 30 days need a refresh to display, while the fingerprint stays available. The [system architecture (ARD-001)](ard-001-yuhaul-system-architecture.md) builds its two-store data model on this analysis.
+
 ## Problem
 
 YuHaul's core value depends on long-term title storage for fuzzy duplicate detection against a corpus of 10,000+ historical titles. YouTube's Developer Policies (as of June 2026) impose a 30-day retention limit on most stored API metadata. This document analyzes the policy constraints, determines what YuHaul can and cannot retain permanently, and defines a compliant storage model that preserves the system's anchor behavior wherever possible.

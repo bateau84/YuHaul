@@ -80,6 +80,10 @@ Add one store read that returns, for every retained `video` row, its identity pl
 - **SQLite `date()` rejects `2026-02-30`.** The insert trigger aborts with `invalid run published range`, so the secondary guard agrees with the Go parser for that day. The Go parser stays authoritative and the application does not rely on the trigger.
 - **Not proven at implementation time:** a real browser in a non-UTC time zone against the running binary (ARS-013 test E2), and the Replay HTTP path with a real pipeline (D8 covered the handler with a fake and the boundary set through `Replay` directly). Reviewer assessment `c3cc2449` later ran both: E2 in `Pacific/Kiritimati`, and Backtest and Replay over the real binary with identical results. Still not proven: an undated video made by import or by the metadata sweep.
 
+## Confirmation
+
+[ARS-013](../spec/ars-013-run-initiation-schema-and-api.md) §8.5 (date range) and §8.6 (composition and browser) list the tests, D1–D8 and E2. The independent review recorded in the status above (assessment `c3cc2449`) found no date-filter defect; its one gap is that the undated case was made by deleting the metadata row, not by a corpus import or the manager sweep.
+
 ## Revisit triggers
 
 - Compliance establishes that `published_at` may be kept and used after metadata expiry. Decision 1 could then widen, without a schema change.

@@ -7,6 +7,8 @@ tags: [architecture, decision, yuhaul, routes, web-ui, drag-reordering, accessib
 
 **Status:** accepted
 
+**In brief:** Route List drag-to-reorder uses the current `@dnd-kit/react` sortable API, started only from the grip handle and saved through the existing move operation; the Move Up/Down buttons remain as the accessible alternative. The price is one new pre-1.0 web runtime dependency that must be version-locked.
+
 On the Route List, a user can drag a route by its grip handle to a new position. The list shows the prospective position while dragging and saves only when the user drops. Move Up and Move Down buttons remain alongside the handle; they continue to work by keyboard and pointer and remain the required alternative to dragging. This decision selects the drag mechanism only: both interaction paths use the existing route reorder operation and API.
 
 ## Derived from

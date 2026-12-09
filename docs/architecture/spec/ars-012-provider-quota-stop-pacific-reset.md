@@ -256,7 +256,7 @@ The coder may change only these files:
 - `internal/discovery/engine.go`, plus tests in `internal/discovery/`: §4, §6 discovery lines.
 - `web/src/views/RunDetailView.tsx` and its test: §5.2, using the designer's copy (a placeholder until then).
 - `cmd/server/*_test.go`, test files only, for Q5. No production change in `cmd/server`.
-- Docs: this bundle, `docs/architecture/index.md`, `docs/architecture/log.md`, and the implementation record here.
+- Docs: this specification, the Quota stop section of `docs/architecture/index.md`, `docs/architecture/log.md`, and the implementation record here.
 
 **Out of bounds:** migrations, `internal/diag`, `internal/youtube` classification, `internal/auth`, `internal/metadata`, `internal/pipeline/executor.go`, and `cmd/server` production code. If a change seems to need one of these, stop and return to the architect.
 

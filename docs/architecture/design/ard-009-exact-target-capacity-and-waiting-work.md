@@ -6,7 +6,7 @@ tags: [architecture, design, playlist, capacity, deferred-queue, send-guard, quo
 timestamp: 2026-11-18T00:00:00Z
 ---
 
-**Status:** proposed technical realization of accepted requirements; the receiving-run primary outcome after an evicted sibling is blocked on product direction. No implementation or runtime verification.
+**Status:** proposed technical realization of accepted requirements; the receiving-run primary outcome after an evicted sibling was blocked on product direction when this design was written. The user has since decided it (2026-11-19, [BR-041 AC7](../../requirements/requirements/br-041-bound-playlist-full-waiting-work.md)): the video stays deferred, not final, with the successful add recorded under the original decision. This design has not yet been reconciled with that decision. No implementation or runtime verification.
 
 Check the destination playlist before each otherwise eligible production add. If Study is full and Lofi has room, the run defers the Study add, can still add to Lofi, and shows both results. A later run rechecks Study and, if eligible, sends only the missing add under the decision that authorized it. If the Study waiting list already has 5,000 distinct videos, the next distinct enrollment displaces its oldest entry. That entry remains visible in history but no later automatic path can revive it.
 

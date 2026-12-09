@@ -6,7 +6,7 @@ tags: [architecture, decision, youtube, quota, metadata, authentication]
 timestamp: 2026-11-07T00:00:00Z
 ---
 
-**Status:** decided; implementation and runtime confirmation outstanding
+**Status:** accepted; implementation and runtime confirmation outstanding
 
 ## Decision question
 

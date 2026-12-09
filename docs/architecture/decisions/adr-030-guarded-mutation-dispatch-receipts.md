@@ -6,7 +6,7 @@ tags: [architecture, decision, authentication, idempotency, dispatch]
 timestamp: 2026-11-07T00:00:00Z
 ---
 
-**Status:** decided technical correction; bounded critique approved/SOUND after missing-receipt clarification. Implementation and runtime conformance outstanding.
+**Status:** accepted technical correction; bounded critique approved/SOUND after missing-receipt clarification. Implementation and runtime conformance outstanding.
 
 Keep the durable guard in the executor and make the request adapter return what it actually knows about sending and application. Expose the binding's non-secret connection ID for that guard; do not expose credentials. For example, after a guard commits, Disconnect can make the adapter refuse the POST. That live invocation can atomically record the no-attempt disposition and remove its own guard. A lost response after admission cannot do so, even if renewed access works.
 

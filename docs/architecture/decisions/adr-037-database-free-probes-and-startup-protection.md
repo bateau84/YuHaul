@@ -6,7 +6,7 @@ tags: [architecture, kubernetes, probes, startup, availability, diagnostics, obs
 timestamp: 2026-12-02T00:00:00Z
 ---
 
-**Status:** decided technical contract. Implemented on branch `fix/health-probes-timing-diagnostics` from `origin/main` 7fee2be, independent review pending. Operator conformance (cluster dry-run, a real rollout) is **not** done and nothing here authorizes a deploy. It supersedes only the probe sentence of [ADR-036](adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) §6 and that ADR's required test 9; everything else in ADR-036 stands.
+**Status:** accepted technical contract. Implemented on branch `fix/health-probes-timing-diagnostics` from `origin/main` 7fee2be, independent review pending. Operator conformance (cluster dry-run, a real rollout) is **not** done and nothing here authorizes a deploy. It supersedes only the probe sentence of [ADR-036](adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) §6 and that ADR's required test 9; everything else in ADR-036 stands.
 
 Production run 72 was restarted by a kubelet liveness failure, not by the application. The deployed liveness and readiness probes called `GET /api/overview`, a database-backed handler, with a 1 s timeout and no startup probe. The process builds or repairs the title search index before it listens (video-search ARS-020 §10.4), which took 52.6 s in production. The overview handler reads the run, error and deferred lists, and can be slow or fail for reasons unrelated to whether the process is alive. A probe that depends on all of that turns a slow database or a quota defect into a restart.
 

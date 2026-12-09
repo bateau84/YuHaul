@@ -6,7 +6,7 @@ tags: [architecture, specification, diagnostics, safety, run-history, compatibil
 timestamp: 2026-11-22T00:00:00Z
 ---
 
-**Status:** decided technical contract; implemented and shipped in PR #4 (`eed90f1`). Bounded conformance passed in reviewer assessment `b1d9ab8d` (2026-11-06), after the earlier failures `f20f9060`, `fb4018f8` and `97955bc1`. That review does not prove there are no leaks at all. The confidentiality of historical free text already stored, real-browser SSE framing, and the auth initiate/status/disconnect logs outside the fix are not proven.
+**Status:** accepted technical contract; implemented and shipped in PR #4 (`eed90f1`). Bounded conformance passed in reviewer assessment `b1d9ab8d` (2026-11-06), after the earlier failures `f20f9060`, `fb4018f8` and `97955bc1`. That review does not prove there are no leaks at all. The confidentiality of historical free text already stored, real-browser SSE framing, and the auth initiate/status/disconnect logs outside the fix are not proven.
 
 Every layer must agree on which error facts may leave process memory. Keep the known operation, phase, HTTP status, registered provider reason and registered database code. Never publish an error's prose merely because it is short or printable. The same rule applies before the first log call, before a database write, and when reading old records.
 

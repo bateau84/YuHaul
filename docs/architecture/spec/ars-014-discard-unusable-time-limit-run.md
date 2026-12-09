@@ -22,7 +22,7 @@ The browser sends `POST /api/runs/{id}/discard` with no body after the user conf
 ## Derived from
 
 - [BR-017 AC13–21](../../requirements/requirements/br-017-manual-run-initiation.md) (user choice B, 2026-11-10).
-- ADR-024 and ADR-022 in this topic; [authorization ADR-035](../decisions/adr-035-per-video-action-failure-isolation-and-stranded-work-retention.md) §3 (sweep), [ADR-036](../decisions/adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) (gate, drain); [run-diagnostics ARD-010](../design/ard-010-durable-run-diagnostics-and-input-visibility.md) (closed diagnostic vocabulary).
+- ADR-024 and ADR-022 (run initiation); [authorization ADR-035](../decisions/adr-035-per-video-action-failure-isolation-and-stranded-work-retention.md) §3 (sweep), [ADR-036](../decisions/adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) (gate, drain); [run-diagnostics ARD-010](../design/ard-010-durable-run-diagnostics-and-input-visibility.md) (closed diagnostic vocabulary).
 
 ## Satisfies
 

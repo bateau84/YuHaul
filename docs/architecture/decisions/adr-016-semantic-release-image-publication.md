@@ -6,46 +6,7 @@ tags: [architecture, decision, release-automation, conventional-commits, github-
 timestamp: 2026-10-25T00:00:00Z
 ---
 
-**Status:** implemented locally; remote release/GHCR publication not verified
-
-Implementation: `.github/workflows/release.yml`, root `package.json` / lockfile,
-`release.config.mjs`, `scripts/release.mjs`, `scripts/check-pr-title.mjs`, and
-`scripts/release.test.mjs`, and `scripts/smoke-image.sh`. Dockerfile copies only Go source directories; the
-allowlisted `.dockerignore` excludes release dependencies and local material.
-README documents operation and failed-image-job-only recovery. Existing-package
-privacy/write-access verification remains an administrator prerequisite before
-activation, not an automated REST preflight: GitHub's Packages REST API reference
-documents classic-PAT authentication. Requiring that endpoint could block the
-chosen built-in-token publication path; no additional credential or visibility
-mutation is introduced. First actual workflow-token publication remains unverified.
-
-Default-image startup correction (2026-10-25): the runtime now owns `/data` as
-1000:1000 at build time, retaining the non-root entrypoint and avoiding runtime
-recursive ownership changes. The previous root-owned 0755 directory prevented
-SQLite initialization. Read-only `verify-image` builds the actual Dockerfile on
-PR/main and runs `scripts/smoke-image.sh` before release creation: default CMD,
-UID 1000, default SQLite creation, API/SPA readiness, fresh anonymous/named
-volumes and database restart. A local Podman linux/amd64 build and this smoke
-check passed after the original image failed the same check. Docker/GitHub CI
-execution and Kubernetes storage-driver permission behavior remain unverified.
-Existing volumes/bind mounts must be writable by UID 1000; the accepted Kubernetes
-deployment retains runAsUser/runAsGroup/fsGroup 1000, whose volume application
-depends on its storage driver. Image ownership cannot repair a mounted PVC.
-
-Local confirmation on 2026-10-25: locked install, four release-tool tests (real
-analyzer/notes/parser, API handoff guard, and native first-release dry run),
-actionlint, Go build/vet/tests/integration, and SPA tests/build/lint passed. The
-compatible Conventional Commits preset is locked to 9.3.1: preset 10 requires a
-newer changelog writer than the selected notes generator supplies. Standard
-revert + original cancel when analyzed in Git's newest-first order. Docker CLI is
-absent, but Podman successfully built the real Dockerfile as `linux/amd64`;
-filesystem checks confirmed the non-root runtime has the binary/SPA and the Go
-stage has no checkout credentials, host dependencies, local server binary, or
-Kubernetes directory. This is a local image build, not Buildx/GHCR publication,
-OCI publication-label/digest proof, exhaustive layer scanning, or failed-job retry
-verification. The root npm audit reports two advisories in unused bundled npm
-dependencies pulled by semantic-release's default npm plugin dependency; that
-plugin is not configured. No runtime/SPA dependency change was made here.
+**Status:** accepted — implemented locally; remote release/GHCR publication not verified. Implementation details and local evidence are in [Implementation status](#implementation-status).
 
 After trusted changes reach `main` and verification passes, semantic-release decides whether they warrant a version and publishes its Git tag and GitHub release. Only a newly published release starts the release-image build. The image uses that release's exact source commit, not whichever commit is newest when the build starts. For example, the first release can produce `v1.0.0` and `ghcr.io/bateau84/yuhaul:v1.0.0`; later fixes produce patch releases. Changes that do not warrant a release produce no release image.
 
@@ -159,6 +120,47 @@ Independent workflow/security critique is recommended before reliance. Required 
 5. Inspect image/config/context for data/credentials and verify labels, digest, platform, absence of moving aliases/deployment. Exercise image failure and failed-job-only retry without another version.
 
 Revisit if actual prior released versions are found, or requirements add other branches, public distribution, other architectures, manual-release consumers, immutable/reproducible artifacts, or atomic release-and-image readiness.
+
+## Implementation status
+
+Implementation: `.github/workflows/release.yml`, root `package.json` / lockfile,
+`release.config.mjs`, `scripts/release.mjs`, `scripts/check-pr-title.mjs`, and
+`scripts/release.test.mjs`, and `scripts/smoke-image.sh`. Dockerfile copies only Go source directories; the
+allowlisted `.dockerignore` excludes release dependencies and local material.
+README documents operation and failed-image-job-only recovery. Existing-package
+privacy/write-access verification remains an administrator prerequisite before
+activation, not an automated REST preflight: GitHub's Packages REST API reference
+documents classic-PAT authentication. Requiring that endpoint could block the
+chosen built-in-token publication path; no additional credential or visibility
+mutation is introduced. First actual workflow-token publication remains unverified.
+
+Default-image startup correction (2026-10-25): the runtime now owns `/data` as
+1000:1000 at build time, retaining the non-root entrypoint and avoiding runtime
+recursive ownership changes. The previous root-owned 0755 directory prevented
+SQLite initialization. Read-only `verify-image` builds the actual Dockerfile on
+PR/main and runs `scripts/smoke-image.sh` before release creation: default CMD,
+UID 1000, default SQLite creation, API/SPA readiness, fresh anonymous/named
+volumes and database restart. A local Podman linux/amd64 build and this smoke
+check passed after the original image failed the same check. Docker/GitHub CI
+execution and Kubernetes storage-driver permission behavior remain unverified.
+Existing volumes/bind mounts must be writable by UID 1000; the accepted Kubernetes
+deployment retains runAsUser/runAsGroup/fsGroup 1000, whose volume application
+depends on its storage driver. Image ownership cannot repair a mounted PVC.
+
+Local confirmation on 2026-10-25: locked install, four release-tool tests (real
+analyzer/notes/parser, API handoff guard, and native first-release dry run),
+actionlint, Go build/vet/tests/integration, and SPA tests/build/lint passed. The
+compatible Conventional Commits preset is locked to 9.3.1: preset 10 requires a
+newer changelog writer than the selected notes generator supplies. Standard
+revert + original cancel when analyzed in Git's newest-first order. Docker CLI is
+absent, but Podman successfully built the real Dockerfile as `linux/amd64`;
+filesystem checks confirmed the non-root runtime has the binary/SPA and the Go
+stage has no checkout credentials, host dependencies, local server binary, or
+Kubernetes directory. This is a local image build, not Buildx/GHCR publication,
+OCI publication-label/digest proof, exhaustive layer scanning, or failed-job retry
+verification. The root npm audit reports two advisories in unused bundled npm
+dependencies pulled by semantic-release's default npm plugin dependency; that
+plugin is not configured. No runtime/SPA dependency change was made here.
 
 ## Open questions
 

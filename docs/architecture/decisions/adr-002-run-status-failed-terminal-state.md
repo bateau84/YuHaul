@@ -8,6 +8,8 @@ timestamp: 2026-11-05T00:00:00Z
 
 **Status:** accepted — the terminal-`failed` versus resumable-`interrupted` rule is the accepted run-status policy recorded in [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md) §Run Recovery. Production and dry-run/replay/backtest failure handling are implemented; bounded tests/browser evidence and remaining limits are recorded in [ARD-010 — Durable Run Diagnostics and Simulation Input Visibility](../design/ard-010-durable-run-diagnostics-and-input-visibility.md), §Verification and composition.
 
+**In brief:** A run whose processing phase fails ends with a fourth terminal status, `failed`, instead of being reported `completed`. This keeps run status truthful and preserves the resumable-versus-terminal distinction in recovery: an interruption stays resumable, and failed runs are not auto-resumed. The price is that a run failing with "no active token" is terminal; the user reconnects and starts a new run.
+
 ## Depends on
 
 - [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)

@@ -7,6 +7,8 @@ tags: [architecture, decision, yuhaul, routes, soft-delete, decision-evidence, h
 
 **Status:** accepted
 
+**In brief:** Deleting a route sets a `deleted_at` timestamp instead of removing the row, so `route_decision`, `condition_audit` and `executed_action` records, and the historical statistics derived from them, survive deletion (BR-003 AC4, Anchor AC15/25/28). The price is a one-column migration, accumulating soft-deleted rows and a standing rule that readers filter on `deleted_at`.
+
 ## Depends on
 
 - [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)

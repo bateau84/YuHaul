@@ -6,7 +6,7 @@ tags: [architecture, recovery, idempotency, startup, authority]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
-**Status:** decided technical contract, implemented. **Amended 2026-11-10** (stopped runs settle at startup; unusable time-limit Run Now runs no longer block startup); the amendment is implemented, review pending (2026-11-10), see §Amendment 2026-11-10. Independent final review (round 4, 2026-11-09; reviewer session `ses_e3e8dc3feffeedsw0eB59kxvM3`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`) verified this decision, with ADR-035 and ADR-036 and their follow-up fixes, on the assembled binary using child-process kill and SIGTERM tests. It found no material defect. Not permission for live operations.
+**Status:** accepted technical contract, implemented. **Amended 2026-11-10** (stopped runs settle at startup; unusable time-limit Run Now runs no longer block startup); the amendment is implemented, review pending (2026-11-10), see §Amendment 2026-11-10. Independent final review (round 4, 2026-11-09; reviewer session `ses_e3e8dc3feffeedsw0eB59kxvM3`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`) verified this decision, with ADR-035 and ADR-036 and their follow-up fixes, on the assembled binary using child-process kill and SIGTERM tests. It found no material defect. Not permission for live operations.
 
 At exclusive server startup, make abandoned guard-capable production runs discoverable by the existing interrupted-run recovery path. Resume their saved work, not a newly captured run. For example, a new manual run committed immediately before a process kill becomes interrupted on restart, then continues under its original configuration. An existing send guard still blocks the affected playlist POST, even if no action result was saved.
 
@@ -28,7 +28,7 @@ This repair does not recover Run 14, promote legacy rows, restart failed runs, r
 | System Architecture / ADR-031 | Durable failed/completed rows remain terminal; process-loss interruption is resumable, not fabricated normal completion or an inferred phase failure. |
 | Snapshot and queue contracts | Satisfied by existing run-owned authority and ARS-021 exact-row recovery; this decision preserves them rather than redefining ownership or configuration. |
 | Run 14 operational choices | Outside this decision and unresolved with user/operator. No live restart, database repair or provider calls authorized. |
-| Crash-complete accounting | Not satisfied here; remains the explicit ADR-032/004 boundary. No accounting reset or fabricated attempt facts are permitted. |
+| Crash-complete accounting | Not satisfied here; remains the explicit ADR-032/033 boundary. No accounting reset or fabricated attempt facts are permitted. |
 
 ## Decision question
 

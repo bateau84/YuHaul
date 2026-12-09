@@ -7,6 +7,8 @@ tags: [architecture, decision, yuhaul, routes, statistics, match-count, denormal
 
 **Status:** accepted
 
+**In brief:** The Route List match count is a required list-only projection of `GET /api/routes`. It counts distinct matched videos from production-run `route_decision` evidence over the route's lifetime; no counter is materialized and no per-route stats endpoint is supported. The price is a second query on the route list read.
+
 ## Depends on
 
 - [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)

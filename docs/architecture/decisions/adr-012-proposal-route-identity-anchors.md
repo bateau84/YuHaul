@@ -8,6 +8,8 @@ timestamp: 2026-10-25T00:00:00Z
 
 **Status:** accepted
 
+**In brief:** Dry-run and backtest proposals resolve each proposal route UUID to a durable internal key, using inactive soft-deleted route rows as identity anchors. Their decision evidence then satisfies the existing route foreign key without changing active routes or snapshot evidence. The price is durable soft-deleted anchor rows and one transactional proposal-ingest path that translates UUIDs before the configuration is saved.
+
 Dry-run and backtest can evaluate a route that is not in the saved route list. Those evaluations still write route-decision history, and each decision's integer route key must satisfy the existing foreign key to `route.id`. The chosen realization keeps that key valid without making the proposed route active: it records an inactive route row as an identity anchor and stores the proposal's actual configuration in its immutable ConfigVersion snapshot. For example, a proposal carrying a valid UUID not yet in the registry gets one internal integer key and one persistent UUID mapping; the evaluator uses the snapshot, while the active route list and next production run remain unchanged.
 
 ## Derived from

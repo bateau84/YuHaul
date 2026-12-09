@@ -7,6 +7,8 @@ tags: [architecture, decision, yuhaul, playlists, api, route-editor]
 
 **Status:** accepted
 
+**In brief:** `GET /api/playlists` gives the Route Editor's playlist picker the user's complete playlist list. The provider follows every `playlists.list` page behind a `PlaylistProvider` seam and records one quota unit per successful page; a failure on any page returns an error, never a partial list. The price is that a multi-page collection waits for every page and costs one unit per page each time the editor loads it.
+
 ## Depends on
 
 - [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)

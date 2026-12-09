@@ -8,6 +8,8 @@ timestamp: 2026-10-24T00:00:00Z
 
 **Status:** accepted
 
+**In brief:** When native discovery writes the same video ID as an imported fingerprint, duplicate-reference eligibility is merged as `existing OR incoming`, so native discovery cannot demote an imported reference. Exact and fuzzy detection exclude the evaluated video's own ID but keep it as a candidate for other videos. The price is that eligibility is no longer last-write-wins: a future revocation feature cannot use an ordinary false-valued upsert.
+
 An imported fingerprint is already valid historical matching data. If native discovery later observes the same video ID before duplicate matching, it writes to the same unique fingerprint row. The discovery write may refresh the fingerprint, but it must not turn off that row's matching eligibility. For example, an imported `v1` row starts eligible; a later native write for `v1` that requests the normal ineligible initial state still leaves the row eligible. When `v1` is evaluated, however, it is not a duplicate of itself: exact and fuzzy detection exclude the row with that same video ID. The retained row can still match a different video whose normalized canonical title fingerprint is equal, or whose fingerprint tokens meet the fuzzy threshold. This preserves the accepted imported-history contract without turning import or matching into evidence of routing or discovery credit.
 
 ## Derived from

@@ -8,6 +8,8 @@ timestamp: 2026-10-24T00:00:00Z
 
 **Status:** accepted
 
+**In brief:** Each current or historically referenced route gets an immutable UUIDv4 public identity in an append-only registry, while integer database keys, foreign keys and stored snapshots stay unchanged. Route history survives the migration, and duplicate display names no longer merge identity. The price is that every API serializer and front-end route type switches to UUID strings, and historical snapshots need an integer-to-UUID projection.
+
 ## Derived from
 
 - Explicit user direction: use a unique UUID for route ID so display names may duplicate.

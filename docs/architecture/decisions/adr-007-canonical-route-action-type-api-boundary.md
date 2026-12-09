@@ -7,6 +7,8 @@ tags: [architecture, decision, yuhaul, routes, playlist, api, compatibility]
 
 **Status:** accepted
 
+**In brief:** Public API payloads use the accepted design's `add_to_playlist` action type, while storage and execution keep the internal `playlist_insert` key and history is not rewritten. The price is that every public serializer that exposes an action identifier must normalize the internal value.
+
 ## Derived from
 
 - [Anchor — YouTube Subscription Discovery & Routing](../../anchors/youtube-discovery-routing.md)

@@ -158,7 +158,7 @@ An ended row is `status='failed'` and `mutation_safety_version=0`. The ADR-034 c
 
 ## Confirmation
 
-ARS-016 §6 lists the tests. These carry the most weight:
+ARS-016 §7 lists the tests. These carry the most weight:
 
 - the byte-for-byte snapshot with zero provider requests;
 - the refusal matrix;

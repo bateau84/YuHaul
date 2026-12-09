@@ -7,6 +7,8 @@ tags: [architecture, decision, yuhaul, corpus-import, web-api, sqlite, privacy]
 
 **Status:** accepted
 
+**In brief:** Web corpus import runs as one in-process asynchronous job at a time. This gives preview, progress and cancellation without durable job storage or changed append semantics, and Settings can recover the job status after navigation within the same process. The price is that job status is lost on restart (committed rows remain, so an append retry works) and a cancelled or failed import is partial rather than atomic.
+
 In Settings, the user selects the prior application's SQLite corpus, reviews a preview, and confirms an append. The accepted input decision is direct SQLite import; the existing corpus contains 10,000+ titles, and no intermediate export is required. Imports can take long enough to need progress and cancellation. The API therefore accepts the upload, returns an import identifier, and lets the page read progress and request cancellation while reusing the existing migration schema discovery, fingerprinting, and destination data model. Import-job status is temporary process state; imported fingerprints remain in SQLite.
 
 For example, after a valid SQLite file is accepted, the API returns an import ID. Settings reads its processed/total counts and ETA. If the user cancels, the importer stops at a transaction boundary and keeps all rows already committed. A restart may lose the job status, but it does not remove committed fingerprints; the user can submit the same SQLite file again using append semantics.

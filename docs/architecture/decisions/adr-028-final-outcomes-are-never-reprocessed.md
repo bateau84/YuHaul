@@ -6,7 +6,7 @@ tags: [architecture, decision, outcomes, lifecycle, retry, deferred-queue, error
 timestamp: 2026-11-12T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md) AC1–AC12. Revised 2026-11-12 after critic review `ses_e2e6c22cfffeEhvwlTXJINOyx1` (CHANGES REQUIRED; F1–F4 and M1–M5 addressed, simplifications adopted: see "Revisions"). Not implemented. The exact contract is [ARS-018](../spec/ars-018-final-outcomes-are-never-reprocessed.md). It amends:
+**Status:** accepted — technical realization of [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md) AC1–AC12. Revised 2026-11-12 after critic review `ses_e2e6c22cfffeEhvwlTXJINOyx1` (CHANGES REQUIRED; F1–F4 and M1–M5 addressed, simplifications adopted: see "Revisions"). Not implemented when this decision was written; the current implementation state is recorded in ARS-018's status and §12. The exact contract is [ARS-018](../spec/ars-018-final-outcomes-are-never-reprocessed.md). It amends:
 
 - the claim path of [ARS-015](../spec/ars-015-stop-run-and-deferred-handoff.md) §2.1 and its unfinished set (§2);
 - the processing of retried videos in [ADR-027](adr-027-requeue-stranded-videos.md)/[ARS-017](../spec/ars-017-requeue-stranded-videos.md) (Decision 10, §15);
@@ -300,6 +300,10 @@ These follow the critic's advisory. The second makes the database itself enforce
 - **M4:** strict final definition; the `completed` count is added.
 - **M5:** production-run filters.
 - **Simplifications adopted:** one retry transaction; one input filter. The critic's advisory claim-clause conditions were adopted.
+
+## Confirmation
+
+[ARS-018](../spec/ars-018-final-outcomes-are-never-reprocessed.md) §10 is the test list, including the critic's resume sequence (K19) and the K18 journey. ARS-018 §12 records what is implemented and its deviations.
 
 ## Revisit triggers
 

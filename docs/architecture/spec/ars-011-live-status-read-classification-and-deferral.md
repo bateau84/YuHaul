@@ -8,6 +8,10 @@ timestamp: 2026-11-19T00:00:00Z
 
 **Status:** proposed exact contract for [ARD-008](../design/ard-008-fresh-live-status-gate.md). Revised 2026-11-19 after critic `ses_e0ca5c4cdffeU13eZuktRfYwvH`, which accepted it. Its precision fixes are applied in §4, §5.1 and §6.2. Not implemented. Claimed paths require [ARS-017](ars-017-requeue-stranded-videos.md) §6.1–6.2, which is not built (ARD-008 P1).
 
+## Implements
+
+- [ARD-008 — Fresh Live-Status Gate Before Exclusions, Routing and Sends](../design/ard-008-fresh-live-status-gate.md), whose exact contract this is.
+
 ## Satisfies
 
 [BR-042](../../requirements/requirements/br-042-skip-live-and-upcoming-videos-until-ended.md) AC1–AC16 and the 2026-11-19 live case of [OC-002](../../requirements/obligation-contracts/oc-002-route-evaluation-outcome-semantics.md) Guarantee 5. ARD-008 *Satisfies* gives the mapping. The tests are in §9.

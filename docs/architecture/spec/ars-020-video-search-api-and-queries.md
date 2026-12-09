@@ -225,7 +225,7 @@ A `cursor` or `page` is accepted only with `kind` `results` or a typed `id_not_f
 
 - `title.text` and `channel.name` are non-null only when their availability is `current_local`.
 - Availability comes from `metadata.ProjectLocal` at the request cutoff (§6.1): `current_local` → `current_local`; `known_expired` → `expired`; `unknown` or `withheld`, or no metadata row → `unavailable`.
-- `channel.channel_id` is `video.channel_id`, else `title_fingerprint.channel_id`, else null. `channel.channel_name` in table `channel` is **never** read (topic index finding F4).
+- `channel.channel_id` is `video.channel_id`, else `title_fingerprint.channel_id`, else null. `channel.channel_name` in table `channel` is **never** read (finding F4 in the Video search section of the architecture index).
 - No member ever carries `fingerprint`, `fingerprint_tokens` or any text derived from them.
 
 `LatestOutcome` (exactly one shape):
@@ -388,7 +388,7 @@ SELECT x.vid, r.run_type FROM (
 ) x JOIN run r ON r.id = x.run_id;
 ```
 
-Runs for the view (one internal id `:vid`). A run *recorded a decision* when it has a `route_decision` row for the video, or a `run_video_outcome` row with a committed outcome (topic index Q3):
+Runs for the view (one internal id `:vid`). A run *recorded a decision* when it has a `route_decision` row for the video, or a `run_video_outcome` row with a committed outcome (question Q3 in the Video search section of the architecture index):
 
 ```sql
 WITH links AS (
@@ -1108,7 +1108,7 @@ T19–T21 and T31 still apply unchanged. T31's table snapshot includes the three
 
 ## 11. Open questions
 
-See the [topic index](../index.md#video-search). None block this contract.
+See the [Video search section of the architecture index](../index.md#video-search). None block this contract.
 
 - Q3 changes only test T25 and the `links` CTE.
-- ADR-029 O1–O4 and findings F7–F9 are tracked in the topic index. O5 is closed (S1, 2026-11-16).
+- ADR-029 O1–O4 and findings F7–F9 are tracked in the Video search section of the architecture index. O5 is closed (S1, 2026-11-16).
