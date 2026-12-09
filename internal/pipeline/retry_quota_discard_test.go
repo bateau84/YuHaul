@@ -454,10 +454,9 @@ func TestErrorOnlyRetryAuthorizationPendingHandoff(t *testing.T) {
 			createRouteDecision(t, ctx, f.state, f.videoID, run.ID, f.routeID, 1, state.RouteDecisionMatched)
 			video, err := f.state.GetVideo(ctx, f.videoID)
 			require.NoError(t, err)
-			_, err = p.machine.TransitionVideoState(ctx, video.ID, state.VideoStateNotYetEvaluated, state.VideoStateEvaluating)
-			require.NoError(t, err)
-			_, err = p.machine.TransitionVideoState(ctx, video.ID, state.VideoStateEvaluating, state.VideoStateEvaluated)
-			require.NoError(t, err)
+			// The fixture's source failed after a matched decision, so the
+			// claim already reset it to evaluated (ARS-018 §13.3).
+			require.Equal(t, state.VideoStateEvaluated, video.ProcessingState)
 			video, err = f.state.GetVideo(ctx, f.videoID)
 			require.NoError(t, err)
 			outcome, err := p.executeVideoActions(retryCtx, run.ID, video)

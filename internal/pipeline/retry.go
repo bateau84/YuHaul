@@ -277,7 +277,10 @@ func isRetryAdmissionRefusal(err error) bool {
 
 // A retry's global state was reset by the claim transaction, not inferred from
 // old decisions. Resume a persisted prefix normally; terminal state means only
-// acknowledgement remains. Never replay the originating run's matches.
+// acknowledgement remains. An open video is evaluated under the receiving
+// run's configuration; a partly done or failed_after_decision video continues
+// its original decision and is never evaluated (BR-039, BR-043 AC6–AC7,
+// ARS-018 §7 and §13).
 func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) error {
 	qs, err := queue.NewStore(p.db)
 	if err != nil {
@@ -296,6 +299,22 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 	if class == state.VideoClassFinal {
 		return p.settleFinalRetryVideo(ctx, qs, receipt, outcome)
 	}
+	if class.ContinuesOriginalDecision() {
+		if err := p.normalizeContinuation(ctx, qs, receipt); err != nil {
+			if isRetryAdmissionRefusal(err) {
+				return &retryAdmissionRefusal{receipt: receipt, cause: err}
+			}
+			return err
+		}
+	}
+	// A failed_after_decision video whose decision of record is this run
+	// holds the run's own saved decision: it resumes like an open video with
+	// a saved decision (ARS-017 §6.2), which evaluates nothing again. Only a
+	// continuation of another run's decision takes continueOriginalDecision.
+	continuesOther, err := p.continuesAnotherRunsDecision(ctx, class, videoID, runID)
+	if err != nil {
+		return err
+	}
 	v, err := p.stateStore.GetVideo(ctx, videoID)
 	if err != nil {
 		return err
@@ -303,7 +322,7 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 	// The readiness backstop (§6.2): with a readiness seam, an open video's
 	// evaluation readers return errInputsUnavailable instead of substituting
 	// an empty value for an input that expired or is missing.
-	if _, ok := p.meta.(evaluationFetcher); ok && class != state.VideoClassPartlyDone && v.FinalOutcome == state.FinalOutcomeNotYetEvaluated {
+	if _, ok := p.meta.(evaluationFetcher); ok && !continuesOther && v.FinalOutcome == state.FinalOutcomeNotYetEvaluated {
 		routes, err := p.productionRoutes(ctx, runID)
 		if err != nil {
 			return err
@@ -313,16 +332,16 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 	// A saved decision is neither hydrated nor rerouted (§6.2): the evaluation
 	// below is skipped and only its outstanding action runs.
 	saved := false
-	if class == state.VideoClassOpen {
+	if !continuesOther {
 		if saved, err = p.receivingDecisionSaved(ctx, runID, videoID); err != nil {
 			return err
 		}
 	}
 	var workErr error
-	switch class {
-	case state.VideoClassPartlyDone:
-		// BR-039 / ARS-018 §7: never re-evaluated. Only the missing additions
-		// are sent, under the original run's decision.
+	switch {
+	case continuesOther:
+		// BR-039 / BR-043 AC6–AC7 / ARS-018 §7, §13: never re-evaluated. Only
+		// the missing additions are sent, under the original run's decision.
 		workErr = p.continueOriginalDecision(ctx, runID, v)
 	default:
 		if v.FinalOutcome == state.FinalOutcomeNotYetEvaluated && !saved {
@@ -489,7 +508,42 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 	return err
 }
 
-// continueOriginalDecision finishes a partly done video under the decision of
+// normalizeContinuation repairs a claim made by code older than ARS-018 §13:
+// it reset a continuing video to not_yet_evaluated, and same-owner recovery
+// does not reset again, so the continuation's evaluated → acted transition
+// would be refused. Under the exact receipt it applies the claim's continuing
+// reset late (§13.3). It writes no outcome, decision or action.
+func (p *Pipeline) normalizeContinuation(ctx context.Context, qs *queue.Store, receipt queue.RetryGroupReceipt) error {
+	var prev string
+	if err := p.db.QueryRowContext(ctx, `SELECT processing_state FROM video WHERE id = ?`, receipt.VideoID).Scan(&prev); err != nil {
+		return fmt.Errorf("read video %d state: %w", receipt.VideoID, err)
+	}
+	if prev != string(state.VideoStateNotYetEvaluated) && prev != string(state.VideoStateEvaluating) {
+		return nil
+	}
+	var normalized int64
+	err := qs.WithRetryTx(ctx, func(tx *sql.Tx) error {
+		if _, err := qs.ValidateRetryReceiptTx(ctx, tx, receipt); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE video SET processing_state='evaluated', final_outcome='not_yet_evaluated', deferred_reason=NULL, error_message=NULL
+			WHERE id=? AND processing_state IN ('not_yet_evaluated','evaluating')`, receipt.VideoID)
+		if err != nil {
+			return fmt.Errorf("normalize continuation of video %d: %w", receipt.VideoID, err)
+		}
+		normalized, err = res.RowsAffected()
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if normalized == 1 {
+		p.logger.InfoContext(ctx, "continuation state normalized", "run_id", receipt.ReceivingRunID, "video_id", receipt.VideoID, "previous_state", prev)
+	}
+	return nil
+}
+
+// continueOriginalDecision finishes a partly done or failed_after_decision video under the decision of
 // the run that made its first production success (ARS-018 §7.2). It sends only
 // the targets still missing. If the original decision cannot be identified or
 // read, nothing is sent and the returned error carries the registered
@@ -504,14 +558,21 @@ func (p *Pipeline) continueOriginalDecision(ctx context.Context, runID int64, v 
 	if err != nil {
 		return err
 	}
+	if decisionRunID == runID {
+		// The receiving run is itself the decision run (a resumed run whose own
+		// decision failed). executeDecision then loads this run's matched
+		// decisions itself; passing them too would duplicate every match.
+		matched = nil
+	}
 	_, err = p.executeDecision(ctx, runID, v, decisionRunID, matched)
 	return err
 }
 
-// originalDecision resolves the single run holding all of a partly done
-// video's production successes, checks that its snapshot is readable and that
-// every matched route still has a playlist_insert action with a target, and
-// returns its matched decisions.
+// originalDecision resolves the original decision (state.OriginalDecisionTx),
+// checks that its snapshot is readable and that every matched route still has
+// a playlist_insert action with a target, and returns its matched decisions.
+// A decision continued after a failure must also be complete: every snapshot
+// route has a decision row for the video (ARS-018 §13.2).
 func (p *Pipeline) originalDecision(ctx context.Context, videoID int64) ([]RouteMatch, int64, error) {
 	od, err := state.OriginalDecisionTx(ctx, p.db, videoID)
 	if err != nil {
@@ -520,6 +581,11 @@ func (p *Pipeline) originalDecision(ctx context.Context, videoID int64) ([]Route
 	routes, err := decisionAuthority(ctx, p.db, p.configStore, od.RunID)
 	if err != nil {
 		return nil, 0, err
+	}
+	if od.FromFailure {
+		if err := decisionComplete(ctx, p.db, od.RunID, videoID, routes); err != nil {
+			return nil, 0, err
+		}
 	}
 	matched := make([]RouteMatch, 0, len(od.Matched))
 	for _, m := range od.Matched {
@@ -530,6 +596,22 @@ func (p *Pipeline) originalDecision(ctx context.Context, videoID int64) ([]Route
 		matched = append(matched, RouteMatch{RouteDecisionID: m.RouteDecisionID, RouteID: m.RouteID})
 	}
 	return matched, od.RunID, nil
+}
+
+// decisionComplete reports ErrOriginalDecisionUnavailable when an interrupted
+// evaluation left only a prefix of the run's decision rows for the video.
+func decisionComplete(ctx context.Context, db *sql.DB, runID, videoID int64, routes []router.Route) error {
+	for _, r := range routes {
+		var ok bool
+		if err := db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM route_decision WHERE run_id = ? AND video_id = ? AND route_id = ?)`,
+			runID, videoID, r.ID).Scan(&ok); err != nil {
+			return fmt.Errorf("reading decision of run %d for route %d: %w", runID, r.ID, err)
+		}
+		if !ok {
+			return fmt.Errorf("%w: run %d has no decision for route %d of video %d", state.ErrOriginalDecisionUnavailable, runID, r.ID, videoID)
+		}
+	}
+	return nil
 }
 
 func hasInsertTarget(r *router.Route) bool {

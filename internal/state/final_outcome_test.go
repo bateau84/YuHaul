@@ -88,11 +88,11 @@ func TestClassifyVideoTx(t *testing.T) {
 		{"failed with production success", partly("g", "failed", "failed", prod), VideoClassPartlyDone, "failed"},
 		{"evaluated with production success", partly("h", "evaluated", "not_yet_evaluated", prod), VideoClassPartlyDone, "not_yet_evaluated"},
 		{"success in a simulation only", partly("i", "deferred", "deferred", sim), VideoClassOpen, "deferred"},
-		{"production attempt that did not succeed", func() int64 {
+		{"production attempt that failed (ARS-018 §13.1 evidence b)", func() int64 {
 			v := f.video("j", "deferred", "deferred")
 			f.action(prod, v, f.decision(prod, v, 1, "matched"), "PL", "failed")
 			return v
-		}(), VideoClassOpen, "deferred"},
+		}(), VideoClassFailedAfterDecision, "deferred"},
 		{"no success", f.video("k", "deferred", "deferred"), VideoClassOpen, "deferred"},
 		{"final wins over a production success", partly("l", "completed", "accepted", prod), VideoClassFinal, "accepted"},
 	}
