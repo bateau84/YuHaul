@@ -1,4 +1,4 @@
-/* Depot Board tokens (design docs/design/depot-board-redesign §10.2).
+/* Depot Board tokens (design docs/design/design-spec/depot-board-redesign.md §10.2).
    Pairs are checked in views/contrast.test.ts. */
 :root {
   --paper: #fffaf2;

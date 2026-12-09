@@ -5,8 +5,8 @@ description: A person with reduced motion enabled and a screen reader uses the B
 tags: [scenario, redesign, accessibility, motion, screen-reader]
 timestamp: 2026-12-09T00:00:00Z
 relationships:
-  stories: [docs/design/depot-board-redesign/stories/us-102-control-yus-liveliness.md]
-  design: docs/design/depot-board-redesign/experience-design.md
+  stories: [docs/design/user-stories/us-102-control-yus-liveliness.md]
+  design: docs/design/design-spec/depot-board-redesign.md
 ---
 
 # SC-103: Reduced motion and a screen reader
@@ -22,3 +22,7 @@ relationships:
 5. They turn reduced motion off in the operating system and reload. Yu animates (Lively). They press **Pause animation**: everything stops, the button now reads "Play animation" and is reported as pressed.
 
 **Success condition:** in steps 1–4 no element has a running animation. Every piece of state that Yu's pose conveys is also present as text. Pause animation stops all motion for the rest of the browser session.
+
+## Design specification
+
+Part of the [Depot Board redesign](../design-spec/depot-board-redesign.md), which amends the presentation of the [YuHaul admin interface design specification](../design-spec/yuhaul-admin-ui-design.md).

@@ -3,7 +3,9 @@
 ## Current design
 
 - [YuHaul admin interface design specification](design-spec/yuhaul-admin-ui-design.md): the single current human-facing design for the web admin interface. It holds the experience context, lists the user stories (US-001 to US-022) and scenarios (SC-001 to SC-007) kept in their own files below, every view, the detailed behavior of each feature, accessibility requirements, visual semantics and design decisions. Since 2026-12-09 it also contains the four amendments listed below.
-- [Depot Board redesign](depot-board-redesign/index.md): the accepted visual, navigation and vocabulary redesign (departures board, the mascot Yu with state-driven moods, seasonal outfits and time-of-day sky; "run" becomes "haul" on screen; nine navigation items become five). It amends presentation only. Design only; not implemented.
+- [Depot Board redesign](design-spec/depot-board-redesign.md): the accepted visual, navigation and vocabulary redesign (departures board, the mascot Yu with state-driven moods, seasonal outfits and time-of-day sky; "run" becomes "haul" on screen; nine navigation items become five). It amends presentation only; behavior stays as defined in the admin interface design. Its stories are US-101 and US-102 and its scenarios SC-101 to SC-103, listed below.
+  - Status: design accepted by the owner on 2026-12-09. Implemented in `web/`, independent review pending: wave 1 (tokens, shared components, Yu with moods, outfits, sky and motion, Yu stages, five-item navigation, Settings → "Yu & looks"), wave 2 (the Board, Hauls list and haul detail, Journey, Routes order strip and delivery sheet with "Test drive this sheet", Lively particles, the loading Yu) and the final wave (the §4 vocabulary, Videos, Insights with Channels/Trends/Quota, Errors, Backtest, History and Not found restyles, the board number flip, account "needs you" on every Yu stage, the Journey thumbnail, the plain-language "came closest" rule). No browser or assistive-technology proof yet.
+  - Illustrative mock-ups (HTML fragments; the design specification wins where they differ): [moods, desktop Board and phone](design-spec/depot-board-redesign-mockups/depot-board-refined-v1.html), [Christmas by time of day and Yu's year](design-spec/depot-board-redesign-mockups/yu-seasons-and-time-of-day.html), [delivery sheet, haul, journey, Settings](design-spec/depot-board-redesign-mockups/depot-board-screens-v1.html).
 
 ### Topics in the admin interface design
 
@@ -54,6 +56,8 @@ Extracted word for word from the design specification on 2026-12-09. The specifi
 - [US-020: Review Deferred Work](user-stories/us-020-review-deferred-work.md)
 - [US-021: Review Configuration Changes](user-stories/us-021-review-configuration-changes.md)
 - [US-022: Use on Mobile](user-stories/us-022-use-on-mobile.md)
+- [US-101: Glance at the depot and know if anything needs me](user-stories/us-101-glance-at-the-depot.md) (Depot Board redesign)
+- [US-102: Control how lively Yu is](user-stories/us-102-control-yus-liveliness.md) (Depot Board redesign)
 
 ## Scenarios
 
@@ -66,6 +70,9 @@ Extracted word for word from the design specification on 2026-12-09.
 - [SC-005: Backtest Before Adding a Route (Desktop, 10 minutes)](scenarios/sc-005-backtest-before-adding-a-route.md)
 - [SC-006: Quota Exhaustion During a Run (Desktop, observed passively)](scenarios/sc-006-quota-exhaustion-during-a-run.md)
 - [SC-007: Automatic Access Renewal and Account Recovery (Desktop or Mobile)](scenarios/sc-007-automatic-access-renewal-and-account-recovery.md)
+- [SC-101: Christmas morning, quota used up](scenarios/sc-101-christmas-morning-out-of-quota.md) (Depot Board redesign)
+- [SC-102: Why was this video turned away, and test-drive a fix](scenarios/sc-102-why-was-this-video-turned-away.md) (Depot Board redesign)
+- [SC-103: Reduced motion and a screen reader](scenarios/sc-103-reduced-motion-and-screen-reader.md) (Depot Board redesign)
 
 ## Superseded amendments
 

@@ -46,7 +46,7 @@ describe('colour contrast (WCAG 1.4.3, 4.5:1)', () => {
   })
 })
 
-// Depot Board tokens (design docs/design/depot-board-redesign §10.2).
+// Depot Board tokens (design docs/design/design-spec/depot-board-redesign.md §10.2).
 describe('Depot Board token contrast (§10.2)', () => {
   const T = (name: string, block = light) => v(block, `--${name}`)
   const AA = 4.5

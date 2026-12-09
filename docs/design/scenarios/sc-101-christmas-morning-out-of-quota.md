@@ -5,8 +5,8 @@ description: On 9 December at 08:40 the owner opens YuHaul after the overnight h
 tags: [scenario, redesign, yu, seasons, quota]
 timestamp: 2026-12-09T00:00:00Z
 relationships:
-  stories: [docs/design/depot-board-redesign/stories/us-101-glance-at-the-depot.md]
-  design: docs/design/depot-board-redesign/experience-design.md
+  stories: [docs/design/user-stories/us-101-glance-at-the-depot.md]
+  design: docs/design/design-spec/depot-board-redesign.md
 ---
 
 # SC-101: Christmas morning, quota used up
@@ -24,3 +24,7 @@ relationships:
 **Success condition:** the mood shown at each step matches the priority rules (out of fuel at 08:40, ready at 23:10, never asleep only because it is night). The outfit is Christmas. Every count equals the haul's recorded counts.
 
 **Edge:** if Seasonal outfits is off, step 1 shows the same mood and sky with no hat, scarf or snow, and the board has no lights or countdown.
+
+## Design specification
+
+Part of the [Depot Board redesign](../design-spec/depot-board-redesign.md), which amends the presentation of the [YuHaul admin interface design specification](../design-spec/yuhaul-admin-ui-design.md).

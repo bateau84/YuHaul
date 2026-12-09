@@ -6,20 +6,20 @@ tags: [design-spec, web-ui, redesign, visual-design, mascot, accessibility, moti
 status: accepted
 timestamp: 2026-12-09T00:00:00Z
 authorities:
-  - docs/design/yuhaul-admin-ui-design.md
-  - docs/requirements/yuhaul/br-029-responsive-administration-interface.md
-  - docs/requirements/yuhaul/br-015-explainable-route-decisions.md
-  - docs/requirements/yuhaul/br-026-dry-run-evaluation.md
-  - docs/requirements/yuhaul/br-033-honest-manual-run-progress.md
+  - docs/design/design-spec/yuhaul-admin-ui-design.md
+  - docs/requirements/requirements/br-029-responsive-administration-interface.md
+  - docs/requirements/requirements/br-015-explainable-route-decisions.md
+  - docs/requirements/requirements/br-026-dry-run-evaluation.md
+  - docs/requirements/requirements/br-033-honest-manual-run-progress.md
 relationships:
-  amends: docs/design/yuhaul-admin-ui-design.md
+  amends: docs/design/design-spec/yuhaul-admin-ui-design.md
   stories:
-    - docs/design/depot-board-redesign/stories/us-101-glance-at-the-depot.md
-    - docs/design/depot-board-redesign/stories/us-102-control-yus-liveliness.md
+    - docs/design/user-stories/us-101-glance-at-the-depot.md
+    - docs/design/user-stories/us-102-control-yus-liveliness.md
   scenarios:
-    - docs/design/depot-board-redesign/scenarios/sc-101-christmas-morning-out-of-quota.md
-    - docs/design/depot-board-redesign/scenarios/sc-102-why-was-this-video-turned-away.md
-    - docs/design/depot-board-redesign/scenarios/sc-103-reduced-motion-and-screen-reader.md
+    - docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md
+    - docs/design/scenarios/sc-102-why-was-this-video-turned-away.md
+    - docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md
 ---
 
 # Depot Board Redesign — Experience Design
@@ -32,7 +32,7 @@ At 23:10 the sky is dark with stars and Yu has its headlights on, but Yu is **no
 
 **The key design choice.** All the playfulness lives in Yu and a small scene behind Yu. The board, lists and forms stay calm, dense and readable. Yu's mood is never decoration: it is a truthful summary of system state, always written out in words as well.
 
-**Scope limit.** This is a presentation, navigation and vocabulary redesign. Every behavior, state, refusal, confirmation and recovery path in the [admin interface design](../yuhaul-admin-ui-design.md) stays authoritative. Only the substitutions in §4 (Vocabulary) apply to its copy. No backend change is needed (§12 lists data sources).
+**Scope limit.** This is a presentation, navigation and vocabulary redesign. Every behavior, state, refusal, confirmation and recovery path in the [admin interface design](yuhaul-admin-ui-design.md) stays authoritative. Only the substitutions in §4 (Vocabulary) apply to its copy. No backend change is needed (§12 lists data sources).
 
 ## 2. Experience context
 
@@ -329,9 +329,9 @@ These correct the mock-ups, which used white text on orange and a pale switch-of
 
 ### 10.3 Representative mock-ups (illustrative, not pixel specs)
 
-- [Depot Board refined: moods, desktop and phone](mockups/depot-board-refined-v1.html)
-- [Christmas Yu by time of day, the decorated board, Yu's year](mockups/yu-seasons-and-time-of-day.html)
-- [Delivery sheet, haul, journey, Settings, Midsummer and solstice scenes](mockups/depot-board-screens-v1.html)
+- [Depot Board refined: moods, desktop and phone](depot-board-redesign-mockups/depot-board-refined-v1.html)
+- [Christmas Yu by time of day, the decorated board, Yu's year](depot-board-redesign-mockups/yu-seasons-and-time-of-day.html)
+- [Delivery sheet, haul, journey, Settings, Midsummer and solstice scenes](depot-board-redesign-mockups/depot-board-screens-v1.html)
 
 These are HTML fragments made for the design companion. Opened directly they render without its frame styles. Where they disagree with this document (contrast tokens, Yu's prominence, the "8 would match" claim, the "duplicate 6" breakdown), this document wins.
 

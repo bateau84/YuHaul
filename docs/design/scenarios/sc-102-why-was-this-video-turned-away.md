@@ -5,7 +5,7 @@ description: The owner follows a turned-away video's journey, sees which conditi
 tags: [scenario, redesign, journey, routes, dry-run]
 timestamp: 2026-12-09T00:00:00Z
 relationships:
-  design: docs/design/depot-board-redesign/experience-design.md
+  design: docs/design/design-spec/depot-board-redesign.md
 ---
 
 # SC-102: Why was this video turned away, and test-drive a fix
@@ -24,3 +24,7 @@ relationships:
 **Success condition:** every stop and evidence line on the journey equals the recorded decision and condition audits. The test drive used the unsaved draft and did not add anything to a playlist. The route is saved only at step 6.
 
 **Failure branch:** if the test drive cannot start, the existing dry-run error handling applies, and the sheet with its unsaved edit stays as it was.
+
+## Design specification
+
+Part of the [Depot Board redesign](../design-spec/depot-board-redesign.md), which amends the presentation of the [YuHaul admin interface design specification](../design-spec/yuhaul-admin-ui-design.md).
