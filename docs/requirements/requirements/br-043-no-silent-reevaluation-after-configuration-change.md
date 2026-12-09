@@ -15,7 +15,7 @@ This requirement holds the accepted legacy Historical Re-evaluation Semantics re
 
 ## Statement
 
-The system SHALL NOT silently reprocess previously observed or rejected videos when a route configuration changes. Historical re-evaluation is available only as an explicit user-triggered operation (replay or backtest). Production runs after a configuration change apply the new configuration to newly discovered videos, and to previously observed videos without a final outcome that [BR-039](br-039-final-outcomes-are-never-reprocessed.md) AC6 allows to be evaluated again. A previously observed video with a final outcome is never re-evaluated in production. An automatic retry of a failed action completes the video's original routing decision (AC6).
+The system SHALL NOT silently reprocess previously observed or rejected videos when a route configuration changes. Historical re-evaluation is available only as an explicit user-triggered operation (replay or backtest). Production runs after a configuration change apply the new configuration to newly discovered videos, and to previously observed videos without a final outcome that [BR-039](br-039-final-outcomes-are-never-reprocessed.md) AC6 allows to be evaluated again. A previously observed video with a final outcome is never re-evaluated in production. A retry of a failed action, automatic or started by the user, completes the video's original routing decision (AC6, AC7). *Wording updated 2026-12-09 (review N2):* this sentence first named only the automatic retry (AC6); AC7's retry by the user was added the same day.
 
 *Amended 2026-12-09 (user decision 2026-12-09, reply “accept recommended”):* BR-039 AC6 wins over this requirement's legacy wording for evaluated videos that have no final outcome. Superseded wording, kept for history: “Production runs after a configuration change apply the new configuration only to newly discovered videos.”
 
@@ -42,7 +42,7 @@ The system SHALL NOT silently reprocess previously observed or rejected videos w
 - Test (AC1): after a route configuration change, a subsequent production run does not re-evaluate previously observed videos.
 - Test (AC3): explicit replay re-processes historical videos and records replay outcomes distinct from production.
 - Test (AC4): run inspection distinguishes production outcomes from replay and backtest outcomes.
-- Test (AC1, amended): a video deferred for quota after evaluation, with no recorded success, is evaluated under the receiving run's changed configuration; a video with a final outcome is not evaluated again.
+- Test (AC1, amended): a video deferred for quota after evaluation, with no recorded success, may be evaluated under the receiving run's changed configuration (BR-039 AC6 permits but does not oblige it); a video with a final outcome is not evaluated again. *Corrected 2026-12-09 (review N1):* this test first said such a video “is evaluated”, which AC1 and BR-039 AC6 do not require.
 - Test (AC7): repeat the AC6 test with a retry started by the user from the Errors queue; the results are the same.
 - Test (AC6): seed a video whose decision targets two playlists, one addition failed with a transient error and, in a second case, both failed. Change the routes so the video would match nothing. The automatic retry evaluates no exclusion or route, sends only the additions without a recorded success, and makes the video accepted when they succeed. With the original decision made unreadable, the retry sends nothing and the video stays retained with a visible reason.
 
@@ -51,6 +51,10 @@ The system SHALL NOT silently reprocess previously observed or rejected videos w
 - [BR-025](br-025-configuration-history-for-statistics-interpretation.md) (configuration history identifies which configuration applied)
 - [BR-027](br-027-historical-backtesting.md) (backtest and replay are the explicit re-evaluation operations)
 - [BR-003](br-003-multiple-ordered-route-definition.md) and [BR-004](br-004-route-conditions-and-playlist-actions.md) (the route configuration whose change this governs; from legacy Historical Re-evaluation Semantics)
+
+## Implementation status
+
+*Recorded 2026-12-09 from a reviewer's code trace; the criteria above are unchanged.* AC6 and AC7 are accepted but **not implemented**. Today a failed video that is not partly done is routed again under the receiving run's configuration when it is retried: the retry claim resets the video to not yet evaluated (`internal/queue/retry.go`, near line 522), and the retry path continues the original decision only for partly done videos (`internal/pipeline/retry.go`, about lines 323–336, `continueOriginalDecision`). This happens on a retry the user starts from the Errors queue (`RetryQueueEntry` → `ClaimErrorGroupReceiptTx`), and when the automatic deferred-batch claim (`internal/queue/claim_batch.go`, near line 53) also claims a video's error rows. Partly done videos already finish under their original decision. Owner: Architect and implementation.
 
 ## Related requirements
 
