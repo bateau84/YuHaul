@@ -343,6 +343,12 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 		// BR-039 / BR-043 AC6–AC7 / ARS-018 §7, §13: never re-evaluated. Only
 		// the missing additions are sent, under the original run's decision.
 		workErr = p.continueOriginalDecision(ctx, runID, v)
+	case class == state.VideoClassFailedAfterDecision && !saved:
+		// Fail closed (ARS-018 §13.4 backstop): the run's own failed decision
+		// is not saved as finished (for example action_authority_version 0).
+		// It is never evaluated again; nothing is sent.
+		p.logger.WarnContext(ctx, "own decision not saved; nothing sent", "run_id", runID, "video_id", videoID)
+		workErr = diag.At(diag.WithCode(fmt.Errorf("%w: run %d's own decision for video %d is not saved", state.ErrOriginalDecisionUnavailable, runID, videoID), "original_decision_unavailable"), "action_execution", "load_run")
 	default:
 		if v.FinalOutcome == state.FinalOutcomeNotYetEvaluated && !saved {
 			var survivors []*state.Video
@@ -574,28 +580,43 @@ func (p *Pipeline) continueOriginalDecision(ctx context.Context, runID int64, v 
 // A decision continued after a failure must also be complete: every snapshot
 // route has a decision row for the video (ARS-018 §13.2).
 func (p *Pipeline) originalDecision(ctx context.Context, videoID int64) ([]RouteMatch, int64, error) {
-	od, err := state.OriginalDecisionTx(ctx, p.db, videoID)
+	matched, runID, _, err := originalDecisionChecked(ctx, p.db, p.configStore, videoID)
+	return matched, runID, err
+}
+
+// Reasons an original decision is unavailable (ARS-018 §13.2, §13.8 count 2).
+const (
+	unavailableNotIdentified = "not_identified"          // OriginalDecisionTx found no single production decision
+	unavailableConfiguration = "configuration"           // the decision run's configuration is missing or unreadable
+	unavailableIncomplete    = "incomplete_decision"     // a snapshot route has no decision row (a prefix)
+	unavailableNoTarget      = "matched_route_no_target" // a matched route has no playlist_insert target
+)
+
+// originalDecisionChecked is originalDecision with the reason for an
+// ErrOriginalDecisionUnavailable result. It only reads.
+func originalDecisionChecked(ctx context.Context, db *sql.DB, cs ConfigStore, videoID int64) ([]RouteMatch, int64, string, error) {
+	od, err := state.OriginalDecisionTx(ctx, db, videoID)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, unavailableNotIdentified, err
 	}
-	routes, err := decisionAuthority(ctx, p.db, p.configStore, od.RunID)
+	routes, err := decisionAuthority(ctx, db, cs, od.RunID)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, unavailableConfiguration, err
 	}
 	if od.FromFailure {
-		if err := decisionComplete(ctx, p.db, od.RunID, videoID, routes); err != nil {
-			return nil, 0, err
+		if err := decisionComplete(ctx, db, od.RunID, videoID, routes); err != nil {
+			return nil, 0, unavailableIncomplete, err
 		}
 	}
 	matched := make([]RouteMatch, 0, len(od.Matched))
 	for _, m := range od.Matched {
 		r := findRoute(routes, m.RouteID)
 		if r == nil || !hasInsertTarget(r) {
-			return nil, 0, fmt.Errorf("%w: route %d of run %d has no playlist action", state.ErrOriginalDecisionUnavailable, m.RouteID, od.RunID)
+			return nil, 0, unavailableNoTarget, fmt.Errorf("%w: route %d of run %d has no playlist action", state.ErrOriginalDecisionUnavailable, m.RouteID, od.RunID)
 		}
 		matched = append(matched, RouteMatch{RouteDecisionID: m.RouteDecisionID, RouteID: m.RouteID})
 	}
-	return matched, od.RunID, nil
+	return matched, od.RunID, "", nil
 }
 
 // decisionComplete reports ErrOriginalDecisionUnavailable when an interrupted

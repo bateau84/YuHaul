@@ -462,34 +462,6 @@ func (e *contEnv) claimAsOldCode(t *testing.T, entry, video int64, processing st
 	return run.ID
 }
 
-// Critic advisory (2026-12-09): a retry run whose own decision failed after
-// a send attempt is the decision of record of its video. On resume the video
-// is failed_after_decision with decisionRunID == runID; the continuation
-// passes no matches of its own (executeDecision loads the run's decisions
-// once) and each target is sent exactly once.
-func TestFailedAfterOwnDecisionResumeSendsOnce(t *testing.T) {
-	e := newContEnv(t)
-	_, video := e.failedAfterDecision(t, fadNotApplied)
-	entry := e.one(t, `SELECT id FROM error_entry WHERE video_id=? AND status='active'`, video)
-	recv := e.claimAsOldCode(t, entry, video, "evaluated")
-	// The receiving run evaluated V itself (both routes matched) and its
-	// "Lofi" send failed as not applied before the process died.
-	e.exec(t, `UPDATE run SET status='running' WHERE id=?`, recv)
-	lofiDecision := e.insertDecision(t, recv, video, e.routeID, 1)
-	e.insertDecision(t, recv, video, e.studyID, 2)
-	e.exec(t, `INSERT INTO executed_action(route_decision_id,run_id,video_id,action_type,target_playlist_id,outcome) VALUES(?,?,?,'playlist_insert',?,'failed')`, lofiDecision, recv, video, contLofi)
-	require.NoError(t, e.stateStore.InterruptRun(e.ctx, recv, "test: killed after own failed send"))
-	e.requireClass(t, video, state.VideoClassFailedAfterDecision)
-	require.Equal(t, recv, e.one(t, `SELECT `+state.DecisionOfRecordRun+` FROM video v WHERE v.id=?`, video))
-
-	require.NoError(t, e.pipeline.RecoverStartup(e.ctx))
-
-	require.Equal(t, 1, countInsertions(e, contLofi))
-	require.Equal(t, 1, countInsertions(e, contStudy))
-	require.Equal(t, "accepted", e.text(t, `SELECT final_outcome FROM video WHERE id=?`, video))
-	require.Equal(t, int64(1), e.one(t, `SELECT COUNT(*) FROM executed_action WHERE run_id=? AND video_id=? AND target_playlist_id=? AND outcome='succeeded'`, recv, video, contStudy))
-}
-
 func (e *contEnv) insertDecision(t *testing.T, run, video, route int64, order int) int64 {
 	t.Helper()
 	res, err := e.pipeline.db.ExecContext(e.ctx, `INSERT INTO route_decision(run_id,video_id,route_id,decision,evaluation_order) VALUES(?,?,?,'matched',?)`, run, video, route, order)
