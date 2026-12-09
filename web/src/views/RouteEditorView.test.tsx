@@ -95,6 +95,7 @@ describe('RouteEditorView', () => {
     expect(submitted.actions[0].action_type).toBe('add_to_playlist')
 
     await waitFor(() => expect(screen.getByText('Delivery sheet · New Test Route (bbbbcccc)')).toBeInTheDocument())
+    expect(document.querySelector('.toast-region')).toHaveTextContent('Route created')
   })
 
   it('shows an error toast when route creation fails', async () => {
@@ -137,6 +138,8 @@ describe('RouteEditorView', () => {
     expect(submitted.actions[0].action_type).toBe('add_to_playlist')
 
     expect(screen.queryByTestId('routes-list')).not.toBeInTheDocument()
+    // Accepted copy (admin design, Route Editor): "Route saved".
+    await waitFor(() => expect(document.querySelector('.toast-region')).toHaveTextContent('Route saved'))
   })
 
   it('deletes an existing route and calls the delete endpoint', async () => {
@@ -147,13 +150,14 @@ describe('RouteEditorView', () => {
 
     await waitFor(() => expect(screen.getByDisplayValue('Music Discovery')).toBeInTheDocument())
 
-    fireEvent.click(screen.getByRole('button', { name: /Retire this route/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route…' }))
 
     await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
     fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Delete$/i }))
 
     await waitFor(() => expect(deleteSpy).toHaveBeenCalledWith(ROUTE_A))
     await waitFor(() => expect(screen.getByTestId('routes-list')).toBeInTheDocument())
+    expect(document.querySelector('.toast-region')).toHaveTextContent('Route deleted')
   })
 
   it('shows route not found for an unknown id', async () => {
@@ -301,8 +305,9 @@ describe('RouteEditorView', () => {
     expect(screen.getByRole('switch', { name: 'On the road' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('switch', { name: 'Last stop' })).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByRole('button', { name: 'Save sheet' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Retire this route…' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Delete this route…' })).toBeInTheDocument()
 
+    expect(screen.getByRole('group', { name: 'Condition composition' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('radio', { name: /Any may be true/ }))
     expect(screen.getByRole('heading', { name: 'Add a video when ANY of these are true' })).toBeInTheDocument()
 

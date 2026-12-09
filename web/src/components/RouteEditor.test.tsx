@@ -203,7 +203,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Retire this route/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route…' }))
 
     await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
     const dialog = screen.getByRole('alertdialog')
@@ -225,7 +225,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Retire this route/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route…' }))
 
     await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
 
@@ -348,7 +348,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    const deleteButton = screen.getByRole('button', { name: /Retire this route/ })
+    const deleteButton = screen.getByRole('button', { name: 'Delete this route…' })
     deleteButton.focus()
     fireEvent.click(deleteButton)
 

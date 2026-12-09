@@ -471,7 +471,7 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
         className="route-sheet__section"
       >
         <SegmentedControl<Composition>
-          legend="All or any"
+          legend="Condition composition"
           options={[
             { value: 'AND', label: 'All must be true (AND)' },
             { value: 'OR', label: 'Any may be true (OR)' },
@@ -789,7 +789,7 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
         <Button onClick={handleCancel}>Cancel</Button>
         {onDelete && (
           <Button variant="danger" onClick={() => setShowDeleteDialog(true)}>
-            Retire this route…
+            Delete this route…
           </Button>
         )}
       </div>

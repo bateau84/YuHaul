@@ -142,7 +142,7 @@ function RouteChip({ route, index, total, onMove, onToggle, onDelete, chipRef }:
           <button className="icon-button" onClick={() => navigate(`/routes/${route.id}`)} aria-label={`Edit route ${label}`}>
             <Edit2 size={16} aria-hidden="true" />
           </button>
-          <button className="icon-button" onClick={() => onDelete(route)} aria-label={`Delete route ${label}`}>
+          <button className="icon-button" onClick={() => onDelete(route)} aria-label={`Delete this route (${label})…`}>
             <Trash2 size={16} aria-hidden="true" />
           </button>
         </span>
