@@ -355,7 +355,7 @@ export function RunsView() {
 
   return (
     <>
-      <YuStage prop="parcels" bubbles={fetchError ? [] : haulsListBubbles(runs)} />
+      <YuStage prop="parcels" offline={fetchError} onRetry={handleRetry} bubbles={haulsListBubbles(runs)} />
       <div className="page-header">
         <h1 className="page-title">Hauls</h1>
       </div>

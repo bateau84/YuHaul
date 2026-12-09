@@ -441,6 +441,7 @@ function RunDetailContent({ id }: { id?: string }) {
   if (!run && runContextError) {
     return (
       <>
+        <YuStage prop="parcels" offline onRetry={handleRunRetry} />
         <div className="page-header">
           <h1 className="page-title">Haul {runId}</h1>
           <button className="button" onClick={() => navigate('/runs')}>Back to hauls</button>
@@ -456,6 +457,7 @@ function RunDetailContent({ id }: { id?: string }) {
   if (!run && runReadError) {
     return (
       <>
+        <YuStage prop="parcels" offline onRetry={handleRunRetry} />
         <div className="page-header">
           <h1 className="page-title">Haul {runId}</h1>
           <button className="button" onClick={() => navigate('/runs')}>

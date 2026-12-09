@@ -374,7 +374,7 @@ export function RequeueStrandedView() {
 
   return (
     <>
-      <YuStage />
+      <YuStage offline={phase === 'error'} />
       <p>
         <Link to={DEFERRED_URL}>Back to Holding bay (deferred)</Link>
       </p>

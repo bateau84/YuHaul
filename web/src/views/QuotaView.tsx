@@ -34,7 +34,7 @@ export function QuotaView() {
   const reset = resetText(quota?.budget.reset_at)
   return (
     <>
-      <YuStage prop="binoculars" />
+      <YuStage prop="binoculars" offline={state === 'error' || !quota} />
       <div className="page-header">
         <h1 className="page-title" tabIndex={-1}>Quota</h1>
       </div>

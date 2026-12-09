@@ -13,7 +13,7 @@ import {
   useYuPrefs,
 } from '../../yu/prefs'
 import { skyForTime, type SkyState } from '../../yu/sky'
-import { greeting, withGreeting, type BubbleData } from '../../yu/speech'
+import { greeting, offlineBubble, withGreeting, type BubbleData } from '../../yu/speech'
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
 import { Bubble } from './Bubble'
@@ -34,9 +34,14 @@ export interface YuStageProps {
   previewSky?: SkyState
   // Accessible name of the region (default "Yu's summary").
   label?: string
+  // The page's main data request failed (§6.2 priority 1). Yu is Offline and
+  // says only that: page bubbles and depot facts are left out, because the
+  // page cannot back them. `onRetry` is the page's existing retry action.
+  offline?: boolean
+  onRetry?: () => void
 }
 
-export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary" }: YuStageProps) {
+export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry }: YuStageProps) {
   const prefs = useYuPrefs()
   const reduced = usePrefersReducedMotion()
   const paused = useAnimationPaused()
@@ -49,13 +54,13 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
   const depotMood: Mood | null = depot
     ? selectMood({ ...moodInputFromOverview(depot), accountNeedsReconnect: accountNeeds })
     : accountNeeds ? 'needs-you' : null
-  const resolvedMood: Mood | null = mood ?? depotMood
+  const resolvedMood: Mood | null = offline ? 'offline' : mood ?? depotMood
   // When the account is why Yu needs you, say so first with its one action.
   const accountBubble: BubbleData[] =
-    mood === undefined && accountNeeds
+    !offline && mood === undefined && accountNeeds
       ? [{ text: "YouTube isn't accepting my access. Can you reconnect me?", actions: [{ label: 'Reconnect', to: '/settings#youtube-account' }] }]
       : []
-  const allBubbles = [...accountBubble, ...bubbles]
+  const allBubbles = offline ? [offlineBubble(onRetry)] : [...accountBubble, ...bubbles]
   const outfit = previewOutfit !== undefined ? previewOutfit : prefs.seasonalOutfits ? outfitForDate(now) : null
   const sky: SkyState = previewSky ?? (prefs.timeOfDaySky ? skyForTime(now) : { sky: 'day', lightNight: false })
   const solstice = outfit !== null && isWinterSolstice(now)
@@ -74,7 +79,7 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
       <YuScene sky={sky} outfit={outfit} motion={motion} solstice={solstice} month={now.getMonth()} />
       <div className="yu-stage__yu">
         <Yu
-          mood={face ?? resolvedMood ?? 'ready'}
+          mood={offline ? 'offline' : face ?? resolvedMood ?? 'ready'}
           outfit={outfit}
           prop={prop}
           motion={motion}

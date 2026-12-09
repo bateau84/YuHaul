@@ -273,6 +273,8 @@ export function RoutesView() {
     <>
       <YuStage
         prop="clipboard"
+        offline={fetchError}
+        onRetry={handleRetry}
         bubbles={[
           {
             text: `You have ${routes.length} ${routes.length === 1 ? 'route' : 'routes'}. I try them top to bottom; a last-stop route ends the trip.`,

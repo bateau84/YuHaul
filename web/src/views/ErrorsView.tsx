@@ -223,7 +223,7 @@ export function ErrorsView() {
 
   return (
     <>
-      <YuStage bubbles={errorsBubbles(depot)} />
+      <YuStage offline={fetchError} onRetry={handleRetry} bubbles={errorsBubbles(depot)} />
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>Errors</h1>
       </div>

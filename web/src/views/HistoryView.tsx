@@ -294,7 +294,7 @@ export function HistoryView() {
   if (fetchError) {
     return (
       <>
-        <YuStage prop="mirror" />
+        <YuStage prop="mirror" offline onRetry={handleRetry} />
         <div className="page-header">
           <h1 className="page-title">Configuration History</h1>
         </div>

@@ -197,7 +197,7 @@ export function VideoView() {
   if (load.phase === 'failed') {
     return (
       <div>
-        <YuStage prop="magnifier" />
+        <YuStage prop="magnifier" offline onRetry={retry} />
         {back}
         <h1 className="page-title" tabIndex={-1}>
           Video {videoId}

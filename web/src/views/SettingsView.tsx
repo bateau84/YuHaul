@@ -548,11 +548,17 @@ export function SettingsView() {
   if (loading) return <div className="empty-state">Loading settings...</div>
   if (error) {
     return (
-      <div className="card" role="alert">
-        <h2 className="section-title">Error loading settings</h2>
-        <p>{error}</p>
-        <button className="button button--primary" onClick={retry}>Retry</button>
-      </div>
+      <>
+        <YuStage prop="mirror" offline onRetry={retry} />
+        <div className="page-header">
+          <h1 className="page-title">Settings</h1>
+        </div>
+        <div className="card" role="alert">
+          <h2 className="section-title">Error loading settings</h2>
+          <p>{error}</p>
+          <button className="button button--primary" onClick={retry}>Retry</button>
+        </div>
+      </>
     )
   }
   if (!settings) return null

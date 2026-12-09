@@ -387,7 +387,7 @@ export function BacktestView() {
 
   return (
     <>
-      <YuStage prop="mirror" />
+      <YuStage prop="mirror" offline={mode === 'hypothetical' && routesState === 'error'} />
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>
           Backtest & Replay

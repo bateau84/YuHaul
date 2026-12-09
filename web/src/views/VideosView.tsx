@@ -257,7 +257,7 @@ export function VideosView() {
 
   return (
     <div>
-      <YuStage prop="magnifier" bubbles={[{ text: 'Search by title, video ID or YouTube link.' }]} />
+      <YuStage prop="magnifier" offline={outcome.phase === 'failed' && !outcome.stale} bubbles={[{ text: 'Search by title, video ID or YouTube link.' }]} />
       <h1 className="page-title" tabIndex={-1}>
         Videos
       </h1>

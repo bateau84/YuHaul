@@ -303,6 +303,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
 
   if (!run) return (
     <>
+      <YuStage offline={contextError} />
       <div className="page-header">
         <h1 className="page-title" tabIndex={-1}>Journey</h1>
         <Link to={`/runs/${id}`} className="button">Back to haul</Link>
@@ -316,6 +317,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
   )
   if (currentDetailState !== 'loaded' || !detail) return (
     <>
+      <YuStage offline={currentDetailState === 'error'} />
       <div className="page-header">
         <h1 className="page-title">Journey</h1>
         <Link to={`/runs/${id}`} className="button">Back to haul</Link>

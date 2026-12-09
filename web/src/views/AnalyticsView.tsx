@@ -200,11 +200,17 @@ export function AnalyticsView() {
   if (loading) return <div className="empty-state">Loading analytics...</div>
   if (error) {
     return (
-      <div className="card" role="alert">
-        <h2 className="section-title">Error loading analytics</h2>
-        <p>{error}</p>
-        <button className="button button--primary" onClick={retry}>Retry</button>
-      </div>
+      <>
+        <YuStage prop="binoculars" offline onRetry={retry} />
+        <div className="page-header">
+          <h1 className="page-title">Insights · Trends</h1>
+        </div>
+        <div className="card" role="alert">
+          <h2 className="section-title">Error loading analytics</h2>
+          <p>{error}</p>
+          <button className="button button--primary" onClick={retry}>Retry</button>
+        </div>
+      </>
     )
   }
 

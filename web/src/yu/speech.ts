@@ -39,14 +39,16 @@ function readyBubble(d: BoardSpeechData): BubbleData {
   return { text: `All quiet. Next haul at ${d.nextScheduledTime}.` }
 }
 
+// Offline (§6.3): the only thing Yu says when the page's data is missing.
+export function offlineBubble(onRetry?: () => void): BubbleData {
+  return { text: "I can't reach the depot right now.", actions: onRetry ? [{ label: 'Try again', onClick: onRetry }] : undefined }
+}
+
 export function boardBubbles(mood: Mood, d: BoardSpeechData): BubbleData[] {
   const out: BubbleData[] = []
   switch (mood) {
     case 'offline':
-      out.push({
-        text: "I can't reach the depot right now.",
-        actions: d.onRetry ? [{ label: 'Try again', onClick: d.onRetry }] : undefined,
-      })
+      out.push(offlineBubble(d.onRetry))
       return out
     case 'needs-you':
       if (d.accountNeedsReconnect) {

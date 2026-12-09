@@ -121,6 +121,8 @@ export function RouteEditorView() {
 
   if (error === 'network') {
     return (
+      <>
+      <YuStage prop="clipboard-pencil" offline />
       <div className="card empty-state">
         <h1 className="page-title">Failed to load route</h1>
         <p>Could not load the route. Please check your connection and try again.</p>
@@ -136,6 +138,7 @@ export function RouteEditorView() {
           Retry
         </button>
       </div>
+      </>
     )
   }
 
