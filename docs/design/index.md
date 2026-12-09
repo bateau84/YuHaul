@@ -2,7 +2,7 @@
 
 ## Current design
 
-- [YuHaul admin interface design specification](design-spec/yuhaul-admin-ui-design.md): the single current human-facing design for the web admin interface. It holds the experience context, the user stories (US-001 to US-022) and scenarios (SC-001 to SC-007), every view, the detailed behavior of each feature, accessibility requirements, visual semantics and design decisions. Since 2026-12-09 it also contains the four amendments listed below.
+- [YuHaul admin interface design specification](design-spec/yuhaul-admin-ui-design.md): the single current human-facing design for the web admin interface. It holds the experience context, lists the user stories (US-001 to US-022) and scenarios (SC-001 to SC-007) kept in their own files below, every view, the detailed behavior of each feature, accessibility requirements, visual semantics and design decisions. Since 2026-12-09 it also contains the four amendments listed below.
 
 ### Topics in the admin interface design
 
@@ -26,6 +26,45 @@ These summaries were written when each design change was made. The status remark
 - Route identity with an always-visible short UUID beside every route name, and duplicate route names allowed (folded from the route identity amendment on 2026-12-09).
 - Loading, fetch-error and retry states for every list view (folded from the list fetch error amendment on 2026-12-09).
 - Direct SQLite corpus import and the “Last corpus import” recency display in Settings (folded from the corpus import and recency amendments on 2026-12-09).
+
+## User stories
+
+Extracted word for word from the design specification on 2026-12-09. The specification's User Stories section lists them under its original groups.
+
+- [US-001: Connect YouTube Account](user-stories/us-001-connect-youtube-account.md)
+- [US-002: Import Historical Corpus](user-stories/us-002-import-historical-corpus.md)
+- [US-003: Create a New Route](user-stories/us-003-create-a-new-route.md)
+- [US-004: Configure Route Exclusions](user-stories/us-004-configure-route-exclusions.md)
+- [US-005: Set Route as Final](user-stories/us-005-set-route-as-final.md)
+- [US-006: Reorder Routes](user-stories/us-006-reorder-routes.md)
+- [US-007: Adjust Fuzzy Match Threshold](user-stories/us-007-adjust-fuzzy-match-threshold.md)
+- [US-008: Inspect Duplicate Provenance](user-stories/us-008-inspect-duplicate-provenance.md)
+- [US-009: Start a Processing Run](user-stories/us-009-start-a-processing-run.md)
+- [US-010: Run a Dry-Run with Draft Configuration](user-stories/us-010-run-a-dry-run-with-draft-configuration.md)
+- [US-011: Backtest Proposed Configuration](user-stories/us-011-backtest-proposed-configuration.md)
+- [US-012: Replay History with a Specific Configuration](user-stories/us-012-replay-history-with-a-specific-configuration.md)
+- [US-013: Inspect Why a Video Was Rejected](user-stories/us-013-inspect-why-a-video-was-rejected.md)
+- [US-014: Understand Processing Outcome States](user-stories/us-014-understand-processing-outcome-states.md)
+- [US-015: View Trend Analytics](user-stories/us-015-view-trend-analytics.md)
+- [US-016: Evaluate Channel Usefulness](user-stories/us-016-evaluate-channel-usefulness.md)
+- [US-017: Review Channel Advisory](user-stories/us-017-review-channel-advisory.md)
+- [US-018: Monitor Quota Consumption](user-stories/us-018-monitor-quota-consumption.md)
+- [US-019: Triage Failed Processing](user-stories/us-019-triage-failed-processing.md)
+- [US-020: Review Deferred Work](user-stories/us-020-review-deferred-work.md)
+- [US-021: Review Configuration Changes](user-stories/us-021-review-configuration-changes.md)
+- [US-022: Use on Mobile](user-stories/us-022-use-on-mobile.md)
+
+## Scenarios
+
+Extracted word for word from the design specification on 2026-12-09.
+
+- [SC-001: Morning Coffee Check-in (Mobile, 90 seconds)](scenarios/sc-001-morning-coffee-check-in.md)
+- [SC-002: Investigating a Specific Rejection (Desktop, 3 minutes)](scenarios/sc-002-investigating-a-specific-rejection.md)
+- [SC-003: Setting Up a New Genre Route (Desktop, 5 minutes)](scenarios/sc-003-setting-up-a-new-genre-route.md)
+- [SC-004: Importing Historical Corpus (Desktop, 10 minutes)](scenarios/sc-004-importing-historical-corpus.md)
+- [SC-005: Backtest Before Adding a Route (Desktop, 10 minutes)](scenarios/sc-005-backtest-before-adding-a-route.md)
+- [SC-006: Quota Exhaustion During a Run (Desktop, observed passively)](scenarios/sc-006-quota-exhaustion-during-a-run.md)
+- [SC-007: Automatic Access Renewal and Account Recovery (Desktop or Mobile)](scenarios/sc-007-automatic-access-renewal-and-account-recovery.md)
 
 ## Superseded amendments
 

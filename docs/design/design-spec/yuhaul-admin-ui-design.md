@@ -9,7 +9,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 ## Design Spec: YuHaul Admin Interface
 
-**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-022) and Scenarios (SC-001 to SC-007) state the human goals and concrete journeys. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-20), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
+**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-022) and Scenarios (SC-001 to SC-007) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-20), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
 
 ### Experience Context
 
@@ -78,375 +78,64 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 #### Account & Onboarding
 
-**US-001: Connect YouTube Account**
-- **Actor:** YuHaul administrator (the single user)
-- **Context:** First-time setup, or reconnection because renewal authorization is missing or confirmed rejected. Routine access expiry with available renewal is not a reconnection task.
-- **Trigger:** User navigates to Settings > Account and clicks "Connect YouTube Account" or the existing "Reconnect" action when required
-- **Desired outcome:** YouTube account is authenticated via OAuth2; YuHaul can discover subscriptions and manage playlists
-- **Observable success:** Account status confirms usable authorization for the intended account. Scheduled/manual production work renews expired access automatically, including after restart and between calls; failure preserves work and distinguishes temporary unavailability from reconnection required. Connection success is not a promise that a run or playlist action has succeeded.
-- **Source:** AC 1; [BR-034](/docs/requirements/requirements/br-034-automatic-youtube-token-refresh.md), [OC-006](/docs/requirements/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md)
-
-**US-002: Import Historical Corpus**
-- **Actor:** YuHaul administrator migrating from the previous application
-- **Context:** Existing corpus of 10,000+ titles in the prior application's SQLite database must be preserved for duplicate detection
-- **Trigger:** User navigates to Settings > Data and uploads a SQLite database file
-- **Desired outcome:** Historical titles are imported into the duplicate detection corpus; titles with video identifiers already present are identified and skipped; corpus integrity is preserved
-- **Observable success:** Import summary shows, for this import's source rows, how many were newly inserted, how many video identifiers were already present in the destination (skipped), and how many failed; total corpus size reports the actual destination row count after import. Duplicate detection works identically for imported and native titles.
-- **Source:** AC 9
+- [US-001: Connect YouTube Account](../user-stories/us-001-connect-youtube-account.md)
+- [US-002: Import Historical Corpus](../user-stories/us-002-import-historical-corpus.md)
 
 #### Route Configuration
 
-**US-003: Create a New Route**
-- **Actor:** YuHaul administrator defining content routing rules
-- **Context:** User wants to route videos matching specific criteria to a YouTube playlist
-- **Trigger:** User navigates to Routes and clicks "New Route"
-- **Desired outcome:** A new route is created with a name, conditions (field + operator + value), exclusions, and a playlist action; the route is added to the evaluation order
-- **Observable success:** New route appears in the route list at the correct position; conditions are saved; route is enabled by default
-- **Source:** AC 3, 4
-
-**US-004: Configure Route Exclusions**
-- **Actor:** YuHaul administrator refining route behavior
-- **Context:** User wants to exclude specific channels, videos, titles, words, or durations from a route without affecting other routes
-- **Trigger:** User opens a route editor and adds exclusion rules
-- **Desired outcome:** Exclusion rules are saved with the route; excluded videos are skipped by this route but remain eligible for other routes
-- **Observable success:** Exclusion list shows added entries; excluded videos do not match this route in subsequent runs; other routes still evaluate excluded videos
-- **Source:** AC 7
-
-**US-005: Set Route as Final**
-- **Actor:** YuHaul administrator controlling evaluation flow
-- **Context:** User wants a route to terminate further evaluation after a successful match (e.g., a "catch-all" route)
-- **Trigger:** User toggles the "Final" flag on a route in the editor
-- **Desired outcome:** After this route matches a video, subsequent routes in evaluation order are skipped for that video
-- **Observable success:** Route shows "Final" badge; in Decision Detail, videos matched by this route show subsequent routes as "skipped (final route matched)"
-- **Source:** AC 6
-
-**US-006: Reorder Routes**
-- **Actor:** YuHaul administrator adjusting evaluation priority
-- **Context:** Route evaluation is order-dependent; user needs to change the sequence
-- **Trigger:** User drags a route to a new position, or uses Move Up/Down buttons
-- **Desired outcome:** Route evaluation order updates; a ConfigVersion snapshot is created
-- **Observable success:** Route list reflects new order; configuration history shows the reorder event
-- **Source:** AC 3
+- [US-003: Create a New Route](../user-stories/us-003-create-a-new-route.md)
+- [US-004: Configure Route Exclusions](../user-stories/us-004-configure-route-exclusions.md)
+- [US-005: Set Route as Final](../user-stories/us-005-set-route-as-final.md)
+- [US-006: Reorder Routes](../user-stories/us-006-reorder-routes.md)
 
 #### Duplicate Detection
 
-**US-007: Adjust Fuzzy Match Threshold**
-- **Actor:** YuHaul administrator tuning duplicate sensitivity
-- **Context:** Fuzzy matching threshold controls how similar titles must be to count as duplicates
-- **Trigger:** User adjusts the threshold slider in Settings > Duplicate Detection
-- **Desired outcome:** New threshold is persisted and applied to all subsequent duplicate detection
-- **Observable success:** Slider shows current value; toast confirms save; subsequent runs use the new threshold
-- **Source:** AC 8
-
-**US-008: Inspect Duplicate Provenance**
-- **Actor:** YuHaul administrator understanding discovery credit
-- **Context:** When the same content appears from multiple channels, the user needs to know which channel was the original discoverer
-- **Trigger:** User navigates to Analytics > Channels > [channel] > [video]
-- **Desired outcome:** Video detail shows whether this channel holds discovery credit (first source) or relevance credit (also published by others)
-- **Observable success:** Per-video provenance badge shows "First discovered" or "Also published by [other channels]"; channel-level summary shows discovery credit vs relevance credit counts
-- **Source:** AC 10
+- [US-007: Adjust Fuzzy Match Threshold](../user-stories/us-007-adjust-fuzzy-match-threshold.md)
+- [US-008: Inspect Duplicate Provenance](../user-stories/us-008-inspect-duplicate-provenance.md)
 
 #### Processing & Runs
 
-**US-009: Start a Processing Run**
-- **Actor:** YuHaul administrator triggering content discovery
-- **Context:** User wants to process pending videos now rather than waiting for the next scheduled run
-- **Trigger:** User clicks "Run Now" in the header or Overview
-- **Desired outcome:** A processing run starts; the user can follow its recorded phase and saved status, then inspect its outcomes without mistaking API spending for playlist success.
-- **Observable success:** The acknowledged run opens in Run Detail; recorded phase/status remain visible through discovery even before selected inputs are known. A saved terminal status replaces active progress, and recorded video/action outcomes explain the result. Start acknowledgement, Accepted, and quota usage are not playlist-insertion confirmations.
-- **Source:** AC 2, 17
-
-**US-010: Run a Dry-Run with Draft Configuration**
-- **Actor:** YuHaul administrator previewing changes before committing
-- **Context:** User has unsaved route edits and wants to see what would happen
-- **Trigger:** User clicks "Dry Run" and confirms the dialog
-- **Desired outcome:** System processes pending videos against draft (unsaved) route configuration without mutating playlists, duplicate corpus, or statistics
-- **Observable success:** Dry-run results show "Would have" language for actions; production state is unchanged; user can save the draft configuration if satisfied
-- **Source:** AC 26
-
-**US-011: Backtest Proposed Configuration**
-**Status:** Accepted future target; comparison with earlier same-YuHaul production outcomes, including comparison-derived new/lost/net results, is deferred from first-use launch. Story text retained unchanged.
-
-- **Actor:** YuHaul administrator evaluating routing changes against history
-- **Context:** User wants to know what a configuration change would have caught or lost over the past 30 days
-- **Trigger:** User navigates to Backtest, modifies proposed routes, selects date range, clicks "Run Backtest"
-- **Desired outcome:** System replays retained historical observations against proposed configuration; results show new catches, lost catches, and net change
-- **Observable success:** Comparison view shows actual vs proposed outcomes; user can inspect individual video differences; user can apply or discard the proposed configuration
-- **Source:** AC 27
-
-**US-012: Replay History with a Specific Configuration**
-**Status:** Accepted future target; per-video alongside-original comparison means an earlier same-YuHaul production outcome when available and is deferred from first-use launch. Distinct non-production replay labeling remains in scope. Story text retained unchanged.
-
-- **Actor:** YuHaul administrator re-evaluating history
-- **Context:** User wants to see what a historical configuration would have produced on the same observations
-- **Trigger:** User selects a configuration version and date range in Backtest > Replay mode
-- **Desired outcome:** System reprocesses retained observations through the selected configuration; replay outcomes are labeled distinctly from production outcomes
-- **Observable success:** Replay results show each video's replay outcome alongside its original production outcome (if available); replay is clearly marked as non-production
-- **Source:** AC 27
+- [US-009: Start a Processing Run](../user-stories/us-009-start-a-processing-run.md)
+- [US-010: Run a Dry-Run with Draft Configuration](../user-stories/us-010-run-a-dry-run-with-draft-configuration.md)
+- [US-011: Backtest Proposed Configuration](../user-stories/us-011-backtest-proposed-configuration.md)
+- [US-012: Replay History with a Specific Configuration](../user-stories/us-012-replay-history-with-a-specific-configuration.md)
 
 #### Inspection & Explainability
 
-**US-013: Inspect Why a Video Was Rejected**
-- **Actor:** YuHaul administrator debugging routing gaps
-- **Context:** User expected a video to match but it didn't
-- **Trigger:** User navigates to Runs > [run] > [video] or Analytics > Channels > [channel] > [video]
-- **Desired outcome:** Decision Detail shows the complete evidence trail: every route evaluated, every condition result (matched/not matched), and the final outcome
-- **Observable success:** Evidence trail is readable top-to-bottom in evaluation order; each condition shows its result with a visual indicator; outcome is explained in plain language
-- **Source:** AC 15, 28
-
-**US-014: Understand Processing Outcome States**
-- **Actor:** YuHaul administrator interpreting run results
-- **Context:** Videos can be in multiple outcome states; the user needs to distinguish them
-- **Trigger:** User views Run Detail or Decision Detail
-- **Desired outcome:** The three-layer outcome model is visible: processing state, per-route decisions, and per-action execution; summary badges use distinct visual treatment for each state
-- **Observable success:** Accepted, rejected, deferred, failed, and not-yet-evaluated are all visually distinct; not-yet-evaluated never appears as a negative routing decision; the user can tell at a glance what happened
-- **Source:** AC 32
+- [US-013: Inspect Why a Video Was Rejected](../user-stories/us-013-inspect-why-a-video-was-rejected.md)
+- [US-014: Understand Processing Outcome States](../user-stories/us-014-understand-processing-outcome-states.md)
 
 #### Analytics & Channel Quality
 
-**US-015: View Trend Analytics**
-- **Actor:** YuHaul administrator identifying patterns over time
-- **Context:** User wants to see how routing performance changes over weeks or months
-- **Trigger:** User navigates to Analytics > Trends
-- **Desired outcome:** Temporal charts show acceptance rate, videos processed, route match rates, and quota consumption over the selected time range
-- **Observable success:** Charts render with accurate data; time range selector works; charts have accessible text alternatives; data is interpretable without documentation
-- **Source:** AC 23, 24
-
-**US-016: Evaluate Channel Usefulness**
-- **Actor:** YuHaul administrator assessing subscription value
-- **Context:** User wants to know which channels produce content they actually keep
-- **Trigger:** User navigates to Analytics > Channels
-- **Desired outcome:** Channel list shows usefulness metrics (discovered, routed, retained, usefulness rate); channel detail shows retention signal provenance (user-driven vs YuHaul-routed)
-- **Observable success:** Channel usefulness is quantified; retention provenance distinguishes genuine user retention from system-routed membership; advisory badges appear for low-usefulness channels
-- **Source:** AC 21, 22, 31
-
-**US-017: Review Channel Advisory**
-- **Actor:** YuHaul administrator acting on system suggestions
-- **Context:** System has identified a channel with low usefulness
-- **Trigger:** User clicks a channel with an advisory badge
-- **Desired outcome:** Advisory shows evidence-backed suggestion with supporting metrics; user can take action, dismiss, or ignore
-- **Observable success:** Advisory text is specific and evidence-based; "Take action" opens the relevant external action (e.g., YouTube unsubscribe page); dismiss/ignore are distinct actions; no autonomous policy changes occur
-- **Source:** AC 31
+- [US-015: View Trend Analytics](../user-stories/us-015-view-trend-analytics.md)
+- [US-016: Evaluate Channel Usefulness](../user-stories/us-016-evaluate-channel-usefulness.md)
+- [US-017: Review Channel Advisory](../user-stories/us-017-review-channel-advisory.md)
 
 #### Quota & Error Management
 
-**US-018: Monitor Quota Consumption**
-- **Actor:** YuHaul administrator managing API budget
-- **Context:** YouTube quota is limited (10,000 units/day); user needs visibility
-- **Trigger:** User views Overview or Analytics
-- **Desired outcome:** Quota consumption is visible at a glance (current usage, remaining, reset time); quota ledger breaks down consumption by operation type
-- **Observable success:** Overview shows quota bar with percentage; Analytics shows detailed ledger; when quota is exhausted, deferred work is clearly indicated
-- **Source:** AC 18, 19
-
-**US-019: Triage Failed Processing**
-- **Actor:** YuHaul administrator resolving processing failures
-- **Context:** Videos failed during processing and need investigation
-- **Trigger:** User navigates to Errors
-- **Desired outcome:** Error queue shows failed items with error type, reason, and timestamp; user can retry or dismiss each item
-- **Observable success:** Retry re-attempts processing; dismiss removes from active queue while preserving history; error details are specific enough to diagnose
-- **Source:** AC 14
-
-**US-020: Review Deferred Work**
-- **Actor:** YuHaul administrator checking quota-deferred items
-- **Context:** Some videos were deferred due to quota exhaustion
-- **Trigger:** User navigates to Errors > Deferred tab
-- **Desired outcome:** Deferred items show video, channel, deferral reason, and next-eligibility indicator; user can retry when quota allows or dismiss
-- **Observable success:** Deferred items are clearly distinguished from errors; next-eligibility shows when the item will be retried; manual retry is available if quota permits
-- **Source:** AC 13, 30
+- [US-018: Monitor Quota Consumption](../user-stories/us-018-monitor-quota-consumption.md)
+- [US-019: Triage Failed Processing](../user-stories/us-019-triage-failed-processing.md)
+- [US-020: Review Deferred Work](../user-stories/us-020-review-deferred-work.md)
 
 #### Configuration History
 
-**US-021: Review Configuration Changes**
-- **Actor:** YuHaul administrator interpreting historical statistics
-- **Context:** Route changes affect statistics; user needs to correlate changes with outcomes
-- **Trigger:** User navigates to History
-- **Desired outcome:** Chronological list of configuration changes with timestamps, summaries, and linked runs; user can diff any two versions
-- **Observable success:** Each version shows what changed, when, and which runs executed under it; diff view highlights additions/removals/modifications; historical statistics are interpretable in configuration context
-- **Source:** AC 25
+- [US-021: Review Configuration Changes](../user-stories/us-021-review-configuration-changes.md)
 
 #### Responsive Access
 
-**US-022: Use on Mobile**
-- **Actor:** YuHaul administrator checking system status on the go
-- **Context:** User wants to check runs, errors, and analytics from their phone
-- **Trigger:** User opens YuHaul on a mobile device
-- **Desired outcome:** Interface adapts to mobile viewport; primary navigation is accessible via bottom bar; data tables convert to cards; forms are usable with touch
-- **Observable success:** All core functionality is reachable; touch targets are adequate (44×44px minimum); text is readable without zooming; no horizontal scrolling on primary content
-- **Source:** AC 29
+- [US-022: Use on Mobile](../user-stories/us-022-use-on-mobile.md)
 
 ---
 
 ### Scenarios
 
-#### SC-001: Morning Coffee Check-in (Mobile, 90 seconds)
-
-**Context:** The user is having coffee, phone in hand, before starting their day. YuHaul last ran 6 hours ago during the overnight scheduled window.
-
-**Goal:** Confirm the system is healthy and see if anything interesting was discovered overnight.
-
-**Task sequence:**
-1. User opens YuHaul in mobile browser — Overview loads
-2. User sees: last run 6h ago, 42 videos processed, 3 accepted, 12 deferred (quota), 0 errors. Quota bar: 8,400/10,000 used today (84%)
-3. User taps "Runs" in bottom nav — run list shows latest run at top with "3 accepted" badge
-4. User taps the latest run — Run Detail shows the 3 accepted videos: title, channel, target playlist
-5. User taps "Errors" in bottom nav — error queue is empty, deferred tab shows 12 items from quota exhaustion
-6. User closes the browser tab
-
-**Outcome:** User confirms system is operating normally. Total time: ~90 seconds. No action needed.
-
-**Edge condition:** If the error queue were not empty, the user would tap into the error detail to assess urgency. The design must make error detail accessible in ≤2 taps from the Errors list.
-
----
-
-#### SC-002: Investigating a Specific Rejection (Desktop, 3 minutes)
-
-**Context:** The user remembers a video from a specific channel that should have matched their "New Discoveries" route but didn't appear in the playlist.
-
-**Goal:** Understand exactly why the video was rejected and decide whether to adjust routes.
-
-**Task sequence:**
-1. User navigates to Analytics > Channels
-2. User searches or scrolls to find the channel — sees it has 12 discoveries, 8 routed, 2 retained
-3. User clicks the channel — channel detail shows recent videos
-4. User finds the specific video — it shows "Rejected" badge
-5. User clicks the video — Decision Detail opens
-6. Evidence trail shows:
-   - Route 1 "Music Discovery (a3f5b2c1)": condition "title contains [genre keyword]" — NOT MATCHED (red X). The video's title uses a different keyword.
-   - Route 2 "Ambient (b7e9d4f2)": condition "duration > 10min" — NOT MATCHED (red X). Video is 4 minutes.
-   - Result: rejected (no route matched)
-7. User realizes the genre keyword in their route is too narrow
-8. User navigates to Routes > Music Discovery and adds an alternative keyword condition
-9. User saves the route
-
-**Outcome:** User understands the rejection reason and adjusts routing. The evidence trail made the cause unambiguous.
-
-**Edge condition:** If the video were deferred (not rejected), the user would see "Deferred: quota exhausted" instead of the condition trail. The design must distinguish "not evaluated" from "evaluated and rejected."
-
----
-
-#### SC-003: Setting Up a New Genre Route (Desktop, 5 minutes)
-
-**Context:** The user has been manually listening to a new genre (lo-fi hip-hop) and wants to automate discovery of it.
-
-**Goal:** Create a route that catches lo-fi hip-hop videos and adds them to a dedicated playlist.
-
-**Task sequence:**
-1. User navigates to Routes — sees existing routes in evaluation order, each showing route name and short UUID suffix (e.g., "Music Discovery (a3f5b2c1)", "Ambient (b7e9d4f2)")
-2. User clicks "New Route" — Route Editor opens
-3. User enters name: "Lo-Fi Discoveries"
-4. User adds condition: title contains "lo-fi" AND condition: duration_seconds >= 120
-5. User adds exclusion: channel name "Spam Channel" (known repetitive uploader)
-6. User configures action: add to playlist "Lo-Fi Beats" (selected from YouTube playlists)
-7. User sets evaluation order: drags route to position 3 (after "Music Discovery" and "Ambient")
-8. User toggles "Final" off (default — other routes should still evaluate)
-9. User clicks "Save" — route is created; the new route appears in the Route list with its assigned short UUID suffix (e.g., "Lo-Fi Discoveries (c1d8e3a9)")
-10. User clicks "Dry Run" — confirms the dialog
-11. Dry-run processes 42 pending videos against draft configuration (including new route)
-12. Results show: 5 videos would match the new route, 3 overlap with existing routes, 2 are new catches
-13. User is satisfied — the route is already saved
-
-**Outcome:** New route created, dry-run validated it catches expected content, no conflicts with existing routes.
-
-**Edge condition:** If the dry-run showed 0 new catches, the user would revisit conditions before saving. The dry-run must clearly show which videos matched which routes to make this assessment possible.
-
----
-
-#### SC-004: Importing Historical Corpus (Desktop, 10 minutes)
-
-**Context:** The user is migrating from the old YuHaul application and has a SQLite database file containing 12,000 historical video titles with their video identifiers.
-
-**Goal:** Import the historical corpus so duplicate detection works from day one.
-
-**Task sequence:**
-1. User navigates to Settings > Data
-2. User sees "Historical Corpus Import" section
-3. User clicks "Import" — file picker appears
-4. User selects the SQLite database file
-5. System validates the database schema (expects one table with `video_id` and `title` columns, optional `channel_id`) and shows preview: "12,000 titles found in source database. 847 video identifiers already exist in corpus (will be skipped). First 10 sample titles shown for confirmation."
-6. User confirms import
-7. Progress indicator shows: "Importing: 3,200 of 12,000 titles (27%) — ~180 titles/sec — estimated 49 seconds remaining"
-8. Import completes: toast "Imported 11,153 new historical titles (847 already present, 0 errors). Total corpus: 12,000 titles."
-   - Note: "inserted" (11,153), "already present" (847), and "errors" (0) reconcile the 12,000 source rows from this import. "Total corpus" (12,000) is the actual destination row count after import. This example assumes the destination held only the 847 already-present rows before import; when other destination rows exist, total may exceed inserted + already-present.
-
-**Outcome:** Historical corpus imported, already-present video identifiers skipped, processing errors reported, corpus integrity preserved.
-
-**Edge condition:** If the database schema is invalid (no table with both `video_id` and `title` columns, or multiple tables match), the system shows a clear error: "Expected SQLite database with exactly one table containing video_id and title columns" without losing the user's context. If the user cancels mid-import, already-committed titles are preserved (import is append-only; there is no mode choice).
-
----
-
-#### SC-005: Backtest Before Adding a Route (Desktop, 10 minutes)
-
-**Status:** Retained future-target comparison scenario supporting US-011/US-012. Comparison-dependent results and checks are deferred from first-use launch; the historical baseline means earlier same-YuHaul production outcomes, not the old cron application. Scenario text retained unchanged.
-
-**Context:** The user wants to add a route for "Jazz Covers" but isn't sure if it would catch meaningful content given their current subscriptions.
-
-**Goal:** Evaluate the proposed route against 30 days of historical observations before committing.
-
-**Task sequence:**
-1. User navigates to Backtest
-2. User selects "Hypothetical Backtest" mode
-3. User adds a proposed route in the draft editor: condition "title contains 'jazz' OR title contains 'cover'"
-4. User selects date range: last 30 days
-5. User clicks "Run Backtest" — SSE stream shows progress
-6. Backtest completes — results view shows:
-   - New catches: 23 videos (would have matched under proposed config but didn't historically)
-   - Lost catches: 0 (no existing route would be disrupted)
-   - Net change: +23
-7. User inspects individual new catches — sees titles, channels, and which routes they would match
-8. User clicks "Apply" — the proposed route configuration is saved as a new route
-9. User navigates to Routes — new "Jazz Covers" route appears in the list
-
-**Outcome:** User validated the route against history before committing, gaining confidence in the configuration change.
-
-**Edge condition:** If the backtest showed lost catches, the user would need to evaluate whether the trade-off is acceptable. The comparison view must make lost catches as visible as new catches.
-
----
-
-#### SC-006: Quota Exhaustion During a Run (Desktop, observed passively)
-
-**Context:** A scheduled run starts with 2,100 quota units remaining. The run discovers 85 new videos.
-
-**Goal:** Process as many videos as possible without losing eligible work.
-
-**Task sequence:**
-1. Run starts — Overview shows "Run in progress" with a link to its saved status and recorded phase; SSE may prompt earlier status reads
-2. At video 34, quota is exhausted
-3. Run transitions remaining 51 videos to "deferred" state
-4. Run completes with summary: 34 processed (22 accepted, 10 rejected, 2 failed), 51 deferred
-5. Overview shows: quota bar at 10,000/10,000 (exhausted), deferred count: 51
-6. Errors > Deferred tab shows 51 items with "Quota exhausted" reason and next-eligibility: "Eligible when quota resets (estimated 6 hours)"
-7. User sees no errors — this is operational state, not failure
-8. Next scheduled run picks up deferred items when quota is available
-
-**Outcome:** No eligible work was lost. Deferred items are preserved and will be retried automatically.
-
-**Edge condition:** If a video failed (not deferred), it would appear in the Error tab with a specific error type (e.g., "YouTube API error: video not found"). The design must clearly distinguish "deferred because quota" from "failed because error."
-
----
-
-#### SC-007: Automatic Access Renewal and Account Recovery (Desktop or Mobile)
-
-**Context:** A scheduled or manually initiated production run needs YouTube access after access-token expiry, including after application restart or between calls during a run. The account was previously authorized.
-
-**Goal:** Continue authorized work without unnecessary reconnection, or understand the actual recovery needed without losing work or repeating an uncertain playlist change.
-
-**Task sequence — available renewal:**
-1. Production work encounters expired access, or the provider rejects the access used. The system attempts available renewal before demanding reconnection.
-2. If the user inspects account status while renewal is unresolved, it shows "Renewing YouTube access", not usable-access success or "Disconnected — token expired". Ordinary successful background renewal needs no modal or user action.
-3. After renewal and its durable save succeed, account status shows "Connected" for the intended account. Eligible work continues subject to operation-safety checks; the UI reads actual run/action evidence rather than inferring success from renewal.
-
-**Observable success:** Scheduled and manual production entry paths continue with renewed access without interactive authorization solely for expiry. Repeat after restart and expiry between calls. Later calls use recovered authorization; work and action outcomes remain truthful.
-
-**Failure/recovery branches:**
-- **Missing or confirmed rejected renewal authorization:** Overview and Settings show "Reconnect required" with a safe explanation. The user follows the existing Reconnect OAuth flow, returns to Settings > Account and sees the confirmed result. Cancellation or failure leaves recovery needed and failed work inspectable; it never claims Connected. Successful reconnection restores account access, not historical run/action success.
-- **Temporary provider/network failure:** Show "YouTube access temporarily unavailable" and explain that renewal could not complete. Do not claim consent was revoked or require reconnecting. The user can inspect the affected run/work and return later; later production work resolves authorization again. No new retry schedule, countdown or manual refresh control is promised.
-- **Renewal save failure:** Show "Could not save renewed YouTube access" with "Access renewal is unavailable. Try again later." Do not claim durable renewal success or rejected consent. Reconnect becomes necessary only on actual evidence that renewal authorization is missing/rejected.
-- **Uncertain playlist action:** Even after refresh or reconnect succeeds, retain the unresolved action and its explicit unknown-application explanation. “Playlist Action Confirmation — Authorization Pending and Unknown Application” below defines the exact run/decision wording, including guard-only and unavailable evidence. Renewal, reconnection and clicking Retry are not evidence that repeating it is safe. Existing retry/idempotency checks govern continuation; absent safe-replay evidence, work remains unresolved rather than silently repeated or marked successful.
-- **Newer user authority:** If the user disconnects or replaces the account while renewal is in flight, a late result does not restore the old account or show its success. Already issued external calls are not promised cancellable.
-
-**Outcome:** Either access recovers without unnecessary interaction, or the user sees the supported reason and recovery path. No pending work is silently discarded; failed runs remain failed, and a retained error is cleared only by its actual resolution or the user's explicit existing removal action, not by account renewal alone.
-
-**Source:** US-001, [BR-034](/docs/requirements/requirements/br-034-automatic-youtube-token-refresh.md), [OC-006](/docs/requirements/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md). These are design checks, not executed acceptance evidence.
+- [SC-001: Morning Coffee Check-in (Mobile, 90 seconds)](../scenarios/sc-001-morning-coffee-check-in.md)
+- [SC-002: Investigating a Specific Rejection (Desktop, 3 minutes)](../scenarios/sc-002-investigating-a-specific-rejection.md)
+- [SC-003: Setting Up a New Genre Route (Desktop, 5 minutes)](../scenarios/sc-003-setting-up-a-new-genre-route.md)
+- [SC-004: Importing Historical Corpus (Desktop, 10 minutes)](../scenarios/sc-004-importing-historical-corpus.md)
+- [SC-005: Backtest Before Adding a Route (Desktop, 10 minutes)](../scenarios/sc-005-backtest-before-adding-a-route.md)
+- [SC-006: Quota Exhaustion During a Run (Desktop, observed passively)](../scenarios/sc-006-quota-exhaustion-during-a-run.md)
+- [SC-007: Automatic Access Renewal and Account Recovery (Desktop or Mobile)](../scenarios/sc-007-automatic-access-renewal-and-account-recovery.md)
 
 ---
 
