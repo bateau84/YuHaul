@@ -93,7 +93,7 @@ type pipelineOwnsFailureSinkKey struct{}
 
 // videoActionFailure marks an action-level failure confined to one video: the
 // video's own disposition can be recorded and independent videos may continue
-// (ADR-027 §1). Any error without this marker, and every auxiliary accounting
+// (ADR-035 §1). Any error without this marker, and every auxiliary accounting
 // failure, stops the run.
 type videoActionFailure struct{ cause error }
 
@@ -1029,7 +1029,7 @@ func (e *Executor) withWriterTx(ctx context.Context, fn func(*sql.Tx) error) err
 }
 
 // releaseCanceledClaim handles a caller context that ended after the guard
-// claim committed and before Dispatch admitted a request (ADR-028 §3.2,
+// claim committed and before Dispatch admitted a request (ADR-036 §3.2,
 // ARS-021 `not_issued`). Zero requests were sent, so this invocation removes
 // its own guard atomically with a `not_attempted` action row that has no
 // attempt time. The video keeps no disposition and is reprocessed when the

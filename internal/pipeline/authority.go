@@ -419,7 +419,7 @@ type unfinishedMember struct {
 }
 
 // unfinishedRunMembersTx selects the videos a production run has not finished
-// (ADR-027 §3). A non-production run has none.
+// (ADR-035 §3). A non-production run has none.
 func unfinishedRunMembersTx(ctx context.Context, tx *sql.Tx, runID int64) ([]unfinishedMember, error) {
 	var runType string
 	if err := tx.QueryRowContext(ctx, `SELECT run_type FROM run WHERE id=?`, runID).Scan(&runType); err != nil {

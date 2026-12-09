@@ -10,6 +10,8 @@ timestamp: 2026-12-09T00:00:00Z
 
 ## 2026-12-09
 
+**Corrected:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). The **Which section applies** row "Before `v1.1.0` (for example `debad57`) → 29" was wrong for `v1.0.0`, which ships migrations up to `015` (database version 15). It is now two rows: `v1.0.0` (`019db14`) → 15, and untagged `main` builds between `v1.0.0` and `v1.1.0` → 16 to 29 (`debad57` is 29, the rehearsed starting point for version 30). Read from `internal/store/migrations` in each tag and in `debad57` on 2026-12-09.
+
 **Updated (documentation review, restructure stage 2):** [Upgrade notes](/docs/user-docs/upgrade-notes.md). Reviewed against the current documentation method and the repository's tags. Release facts were corrected and the page now leads with what an operator needs; no step, command, check, warning or rollback instruction changed.
 
 - The page now starts with **Which section applies**, a table that maps each release to the database version it leaves (`v1.1.0` → 30, `v1.2.0`–`v1.2.3` → 31, `v1.3.0` → 32, `v1.4.0` and `v1.4.1` → 32 with no migration). The mapping was read from the migration files in each tag on 2026-12-09.

@@ -295,7 +295,7 @@ func (p *Pipeline) completeHistoricalRun(ctx context.Context, runID int64) {
 
 // failHistoricalRun finalizes a dry-run/replay/backtest run whose evaluation
 // did not reach a normal terminal state. Per the accepted run-status rule
-// (System Architecture §Run Recovery / ADR-023) the run ends terminal `failed`
+// (System Architecture §Run Recovery / ADR-002) the run ends terminal `failed`
 // — never interrupted-then-completed — and only falls back to the resumable
 // `interrupted` state when failure finalization itself cannot be persisted.
 func (p *Pipeline) failHistoricalRun(ctx context.Context, runID int64, message string, err error) {

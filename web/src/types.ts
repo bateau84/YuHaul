@@ -81,7 +81,7 @@ export type RunType =
   | 'replay'
   | 'backtest'
 
-// The persisted run lifecycle (System Architecture §Run Recovery / ADR-023):
+// The persisted run lifecycle (System Architecture §Run Recovery / ADR-002):
 // `failed` is a terminal state distinct from the resumable `interrupted`.
 // `stopped` is the terminal state of a run the user stopped (ARS-015). A run
 // that is `running` with a non-null stop_requested_at is "stopping".

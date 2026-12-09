@@ -212,7 +212,7 @@ func TestS1_StopResumedRunNowRun(t *testing.T) {
 	waitDone(t, done)
 	e.assertStopped(t, adm.RunID())
 	require.Equal(t, 1, e.postsFor("V2"), "the guarded target is never re-sent")
-	// V2 hit its guard in the resumed run: a handled failure (ADR-027 §1) that
+	// V2 hit its guard in the resumed run: a handled failure (ADR-035 §1) that
 	// is committed, so it is not handed over. Only V3 was unfinished.
 	require.Equal(t, map[string]int{"V3": 1}, e.pendingHandoffs(t, "stopped_by_user"))
 	require.Equal(t, 1, e.count(t, `SELECT COUNT(*) FROM error_entry`))
