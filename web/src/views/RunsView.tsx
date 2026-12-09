@@ -355,10 +355,10 @@ export function RunsView() {
 
   return (
     <>
-      <YuStage prop="parcels" offline={fetchError} onRetry={handleRetry} bubbles={haulsListBubbles(runs)} />
       <div className="page-header">
         <h1 className="page-title">Hauls</h1>
       </div>
+      <YuStage prop="parcels" offline={fetchError} onRetry={handleRetry} bubbles={haulsListBubbles(runs)} />
       {filterRegion}
       {fetchError ? (
         <FetchErrorRegion

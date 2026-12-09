@@ -366,10 +366,10 @@ export function ChannelsView() {
 
   return (
     <>
-      <YuStage prop="binoculars" offline={fetchError} onRetry={handleRetry} />
       <div className="page-header">
-        <h1 className="page-title">Channel Analysis</h1>
+        <h1 className="page-title">Insights · Channels</h1>
       </div>
+      <YuStage prop="binoculars" offline={fetchError} onRetry={handleRetry} />
       <InsightsTabs />
       {fetchError ? (
         <FetchErrorRegion

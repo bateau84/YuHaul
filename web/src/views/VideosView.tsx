@@ -257,10 +257,10 @@ export function VideosView() {
 
   return (
     <div>
-      <YuStage prop="magnifier" offline={outcome.phase === 'failed' && !outcome.stale} bubbles={[{ text: 'Search by title, video ID or YouTube link.' }]} />
       <h1 className="page-title" tabIndex={-1}>
         Videos
       </h1>
+      <YuStage prop="magnifier" offline={outcome.phase === 'failed' && !outcome.stale} bubbles={[{ text: 'Search by title, video ID or YouTube link.' }]} />
       <form role="search" onSubmit={submit} className="u-mb-12" noValidate>
         <label className="form-label" htmlFor={inputId}>
           Search by video title, video ID or YouTube link

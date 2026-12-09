@@ -171,11 +171,11 @@ export function VideoView() {
   if (!valid) {
     return (
       <div>
-        <YuStage prop="magnifier" />
         {back}
         <h1 className="page-title" tabIndex={-1}>
           Video
         </h1>
+        <YuStage prop="magnifier" />
         <p role="alert" className="form-error">
           “{echo(videoId)}” is not a valid video ID. A video ID has 11 characters: letters, digits, - or _.
         </p>
@@ -185,11 +185,11 @@ export function VideoView() {
   if (load.phase === 'loading') {
     return (
       <div>
-        <YuStage prop="magnifier" />
         {back}
         <h1 className="page-title" tabIndex={-1}>
           Video {videoId}
         </h1>
+        <YuStage prop="magnifier" />
         <p role="status">Loading…</p>
       </div>
     )
@@ -197,11 +197,11 @@ export function VideoView() {
   if (load.phase === 'failed') {
     return (
       <div>
-        <YuStage prop="magnifier" offline onRetry={retry} />
         {back}
         <h1 className="page-title" tabIndex={-1}>
           Video {videoId}
         </h1>
+        <YuStage prop="magnifier" offline onRetry={retry} />
         <div className="card u-flex u-col u-start u-gap-12" role="alert">
           <p className="u-m-0">Could not load this video. Nothing was changed.</p>
           <button type="button" className="button" onClick={retry}>
@@ -214,10 +214,10 @@ export function VideoView() {
   if (load.phase === 'unknown') {
     return (
       <div>
-        <YuStage prop="magnifier" />
         <h1 className="page-title" tabIndex={-1}>
           Video {videoId}
         </h1>
+        <YuStage prop="magnifier" />
         <p role="status">YuHaul knows no video with the ID {videoId}.</p>
         {back}
       </div>
@@ -233,11 +233,11 @@ export function VideoView() {
 
   return (
     <div>
-      <YuStage prop="magnifier" />
       {back}
       <h1 className="page-title" tabIndex={-1} ref={headingRef}>
         {title ?? `Video ${video.video_id}`}
       </h1>
+      <YuStage prop="magnifier" />
       <p style={mutedStyle}>Video ID: {video.video_id}</p>
       <p style={mutedStyle}>Shown from YuHaul's own records. YouTube was not asked.</p>
 

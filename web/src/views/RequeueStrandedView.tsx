@@ -374,7 +374,6 @@ export function RequeueStrandedView() {
 
   return (
     <>
-      <YuStage offline={phase === 'error'} />
       <p>
         <Link to={DEFERRED_URL}>Back to Holding bay (deferred)</Link>
       </p>
@@ -383,6 +382,7 @@ export function RequeueStrandedView() {
           Re-queue stranded videos
         </h1>
       </div>
+      <YuStage offline={phase === 'error'} />
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>

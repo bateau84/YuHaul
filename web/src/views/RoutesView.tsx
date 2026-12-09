@@ -271,16 +271,6 @@ export function RoutesView() {
 
   return (
     <>
-      <YuStage
-        prop="clipboard"
-        offline={fetchError}
-        onRetry={handleRetry}
-        bubbles={[
-          {
-            text: `You have ${routes.length} ${routes.length === 1 ? 'route' : 'routes'}. I try them top to bottom; a last-stop route ends the trip.`,
-          },
-        ]}
-      />
       <div className="page-header">
         <h1 className="page-title">Routes</h1>
         {fetchError ? (
@@ -294,6 +284,16 @@ export function RoutesView() {
           </Link>
         )}
       </div>
+      <YuStage
+        prop="clipboard"
+        offline={fetchError}
+        onRetry={handleRetry}
+        bubbles={[
+          {
+            text: `You have ${routes.length} ${routes.length === 1 ? 'route' : 'routes'}. I try them top to bottom; a last-stop route ends the trip.`,
+          },
+        ]}
+      />
       {fetchError ? (
         <FetchErrorRegion
           ref={retryButtonRef}

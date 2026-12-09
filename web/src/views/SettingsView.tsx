@@ -549,10 +549,10 @@ export function SettingsView() {
   if (error) {
     return (
       <>
-        <YuStage prop="mirror" offline onRetry={retry} />
         <div className="page-header">
           <h1 className="page-title">Settings</h1>
         </div>
+        <YuStage prop="mirror" offline onRetry={retry} />
         <div className="card" role="alert">
           <h2 className="section-title">Error loading settings</h2>
           <p>{error}</p>
@@ -572,10 +572,10 @@ export function SettingsView() {
 
   return (
     <>
-      <YuStage prop="mirror" mood={accountNeedsReconnect ? 'needs-you' : undefined} bubbles={[{ text: 'This is how I look today.' }]} />
       <div className="page-header">
         <h1 className="page-title">Settings</h1>
       </div>
+      <YuStage prop="mirror" mood={accountNeedsReconnect ? 'needs-you' : undefined} bubbles={[{ text: 'This is how I look today.' }]} />
 
       <YuLooksSettings />
 

@@ -122,9 +122,11 @@ export function RouteEditorView() {
   if (error === 'network') {
     return (
       <>
+      <div className="page-header">
+        <h1 className="page-title">Failed to load route</h1>
+      </div>
       <YuStage prop="clipboard-pencil" offline />
       <div className="card empty-state">
-        <h1 className="page-title">Failed to load route</h1>
         <p>Could not load the route. Please check your connection and try again.</p>
         <button
           type="button"
@@ -145,6 +147,13 @@ export function RouteEditorView() {
   const matchCount = route?.match_count
   return (
     <>
+      <div className="page-header">
+        <h1 className="page-title">
+          {isNew
+            ? 'New route'
+            : `Delivery sheet · ${routeLabel(route?.name ?? '', route?.id ?? '')}`}
+        </h1>
+      </div>
       <YuStage
         prop="clipboard-pencil"
         bubbles={
@@ -155,13 +164,6 @@ export function RouteEditorView() {
               : []
         }
       />
-      <div className="page-header">
-        <h1 className="page-title">
-          {isNew
-            ? 'New route'
-            : `Delivery sheet · ${routeLabel(route?.name ?? '', route?.id ?? '')}`}
-        </h1>
-      </div>
       {orderedRoutes.length > 0 && (
         <nav aria-label="Route order" className="route-order-strip route-order-strip--compact">
           <ol className="route-order-strip__list">

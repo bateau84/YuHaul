@@ -34,10 +34,10 @@ export function QuotaView() {
   const reset = resetText(quota?.budget.reset_at)
   return (
     <>
-      <YuStage prop="binoculars" offline={state === 'error' || !quota} />
       <div className="page-header">
-        <h1 className="page-title" tabIndex={-1}>Quota</h1>
+        <h1 className="page-title" tabIndex={-1}>Insights · Quota</h1>
       </div>
+      <YuStage prop="binoculars" offline={state === 'error' || !quota} />
       <InsightsTabs />
       {state === 'error' || !quota ? (
         <FetchErrorRegion

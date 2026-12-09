@@ -303,11 +303,11 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
 
   if (!run) return (
     <>
-      <YuStage offline={contextError} />
       <div className="page-header">
         <h1 className="page-title" tabIndex={-1}>Journey</h1>
         <Link to={`/runs/${id}`} className="button">Back to haul</Link>
       </div>
+      <YuStage offline={contextError} />
       <p>Haul {id}</p>
       {contextError ? <>
         <p role="alert">Haul context unavailable. Results cannot be interpreted safely.</p>
@@ -317,11 +317,11 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
   )
   if (currentDetailState !== 'loaded' || !detail) return (
     <>
-      <YuStage offline={currentDetailState === 'error'} />
       <div className="page-header">
         <h1 className="page-title">Journey</h1>
         <Link to={`/runs/${id}`} className="button">Back to haul</Link>
       </div>
+      <YuStage offline={currentDetailState === 'error'} />
       <p>Haul {id}</p>
       {currentDetailState === 'loading' ? <p role="status">Loading journey…</p> : <>
         <p role="alert">{currentDetailState === 'not-found' ? 'Journey not found. No routing result can be shown.' : 'Could not load the journey. No routing result can be shown.'}</p>
@@ -355,13 +355,13 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
 
   return (
     <>
-      <YuStage bubbles={journeyBubbles(detail, { simulation: !!mode, title })} />
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode} journey of ${title ?? 'this video'}` : `Journey of ${title ?? 'this video'}`}</h1>
         <Link to={`/runs/${id}`} className="button">
           Back to haul
         </Link>
       </div>
+      <YuStage bubbles={journeyBubbles(detail, { simulation: !!mode, title })} />
       {mode && <><p>Haul {id}</p><p role="status">{simulationExplanation}</p></>}
 
       <Panel as="div" className="journey-header">

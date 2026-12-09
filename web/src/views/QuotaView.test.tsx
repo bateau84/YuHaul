@@ -38,7 +38,7 @@ describe('Insights sections', () => {
       breakdown: [{ operation_type: 'playlistItems.insert', units_consumed: 3000, call_count: 60 }],
     })
     renderAt('/analytics?tab=quota')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Quota' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Insights · Quota' })).toBeInTheDocument()
     const strip = document.querySelector('dl[aria-label="Today\'s YouTube quota"]') as HTMLElement
     expect(strip).toHaveTextContent('Daily limit10000')
     expect(strip).toHaveTextContent('Used today3100')

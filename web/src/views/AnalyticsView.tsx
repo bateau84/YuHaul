@@ -201,10 +201,10 @@ export function AnalyticsView() {
   if (error) {
     return (
       <>
-        <YuStage prop="binoculars" offline onRetry={retry} />
         <div className="page-header">
           <h1 className="page-title">Insights · Trends</h1>
         </div>
+        <YuStage prop="binoculars" offline onRetry={retry} />
         <div className="card" role="alert">
           <h2 className="section-title">Error loading analytics</h2>
           <p>{error}</p>
@@ -216,9 +216,8 @@ export function AnalyticsView() {
 
   return (
     <>
-      <YuStage prop="binoculars" />
       <div className="page-header">
-        <h1 className="page-title">Analytics</h1>
+        <h1 className="page-title">Insights · Trends</h1>
         <div className="page-row">
           {PRESETS.map((r) => (
             <button
@@ -242,6 +241,7 @@ export function AnalyticsView() {
           </button>
         </div>
       </div>
+      <YuStage prop="binoculars" />
 
       <InsightsTabs />
 

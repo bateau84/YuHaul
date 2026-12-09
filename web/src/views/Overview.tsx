@@ -436,7 +436,7 @@ export function Overview() {
   const header = (
     <div className="page-header">
       <h1 className="page-title" ref={headingRef} tabIndex={-1}>
-        Overview
+        Board
       </h1>
     </div>
   )
@@ -480,8 +480,8 @@ export function Overview() {
   if (fetchError) {
     return (
       <>
-        {yuStage}
         {header}
+        {yuStage}
         {actions}
         <FetchErrorRegion
           ref={retryButtonRef}
@@ -501,8 +501,8 @@ export function Overview() {
   const outfit = prefs.seasonalOutfits ? outfitForDate(now) : null
   return (
     <>
-      {yuStage}
       {header}
+      {yuStage}
       <DeparturesBoard overview={overview} haul={boardHaul} extras={extras} outfit={outfit} now={now} motion={motion} />
       {actions}
       {notice && (
