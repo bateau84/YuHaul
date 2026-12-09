@@ -183,7 +183,7 @@ func TestBatchClaimRechecksTheRunRowUnderTheWriter(t *testing.T) {
 	}
 }
 
-// ARS-005 section 15: a final video in a claimed batch is closed, not a member,
+// ARS-017 section 15: a final video in a claimed batch is closed, not a member,
 // and a video a live owner holds is skipped. Neither stops the open claims.
 func TestBatchClaimClosesFinalAndSkipsLostWithoutMembership(t *testing.T) {
 	s := newTestStore(t)

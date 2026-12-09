@@ -60,17 +60,17 @@ type ConfigStore interface {
 type Pipeline struct {
 	productionMu sync.Mutex
 	// initiationMu serializes the decision section of Run Now admission and
-	// Discard. Lock order: initiationMu, then productionMu (ARS-002 §2.3).
+	// Discard. Lock order: initiationMu, then productionMu (ARS-014 §2.3).
 	initiationMu sync.Mutex
-	// runsMu guards runs, the per-run stop controls (ARS-003 §3.1).
+	// runsMu guards runs, the per-run stop controls (ARS-015 §3.1).
 	runsMu sync.Mutex
 	runs   map[int64]*runControl
 	// discardTx runs DiscardRun's transaction. Nil means the queue store's
 	// WithRetryTx; tests substitute it to simulate commit failures.
 	discardTx func(context.Context, func(*sql.Tx) error) error
-	// endTx is the same seam for EndLegacyRun (ARS-004 §2.2).
+	// endTx is the same seam for EndLegacyRun (ARS-016 §2.2).
 	endTx func(context.Context, func(*sql.Tx) error) error
-	// requeueTx is the same seam for RequeueStranded's write (ARS-005 §4).
+	// requeueTx is the same seam for RequeueStranded's write (ARS-017 §4).
 	requeueTx  func(context.Context, func(*sql.Tx) error) error
 	db         *sql.DB
 	machine    *state.Machine
@@ -92,13 +92,13 @@ type Pipeline struct {
 	advisoryGenerator AdvisoryGenerator
 	logger            *slog.Logger
 	executionBinding  *auth.AuthorizationBinding
-	// producerGate is the one-way startup-recovery gate (ADR-007 §2). It is
+	// producerGate is the one-way startup-recovery gate (ADR-036 §2). It is
 	// producersUngated for a Pipeline that never began startup recovery.
 	producerGate atomic.Int32
 }
 
 // ErrStartupRecoveryActive is returned by the production producers while
-// startup recovery has not finished (ADR-007 §2). It is the queue package's
+// startup recovery has not finished (ADR-036 §2). It is the queue package's
 // sentinel so the queue HTTP handlers can map it without importing pipeline.
 var ErrStartupRecoveryActive = queue.ErrStartupRecoveryActive
 
@@ -252,7 +252,7 @@ func (p *Pipeline) createClaimedRunLocked(ctx context.Context, run *state.Run) e
 		return err
 	}
 	// When quota is known to be used up, create the run and claim nothing, so
-	// the deferred rows stay exactly as they were (ARS-001 section 1.4). The
+	// the deferred rows stay exactly as they were (ARS-012 section 1.4). The
 	// check carries no run scope: this run does not exist yet.
 	var items []queue.DeferredItem
 	if afford, err := p.canAffordMinimum(ctx); err != nil {
@@ -344,7 +344,7 @@ func (p *Pipeline) executeHeld(ctx context.Context, runID int64, resumeAdmitted 
 
 	// The run control outlives this function's other defers: finishRun settles
 	// a stop only after every terminal path has returned, still under
-	// productionMu (ARS-003 §3.3).
+	// productionMu (ARS-015 §3.3).
 	ctl := p.registerRun(runID)
 	defer p.finishRun(ctx, runID)
 
@@ -377,7 +377,7 @@ func (p *Pipeline) executeHeld(ctx context.Context, runID int64, resumeAdmitted 
 		return
 	}
 	// Scope every later call to this run so the ledger can apply the run's
-	// quota stop after a provider quota refusal (ARS-001 section 1).
+	// quota stop after a provider quota refusal (ARS-012 section 1).
 	ctx = quota.WithRun(ctx, runID)
 	freshRetries := ctl.takeFreshRetries()
 	if p.isProductionRun(run.RunType) && p.auth != nil {
@@ -385,12 +385,12 @@ func (p *Pipeline) executeHeld(ctx context.Context, runID int64, resumeAdmitted 
 		if bindErr != nil {
 			// The run cannot continue, but the receipts it already owns are
 			// not stranded by that: under an authorization stop they settle
-			// locally with no provider work (ARS-005 section 6.2).
+			// locally with no provider work (ARS-017 section 6.2).
 			if fault := p.settleOwnedReceiptsWithoutBinding(ctx, run, resumeAdmitted, freshRetries, bindErr); fault != nil {
 				// A failed read or write of local state while settling governs
 				// the ending, not the binding error: writer W3 stops dispatch,
 				// attempts the stored integrity stop and the run keeps the
-				// classified storage fault as its reason (ARS-005 6.1.3).
+				// classified storage fault as its reason (ARS-017 6.1.3).
 				p.failRun(ctx, runID, "authorization settlement failed", p.failClosedAtReceiving(ctx, runID, fault))
 				return
 			}
@@ -492,7 +492,7 @@ func (p *Pipeline) executeHeld(ctx context.Context, runID int64, resumeAdmitted 
 		return
 	}
 	retryMembers := total - len(videos)
-	// BR-039 (ARS-006 §5): a production run routes only what it may route. This
+	// BR-039 (ARS-018 §5): a production run routes only what it may route. This
 	// is the one place final and other-run-held videos are removed; the phases
 	// below carry no final checks of their own, and simulations skip it. It
 	// runs before the selection is captured, so such videos are not counted.
@@ -506,7 +506,7 @@ func (p *Pipeline) executeHeld(ctx context.Context, runID int64, resumeAdmitted 
 
 	// The run-owned input set — this run's discoveries plus its claimed retry
 	// work — is established here, before the exclusion gate or routing can
-	// remove anything from it. Capture it write-once (ARD-001) so a later
+	// remove anything from it. Capture it write-once (ARD-010) so a later
 	// phase failure keeps the known selection; a run that never reaches this
 	// point keeps a NULL (unknown) count.
 	p.captureSelectedCount(ctx, runID, len(videos)+retryMembers)
@@ -658,7 +658,7 @@ func (p *Pipeline) failRun(ctx context.Context, runID int64, message string, err
 	}
 	if ctx.Err() != nil {
 		// The execution context ended (shutdown or deadline): the run is
-		// resumable, not failed (ADR-007 §3.1, ADR-006 §2.1). No sweep runs;
+		// resumable, not failed (ADR-036 §3.1, ADR-035 §2.1). No sweep runs;
 		// current_phase and every committed disposition stay. The reason
 		// carries only the registered canceled/timeout code.
 		p.interruptRunWithCause(ctx, runID, diag.InterruptReason(err, ctx.Err(), message), interruptCauseFor(ctx))
@@ -936,12 +936,12 @@ func (p *Pipeline) executeVideoActions(ctx context.Context, runID int64, v *stat
 }
 
 // executeDecision executes the matched decision of decisionRunID for v under
-// runID (ARS-006 §7.3). When decisionRunID is runID, matched is this run's own
+// runID (ARS-018 §7.3). When decisionRunID is runID, matched is this run's own
 // matched decisions, read here. Otherwise it is a continuation: matched is the
 // original run's decisions, supplied by continueOriginalDecision. Run-level
 // gates, state transitions and reconciliation use runID.
 func (p *Pipeline) executeDecision(ctx context.Context, runID int64, v *state.Video, decisionRunID int64, matched []RouteMatch) (state.VideoFinalOutcome, error) {
-	// Backstop of the main-loop filter (ARS-006 §5): a final video is never
+	// Backstop of the main-loop filter (ARS-018 §5): a final video is never
 	// written or sent, whoever calls.
 	class, finalOutcome, err := state.ClassifyVideoTx(ctx, p.db, v.ID)
 	if err != nil {
@@ -981,7 +981,7 @@ func (p *Pipeline) executeDecision(ctx context.Context, runID int64, v *state.Vi
 	}
 	if v.ProcessingState == state.VideoStateFailed {
 		// A failed disposition committed with its sink in an earlier pass of
-		// this run (ADR-006 §1). A resumed run must not act on it again.
+		// this run (ADR-035 §1). A resumed run must not act on it again.
 		var recorded sql.NullString
 		err := p.db.QueryRowContext(ctx, `SELECT final_outcome FROM run_video_outcome WHERE run_id=? AND video_id=?`, runID, v.ID).Scan(&recorded)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -1102,7 +1102,7 @@ func (p *Pipeline) executeDecision(ctx context.Context, runID int64, v *state.Vi
 			return state.FinalOutcomeFailed, stopErr
 		}
 		if ctx.Err() != nil || !isHandledVideoFailure(err) {
-			// Run-stopping (ADR-006 §2): write no failed lifecycle without its
+			// Run-stopping (ADR-035 §2): write no failed lifecycle without its
 			// sink. The video stays unfinished and the run's retention sweep
 			// hands it to the queue. A known success is the one disposition
 			// that is already committed, so finish it first.
@@ -1190,7 +1190,7 @@ func (p *Pipeline) acceptFullyCompletedVideo(ctx context.Context, runID int64, v
 
 // recordHandledVideoFailure commits a video's failed lifecycle and outcome and
 // its one active retained error entry in a single writer transaction
-// (ADR-006 §1). An existing active entry for (video, run) is reused.
+// (ADR-035 §1). An existing active entry for (video, run) is reused.
 func (p *Pipeline) recordHandledVideoFailure(ctx context.Context, runID int64, v *state.Video, cause error) error {
 	qs := p.queueStore
 	if qs == nil {
@@ -1210,7 +1210,7 @@ func (p *Pipeline) recordHandledVideoFailure(ctx context.Context, runID int64, v
 			state.VideoStateActed, state.VideoStateFailed, state.FinalOutcomeFailed, nil, &message); err != nil {
 			return err
 		}
-		// Headline and detail carry the same vetted bounded summary (ARD-001),
+		// Headline and detail carry the same vetted bounded summary (ARD-010),
 		// so a registered code such as mutation_application_uncertain is kept
 		// instead of the generic literal reading as unknown_error.
 		detail := diag.Reason(cause, "playlist insertion failed")
@@ -1354,12 +1354,12 @@ func (p *Pipeline) videosWithMatchedDecisions(ctx context.Context, runID int64, 
 }
 
 // retryClaimBatch is the most deferred groups one claim transaction takes
-// (ARS-005 section 5.2).
+// (ARS-017 section 5.2).
 const retryClaimBatch = 500
 
 // processRetryBatches settles the pass the run already owns, then claims and
 // settles further batches in created-at order while the run may still claim
-// (ARS-005 section 5.2, variant K). Only the run's creating execution may claim
+// (ARS-017 section 5.2, variant K). Only the run's creating execution may claim
 // (mayClaim): recovery is true for a resumed execution, which settles only its
 // exact held receipts and then returns, so every other eligible item waits for
 // the next new run (BR-035 AC14, BR-037 AC11). It also leaves quietly when the

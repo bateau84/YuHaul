@@ -18,7 +18,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/stats"
 )
 
-// BR-039 continuation (ARS-006 §7, tests K9–K11, K13–K15, D1 regression).
+// BR-039 continuation (ARS-018 §7, tests K9–K11, K13–K15, D1 regression).
 // Real migrated SQLite, the real pipeline and executor, the guarded send path,
 // and a counting local provider. The BR-039 example: one video matched to
 // "Lofi" (PLjazz) and "Study" (PLsecond); "Lofi" is sent, "Study" is not.
@@ -241,7 +241,7 @@ func TestContinuationStillPartlyDoneK10(t *testing.T) {
 		attempts := e.allAttempts()
 
 		// A refused insert that is not a quota refusal leaves the send guard
-		// (ARS-001: the application state is unknown), so the retry is the
+		// (ARS-021: the application state is unknown), so the retry is the
 		// same continuation, refused at the claim: nothing is sent again.
 		e.setMode(contStudy, "")
 		require.NoError(t, e.pipeline.RetryQueueEntry(e.ctx, entry, true))

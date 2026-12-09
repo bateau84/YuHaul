@@ -18,7 +18,7 @@ const page = {
   page: { limit: 50, number: 2, total_pages: 2, first_position: 51, last_position: 51, next_after_id: null, prev_before_id: 51 },
 }
 
-describe('getDeferredPage (ARS-005 §7.2)', () => {
+describe('getDeferredPage (ARS-017 §7.2)', () => {
   it('requests the bare path with no parameters and keeps the whole page shape', async () => {
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(page))
     const res = await getDeferredPage()

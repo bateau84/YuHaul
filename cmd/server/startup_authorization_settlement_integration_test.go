@@ -3,7 +3,7 @@
 package main
 
 // Assessment d8d611d7 blockers 1 and 2 through the real server composition
-// (ARS-005 section 6.2): the process is started against a database that holds
+// (ARS-017 section 6.2): the process is started against a database that holds
 // a receiving run's live claim, with no connected account. The startup
 // recovery cannot take an authorization binding, so the receipt must settle
 // locally as deferred/authorization_pending. The executor must not fail it,

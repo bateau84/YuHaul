@@ -13,14 +13,14 @@ type HandoffResult struct{ Requeued, Created, Resolved, Removed int }
 // HandOffUnfinishedTx hands every unfinished video of ended run runID to the
 // deferred queue and releases all of its claims. It runs in the caller's
 // transaction, makes no network call and writes no guard or action row
-// (run-initiation ARS-003 §2).
+// (run-initiation ARS-015 §2).
 //
 // reason must be DeferredReasonStoppedByUser or DeferredReasonDiscardedByUser.
 // retry_run_id is deliberately kept as the most-recent-owner marker.
 //
 // The release is exact: it moves the rows named by each stored claim identity
 // (run_video_outcome.retry_claim_provenance), never "every row this run owns"
-// (ARS-005 §5.1.1). A live row owned by the run with no stored identity, or a
+// (ARS-017 §5.1.1). A live row owned by the run with no stored identity, or a
 // live row outside the stored set, fails the handoff with ErrRetryProvenance
 // or ErrRetryOwnership; the caller's transaction then rolls back unsettled.
 func (s *Store) HandOffUnfinishedTx(ctx context.Context, tx *sql.Tx, runID int64, reason DeferredReason, unfinished []int64) (HandoffResult, error) {

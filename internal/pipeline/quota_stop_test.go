@@ -25,7 +25,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Regression tests for run 58 (ARS-001). The provider accepted one playlist
+// Regression tests for run 58 (ARS-012). The provider accepted one playlist
 // insert and then answered 403 quotaExceeded to every later one. YuHaul kept
 // sending and then failed the run in discovery.
 

@@ -12,17 +12,17 @@ import (
 	"github.com/bateau84/YuHaul/internal/titlekey"
 )
 
-// This file maintains the derived title search index (video-search ARS-001
+// This file maintains the derived title search index (video-search ARS-020
 // §10). The index only proposes candidates: search decides with Held and
 // titlekey.Contains, never with the index.
 
 // IndexWriteBatch is the most rows one reconcile transaction may purge or add
-// (ARS-001 §10.10). It is a variable only so tests can force small batches.
+// (ARS-020 §10.10). It is a variable only so tests can force small batches.
 var IndexWriteBatch = 200
 
 // ErrSearchIndexVersion reports that the stored key version differs from
 // titlekey.Version(). The index must be recreated before it is reconciled
-// (ARS-001 §10.9).
+// (ARS-020 §10.9).
 var ErrSearchIndexVersion = errors.New("metadata: search index built with another title key version")
 
 // ReconcileStats counts what one ReconcileSearchIndex call changed.
@@ -159,7 +159,7 @@ func SearchIndexReady(ctx context.Context, tx *sql.Tx) (bool, error) {
 // cheap, while each change costs index writes.
 const reconcileScanPage = 2000
 
-// ReconcileSearchIndex repairs the index in batches (ARS-001 §10.4). Each batch
+// ReconcileSearchIndex repairs the index in batches (ARS-020 §10.4). Each batch
 // is one write-lock-first transaction that reads its work under the lock,
 // applies at most IndexWriteBatch changes, examines at most reconcileScanPage
 // rows and commits. The scan is one pass per call, tracked by keyset cursors,
@@ -456,7 +456,7 @@ type testHooks struct {
 var hooks testHooks
 
 // inWriteTx runs fn in a transaction that takes the write lock first
-// (ARS-001 §10.5): a dedicated connection executes BEGIN IMMEDIATE, fn and
+// (ARS-020 §10.5): a dedicated connection executes BEGIN IMMEDIATE, fn and
 // COMMIT. fn must not leave the transaction open. It returns nil only after a
 // successful COMMIT.
 //

@@ -13,7 +13,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Assessment d8d611d7 blockers 1 and 2 (ARS-005 section 6.2, "Authorization-stop
+// Assessment d8d611d7 blockers 1 and 2 (ARS-017 section 6.2, "Authorization-stop
 // receipt settlement"): a receiving run that holds no authorization binding
 // under an authorization stop settles the exact claim locally as
 // deferred/authorization_pending. It makes no provider request, adds no Errors
@@ -148,7 +148,7 @@ func TestReceivingBoundSavedDecisionUnderAuthorizationStopRecordsTheDeferral(t *
 // The quota twin of the same seam: a saved decision under a quota stop with no
 // inputs records deferred/quota_exhausted, not a silent acknowledgement. This
 // is the shared deferral transaction; it is outside the authorization scope
-// of the assessment and is recorded in ARS-005 section 12 as such.
+// of the assessment and is recorded in ARS-017 section 12 as such.
 func TestReceivingSavedDecisionUnderQuotaStopRecordsTheDeferral(t *testing.T) {
 	rf := newReceivingFixture(t)
 	receipt := rf.claimNew(1)[0]

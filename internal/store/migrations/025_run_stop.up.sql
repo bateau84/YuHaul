@@ -1,4 +1,4 @@
--- Stop run (run-initiation ADR-004 / ARS-003 §1.1).
+-- Stop run (run-initiation ADR-025 / ARS-015 §1.1).
 -- stop_requested_at is the durable stop marker: set once, only on a running
 -- row. A marked row can only become 'stopped'; 'stopped' requires a marker and
 -- is final. The run.status CHECK is widened by the Go schema step

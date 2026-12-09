@@ -419,7 +419,7 @@ func TestPlaylistSendClaimBlocksLegacyRetryOwnerWithFailedOutcomeAndMissingDecis
 }
 
 // A retry-owned run whose outcome is final must not veto the guard, while an
-// unresolved one must. unavailable_on_youtube is final (ARS-005 O2 inventory).
+// unresolved one must. unavailable_on_youtube is final (ARS-017 O2 inventory).
 func TestPlaylistSendClaimLegacyRetryVetoByOutcome(t *testing.T) {
 	for _, tc := range []struct {
 		outcome, errMsg string
@@ -577,7 +577,7 @@ func ptrString(v string) *string { return &v }
 
 func ptrTime(v time.Time) *time.Time { return &v }
 
-// K12 (ARS-006 §7.3, §7.4 C1-C5): the DecisionRunID authority clause.
+// K12 (ARS-018 §7.3, §7.4 C1-C5): the DecisionRunID authority clause.
 
 // continuationFixture builds a retry run (c.RunID) that holds the video's retry
 // claim and continues decision run D, which already succeeded for "PL done".
@@ -858,7 +858,7 @@ func TestPlaylistSendClaimContinuationHonoursHeldGuardAndLegacyVeto(t *testing.T
 }
 
 // A Stop that commits after a known-success resolution has started must not
-// make the success record fail (BR-035 AC8, ADR-007): the writer lock is taken
+// make the success record fail (BR-035 AC8, ADR-036): the writer lock is taken
 // up front, so the resolution waits for the Stop commit and then writes.
 func TestResolvePlaylistSendSurvivesConcurrentStopCommit(t *testing.T) {
 	ctx := context.Background()

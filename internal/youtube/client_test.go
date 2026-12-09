@@ -20,7 +20,7 @@ import (
 
 // sentinelBody is a fake provider error payload carrying secret-looking text.
 // None of it may survive into error strings, storage, events, or logs
-// (ARD-001 failure diagnostic boundary).
+// (ARD-010 failure diagnostic boundary).
 const sentinelBody = `{"error":{"errors":[{"reason":"backendError","message":"SENTINEL_SECRET_body_text"}],"code":500,"message":"Internal Server Error"}}`
 
 func newTestClient(t *testing.T, handler http.HandlerFunc) *Client {
@@ -111,7 +111,7 @@ func TestGetVideosWithReturnedIDs(t *testing.T) {
 	}
 }
 
-// ARS-005 §6.1 and D7: an element with an empty id in a valid envelope names no
+// ARS-017 §6.1 and D7: an element with an empty id in a valid envelope names no
 // video. The identified peers keep their own attribution and details, but the
 // ID set is not complete, so it proves no omission.
 func TestGetVideosWithReturnedIDsAnonymousElementKeepsIdentifiedPeers(t *testing.T) {

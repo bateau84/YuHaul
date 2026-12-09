@@ -7,7 +7,7 @@ export interface DeferredPageQuery {
   reason?: DeferredReason
   /** 1..200; the server default is 50. */
   limit?: number
-  /** Keyset cursors and page jumps are mutually exclusive (ARS-005 §7.2). */
+  /** Keyset cursors and page jumps are mutually exclusive (ARS-017 §7.2). */
   afterId?: number
   beforeId?: number
   /** A 1-based page number or 'last'. */

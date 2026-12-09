@@ -3,7 +3,7 @@
 package main
 
 // Assessment d3160532, finding e1e3351e, through the real server composition
-// (ARS-005 section 6.1.3; authorization ARS-001 retained-disposition rule 7).
+// (ARS-017 section 6.1.3; authorization ARS-021 retained-disposition rule 7).
 // Startup recovery finds two live, locally ready receipts and no account. A
 // trigger commits the queue discard's status change on the first route decision
 // of V1 (after the pass validated the receipt, before W1 revalidates it), and,

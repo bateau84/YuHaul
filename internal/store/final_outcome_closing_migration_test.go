@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// F1 (ARS-006 §10.1 test 1): migration 027 adds closed_reason to deferred_item
+// F1 (ARS-018 §10.1 test 1): migration 027 adds closed_reason to deferred_item
 // and error_entry, NULL on every existing row; an unknown value aborts.
 func TestMigration027ClosedReasonColumns(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "f1.db")

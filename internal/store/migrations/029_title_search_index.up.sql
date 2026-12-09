@@ -41,5 +41,5 @@ BEGIN
 END;
 
 -- Not one of the five Search objects: RecreateSearchIndex does not touch it. It
--- lets the video search read run_video_outcome by video_id (ARS-001 §6.4, §6.5).
+-- lets the video search read run_video_outcome by video_id (ARS-020 §6.4, §6.5).
 CREATE INDEX run_video_outcome_video_run ON run_video_outcome(video_id, run_id);

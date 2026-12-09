@@ -202,7 +202,7 @@ func TestWithCodeMarksOnlyRegisteredUncertainMutation(t *testing.T) {
 	}
 }
 
-// BR-039 / ARS-006 §7.2: an unreadable original decision is explained by its
+// BR-039 / ARS-018 §7.2: an unreadable original decision is explained by its
 // registered code and only at action_execution/load_run.
 func TestWithCodeMarksOriginalDecisionUnavailable(t *testing.T) {
 	err := At(WithCode(errors.New("run 40 snapshot secret "+markerFreeSecret), "original_decision_unavailable"), "action_execution", "load_run")
@@ -238,7 +238,7 @@ func TestInterruptReasonKeepsContextCodeAndStepFacts(t *testing.T) {
 	}
 }
 
-// Stop and discard reasons (run-initiation ARS-003 §1.3, ARS-002 §1).
+// Stop and discard reasons (run-initiation ARS-015 §1.3, ARS-014 §1).
 func TestStopAndDiscardReasonsRoundTrip(t *testing.T) {
 	for _, s := range []string{
 		"diag:v1 phase=unknown operation=stop_run code=stopped_by_user",
@@ -284,7 +284,7 @@ func TestStopAndDiscardReasonsRoundTrip(t *testing.T) {
 	}
 }
 
-// ARS-005 §1.3: video_unavailable is valid only for routing/load_metadata with
+// ARS-017 §1.3: video_unavailable is valid only for routing/load_metadata with
 // no other fact, and requeued_by_user is an admitted queue_reason.
 func TestVideoUnavailableAndRequeueVocabulary(t *testing.T) {
 	const s = "diag:v1 phase=routing operation=load_metadata code=video_unavailable"
@@ -314,7 +314,7 @@ func TestVideoUnavailableAndRequeueVocabulary(t *testing.T) {
 	}
 }
 
-// ARS-006 §1.3: original_decision_unavailable is valid only for
+// ARS-018 §1.3: original_decision_unavailable is valid only for
 // action_execution/load_run with no other fact.
 func TestOriginalDecisionUnavailableVocabulary(t *testing.T) {
 	const s = "diag:v1 phase=action_execution operation=load_run code=original_decision_unavailable"
@@ -338,7 +338,7 @@ func TestOriginalDecisionUnavailableVocabulary(t *testing.T) {
 	}
 }
 
-// Discovery ADR-001 D5: no_source_scanned is valid only for discovery/discover
+// Discovery ADR-020 D5: no_source_scanned is valid only for discovery/discover
 // with no other fact, and only WithCode can attach it to an error.
 func TestNoSourceScannedVocabulary(t *testing.T) {
 	const s = "diag:v1 phase=discovery operation=discover code=no_source_scanned"

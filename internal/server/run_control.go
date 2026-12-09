@@ -19,7 +19,7 @@ func parseRunID(r *http.Request) (int64, bool) {
 	return id, err == nil && id > 0
 }
 
-// handleStopRun is POST /api/runs/{id}/stop (run-initiation ARS-003 §4.1). The
+// handleStopRun is POST /api/runs/{id}/stop (run-initiation ARS-015 §4.1). The
 // stop is acknowledged once it is recorded and the run's context is cancelled;
 // the run reads "stopping" until it settles as "stopped".
 func (s *Server) handleStopRun(w http.ResponseWriter, r *http.Request) {
@@ -55,7 +55,7 @@ func (s *Server) handleStopRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]any{"run_id": id, "status": string(state.RunStatusRunning), "stop": res.Outcome})
 }
 
-// handleDiscardRun is POST /api/runs/{id}/discard (ARS-002 §3). It runs
+// handleDiscardRun is POST /api/runs/{id}/discard (ARS-014 §3). It runs
 // synchronously in the request.
 func (s *Server) handleDiscardRun(w http.ResponseWriter, r *http.Request) {
 	id, ok := parseRunID(r)
@@ -95,7 +95,7 @@ func (s *Server) handleDiscardRun(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"run_id": res.RunID, "status": string(state.RunStatusFailed), "outcome": "discarded", "cause": res.Cause})
 }
 
-// handleEndRun is POST /api/runs/{id}/end (run-initiation ARS-004 §3). It runs
+// handleEndRun is POST /api/runs/{id}/end (run-initiation ARS-016 §3). It runs
 // synchronously in the request. The permanent refusals are answered from a
 // lock-free precheck so a repeat always says the run has already ended.
 func (s *Server) handleEndRun(w http.ResponseWriter, r *http.Request) {
@@ -192,7 +192,7 @@ func (s *Server) readView(ctx context.Context) runReadView {
 }
 
 // projectRun adds discardable, discard_cause, endable and executing to a run
-// read (ARS-003 §4.2, ARS-004 §4). executing is the in-process run control: a
+// read (ARS-015 §4.2, ARS-016 §4). executing is the in-process run control: a
 // saved status of running does not imply it.
 func (s *Server) projectRun(ctx context.Context, run state.Run, v runReadView) any {
 	raw, err := json.Marshal(run)

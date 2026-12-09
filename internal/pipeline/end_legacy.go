@@ -12,7 +12,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Closed codes and reasons of EndRefusedError (run-initiation ARS-004 §2.2).
+// Closed codes and reasons of EndRefusedError (run-initiation ARS-016 §2.2).
 const (
 	EndRunNotFound         = "run_not_found"
 	EndRunEnded            = "run_ended"
@@ -59,7 +59,7 @@ var ErrEndNotApplied = errors.New("end did not take effect")
 // could not confirm the result.
 var ErrEndOutcomeUnknown = errors.New("end outcome could not be confirmed")
 
-// classifyEndRow applies the permanent row refusals in ARS-004 order. nil means
+// classifyEndRow applies the permanent row refusals in ARS-016 order. nil means
 // the row is a running or interrupted legacy production run.
 func classifyEndRow(runID int64, runType, status string, safety int) *EndRefusedError {
 	switch status {
@@ -95,7 +95,7 @@ func readEndRow(ctx context.Context, q queryRower, runID int64) (status string, 
 
 // PrecheckEndLegacyRun answers the permanent refusals (not found, ended, not a
 // production run, not a legacy run) from one lock-free read, so a repeat always
-// says "already ended" (ADR-005 Decision 3). It only refuses; it never accepts.
+// says "already ended" (ADR-026 Decision 3). It only refuses; it never accepts.
 func (p *Pipeline) PrecheckEndLegacyRun(ctx context.Context, runID int64) error {
 	_, refused, err := readEndRow(ctx, p.db, runID)
 	if err != nil {
@@ -152,7 +152,7 @@ func productionRegistered(ctx context.Context, tx *sql.Tx, ids []int64) (bool, e
 }
 
 // EndLegacyRun marks a stuck legacy production run as failed with the end
-// reason, in one guarded UPDATE under the Discard locks (ARS-004 §2.4). It
+// reason, in one guarded UPDATE under the Discard locks (ARS-016 §2.4). It
 // makes no provider, auth, queue or execution call.
 func (p *Pipeline) EndLegacyRun(ctx context.Context, runID int64) (*EndResult, error) {
 	if err := p.refuseWhileRecovering(); err != nil {
@@ -233,7 +233,7 @@ func (p *Pipeline) confirmEnd(ctx context.Context, runID int64, stored string, c
 }
 
 // EndableRuns returns the IDs of runs EndLegacyRun would currently accept,
-// without taking any lock but runsMu (ARS-004 §2.5). The fact is advisory.
+// without taking any lock but runsMu (ARS-016 §2.5). The fact is advisory.
 func (p *Pipeline) EndableRuns(ctx context.Context) (map[int64]bool, error) {
 	out := map[int64]bool{}
 	if p.producerGate.Load() == producersGated {

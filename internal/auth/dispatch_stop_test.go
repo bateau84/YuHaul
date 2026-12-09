@@ -357,6 +357,6 @@ func TestUnguardedAuthorizationPathsHaveNoProductionCaller(t *testing.T) {
 	}
 	sort.Strings(diff)
 	if len(diff) > 0 {
-		t.Fatalf("callers of the unguarded authorization paths changed: %v\n got  %v\n want %v\nReview each against R0 (run-initiation ARS-005 section 6.1.3) before extending this list.", diff, got, want)
+		t.Fatalf("callers of the unguarded authorization paths changed: %v\n got  %v\n want %v\nReview each against R0 (run-initiation ARS-017 section 6.1.3) before extending this list.", diff, got, want)
 	}
 }

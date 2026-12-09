@@ -19,7 +19,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// These tests cover the ten tests required by ADR-006. They use a real SQLite
+// These tests cover the ten tests required by ADR-035. They use a real SQLite
 // database, the real pipeline, executor, auth service, send guard, queue and
 // state stores, and a local HTTP endpoint standing in for the YouTube Data API.
 
@@ -206,7 +206,7 @@ func (e *isolationEnv) activeSinks(t *testing.T, videoID, runID int64) int {
 	return e.count(t, `SELECT COUNT(*) FROM error_entry WHERE video_id=? AND run_id=? AND status='active'`, videoID, runID)
 }
 
-// requireFailedWithOneSink asserts the ADR-006 §1 committed state of a failed
+// requireFailedWithOneSink asserts the ADR-035 §1 committed state of a failed
 // video: lifecycle, run outcome with a message, and exactly one active sink.
 func (e *isolationEnv) requireFailedWithOneSink(t *testing.T, v *state.Video) {
 	t.Helper()

@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// R3 (ARS-001 §10.3), discovery case: persist leaves exactly one title search
+// R3 (ARS-020 §10.3), discovery case: persist leaves exactly one title search
 // entry for a held title, none for rows the writer must not index, and an
 // injected IndexTitleTx failure rolls back the title write.
 func TestPersistKeepsTitleSearchIndexCurrent(t *testing.T) {

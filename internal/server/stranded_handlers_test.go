@@ -20,7 +20,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// X1 for the stranded-video routes (run-initiation ARS-005 §8, §11.9 test 39):
+// X1 for the stranded-video routes (run-initiation ARS-017 §8, §11.9 test 39):
 // every row of the §8.1 and §8.2 tables through the registered handlers, runWG
 // balanced, no raw text in any body.
 
@@ -129,7 +129,7 @@ func TestStrandedPreviewHTTPContract(t *testing.T) {
 }
 
 // Once shutdown has begun the handler, not the pipeline, says so, and it
-// overrides the pipeline's own reason and availability (ARS-005 §4).
+// overrides the pipeline's own reason and availability (ARS-017 §4).
 func TestStrandedPreviewReportsShutdown(t *testing.T) {
 	for name, begin := range map[string]func(*Server, context.CancelFunc){
 		"WaitRuns":          func(s *Server, _ context.CancelFunc) { require.NoError(t, s.WaitRuns(context.Background())) },
@@ -285,7 +285,7 @@ func TestRequeueStrandedRefusedAfterShutdownBegins(t *testing.T) {
 
 // A confirm that is already writing when shutdown begins finishes: the drain
 // waits for it, its context is neither the request's nor the run context, and
-// its answer is the real one (BR-037 AC9, ARS-005 §8.2).
+// its answer is the real one (BR-037 AC9, ARS-017 §8.2).
 func TestRequeueStrandedInFlightJoinsTheShutdownDrain(t *testing.T) {
 	base, cancelBase := context.WithCancel(context.Background())
 	defer cancelBase()
@@ -347,7 +347,7 @@ func shortCtx(t *testing.T) context.Context {
 	return ctx
 }
 
-// X3 (ARS-005 §0, §11.9 test 41): in the composed server, where
+// X3 (ARS-017 §0, §11.9 test 41): in the composed server, where
 // /api/stranded-videos is registered, GET /api/deferred without parameters
 // returns one bounded page and carries the total. The server is composed with
 // the real queue service over a migrated database holding more items than a

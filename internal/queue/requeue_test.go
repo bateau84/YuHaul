@@ -45,7 +45,7 @@ func insertRequeued(t *testing.T, s *Store, plan []RequeueItem, now time.Time) (
 }
 
 // A planned video that no longer qualifies is skipped; the others get exactly
-// one pending item with the shared fields (ARS-005 §4, BR-037 AC3, AC6, AC10).
+// one pending item with the shared fields (ARS-017 §4, BR-037 AC3, AC6, AC10).
 func TestInsertRequeuedTxRechecksEachVideoUnderTheWriter(t *testing.T) {
 	s := newTestStore(t)
 	db := s.db
@@ -189,7 +189,7 @@ func TestInsertRequeuedTxEmptyPlanAndMissingTransaction(t *testing.T) {
 // The insert must decode the pairs once, walk them, and look each video up by
 // primary key. With a plain JOIN the planner drives from the video table
 // instead and rescans the pair list per video: 4,001 pairs took 27 s, and
-// 100,000 would not finish (ARS-005 §11.9 P1 asks for phase B within 2 s).
+// 100,000 would not finish (ARS-017 §11.9 P1 asks for phase B within 2 s).
 // Without MATERIALIZED the pair list is inlined and json_extract runs again at
 // every use of subject.video_id; the plan then scans the virtual table j
 // instead of the materialized subject.

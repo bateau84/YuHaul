@@ -16,7 +16,7 @@ var allFinalOutcomes = []VideoFinalOutcome{
 	FinalOutcomeUnavailableOnYouTube,
 }
 
-// TestO2UnavailableOnYouTubeIsItsOwnCounterAndFilter (ARS-005 §6.4, test O2)
+// TestO2UnavailableOnYouTubeIsItsOwnCounterAndFilter (ARS-017 §6.4, test O2)
 // records one video per outcome and asserts every state-package reader counts
 // unavailable_on_youtube in its own category, never folded into rejected,
 // excluded or failed.

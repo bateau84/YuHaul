@@ -2,7 +2,7 @@
 
 package main
 
-// D7 composition test (run-initiation ARS-005 §6.1, §6.1.1 and §11.7 test 31a;
+// D7 composition test (run-initiation ARS-017 §6.1, §6.1.1 and §11.7 test 31a;
 // BR-037 AC11, AC13 and AC18). The real server composition (Run Now, the
 // guarded YouTube adapter, the migrated SQLite store and the registered run
 // readers) runs as a child process. Only YouTube is a loopback fake, and it

@@ -1269,7 +1269,7 @@ func seedExpired(t *testing.T, store *SQLiteTokenStore) {
 
 // Cancellation while SaveRefresh waits on a held database connection must keep
 // the rotated candidate, record no failure, and let the next call persist it
-// without a second exchange (ARS-001).
+// without a second exchange (ARS-021).
 func TestActiveTokenCancelledDuringSaveRefreshRetainsCandidateAndRecovers(t *testing.T) {
 	ctx := context.Background()
 	key := newTestKey(t)

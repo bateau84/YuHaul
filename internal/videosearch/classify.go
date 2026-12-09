@@ -1,4 +1,4 @@
-// Package videosearch implements video search per ARS-001: input
+// Package videosearch implements video search per ARS-020: input
 // classification, title matching, and keyset paging. This file, match.go and
 // cursor.go are pure and do not touch the database.
 package videosearch
@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// Kind is the outcome of classifying the raw search text (ARS-001 §3).
+// Kind is the outcome of classifying the raw search text (ARS-020 §3).
 type Kind string
 
 const (
@@ -33,7 +33,7 @@ type Input struct {
 	// VideoID is set for KindLinkID and KindTypedID.
 	VideoID string
 	// Text is the trimmed text. It is set for KindName and KindTypedID; a typed
-	// ID that is not found is also name-searched (ARS-001 §4.1).
+	// ID that is not found is also name-searched (ARS-020 §4.1).
 	Text string
 }
 
@@ -47,7 +47,7 @@ var (
 // ValidVideoID reports whether s has the shape of a YouTube video ID.
 func ValidVideoID(s string) bool { return videoIDRe.MatchString(s) }
 
-// Classify decides what raw means. Steps run in the order of ARS-001 §3 and
+// Classify decides what raw means. Steps run in the order of ARS-020 §3 and
 // the first that applies decides.
 func Classify(raw string) Input {
 	t := strings.TrimSpace(raw)
@@ -72,7 +72,7 @@ func Classify(raw string) Input {
 	}
 }
 
-// linkVideoID applies the link rules of ARS-001 §3 to t, which has a scheme.
+// linkVideoID applies the link rules of ARS-020 §3 to t, which has a scheme.
 func linkVideoID(t string) (string, bool) {
 	u, err := url.Parse(t)
 	if err != nil {

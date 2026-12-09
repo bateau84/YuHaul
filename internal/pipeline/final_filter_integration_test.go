@@ -18,7 +18,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// BR-039 main-loop filter, handoff exclusions and resume (ARS-006 §5, §6,
+// BR-039 main-loop filter, handoff exclusions and resume (ARS-018 §5, §6,
 // tests K3, K4, K5, K19). Real migrated SQLite, the real pipeline and a
 // counting local provider.
 
@@ -319,7 +319,7 @@ func TestResumeAfterAnotherRunTookOverK19(t *testing.T) {
 
 			// Final clause: the next new run continues V under R2's decision
 			// and sends only B. With R2's item dismissed nothing claims V; the
-			// BR-037 re-queue (ARS-005 step 6) is what lists it as stranded.
+			// BR-037 re-queue (ARS-017 step 6) is what lists it as stranded.
 			if !c.dismissed {
 				r3, err := p.StartRun(ctx, state.RunTypeScheduled)
 				require.NoError(t, err)
@@ -345,7 +345,7 @@ func (env *idempotencyTestEnv) countRows(t *testing.T, query string, args ...any
 	return n
 }
 
-// Final retry dispatch (ARS-006 §5): a claimed retry whose video became final
+// Final retry dispatch (ARS-018 §5): a claimed retry whose video became final
 // before processing is settled without evaluation or a send. Another run's
 // outcome closes the owned rows with the reason; the run's own outcome (M2) is
 // acknowledged as an ordinary completion.

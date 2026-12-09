@@ -6,7 +6,7 @@ function jsonResponse(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
-// Run Now acknowledgement and refusals (run-initiation ARS-001 §3.1, §3.5).
+// Run Now acknowledgement and refusals (run-initiation ARS-013 §3.1, §3.5).
 describe('startRun', () => {
   afterEach(() => vi.restoreAllMocks())
 

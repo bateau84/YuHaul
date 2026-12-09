@@ -12,7 +12,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// D8 (ARS-005 section 15): a re-queued partly done video whose metadata has
+// D8 (ARS-017 section 15): a re-queued partly done video whose metadata has
 // expired is not fetched, not committed unavailable_on_youtube, and continues
 // only its missing addition under its original decision. The re-queue is
 // represented by the item's reason; the provider's videos.list would answer
@@ -39,7 +39,7 @@ func TestRequeuedPartlyDoneVideoIsNeverUnavailableD8(t *testing.T) {
 	require.Equal(t, 1, e.attemptsAt(contLofi), "the first send is never repeated")
 }
 
-// D9 (ARS-005 section 15): a re-queued item whose video became final after the
+// D9 (ARS-017 section 15): a re-queued item whose video became final after the
 // confirm is closed at the claim: no fetch, no run outcome, and the video's
 // final outcome is untouched.
 func TestRequeuedItemOfVideoThatBecameFinalIsClosedD9(t *testing.T) {

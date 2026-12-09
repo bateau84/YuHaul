@@ -659,7 +659,7 @@ func TestGuardedFinalQuotaRefusalRetryReceipt(t *testing.T) {
 
 // seedCurrentMetadata stores one current Store A row that supplies every route
 // input, the state production guarantees before a claimed video is evaluated
-// (ARS-005 section 6.2). A test of the readiness gate itself seeds nothing.
+// (ARS-017 section 6.2). A test of the readiness gate itself seeds nothing.
 func seedCurrentMetadata(t *testing.T, db *sql.DB, videoID string) {
 	t.Helper()
 	title, channel, description, duration := "Fixture title", "Fixture channel", "Fixture description", 120

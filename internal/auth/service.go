@@ -394,7 +394,7 @@ func (s *Service) dispatchScoped(ctx context.Context, b AuthorizationBinding, re
 		return nil, AdmissionReceipt{}, nil, err
 	}
 	for {
-		// R0 (run-initiation ARS-005 section 6.1.3): the run's effective
+		// R0 (run-initiation ARS-017 section 6.1.3): the run's effective
 		// dispatch stop is checked before Resolve, so a stopped run starts no
 		// renewal, hold or request.
 		if err := runDispatchStopRefusal(ctx, ledger); err != nil {
@@ -585,7 +585,7 @@ func (s *Service) activeToken(ctx context.Context, boundAuthorizationID string) 
 	record = current
 	if s.knownFailure != nil && s.knownFailure.version == (CredentialVersion{record.AuthorizationID, record.CredentialRevision}) {
 		// A retained rotated candidate for this exact version is retried below
-		// (ARS-001) before any new exchange, so a transient save failure heals
+		// (ARS-021) before any new exchange, so a transient save failure heals
 		// without a restart. Without a candidate the failure stays authoritative.
 		hasPending := s.pending != nil && s.pending.version == (CredentialVersion{record.AuthorizationID, record.CredentialRevision})
 		if s.knownFailure.reason == "persistence_failed" && !hasPending {
@@ -817,7 +817,7 @@ func IsPreAdmissionAuthorizationRefusal(err error) bool {
 }
 
 // AuthorizationCause is the bounded, vetted reason an authorization refusal
-// gives (OC-006 guarantee 6, run-initiation ARS-005 section 6.1). It carries no
+// gives (OC-006 guarantee 6, run-initiation ARS-017 section 6.1). It carries no
 // provider text, credential or identity.
 type AuthorizationCause string
 

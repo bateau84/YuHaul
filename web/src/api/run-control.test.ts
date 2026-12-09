@@ -11,7 +11,7 @@ async function failure(p: Promise<unknown>): Promise<unknown> {
   return p.then(() => undefined, (e: unknown) => e)
 }
 
-// Stop and Discard client contract (run-initiation ARS-002 §3, ARS-003 §4).
+// Stop and Discard client contract (run-initiation ARS-014 §3, ARS-015 §4).
 describe('stopRun', () => {
   afterEach(() => vi.restoreAllMocks())
 
@@ -107,7 +107,7 @@ describe('isStopping', () => {
   })
 })
 
-// "Mark as ended" client contract (run-initiation ARS-004 §3) and the shared
+// "Mark as ended" client contract (run-initiation ARS-016 §3) and the shared
 // Stop predicate.
 describe('endRun', () => {
   afterEach(() => vi.restoreAllMocks())

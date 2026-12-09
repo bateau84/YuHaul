@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// BR-039 claim closing (ARS-006 §3, §4) on the assembled pipeline, real
+// BR-039 claim closing (ARS-018 §3, §4) on the assembled pipeline, real
 // migrated SQLite and the counting provider. The routes still match "jazz", so
 // any reprocessing of a seeded video would insert into a playlist.
 

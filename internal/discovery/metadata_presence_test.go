@@ -238,7 +238,7 @@ func TestRunBoundInvalidMetadataResponseDoesNotFailDiscovery(t *testing.T) {
 	}
 }
 
-// ARS-005 §6.1.1 and D7: only receiving may use the identified peers of a
+// ARS-017 §6.1.1 and D7: only receiving may use the identified peers of a
 // response with a nameless element. Ordinary discovery keeps its rule that a
 // batch whose response is not complete supplies nothing: the listing title
 // stays and description and duration stay NULL, even for an identified peer.

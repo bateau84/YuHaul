@@ -13,7 +13,7 @@ import (
 )
 
 // ctxCheckEvery is how many candidate rows are read between context checks
-// (ARS-001 §2).
+// (ARS-020 §2).
 const ctxCheckEvery = 1000
 
 // Availability says whether a title or channel name may be shown.
@@ -59,7 +59,7 @@ const (
 	PathScan Path = "scan"
 )
 
-// candidateSQL is the ARS-001 §6.1 scan path. It is read-only and returns every
+// candidateSQL is the ARS-020 §6.1 scan path. It is read-only and returns every
 // row that may hold a title: the cheap filter only narrows; metadata.Held
 // decides.
 const candidateSQL = `
@@ -75,7 +75,7 @@ WHERE m.is_active = 1
                   WHERE f.video_id = m.video_id
                     AND (f.source = 'user_import' OR f.is_duplicate_reference = 1)))`
 
-// indexedCandidateSQL is the ARS-001 §6.1 indexed path: the same columns and
+// indexedCandidateSQL is the ARS-020 §6.1 indexed path: the same columns and
 // the same filter as candidateSQL, narrowed first by the index. The index text
 // is never selected; the title comes from transient_metadata.
 const indexedCandidateSQL = `
@@ -94,7 +94,7 @@ WHERE title_search MATCH ?
                   WHERE f.video_id = m.video_id
                     AND (f.source = 'user_import' OR f.is_duplicate_reference = 1)))`
 
-// useIndex is the ARS-001 §10.7 path rule. ready is metadata.SearchIndexReady.
+// useIndex is the ARS-020 §10.7 path rule. ready is metadata.SearchIndexReady.
 // FTS5 matches nothing for fewer than 3 code points, and its handling of U+0000
 // inside a query string is unverified, so both go to the scan, which is always
 // correct.
@@ -103,7 +103,7 @@ func useIndex(ready bool, needleKey string) bool {
 }
 
 // ftsPhrase binds needleKey as one FTS5 string: inside it every character is
-// literal (ARS-001 §10.6).
+// literal (ARS-020 §10.6).
 func ftsPhrase(needleKey string) string {
 	return `"` + strings.ReplaceAll(needleKey, `"`, `""`) + `"`
 }
@@ -131,7 +131,7 @@ func ScanMatches(ctx context.Context, tx *sql.Tx, folder *titlekey.Folder, needl
 	return set.Matches, set.Cutoff, err
 }
 
-// findMatches chooses the path (ARS-001 §10.7) and reads the matches. An error
+// findMatches chooses the path (ARS-020 §10.7) and reads the matches. An error
 // from the indexed query is returned as is: there is no fallback to the scan,
 // which would hide damage that also blocks writes (§10.9).
 func findMatches(ctx context.Context, tx *sql.Tx, folder *titlekey.Folder, needleKey string, now func() time.Time) (matchSet, error) {

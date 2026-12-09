@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Manual retry when the person's own removal won (authorization ARS-001; admin
+// Manual retry when the person's own removal won (authorization ARS-021; admin
 // UI design 3a): 409 retry_work_removed with the designed copy and the current
 // entry, on both retry endpoints. Other faults keep their responses.
 

@@ -17,14 +17,14 @@ type BatchClaim struct {
 	// Receipts are the groups the run now owns, in candidate order.
 	Receipts []RetryGroupReceipt
 	// ClosedFinal counts final videos whose queue family was closed. They are
-	// not members of the run (BR-039; ARS-005 section 15).
+	// not members of the run (BR-039; ARS-017 section 15).
 	ClosedFinal int
 	// Lost counts claims another live owner or a concurrent claimer won.
 	Lost int
 }
 
 // ClaimDeferredBatchTx claims items for runID, in list order, in the caller's
-// WithRetryTx transaction (ARS-005 section 5.2 step 4). It first rechecks the
+// WithRetryTx transaction (ARS-017 section 5.2 step 4). It first rechecks the
 // run row under the writer: the run must still be running, with no stop
 // requested, and without a stored accounting or integrity dispatch stop. When
 // it is not, nothing is claimed: ErrRunNotClaiming, or ErrRunDispatchStopped

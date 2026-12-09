@@ -30,7 +30,7 @@ func createDiagRoute(t *testing.T, s *Store, order int) int64 {
 	return id
 }
 
-// TestRunSelectedCountDistinguishesUnknownFromZero proves the ARD-001
+// TestRunSelectedCountDistinguishesUnknownFromZero proves the ARD-010
 // selected-input contract at the store level: an uncaptured selection reads
 // as NULL (unknown), a completed empty selection reads as 0, and capture is
 // write-once so the first real count is never silently overwritten.

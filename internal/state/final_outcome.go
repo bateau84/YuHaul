@@ -7,7 +7,7 @@ import (
 	"fmt"
 )
 
-// Shared classification predicates of BR-039 (run-initiation ARS-006 §2).
+// Shared classification predicates of BR-039 (run-initiation ARS-018 §2).
 // Each is SQL text that refers to the alias `v` (a video row). Callers never
 // edit the text, so every consumer evaluates one definition. "Production"
 // means run_type IN ('manual','scheduled').

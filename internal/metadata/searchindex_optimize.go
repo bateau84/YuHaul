@@ -8,11 +8,11 @@ import (
 )
 
 // OptimizeMergePages is the FTS5 merge size of one optimize step, in index
-// pages of about 4 KB (ARS-001 §10.10). It is a variable so tests can force
+// pages of about 4 KB (ARS-020 §10.10). It is a variable so tests can force
 // small steps, and so the release gate can record a changed value.
 var OptimizeMergePages = 500
 
-// OptimizeMaxSteps caps one OptimizeSearchIndex call (ARS-001 §10.10). A call
+// OptimizeMaxSteps caps one OptimizeSearchIndex call (ARS-020 §10.10). A call
 // that reaches the cap is incomplete; the next call takes over the work.
 var OptimizeMaxSteps = 1000
 
@@ -31,7 +31,7 @@ type OptimizeStats struct {
 }
 
 // OptimizeSearchIndex merges the FTS5 index incrementally so that the trigrams
-// of removed entries leave the live segments (ARS-001 §10.10, I2b). Each step is
+// of removed entries leave the live segments (ARS-020 §10.10, I2b). Each step is
 // one write-lock-first transaction on a dedicated connection: BEGIN IMMEDIATE,
 // one 'merge' command, COMMIT. The write lock is released between steps.
 //

@@ -26,8 +26,8 @@ import (
 	"github.com/bateau84/YuHaul/internal/store"
 )
 
-// Tests of PreviewStranded and RequeueStranded (ARS-005 §4; §11.4 A1–A7, §11.5
-// E1 confirm part; ARS-006 K6). Real migrated SQLite, the real pipeline and
+// Tests of PreviewStranded and RequeueStranded (ARS-017 §4; §11.4 A1–A7, §11.5
+// E1 confirm part; ARS-018 K6). Real migrated SQLite, the real pipeline and
 // the counting fake YouTube endpoint. Version-0 history and guards are seeded
 // because only pre-024 data produces those shapes; the confirm itself is
 // never seeded.
@@ -153,7 +153,7 @@ func (e *runNowEnv) seedMix(t *testing.T) requeueMix {
 	createRouteDecision(t, e.ctx, e.stateStore, matched, m.failed, e.routeID, 1, state.RouteDecisionMatched)
 	add(matched, m.failed)
 
-	// Finished: a re-queue would reopen a final outcome (BR-039, ARS-006 K6).
+	// Finished: a re-queue would reopen a final outcome (BR-039, ARS-018 K6).
 	m.finals = append(m.finals,
 		e.sVideo(t, "mx-f-completed", m.failed, "completed", fp("accepted")),
 		e.sVideo(t, "mx-f-rejected", m.failed, "evaluated", fp("rejected")),
@@ -196,7 +196,7 @@ func (e *runNowEnv) seedMix(t *testing.T) requeueMix {
 	return m
 }
 
-// A1 (AC6–8, AC4) and K6 (ARS-006): the confirm gives exactly the stranded
+// A1 (AC6–8, AC4) and K6 (ARS-018): the confirm gives exactly the stranded
 // videos one pending, immediately eligible item, and changes nothing else.
 func TestRequeueConfirmWritesOnlyTheStrandedItems(t *testing.T) {
 	e := newRunNowEnv(t)
@@ -281,7 +281,7 @@ func TestRequeueConfirmWritesOnlyTheStrandedItems(t *testing.T) {
 	require.Equal(t, preview.AlreadyQueued.Videos+len(m.stranded), after.AlreadyQueued.Videos)
 }
 
-// K6 (ARS-006): the preview counts and the confirm inserts no final video,
+// K6 (ARS-018): the preview counts and the confirm inserts no final video,
 // and a video that became final between the scan and the write is skipped.
 func TestRequeueFinalVideosGetNoItem(t *testing.T) {
 	finals := []struct{ state, outcome string }{{"completed", "accepted"}, {"evaluated", "rejected"}, {"evaluated", "excluded"}, {"evaluated", "unavailable_on_youtube"}}

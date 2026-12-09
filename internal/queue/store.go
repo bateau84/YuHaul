@@ -424,7 +424,7 @@ var (
 // MaxDeferredPageLimit is the largest page ListDeferredPage serves.
 const MaxDeferredPageLimit = 200
 
-// DeferredPageQuery selects one page of deferred items (ARS-005 §7.1). At most
+// DeferredPageQuery selects one page of deferred items (ARS-017 §7.1). At most
 // one of AfterID, BeforeID, Page and Last is set.
 type DeferredPageQuery struct {
 	Include  DeferredStatus // "" (all) or DeferredStatusPending

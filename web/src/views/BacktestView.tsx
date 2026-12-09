@@ -9,7 +9,7 @@ import { shortRouteId } from '../lib/route'
 import { simulationExplanation } from '../lib/outcome'
 import type { Route, Run, RunStatus } from '../types'
 
-// Persisted-status polling for the requested run (ARD-001): while the stored
+// Persisted-status polling for the requested run (ARD-010): while the stored
 // run is `running`, the client re-reads it. The start acknowledgement is never
 // completion, and a failed status read never becomes a success.
 export const RUN_STATUS_POLL_INTERVAL_MS = 5000
@@ -22,7 +22,7 @@ function kindLabel(kind: RequestedRun['kind']): string {
 
 // Status copy derived only from the persisted run record. "Completed" means
 // the evaluation finished — a simulation never performed a playlist action
-// (ARD-001). Detailed failure evidence stays owned by Run Detail.
+// (ARD-010). Detailed failure evidence stays owned by Run Detail.
 function persistedStatusText(status: RunStatus): string {
   switch (status) {
     case 'running':
@@ -168,7 +168,7 @@ export function BacktestView() {
   const [running, setRunning] = useState(false)
   const [retrying, setRetrying] = useState(false)
   // The run requested by the last start acknowledgement, its latest persisted
-  // status read, and whether that read failed (ARD-001): the persisted record
+  // status read, and whether that read failed (ARD-010): the persisted record
   // — never the start response — decides the displayed result.
   const [requested, setRequested] = useState<RequestedRun | null>(null)
   const [runDetail, setRunDetail] = useState<Run | null>(null)
@@ -373,7 +373,7 @@ export function BacktestView() {
           ? await api.startBacktest({ routes: draft, duplicate_threshold: 0.5 }, days)
           : await api.startReplay(selectedVersion ? Number(selectedVersion) : undefined, days)
       // The start response is only an acknowledgement that a run was requested
-      // (ARD-001). The run id is shown immediately; its persisted state —
+      // (ARD-010). The run id is shown immediately; its persisted state —
       // never the ack — decides whether the result is running, finished,
       // failed, or unknown.
       const target: RequestedRun = { runId: res.run_id, kind }
@@ -563,7 +563,7 @@ export function BacktestView() {
           <h2 className="section-title">Requested run</h2>
           {/* A failed first status read leaves the result unknown: same
               FetchErrorRegion recovery shape as Run Detail's initial-load
-              failure (ARD-001) — never a completion claim. */}
+              failure (ARD-010) — never a completion claim. */}
           {statusReadError && !runDetail && (
             <FetchErrorRegion
               ref={statusRetryRef}

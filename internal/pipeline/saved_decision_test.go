@@ -13,7 +13,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// ARS-005 section 6.2, "Classify BR-039 final and partly_done before
+// ARS-017 section 6.2, "Classify BR-039 final and partly_done before
 // hydration": an open receipt whose receiving run already saved a complete
 // decision is not hydrated or rerouted. The saved decision and its outstanding
 // action are settled locally, whatever the metadata seam would now answer.

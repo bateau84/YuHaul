@@ -22,7 +22,7 @@ const PAGE_SIZE = 50
 const nf = new Intl.NumberFormat()
 const fmt = (n: number) => nf.format(n)
 
-// ---- URL state (ARS-005 §7.3) ------------------------------------------------
+// ---- URL state (ARS-017 §7.3) ------------------------------------------------
 // The URL holds the position as the API defines it (page, after_id or before_id)
 // and the filter by its stored reason value.
 

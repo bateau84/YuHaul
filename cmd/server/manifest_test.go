@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The probe block the Deployment must carry (authorization ADR-008). All
+// The probe block the Deployment must carry (authorization ADR-037). All
 // three probes use the DB-free GET /api/version; the startup probe's
 // 60 failures x 5 s period is the 300 s pre-listen allowance. 300 s is the
 // configured Kubernetes budget, not a guarantee of the exact earliest kill.
@@ -43,10 +43,10 @@ func readManifest(t *testing.T) string {
 	return string(raw)
 }
 
-// ADR-007 required test 9 (shutdown part, unchanged by ADR-008): the
+// ADR-036 required test 9 (shutdown part, unchanged by ADR-037): the
 // Deployment gives the in-process shutdown budget (15 s run drain + 10 s HTTP
 // + 15 s import = 40 s) room before SIGKILL, and keeps the single-replica
-// Recreate strategy that ADR-005's single-owner premise needs.
+// Recreate strategy that ADR-034's single-owner premise needs.
 func TestDeploymentManifestShutdownContract(t *testing.T) {
 	manifest := readManifest(t)
 
@@ -57,16 +57,16 @@ func TestDeploymentManifestShutdownContract(t *testing.T) {
 	require.GreaterOrEqual(t, seconds, 60)
 
 	require.Regexp(t, `(?m)^  strategy:\n    type: Recreate\n`, manifest)
-	require.Regexp(t, `(?m)^  replicas: 1\s*$`, manifest, "one replica: ADR-005 assumes a single writer")
+	require.Regexp(t, `(?m)^  replicas: 1\s*$`, manifest, "one replica: ADR-034 assumes a single writer")
 }
 
-// V1: the probes are exactly the ADR-008 block, none of them depends on
+// V1: the probes are exactly the ADR-037 block, none of them depends on
 // /api/overview (database, quota, queue), and the startup probe allows at
 // least 300 s before the container is restarted.
 func TestDeploymentManifestProbeContract(t *testing.T) {
 	manifest := readManifest(t)
 
-	require.Contains(t, manifest, probeBlock, "the probes are the ADR-008 block, exactly")
+	require.Contains(t, manifest, probeBlock, "the probes are the ADR-037 block, exactly")
 
 	probes := regexp.MustCompile(`(?m)^          (?:startup|liveness|readiness)Probe:\n(?:            .*\n)+`).FindAllString(manifest, -1)
 	require.Len(t, probes, 3, "exactly one startup, one liveness and one readiness probe")

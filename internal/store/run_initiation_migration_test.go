@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// M1 (run-initiation ARS-001 §8.1): a database at version 023 with manual,
+// M1 (run-initiation ARS-013 §8.1): a database at version 023 with manual,
 // scheduled, retry-shaped, backtest and replay rows upgrades to 024. Both new
 // columns are NULL, no existing value changes, and the database reopens.
 func TestMigration024UpgradeLeavesExistingRunsUntouched(t *testing.T) {

@@ -20,7 +20,7 @@ import (
 // diagAPISentinel stands in for legacy unsafe free text (raw provider bodies,
 // secrets) already stored in run/video/action/queue rows. It must never
 // appear in any API response; safe text alongside it must remain visible
-// (ARD-001 failure diagnostic boundary).
+// (ARD-010 failure diagnostic boundary).
 const diagAPISentinel = "TOKEN_SENTINEL_plain_ascii_7341"
 const diagAPIUnsafeReason = diagAPISentinel
 

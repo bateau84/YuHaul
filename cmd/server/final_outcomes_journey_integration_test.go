@@ -2,7 +2,7 @@
 
 package main
 
-// ARS-006 §10.4 test 28 (K18): the BR-039 example over the real server.
+// ARS-018 §10.4 test 28 (K18): the BR-039 example over the real server.
 //
 // The test binary re-executes itself into the real main() (TestMain in
 // startup_composition_integration_test.go), so the migrated SQLite store, the
@@ -17,7 +17,7 @@ package main
 // schedule, and one unfinished video in a legacy run that the preview must
 // count while it must not count V or W.
 //
-// Placement: ARS-006 §10.4 names `-tags=integration ./e2e`. The real-process
+// Placement: ARS-018 §10.4 names `-tags=integration ./e2e`. The real-process
 // harness (serverProcess, the loopback fake, SIGTERM and restart) lives in
 // package main, which ./e2e cannot import, so the journey sits beside J1 and
 // G2:

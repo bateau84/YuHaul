@@ -3,7 +3,7 @@
 package main
 
 // Review follow-up 35e62dd4, finding 0bfa9e12, through the real server
-// composition (ARS-005 section 6.2). The process starts over a database that
+// composition (ARS-017 section 6.2). The process starts over a database that
 // holds two live receipts of one receiving run and no connected account: the
 // first holds a saved evaluation and an unresolved send guard (a send that was
 // in flight), the second is an unguarded video whose inputs are held locally.

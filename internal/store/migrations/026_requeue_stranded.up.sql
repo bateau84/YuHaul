@@ -1,4 +1,4 @@
--- Re-queue stranded videos (run-initiation ADR-006 / ARS-005 §1.1).
+-- Re-queue stranded videos (run-initiation ADR-027 / ARS-017 §1.1).
 -- Adds the requeued_by_user deferral reason, the (video_id, status) indexes the
 -- stranded scan and the active-item predicates need, and the per-run
 -- unavailable counter. The video and run_video_outcome final_outcome CHECKs are

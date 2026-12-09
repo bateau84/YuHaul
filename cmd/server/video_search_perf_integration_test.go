@@ -2,7 +2,7 @@
 
 package main
 
-// ARS-001 §9.2 timing tests P1-P4 for video search.
+// ARS-020 §9.2 timing tests P1-P4 for video search.
 //
 // They run only with YUHAUL_PERF=1 (they take tens of minutes) and are meant
 // for the deployment host or one of equal capacity:
@@ -10,7 +10,7 @@ package main
 //	YUHAUL_PERF=1 go test -tags integration -run TestVideoSearchPerf -v -timeout 4h ./cmd/server
 //
 // Every case goes through the real server composition (a child process, as in
-// the ADR-007 composition tests) over loopback HTTP, so a time here is the
+// the ADR-036 composition tests) over loopback HTTP, so a time here is the
 // client-observed time from request start to the last body byte; it includes
 // the loopback hop that a ServeHTTP-only measurement would not. Set
 // TMPDIR to a disk-backed directory: the seed database is several hundred MB
@@ -63,12 +63,12 @@ const (
 )
 
 // Seed sizes. YUHAUL_PERF_SMOKE=1 shrinks them to check the harness quickly;
-// its numbers are not evidence for ARS-001.
+// its numbers are not evidence for ARS-020.
 var (
 	perfKnownHeld    = 150_000
-	perfKnownExpired = 20_000 // ARS-001 §9.2: outside QS-001's load
+	perfKnownExpired = 20_000 // ARS-020 §9.2: outside QS-001's load
 	perfImported     = 150_000
-	perfCohort       = 5_000 // ARS-001 §9.2 expiry cohort for P3 and G-O
+	perfCohort       = 5_000 // ARS-020 §9.2 expiry cohort for P3 and G-O
 )
 
 func init() {
@@ -83,7 +83,7 @@ func init() {
 const perfLoadLimit = 1.5
 
 // perfScratch makes a scratch directory on a disk-backed filesystem (default
-// /var/tmp) and removes it afterwards. tmpfs is refused: ARS-001 §10.11 G-O is
+// /var/tmp) and removes it afterwards. tmpfs is refused: ARS-020 §10.11 G-O is
 // an on-disk measurement.
 func perfScratch(t *testing.T) string {
 	t.Helper()
@@ -168,7 +168,7 @@ type perfTruth struct {
 
 func TestVideoSearchPerf(t *testing.T) {
 	if os.Getenv("YUHAUL_PERF") != "1" {
-		t.Skip("set YUHAUL_PERF=1 to run the ARS-001 timing tests")
+		t.Skip("set YUHAUL_PERF=1 to run the ARS-020 timing tests")
 	}
 	dir := perfScratch(t)
 	seedPath := filepath.Join(dir, "seed.db") // pre-backfill fixture: migrated, titles held, index empty
@@ -280,7 +280,7 @@ func TestVideoSearchPerf(t *testing.T) {
 		t.Logf("P1/P2 phase took %s; production run POST latency set to %s", est.Round(time.Second), delay)
 
 		// B first (no searches), then A (with searches). Copy C, the no-index
-		// control of ARS-001 §9.2, is not run: see the report.
+		// control of ARS-020 §9.2, is not run: see the report.
 		base := runProduction(t, dir, idxPath, "B_no_search", delay, nil, nil, truth)
 		var loaded prodResult
 		{
@@ -502,7 +502,7 @@ func seedPerfDB(t *testing.T, dbPath string) *perfTruth {
 				matches[ti] = append(matches[ti], matched{disc, id})
 			}
 			// time.Time values, as the production writers bind them, so the
-			// expiry selector reads the production layout (ARS-001 §9.2).
+			// expiry selector reads the production layout (ARS-020 §9.2).
 			must(metaStmt.Exec(id, strings.Join(words, " "), "Channel "+strconv.Itoa(i%500), fetched, fetched.Add(30*24*time.Hour), nil, 1))
 			truth.held = append(truth.held, id)
 			if plant[i] < 0 {

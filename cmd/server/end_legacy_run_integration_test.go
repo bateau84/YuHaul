@@ -2,7 +2,7 @@
 
 package main
 
-// Mark-a-legacy-run-as-ended composition test (run-initiation ARS-004 §7.3 U1
+// Mark-a-legacy-run-as-ended composition test (run-initiation ARS-016 §7.3 U1
 // and §7.5 E1): the real server process, a migrated SQLite file and a counting
 // fake YouTube endpoint.
 

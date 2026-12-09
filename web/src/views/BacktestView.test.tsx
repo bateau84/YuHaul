@@ -16,7 +16,7 @@ function renderWithProviders(ui: React.ReactElement) {
 
 // Minimal persisted run record for status-read assertions. Counts are zero:
 // this task's surface is lifecycle truthfulness, and the counts are owned by
-// Run Detail (Task 2.1).
+// Run Detail.
 function runFixture(overrides: Partial<Run>): Run {
   return {
     id: 42,

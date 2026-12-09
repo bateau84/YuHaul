@@ -351,7 +351,7 @@ func TestPipeline_FailRunSetsFailedStatus(t *testing.T) {
 	assert.Equal(t, "diag:v1 phase=discovery operation=discover code=unknown_error", *loaded.InterruptReason)
 }
 
-// Discovery ADR-001 D5/AC8: the typed error from discovery ends the run failed
+// Discovery ADR-020 D5/AC8: the typed error from discovery ends the run failed
 // with the registered no_source_scanned diagnostic, and the public run
 // projection still admits it.
 func TestPipeline_NoSourceScannedFailsRunWithRegisteredCode(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// M2/M3/M5 of run-initiation ARS-001 §8.1 for initiated_by and interrupt_cause
+// M2/M3/M5 of run-initiation ARS-013 §8.1 for initiated_by and interrupt_cause
 // (the published-range columns are not part of this change).
 
 func insertRunSQL(t *testing.T, s *Store, runType, status string, initiatedBy, cause any) (int64, error) {

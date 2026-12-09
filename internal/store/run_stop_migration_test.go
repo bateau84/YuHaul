@@ -36,7 +36,7 @@ func schemaVersion(t *testing.T, db *sql.DB) int {
 	return v
 }
 
-// M0 (ARS-003 §7.1 test 1): the writable_schema edit works on modernc.
+// M0 (ARS-015 §7.1 test 1): the writable_schema edit works on modernc.
 func TestRunStatusCheckWidenedByWritableSchemaStep(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "m0.db")

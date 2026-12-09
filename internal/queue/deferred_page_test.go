@@ -85,7 +85,7 @@ func expectPos(t *testing.T, label string, body deferredPageBody, number, first,
 	}
 }
 
-// G1 (ARS-005 §7): paging 70,000 pending items through the registered handler.
+// G1 (ARS-017 §7): paging 70,000 pending items through the registered handler.
 func TestDeferredPageG1Paging(t *testing.T) {
 	if testing.Short() {
 		t.Skip("70,000-row paging walk skipped in -short mode")
@@ -184,7 +184,7 @@ func TestDeferredPageG1Paging(t *testing.T) {
 	}
 }
 
-// G3 (ARS-005 §7): bounds, errors, and unchanged Retry/Dismiss.
+// G3 (ARS-017 §7): bounds, errors, and unchanged Retry/Dismiss.
 func TestDeferredPageG3Bounds(t *testing.T) {
 	store := newTestStore(t)
 	runID := seedRun(t, store.db)
@@ -243,7 +243,7 @@ func TestDeferredPageG3Bounds(t *testing.T) {
 	}
 }
 
-// G2 (ARS-005 §7): while a client pages, a real run claims 1,000 items and the
+// G2 (ARS-017 §7): while a client pages, a real run claims 1,000 items and the
 // action inserts 500 new pending items. Every item present throughout is
 // returned exactly once, claimed items disappear, and new items appear only
 // after the original last id.

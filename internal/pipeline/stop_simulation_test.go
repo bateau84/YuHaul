@@ -11,7 +11,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// S1 for simulations (run-initiation ARS-003 §7.4 test 13): a dry run, a replay
+// S1 for simulations (run-initiation ARS-015 §7.4 test 13): a dry run, a replay
 // and a backtest each end `stopped` with the stop reason, write no queue, guard
 // or action row, and take their counters from decisions. The stop is accepted
 // while the run is registered but not yet executing (the pre-attach case, S4).

@@ -1,5 +1,5 @@
 -- Durable, immutable record of one failed uploads-source scan: one row per
--- failed scan of one channel in one run (discovery ARS-002 section 1). Rows
+-- failed scan of one channel in one run (discovery ARS-010 section 1). Rows
 -- leave only when their run is deleted. The CHECKs on category, reason and
 -- http_status are permissive so later incident kinds need no table rebuild;
 -- the closed vocabulary is applied in Go at write and at read.
@@ -23,7 +23,7 @@ CREATE TRIGGER discovery_source_failure_immutable
     BEFORE UPDATE ON discovery_source_failure
     BEGIN SELECT RAISE(ABORT, 'discovery_source_failure is immutable'); END;
 
--- The run's saved channel-scan outcome (discovery ARS-002 section 4.5). NULL is
+-- The run's saved channel-scan outcome (discovery ARS-010 section 4.5). NULL is
 -- unknown: the run never reached the uploads scan, is a simulation, or predates
 -- this migration. Written only by discovery and the AC8 terminal failure.
 ALTER TABLE run ADD COLUMN discovery_scan_outcome TEXT

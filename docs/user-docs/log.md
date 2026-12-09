@@ -3,10 +3,21 @@ type: Log
 title: User and Operator Documentation Change Log
 description: Changes to the user and operator documentation bundle.
 tags: [changelog, user-docs, operations]
-timestamp: 2026-12-01T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
 # User and Operator Documentation Change Log
+
+## 2026-12-09
+
+**Corrected:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). The **Which section applies** row "Before `v1.1.0` (for example `debad57`) → 29" was wrong for `v1.0.0`, which ships migrations up to `015` (database version 15). It is now two rows: `v1.0.0` (`019db14`) → 15, and `debad57` → 29, described as an untagged build from a non-`main` branch (`wip/receipt-fence`, `yutube-connect-problems-debug`; not an ancestor of `v1.1.0`) that the version 30 rehearsal upgraded from and rolled back to. `main` has no commit between `v1.0.0` and `v1.1.0`: `v1.1.0` (`eed90f1`) is a squash merge at migration `030`. Read from `internal/store/migrations` in each tag and in `debad57`, and from `git rev-list` and `git branch --contains`, on 2026-12-09.
+
+**Updated (documentation review, restructure stage 2):** [Upgrade notes](/docs/user-docs/upgrade-notes.md). Reviewed against the current documentation method and the repository's tags. Release facts were corrected and the page now leads with what an operator needs; no step, command, check, warning or rollback instruction changed.
+
+- The page now starts with **Which section applies**, a table that maps each release to the database version it leaves (`v1.1.0` → 30, `v1.2.0`–`v1.2.3` → 31, `v1.3.0` → 32, `v1.4.0` and `v1.4.1` → 32 with no migration). The mapping was read from the migration files in each tag on 2026-12-09.
+- The old **Status** paragraph is now **Where these notes come from**, with the same facts (PR #4 and #5, release checks `6d65f7ef` and `df803f9f`, the `v1.3.0` release, the rehearsal, the operator report, and no recorded production backup, deployment or approval). Its sentence saying the version 32 candidate wording "is superseded" was replaced by rewriting that wording.
+- The version 32 heading now ends `(v1.3.0)` instead of `(release candidate)`. Its opening paragraph says the release shipped and that **What has been checked** and **Not established** describe 2026-11-24. **Not established** is dated, and its last bullet adds that the release was later merged and tagged.
+- **Corrected:** the initial upload lookback section said the release "is not shipped". It shipped as `v1.4.0` (tag on `7fee2be`, PR #11, 2026-12-01). The heading now ends `(v1.4.0)`. The opening and **Not established** paragraphs say what was known on 2026-12-01 and that this page records no later rehearsal or deployment. Rollback notes that `v1.4.1` (`d69dfc5`) also adds no migration.
 
 ## 2026-12-01
 
@@ -30,4 +41,4 @@ timestamp: 2026-12-01T00:00:00Z
 
 **Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). `030` now ships in PR #4 (`2930a2d`). Added the release check's (`6d65f7ef`) operator steps, the version-30 check, rollback to `debad57`, and the warning not to deploy onto a database already at version 30 from an interim build.
 
-**Created:** [Upgrade notes](/docs/user-docs/upgrade-notes.md) with the backup step and the database version 30 rollback rule: after `030` is applied, a pre-`030` image fails at startup until a pre-`030` backup is restored. Follows [Discovery ARS-002](/docs/architecture/discovery-source-isolation/specifications/ars-002-durable-source-failure-record.md) Release notes.
+**Created:** [Upgrade notes](/docs/user-docs/upgrade-notes.md) with the backup step and the database version 30 rollback rule: after `030` is applied, a pre-`030` image fails at startup until a pre-`030` backup is restored. Follows [Discovery ARS-010](/docs/architecture/spec/ars-010-durable-source-failure-record.md) Release notes.

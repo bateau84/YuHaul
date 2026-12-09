@@ -1,5 +1,5 @@
 // Package titlekey computes the title match keys shared by video search and
-// the metadata search index (video-search ARS-001 §1.2, §10.6). It is a leaf
+// the metadata search index (video-search ARS-020 §1.2, §10.6). It is a leaf
 // package: it imports only the standard library and golang.org/x/text.
 package titlekey
 
@@ -13,7 +13,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// keyRevision is raised whenever the code of Key changes (ARS-001 §10.6).
+// keyRevision is raised whenever the code of Key changes (ARS-020 §10.6).
 const keyRevision = 1
 
 // Version identifies the key algorithm as "<rev>/<unicode>", where <unicode>
@@ -21,7 +21,7 @@ const keyRevision = 1
 // with another version may miss true matches.
 func Version() string { return strconv.Itoa(keyRevision) + "/" + norm.Version }
 
-// Folder computes match keys (ARS-001 §5). A cases.Caser is not safe for
+// Folder computes match keys (ARS-020 §5). A cases.Caser is not safe for
 // concurrent use, so create one Folder per request and do not share it.
 type Folder struct {
 	caser cases.Caser

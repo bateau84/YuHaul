@@ -27,7 +27,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Final POST admission fence (authorization ARS-001, "Authority at guard
+// Final POST admission fence (authorization ARS-021, "Authority at guard
 // preparation and POST admission", "Exact receipt and admission verification").
 // Real migrated SQLite, claim, auth.Service, quota ledger, executor and YouTube
 // adapter; only the OAuth and Data API transports are local. Channels are the
@@ -610,7 +610,7 @@ func busyReason() string {
 	return "diag:v1 phase=action_execution operation=dispatch_request code=sqlite_error sqlite=SQLITE_BUSY"
 }
 
-// Writer not acquired at final admission (ARS-001): nothing was sent, so the
+// Writer not acquired at final admission (ARS-021): nothing was sent, so the
 // invocation removes its own guard after the checks pass again and returns the
 // typed local storage fault.
 func TestAdmissionWriterUnavailableReleasesTheOwnGuard(t *testing.T) {

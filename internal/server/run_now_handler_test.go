@@ -15,7 +15,7 @@ import (
 )
 
 // Every refusal of POST /api/runs maps to its contract status and body and
-// balances the run WaitGroup (ARS-001 §3.1). The accepted 202 paths need the
+// balances the run WaitGroup (ARS-013 §3.1). The accepted 202 paths need the
 // real pipeline and are covered in e2e (run_now_resume_test.go).
 func TestRunNowRefusalResponses(t *testing.T) {
 	for _, tc := range []struct {

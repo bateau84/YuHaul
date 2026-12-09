@@ -13,7 +13,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/store/storetest"
 )
 
-// DispatchWithQuotaScoped (authorization ARS-001, final POST admission): the
+// DispatchWithQuotaScoped (authorization ARS-021, final POST admission): the
 // scope runs after auth and quota, is released before transport, and a fence
 // refusal admits nothing, charges nothing and leaks no hold.
 

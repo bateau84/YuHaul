@@ -1,7 +1,6 @@
 //go:build integration
 
-// Composition proof for ARD-001 durable run diagnostics (run-outcome-
-// diagnostics Task 1.5).
+// Composition proof for ARD-010 durable run diagnostics.
 //
 // The pipeline tests read stores directly and the API tests seed final rows;
 // this file closes that gap. Every case runs the real pipeline and its real
@@ -41,7 +40,7 @@ import (
 // diagSentinel is raw-provider-payload content. Its JSON markers make it
 // unsafe diagnostic text: after a real provider failure the product must keep
 // this body out of persistence and API output, exposing only the bounded
-// status/vetted-reason summary instead (ARD-001).
+// status/vetted-reason summary instead (ARD-010).
 const diagSentinel = "SENTINEL_SECRET_body_text"
 
 // diagSentinelBody is a raw YouTube-style error payload carrying the
@@ -90,7 +89,7 @@ type compVideo struct {
 	ErrorMessage    *string        `json:"error_message"`
 	RouteDecisions  []compDecision `json:"route_decisions"`
 	// ContinuedActions are this run's sends under an earlier run's decision
-	// (ARS-006 §8.1).
+	// (ARS-018 §8.1).
 	ContinuedActions []compContinuedAction `json:"continued_actions"`
 }
 
@@ -224,7 +223,7 @@ func compositionChannels() []mockChannel {
 // the failure, the partially evaluated count, the unchanged discovered count,
 // and the safe failure reason — is readable through the registered run
 // summary, run-video list, and video detail routes of a reopened SQLite
-// database (ARD-001; run-outcome-diagnostics Task 1.5).
+// database (ARD-010).
 func TestComposition_PartialEvaluationFailureThroughHTTP(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -386,7 +385,7 @@ func TestComposition_DryRunEvaluationFailureHasSourceFactsAfterReopen(t *testing
 // the durable per-run action evidence reads back through the registered routes
 // of the reopened database: a real attempt with its timestamp, a quota
 // deferral without one, and the retry's already_completed no-attempt
-// suppression that never fabricates a second success (ARD-001).
+// suppression that never fabricates a second success (ARD-010).
 func TestComposition_ActionOutcomesThroughHTTP(t *testing.T) {
 	now := time.Now().UTC()
 	env := setupDiagnosticCompositionEnv(t, compositionChannels(), []mockVideo{
@@ -451,7 +450,7 @@ func TestComposition_ActionOutcomesThroughHTTP(t *testing.T) {
 	assert.Equal(t, 0, retry.VideosDeferred)
 
 	// The retry run makes no decision of its own for V1: it finishes run 1's
-	// decision, so its sends read back as continued actions (ARS-006 §8.1).
+	// decision, so its sends read back as continued actions (ARS-018 §8.1).
 	retryDetail, retryDetailBody := getRunVideoDetail(t, api, run2.ID, "V1")
 	assert.Empty(t, retryDetail.RouteDecisions, "the continuing run writes no decision")
 	retryActions := map[string]compContinuedAction{}
@@ -664,10 +663,10 @@ func TestComposition_SimulationSelectorsThroughHTTP(t *testing.T) {
 // provider failures through the assembled product: a discovery outage before
 // any selector runs (selection stays unknown, not zero) and a playlist-insert
 // failure at attempt time (failed action evidence with an attempt timestamp,
-// the run still completed per ADR-006).
+// the run still completed per ADR-035).
 // It proves both read back through the registered routes of the reopened
 // database and that the raw provider error payload never crosses the
-// diagnostic boundary while safe fields remain visible (ARD-001).
+// diagnostic boundary while safe fields remain visible (ARD-010).
 func TestComposition_UnknownSelectionAndSafeSentinelThroughHTTP(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
@@ -706,7 +705,7 @@ func TestComposition_UnknownSelectionAndSafeSentinelThroughHTTP(t *testing.T) {
 	assert.False(t, unknown.FailureReasonUnavail)
 
 	provFailed, provFailedBody := getRunSummary(t, api, failedRun.ID)
-	// ADR-006 §4: a per-video failure inside a completed action phase is a
+	// ADR-035 §4: a per-video failure inside a completed action phase is a
 	// video outcome, not a run failure. The counters and the video report it.
 	assert.Equal(t, string(state.RunStatusCompleted), provFailed.Status,
 		"an attempted action failure on one video does not fail the run")

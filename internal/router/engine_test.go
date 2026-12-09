@@ -158,7 +158,7 @@ func TestEngine_UnknownOperatorLogsWarningAndReturnsFalse(t *testing.T) {
 	assert.Equal(t, "any title", *actual)
 }
 
-// A missing value (nil) is not an empty one: ARS-005 §6.1.1 #7 says a
+// A missing value (nil) is not an empty one: ARS-017 §6.1.1 #7 says a
 // condition on a NULL field never matches, even if its pattern accepts "".
 func TestEngine_MissingFieldNeverMatchesWhileEmptyValueDoes(t *testing.T) {
 	engine := NewEngine(nil)

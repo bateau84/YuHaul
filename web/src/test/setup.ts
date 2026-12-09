@@ -69,7 +69,7 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     return jsonResponse(await mock.getOverview())
   }
 
-  // Read-only channel scan records (discovery ARS-002): none by default.
+  // Read-only channel scan records (discovery ARS-010): none by default.
   if (method === 'GET' && (path === '/api/errors/sources' || /^\/api\/runs\/\d+\/discovery-source-errors$/.test(path))) {
     return jsonResponse({ items: [], next_before_id: null })
   }
@@ -150,7 +150,7 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     return jsonResponse(item)
   }
   if (path === '/api/deferred' && method === 'GET') {
-    // Same refusals as ARS-005 §7.2.
+    // Same refusals as ARS-017 §7.2.
     const positions = ['after_id', 'before_id', 'page'].filter((k) => search.has(k))
     const num = (k: string) => Number(search.get(k))
     const badNumber = (k: string) => search.has(k) && !(Number.isInteger(num(k)) && num(k) >= 1)

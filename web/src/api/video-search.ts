@@ -9,9 +9,9 @@ export interface VideoSearchQuery {
 }
 
 // searchVideos sends the text exactly as typed; the server classifies it
-// (ARS-001 §3). A bad cursor or page rejects with a 400 ApiError whose message
+// (ARS-020 §3). A bad cursor or page rejects with a 400 ApiError whose message
 // is the closed code (invalid_cursor / invalid_page): this surface has no
-// separate code member (ARS-001 §2).
+// separate code member (ARS-020 §2).
 export async function searchVideos(q: string, query: VideoSearchQuery = {}): Promise<VideoSearchResponse> {
   const params = new URLSearchParams({ q })
   if (query.cursor) params.set('cursor', query.cursor)

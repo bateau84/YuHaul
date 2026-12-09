@@ -25,7 +25,7 @@ const VIDEO_PAGE_SIZE = 100
 
 // Persisted-status polling while the stored run status is `running`. SSE is
 // best-effort, so the terminal display always follows the stored state
-// (ARD-001): start acknowledgement and events never establish completion.
+// (ARD-010): start acknowledgement and events never establish completion.
 export const RUN_POLL_INTERVAL_MS = 5000
 
 const runStatusLabels: Record<RunStatus, string> = {
@@ -65,7 +65,7 @@ function progressAnnouncement(run: Run, readError: boolean): string {
   return label ? `Last recorded phase: ${label}` : 'Last recorded phase unavailable.'
 }
 
-// Run-level failure text (ARD-001), independent of the Errors queue. The
+// Run-level failure text (ARD-010), independent of the Errors queue. The
 // server only sends `interrupt_reason` when the stored text passed safe
 // vetting; when it was withheld, `failure_reason_unavailable` marks a reason
 // as existing but not displayable. Missing evidence never invents a reason.
@@ -80,9 +80,9 @@ function failureExplanation(run: Run): ReactNode {
 }
 
 // Shown when a run completed with its channel scan cut short. A completed run
-// is cut short only by the daily quota (ARS-001 section 5), so the sentence is
+// is cut short only by the daily quota (ARS-012 section 5), so the sentence is
 // true whether the scan never began or stopped part-way. The terminal status for
-// this case is pending the user's decision (ARS-001 Q-1) and the copy is a
+// this case is pending the user's decision (ARS-012 Q-1) and the copy is a
 // placeholder pending the designer; change both here only.
 const QUOTA_STOPPED_EARLY_COPY =
   'Discovery stopped early because the daily YouTube quota was used up. It continues after the quota resets.'
@@ -209,7 +209,7 @@ function RunDetailContent({ id }: { id?: string }) {
 
   // A failed *initial* status read leaves the run state unknown: show the
   // retry region instead of "Loading run..." forever, and never imply a
-  // terminal result (Task 2.1 criteria).
+  // terminal result.
   useEffect(() => {
     if ((runReadError || runContextError) && !run && !runRetrying) statusRetryRef.current?.focus()
   }, [runReadError, runContextError, run, runRetrying])
@@ -264,7 +264,7 @@ function RunDetailContent({ id }: { id?: string }) {
   // The single persisted-state read used by initial load, retries, the
   // running-status poll, and visibility refreshes. Terminal transitions
   // observed through this read reload the video evidence and toast success
-  // only when the *stored* status is completed (ARD-001: a status-read error
+  // only when the *stored* status is completed (ARD-010: a status-read error
   // is never converted into a success claim). State updates live in the
   // promise handlers, so nothing runs synchronously inside the caller effect.
   const loadRun = useCallback((): Promise<void> => {
@@ -408,8 +408,8 @@ function RunDetailContent({ id }: { id?: string }) {
     )
   }
 
-  // A failed status read keeps the run state unknown with a visible retry
-  // (Task 2.1 criteria); it is not presented as completion or as an empty run.
+  // A failed status read keeps the run state unknown with a visible retry;
+  // it is not presented as completion or as an empty run.
   if (!run && runReadError) {
     return (
       <>
@@ -545,7 +545,7 @@ function RunDetailContent({ id }: { id?: string }) {
       )}
 
       {/* Terminal stored status, including run failure, is visible here on the
-          run itself — independent of the Errors queue (Task 2.1 criteria). */}
+          run itself — independent of the Errors queue. */}
       {!endable && run.status !== 'running' && (
         <div className="card" role="status" aria-live="polite" style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -667,7 +667,7 @@ function RunDetailContent({ id }: { id?: string }) {
       {!mode && ((run.videos_unavailable ?? 0) > 0 || outcomeFilter === 'unavailable_on_youtube') && (
         <p style={{ margin: '8px 0 0' }}>Unavailable on YouTube: {run.videos_unavailable ?? 0}</p>
       )}
-      {/* ARD-001: qualify the evaluated count as decision-bearing evidence,
+      {/* ARD-010: qualify the evaluated count as decision-bearing evidence,
           not proof that every selected video finished evaluation. */}
       <p style={{ margin: '8px 0 16px', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
         Evaluated counts videos with route decisions recorded for this run. Selected shows Unknown when the run's

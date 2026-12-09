@@ -6,7 +6,7 @@ import (
 )
 
 // ContinuedAction is an executed action a run made for a video under a route
-// decision that belongs to another run (BR-039 partly done video; ARS-006
+// decision that belongs to another run (BR-039 partly done video; ARS-018
 // §8.1). DecisionRunID is the run that made the decision and RouteID is its
 // internal route key.
 type ContinuedAction struct {

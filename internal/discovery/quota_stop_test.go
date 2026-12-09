@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Tests for ARS-001 section 4: a quota refusal before the channel scan ends
+// Tests for ARS-012 section 4: a quota refusal before the channel scan ends
 // discovery as cut_short, not as an error.
 
 func (h *isoHarness) ledgerRows(t *testing.T, category string) int {
@@ -86,7 +86,7 @@ func TestInLoopBudgetStorageFaultFailsDiscovery(t *testing.T) {
 }
 
 // An admitted provider quota refusal inside the channel loop stops the scan
-// (ARS-001 section 4.3) instead of failing the run.
+// (ARS-012 section 4.3) instead of failing the run.
 func TestProviderQuotaInChannelLoopStopsScan(t *testing.T) {
 	h := newIsoHarness(t, []srcSpec{
 		okSpec('A', []string{"vA1"}),

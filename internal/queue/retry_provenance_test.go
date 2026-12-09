@@ -13,7 +13,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/store"
 )
 
-// Run-initiation ARS-005 §5.1.1 and authorization ARS-001 "exact receipt and
+// Run-initiation ARS-017 §5.1.1 and authorization ARS-021 "exact receipt and
 // admission verification": the claim writes the exact row set once, recovery
 // reads it, and no path rebuilds it from owner pointers.
 

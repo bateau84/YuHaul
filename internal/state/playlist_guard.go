@@ -20,7 +20,7 @@ var ErrPlaylistSendStopped = errors.New("state: playlist send stopped")
 // ErrPlaylistSendDispatchStopped means the run has a stored dispatch stop
 // (run.dispatch_stop is not NULL). ClaimPlaylistSend returns it before any
 // guard write. The caller reads the effective stop to choose the disposition
-// (run-initiation ARS-005 section 6.1.3, reader R7).
+// (run-initiation ARS-017 section 6.1.3, reader R7).
 var ErrPlaylistSendDispatchStopped = errors.New("state: playlist send dispatch stopped")
 
 type PlaylistSendOrigin uint8
@@ -41,7 +41,7 @@ type PlaylistSendClaim struct {
 	TargetPlaylistID, AuthorizationID string
 	ActionType                        string
 	// DecisionRunID is the run whose matched decision authorizes a continued
-	// send (ARS-006 §7.3). 0, or a value equal to RunID, means the sending run
+	// send (ARS-018 §7.3). 0, or a value equal to RunID, means the sending run
 	// made the decision. It is carried only so callers can log it; it is never
 	// persisted and ResolvePlaylistSendTx must not read it.
 	DecisionRunID  int64
@@ -50,7 +50,7 @@ type PlaylistSendClaim struct {
 }
 
 // continuedAuthorityQuery replaces the same-run authority query when a retry
-// run continues another run's decision (ARS-006 §7.3, §7.4 C2/C4).
+// run continues another run's decision (ARS-018 §7.3, §7.4 C2/C4).
 const continuedAuthorityQuery = `SELECT 1 FROM route_decision rd
 JOIN run dr ON dr.id = rd.run_id
 JOIN config_version cv ON cv.id = dr.config_version_id
@@ -368,7 +368,7 @@ func nullableRunTime(t *time.Time) any {
 // raise-only; zero affected rows means an equal or higher stop is already
 // stored, or the run is a simulation (dry run, Replay, Backtest never write a
 // stop), and is not an error.
-// Callers latch first (quota.LatchRunStop), then write (ARS-005 section 6.1.3).
+// Callers latch first (quota.LatchRunStop), then write (ARS-017 section 6.1.3).
 func (s *Store) RaiseRunDispatchStopTx(ctx context.Context, tx *sql.Tx, runID int64, level quota.DispatchStop) error {
 	if tx == nil {
 		return errors.New("state: raising a run dispatch stop requires a transaction")

@@ -1,4 +1,4 @@
--- Final outcomes are never reprocessed (BR-039, run-initiation ARS-006 §1.1).
+-- Final outcomes are never reprocessed (BR-039, run-initiation ARS-018 §1.1).
 -- closed_reason marks a queue entry closed because its video already has a
 -- final outcome. NULL on every existing row; no triggers (migration 028 is
 -- a later, separate step).

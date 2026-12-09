@@ -18,8 +18,8 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Stop and Discard HTTP contracts (run-initiation ARS-003 §4.1, ARS-002 §3) and
-// the run-read projection (ARS-003 §4.2).
+// Stop and Discard HTTP contracts (run-initiation ARS-015 §4.1, ARS-014 §3) and
+// the run-read projection (ARS-015 §4.2).
 
 func controlServer(t *testing.T, f *fakePipeline, opts ...Option) *Server {
 	t.Helper()
@@ -95,7 +95,7 @@ func TestStopRunHTTPContract(t *testing.T) {
 	require.EqualValues(t, 41, body["run_id"])
 }
 
-// X1 for Discard: every row of the ARS-002 §3 table.
+// X1 for Discard: every row of the ARS-014 §3 table.
 func TestDiscardRunHTTPContract(t *testing.T) {
 	f := &fakePipeline{}
 	srv := controlServer(t, f)
@@ -215,7 +215,7 @@ func TestRunReadProjection(t *testing.T) {
 	}
 }
 
-// H1 for End: every row of the ARS-004 §3 table, the precheck answered before
+// H1 for End: every row of the ARS-016 §3 table, the precheck answered before
 // the shutdown gate, and runWG balanced in every branch.
 func TestEndRunHTTPContract(t *testing.T) {
 	f := &fakePipeline{}

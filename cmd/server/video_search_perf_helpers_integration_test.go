@@ -2,7 +2,7 @@
 
 package main
 
-// Helpers and the G-O gate for the ARS-001 §9.2 / §10.11 timing tests: the
+// Helpers and the G-O gate for the ARS-020 §9.2 / §10.11 timing tests: the
 // first-start backfill, the aging cohort, server-log parsing for the per-stage
 // P2 split and the sweep numbers, and TestVideoSearchPerfOptimizeCost (G-O).
 //
@@ -94,7 +94,7 @@ func (c *agingCohort) assertIndexed(t *testing.T, db *sql.DB, when string) {
 	require.Equal(t, len(c.ids), fts, "every cohort title must have an FTS row %s", when)
 }
 
-// addAgingCohort adds the separate aging cohort of ARS-001 §9.2 to a P3 copy:
+// addAgingCohort adds the separate aging cohort of ARS-020 §9.2 to a P3 copy:
 // perfCohort held titles with no planted token and no video row, expiring in
 // the real near future (150 s from now, spread over the following minute),
 // then reconciles so that each is indexed while held. The returned cohort's
@@ -142,7 +142,7 @@ func addAgingCohort(t *testing.T, dbPath string, tr *perfTruth) *agingCohort {
 	return c
 }
 
-// observeSweep checks the run's sweep against ARS-001 §9.2 and returns its
+// observeSweep checks the run's sweep against ARS-020 §9.2 and returns its
 // numbers for the report. It reads the database and the server log after the
 // run: the sweep itself runs inside the server process, so the boundary
 // between ExpireStale and the reconcile is read from the log (the reconcile
@@ -248,7 +248,7 @@ var perfStageNames = []string{"begin", "candidates", "recheck", "sort", "project
 
 // perfStageReport zips the server's per-search stage records with the labels
 // of the requests sent, and reports p50/p95/max of each stage for the
-// first-page set and the page>=100 set (ARS-001 §9.2). It also counts the name
+// first-page set and the page>=100 set (ARS-020 §9.2). It also counts the name
 // searches that took the scan path, which must be 0.
 func perfStageReport(t *testing.T, srv *serverProcess, labels []string) string {
 	t.Helper()
@@ -406,14 +406,14 @@ func durations(txs []txRec, merge bool) []time.Duration {
 // ---------------------------------------------------------------------------
 // G-O
 
-// TestVideoSearchPerfOptimizeCost is ARS-001 §10.11 G-O and the standalone
+// TestVideoSearchPerfOptimizeCost is ARS-020 §10.11 G-O and the standalone
 // measurement of P3(f): on disk, for each merge-page setting, a fresh
 // 150,000-entry backfill, then the controlled-clock expiry of the 5,000-row
 // cohort, then OptimizeSearchIndex. Pass: Complete, every step <= 1 s, total
 // <= 60 s.
 func TestVideoSearchPerfOptimizeCost(t *testing.T) {
 	if os.Getenv("YUHAUL_PERF") != "1" {
-		t.Skip("set YUHAUL_PERF=1 to run the ARS-001 timing tests")
+		t.Skip("set YUHAUL_PERF=1 to run the ARS-020 timing tests")
 	}
 	ctx := context.Background()
 	dir := perfScratch(t)

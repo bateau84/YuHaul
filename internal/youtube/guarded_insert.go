@@ -76,7 +76,7 @@ const (
 	DispatchRefusalLocalValidation DispatchRefusalKind = "local_validation"
 	DispatchRefusalQuota           DispatchRefusalKind = "quota"
 	// DispatchRefusalCanceled marks a caller context that ended before
-	// admission (ADR-007 §3.2). Dispatch admitted no request, so the claiming
+	// admission (ADR-036 §3.2). Dispatch admitted no request, so the claiming
 	// invocation may release its own guard.
 	DispatchRefusalCanceled DispatchRefusalKind = "canceled"
 )

@@ -56,7 +56,7 @@ func (p *Pipeline) RetryQueueEntry(ctx context.Context, entryID int64, errorQueu
 	var claimedReceipt queue.RetryGroupReceipt
 	var alreadyFinal *queue.AlreadyFinalError
 	err = p.queueStore.WithRetryTx(ctx, func(tx *sql.Tx) error {
-		// BR-039 / ARS-006 §4: refuse a final video's retry before any run is
+		// BR-039 / ARS-018 §4: refuse a final video's retry before any run is
 		// created or bound. The family is closed and committed; no run exists.
 		final, lost, err := p.queueStore.RefuseFinalRetryTx(ctx, tx, entryID, errorQueue, time.Now())
 		if err != nil {
@@ -106,7 +106,7 @@ func (p *Pipeline) RetryQueueEntry(ctx context.Context, entryID int64, errorQueu
 	// A manual retry run has no discovery workload: its selector is the claim
 	// above, whose owned retry rows are now the run's complete input set.
 	// Capture it before processing so a later failure keeps the known
-	// selection (ARD-001).
+	// selection (ARD-010).
 	if ids, err := p.queueStore.ListRetryVideoIDs(ctx, run.ID); err != nil {
 		p.logger.WarnContext(ctx, "list claimed retry inputs failed", "run_id", run.ID, "diagnostic", diag.Encode(err, "unknown", "retry"))
 	} else {
@@ -287,7 +287,7 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 	if !ok || receipt.ReceivingRunID != runID || receipt.VideoID != videoID {
 		return fmt.Errorf("retry video %d missing exact receipt: %w", videoID, queue.ErrWorkNotOwned)
 	}
-	// BR-039 / ARS-006 §5: a final video is never processed. Settle the claim
+	// BR-039 / ARS-018 §5: a final video is never processed. Settle the claim
 	// and return before any evaluation or send.
 	class, outcome, err := state.ClassifyVideoTx(ctx, p.db, videoID)
 	if err != nil {
@@ -321,7 +321,7 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 	var workErr error
 	switch class {
 	case state.VideoClassPartlyDone:
-		// BR-039 / ARS-006 §7: never re-evaluated. Only the missing additions
+		// BR-039 / ARS-018 §7: never re-evaluated. Only the missing additions
 		// are sent, under the original run's decision.
 		workErr = p.continueOriginalDecision(ctx, runID, v)
 	default:
@@ -360,7 +360,7 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 		return err
 	}
 	// The retained message carries the vetted bounded summary, not the raw
-	// chain (ARD-001); only bounded auxiliary facts reach the log below.
+	// chain (ARD-010); only bounded auxiliary facts reach the log below.
 	if errors.Is(workErr, errInputsUnavailable) {
 		// A late input loss: the effective stop decides the disposition, then
 		// the receipt is released unchanged.
@@ -490,7 +490,7 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 }
 
 // continueOriginalDecision finishes a partly done video under the decision of
-// the run that made its first production success (ARS-006 §7.2). It sends only
+// the run that made its first production success (ARS-018 §7.2). It sends only
 // the targets still missing. If the original decision cannot be identified or
 // read, nothing is sent and the returned error carries the registered
 // original_decision_unavailable code, so processRetryVideo's failure path

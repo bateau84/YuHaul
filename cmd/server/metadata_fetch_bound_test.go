@@ -123,7 +123,7 @@ func TestFetchForEvaluationRealBoundReadEmptyItemsProvesAbsence(t *testing.T) {
 	}
 }
 
-// ARS-005 §6.1 and D7 through the real bound read: one element with an empty
+// ARS-017 §6.1 and D7 through the real bound read: one element with an empty
 // id leaves its identified peers usable, and the two requested ids that have no
 // identifiable return are unusable, never absent. A clean response that omits
 // an id is the control: that one is absent.

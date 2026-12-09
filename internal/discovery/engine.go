@@ -236,11 +236,11 @@ const preScanQuotaDeferredReason = "discovery stopped: the daily YouTube quota w
 
 // preScanOutcome decides how discovery ends when subscriptions or channels
 // could not be listed. A quota stop is not an error: the scan outcome is
-// cut_short and discovery returns no videos (ARS-001 section 4.2). Any other
+// cut_short and discovery returns no videos (ARS-012 section 4.2). Any other
 // error is returned unchanged.
 //
 // The terminal status for this case (completed + cut_short) is the dispatcher's
-// assumption, pending the user's decision (ARS-001 Q-1). To change it, change
+// assumption, pending the user's decision (ARS-012 Q-1). To change it, change
 // only this function's return value and the Run Detail condition.
 func (e *Engine) preScanOutcome(ctx context.Context, runID int64, result *Result, op quota.Operation, err error) (*Result, error) {
 	if !quotaStop(err) {
@@ -392,7 +392,7 @@ type discoveredVideo struct {
 }
 
 // isSourceLocal reports whether a ListPlaylistItems error is a complete 404
-// whose every provider reason is playlistNotFound (ADR-001 D1, as corrected by
+// whose every provider reason is playlistNotFound (ADR-020 D1, as corrected by
 // review). It classifies only by typed fields, never by error text.
 //
 // The guarded client returns a bare *APIError for a clean, accounted 404. A
@@ -419,7 +419,7 @@ func isSourceLocal(ctx context.Context, err error) bool {
 }
 
 // recordSourceFailure commits the durable incident row for channelID in its own
-// short transaction (ARS-002 section 2), with no network I/O inside it.
+// short transaction (ARS-010 section 2), with no network I/O inside it.
 func (e *Engine) recordSourceFailure(ctx context.Context, runID int64, channelID string) error {
 	tx, err := e.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -435,7 +435,7 @@ func (e *Engine) recordSourceFailure(ctx context.Context, runID int64, channelID
 	return nil
 }
 
-// logSourceSkipped records the one WARN per skipped source (ADR-001 D7), after
+// logSourceSkipped records the one WARN per skipped source (ADR-020 D7), after
 // its incident row has committed. It never logs err, the uploads playlist ID, a page token, the channel title or
 // a URL.
 func (e *Engine) logSourceSkipped(ctx context.Context, runID int64, ch youtube.Channel, err error, pagesDiscarded int) {
@@ -495,7 +495,7 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.
 	// before any request, so they are never "attempted".
 	listed := make(map[string]bool)
 	// Written first, so every non-normal ending (error, stop, crash) leaves
-	// cut_short with no per-error path (ARS-002 section 4.5).
+	// cut_short with no per-error path (ARS-010 section 4.5).
 	if err := e.machine.SetDiscoveryScanOutcome(ctx, runID, state.ScanOutcomeCutShort); err != nil {
 		return nil, fmt.Errorf("discovery: %w", err)
 	}
@@ -575,7 +575,7 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.
 				}
 				// A skip that cannot be recorded must not happen: an invalid
 				// channel ID is not isolated, and a failed insert fails the
-				// run (ARS-002 section 2). The reason is fixed by
+				// run (ARS-010 section 2). The reason is fixed by
 				// isSourceLocal and is in diag's provider-reason set.
 				if isolate && isSourceLocal(ctx, err) && state.ValidSourceChannelID(ch.ID) {
 					if rerr := e.recordSourceFailure(ctx, runID, ch.ID); rerr != nil {
@@ -698,7 +698,7 @@ func (e *Engine) prefetchMetadata(ctx context.Context, client *youtube.Client, v
 			batch, returned, err = client.GetVideosWithReturnedIDs(ctx, ids[i:end])
 			if err == nil && !returned.Complete {
 				// Receiving may use the identified peers of a response with an
-				// anonymous element (ARS-005 §6.1, D7). Discovery keeps its rule
+				// anonymous element (ARS-017 §6.1, D7). Discovery keeps its rule
 				// that an unusable response supplies nothing for the batch.
 				e.logger.WarnContext(ctx, "discovery: metadata response unusable", "count", end-i)
 				continue
@@ -896,7 +896,7 @@ func (e *Engine) upsertTransientMetadata(ctx context.Context, tx *sql.Tx, videoI
 	if err != nil {
 		return err
 	}
-	// Same transaction (ARS-001 §10.3): the index entry follows the stored row,
+	// Same transaction (ARS-020 §10.3): the index entry follows the stored row,
 	// so a kept expired_at or a blank title leaves no entry.
 	return metadata.IndexTitleTx(ctx, tx, titlekey.NewFolder(), videoID, fetchedAt.UTC())
 }

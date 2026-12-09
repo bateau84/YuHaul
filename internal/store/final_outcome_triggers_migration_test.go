@@ -53,7 +53,7 @@ func triggerNames(t *testing.T, db *sql.DB) []string {
 	return names
 }
 
-// F2 (ARS-006 §10.1 test 2): migration 028 refuses any change to a final
+// F2 (ARS-018 §10.1 test 2): migration 028 refuses any change to a final
 // outcome on video and run_video_outcome, and allows every other transition.
 func TestMigration028FinalOutcomeTriggers(t *testing.T) {
 	db := openTestDB(t)
@@ -118,7 +118,7 @@ func TestMigration028FinalOutcomeTriggers(t *testing.T) {
 	requireHealthy(t, db)
 }
 
-// F2 (down file) and K22 (ARS-006 §10.4 test 27): the down file removes both
+// F2 (down file) and K22 (ARS-018 §10.4 test 27): the down file removes both
 // triggers, and the pre-BR-039 unconditional claim reset then succeeds on a
 // final video. With 028 applied, that reset aborts.
 func TestMigration028DownFileRestoresOldClaimReset(t *testing.T) {

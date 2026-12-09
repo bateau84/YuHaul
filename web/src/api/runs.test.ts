@@ -96,7 +96,7 @@ describe('proposal route identity (ADR-012 / ARS-004)', () => {
   })
 })
 
-describe('unavailable_on_youtube contract (ARS-005 §1.3)', () => {
+describe('unavailable_on_youtube contract (ARS-017 §1.3)', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('getRun keeps videos_unavailable', async () => {

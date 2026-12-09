@@ -12,9 +12,9 @@ import (
 	"github.com/bateau84/YuHaul/internal/pipeline"
 )
 
-// The two stranded-video routes (run-initiation ARS-005 §8, BR-037). They are
+// The two stranded-video routes (run-initiation ARS-017 §8, BR-037). They are
 // registered next to POST /api/runs and may only be registered together with
-// the paged GET /api/deferred (ARS-005 §0; test X3).
+// the paged GET /api/deferred (ARS-017 §0; test X3).
 
 // requeueDeadline bounds one confirmation. The confirmation runs on a context
 // that is detached from the request, so a client that disconnects, or a
@@ -25,7 +25,7 @@ const requeueDeadline = 2 * time.Minute
 // maxRequeueBody bounds the confirm body, which is one small object.
 const maxRequeueBody = 1 << 12
 
-// strandedReportBody is the wire shape of a scan (ARS-005 §8.1) without the
+// strandedReportBody is the wire shape of a scan (ARS-017 §8.1) without the
 // availability fields. Both routes embed it.
 type strandedReportBody struct {
 	Requeue       int `json:"requeue"`
@@ -113,10 +113,10 @@ type requeueResultBody struct {
 	strandedReportBody
 }
 
-// handleStrandedPreview is GET /api/stranded-videos (ARS-005 §8.1). It takes
+// handleStrandedPreview is GET /api/stranded-videos (ARS-017 §8.1). It takes
 // no lock, changes nothing and makes no YouTube call. The pipeline does not
 // know about shutdown, so once shutdown has begun the handler reports it and
-// overrides any pipeline reason (ARS-005 §4).
+// overrides any pipeline reason (ARS-017 §4).
 func (s *Server) handleStrandedPreview(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	preview, err := s.pipeline.PreviewStranded(r.Context())
@@ -164,7 +164,7 @@ func parseRequeueRequest(r *http.Request) (requeueRequest, bool) {
 	return req, true
 }
 
-// handleRequeueStranded is POST /api/stranded-videos/requeue (ARS-005 §8.2).
+// handleRequeueStranded is POST /api/stranded-videos/requeue (ARS-017 §8.2).
 // Handler order: parse, trackRun, RequeueStranded on a detached bounded
 // context, runWG.Done, respond. The confirmation therefore joins the
 // shutdown drain like a run does: once shutdown has begun it is refused, and

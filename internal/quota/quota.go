@@ -27,7 +27,7 @@ var defaultResetSchedule = ResetSchedule{Timezone: "America/Los_Angeles", TimeOf
 type runScopeKey struct{}
 
 // DispatchStop is the effective run-scoped stop on run-owned provider
-// requests (run-initiation ARS-005 section 6.1.3). The values are in rank
+// requests (run-initiation ARS-017 section 6.1.3). The values are in rank
 // order; a higher value includes the restrictions of a lower one.
 type DispatchStop int
 
@@ -283,7 +283,7 @@ type Hold struct {
 // latchAccountingFault raises the run's in-memory stop for a hold whose
 // attempt row could not be written. The request was admitted (and may have
 // been sent) without a ledger row, so the run must make no further request in
-// this execution (ARS-005 section 6.1.3, writer W3: latch first). It does not
+// this execution (ARS-017 section 6.1.3, writer W3: latch first). It does not
 // depend on which caller later sees the error.
 func (h *Hold) latchAccountingFault() {
 	if h.scope != nil {
@@ -408,7 +408,7 @@ func (h *Hold) AdmitIf(ctx context.Context, validate func(time.Time) error) erro
 type AdmissionScope func(ctx context.Context, transition func() error) error
 
 // AdmitScoped is AdmitIf with a local scope held across the provisional to
-// admitted transition (authorization ARS-001, "Authority at guard preparation
+// admitted transition (authorization ARS-021, "Authority at guard preparation
 // and POST admission"). The caller holds the authority fence; this takes the
 // ledger mutex; scope then takes the SQLite writer. The order is therefore
 // auth, quota, writer, and the writer is released before AdmitScoped returns,

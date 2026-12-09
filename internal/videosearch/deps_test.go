@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// T30 (ARS-001 §8.1): search never reaches YouTube or spends quota. The rule is
+// T30 (ARS-020 §8.1): search never reaches YouTube or spends quota. The rule is
 // enforced on direct imports of the package and of the two handlers. The
 // transitive graph cannot be empty of these packages: the permitted
 // metadata, state and queue packages themselves import quota or youtube for

@@ -3,7 +3,7 @@
 package main
 
 // Assessment 44b4cee1, finding 994c674a, through the real server composition
-// (ARS-005 section 6.1.3, writers W1 and W3). Startup recovery finds live
+// (ARS-017 section 6.1.3, writers W1 and W3). Startup recovery finds live
 // receipts and no connected account, and the database refuses every write of
 // dispatch_stop='authorization' (it still accepts accounting_or_integrity).
 // The run must end with the classified storage fault as its durable reason and

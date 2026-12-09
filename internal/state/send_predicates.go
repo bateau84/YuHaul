@@ -1,6 +1,6 @@
 package state
 
-// Shared SQL predicates of ARS-005 §2. Each is SQL text that refers only to
+// Shared SQL predicates of ARS-017 §2. Each is SQL text that refers only to
 // the aliases named below. Callers supply those aliases and never edit the
 // text, so the real send path (ClaimPlaylistSend) and the stranded scan
 // evaluate one definition.

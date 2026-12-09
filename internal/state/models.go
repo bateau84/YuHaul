@@ -39,7 +39,7 @@ const (
 	FinalOutcomeFailed          VideoFinalOutcome = "failed"
 	FinalOutcomeNotYetEvaluated VideoFinalOutcome = "not_yet_evaluated"
 	// FinalOutcomeUnavailableOnYouTube marks a video YouTube no longer returns
-	// (ARS-005 §6). It is its own category, never folded into another.
+	// (ARS-017 §6). It is its own category, never folded into another.
 	FinalOutcomeUnavailableOnYouTube VideoFinalOutcome = "unavailable_on_youtube"
 )
 
@@ -91,7 +91,7 @@ const (
 	RunStatusCompleted   RunStatus = "completed"
 	RunStatusInterrupted RunStatus = "interrupted"
 	RunStatusFailed      RunStatus = "failed"
-	// RunStatusStopped is a run the user stopped (run-initiation ADR-004). It
+	// RunStatusStopped is a run the user stopped (run-initiation ADR-025). It
 	// is final and always carries StopRequestedAt.
 	RunStatusStopped RunStatus = "stopped"
 )
@@ -115,18 +115,18 @@ type Run struct {
 	// VideosSelected is the input count captured when the run's selector
 	// established its input set. NULL means selection was never captured
 	// (unknown, including all pre-migration runs); 0 means selection
-	// completed and found no inputs (ARD-001).
+	// completed and found no inputs (ARD-010).
 	VideosSelected *int `json:"videos_selected"`
 	// VideosEvaluated is the number of distinct videos with persisted
 	// route-decision evidence for this run, derived at read time. It is not
-	// a stored counter and does not change videos_discovered (ARD-001).
+	// a stored counter and does not change videos_discovered (ARD-010).
 	VideosEvaluated int      `json:"videos_evaluated"`
 	QuotaCost       int      `json:"quota_cost"`
 	DurationSeconds *float64 `json:"duration_seconds"`
 	// InterruptReason is the internal run recovery reason. Its public JSON
 	// projection vettes the stored text (see MarshalJSON): unsafe legacy free
 	// text is withheld and flagged unavailable instead of serialized raw
-	// (ARD-001 failure diagnostic boundary).
+	// (ARD-010 failure diagnostic boundary).
 	InterruptReason *string `json:"interrupt_reason"`
 	CurrentPhase    *string `json:"current_phase"`
 	// DiscoveryScanOutcome is the saved channel-scan outcome (ScanOutcome*
@@ -170,7 +170,7 @@ const (
 // exact legacy reasons are normalized to v1. Rejected historical prose is
 // withheld; generic unknown_error summaries retain safe phase/operation but
 // set failure_reason_unavailable because the cause detail is not known
-// (ARD-001).
+// (ARD-010).
 func (r Run) MarshalJSON() ([]byte, error) {
 	type alias Run
 	out := struct {

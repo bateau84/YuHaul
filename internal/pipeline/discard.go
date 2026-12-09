@@ -11,7 +11,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Closed causes of a discard (ARS-002 §2.1).
+// Closed causes of a discard (ARS-014 §2.1).
 const (
 	DiscardCauseSnapshotUnavailable    = "snapshot_unavailable"
 	DiscardCauseSnapshotUnreadable     = "snapshot_unreadable"
@@ -71,7 +71,7 @@ func discardCauseFor(reason string) string {
 }
 
 // DiscardRun ends the Run Now candidate that Run Now cannot resume, handing its
-// unfinished work to the deferred queue, in one transaction (ARS-002 §2.4).
+// unfinished work to the deferred queue, in one transaction (ARS-014 §2.4).
 // It makes no provider call and writes no guard or action row.
 func (p *Pipeline) DiscardRun(ctx context.Context, runID int64) (*DiscardResult, error) {
 	if err := p.refuseWhileRecovering(); err != nil {
@@ -185,7 +185,7 @@ func (p *Pipeline) confirmDiscard(ctx context.Context, runID int64, cause, store
 }
 
 // DiscardableRun reports the one run Discard would accept right now, with its
-// cause, without taking any lock (ARS-003 §3.6). It uses the same selector and
+// cause, without taking any lock (ARS-015 §3.6). It uses the same selector and
 // validator as DiscardRun.
 func (p *Pipeline) DiscardableRun(ctx context.Context) (runID int64, cause string, ok bool, err error) {
 	tx, err := p.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})

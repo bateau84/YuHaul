@@ -12,7 +12,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// TestO2UnavailableOnYouTubeCarriedByStatsReaders (ARS-005 §6.4, test O2):
+// TestO2UnavailableOnYouTubeCarriedByStatsReaders (ARS-017 §6.4, test O2):
 // the per-run projection and the temporal aggregation both carry
 // videos_unavailable as its own field, separate from rejected and failed.
 func TestO2UnavailableOnYouTubeCarriedByStatsReaders(t *testing.T) {

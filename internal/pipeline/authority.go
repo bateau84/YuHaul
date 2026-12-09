@@ -40,7 +40,7 @@ func productionAuthority(ctx context.Context, db *sql.DB, cs ConfigStore, runID 
 }
 
 // decisionAuthority is productionAuthority without the run-status gate
-// (ARS-006 §7.1): it reads the captured snapshot of the run whose decision a
+// (ARS-018 §7.1): it reads the captured snapshot of the run whose decision a
 // partly done video continues, whatever state that run ended in. Any failure
 // is ErrOriginalDecisionUnavailable, so the caller sends nothing.
 func decisionAuthority(ctx context.Context, db *sql.DB, cs ConfigStore, decisionRunID int64) ([]router.Route, error) {
@@ -275,7 +275,7 @@ func (p *Pipeline) completeLegacyEvaluation(ctx context.Context, run *state.Run,
 // terminal. If the atomic handoff cannot complete, leave the run resumable.
 func (p *Pipeline) retainAuthorityFailure(ctx context.Context, runID int64, videos []*state.Video, cause error) {
 	// Persisted reasons, queue detail, and SSE carry only the vetted bounded
-	// summary; the full chain stays in the server log (ARD-001).
+	// summary; the full chain stays in the server log (ARD-010).
 	reason := diag.Reason(cause, "snapshot action authority failure")
 	p.retainThenFail(ctx, runID, reason, "", func(retainCtx context.Context, qs *queue.Store, tx *sql.Tx) error {
 		for _, v := range videos {
@@ -300,7 +300,7 @@ func (p *Pipeline) retainAuthorityFailure(ctx context.Context, runID int64, vide
 }
 
 // retainThenFail is the one place that orders retention before terminal
-// failure (ADR-002, ADR-006 §3). retain runs in a single writer transaction,
+// failure (ADR-002, ADR-035 §3). retain runs in a single writer transaction,
 // once under ctx and once more under a detached bounded context. Only after it
 // commits is the run marked failed. If retention or the failed transition
 // cannot complete, the run is left resumable as interrupted and is never
@@ -351,7 +351,7 @@ func (p *Pipeline) retainThenFail(ctx context.Context, runID int64, reason, scan
 }
 
 // sweepStrandedWork hands every video this production run has not finished to
-// a retained queue (ADR-006 §3). It makes no provider call, touches no send
+// a retained queue (ADR-035 §3). It makes no provider call, touches no send
 // guard and writes no action evidence or counters.
 func sweepStrandedWork(ctx context.Context, qs *queue.Store, tx *sql.Tx, runID int64, reason string) error {
 	return sweepStrandedWorkExcept(ctx, qs, tx, runID, reason, 0)
@@ -419,7 +419,7 @@ type unfinishedMember struct {
 }
 
 // unfinishedRunMembersTx selects the videos a production run has not finished
-// (ADR-006 §3). A non-production run has none.
+// (ADR-035 §3). A non-production run has none.
 func unfinishedRunMembersTx(ctx context.Context, tx *sql.Tx, runID int64) ([]unfinishedMember, error) {
 	var runType string
 	if err := tx.QueryRowContext(ctx, `SELECT run_type FROM run WHERE id=?`, runID).Scan(&runType); err != nil {
@@ -465,7 +465,7 @@ func unfinishedRunMembersTx(ctx context.Context, tx *sql.Tx, runID int64) ([]unf
 }
 
 // listUnfinishedRunVideosTx returns the IDs of the videos a production run has
-// not finished, for the deferred-queue handoff (ARS-003 §2). Non-production
+// not finished, for the deferred-queue handoff (ARS-015 §2). Non-production
 // runs return an empty set.
 func listUnfinishedRunVideosTx(ctx context.Context, tx *sql.Tx, runID int64) ([]int64, error) {
 	members, err := unfinishedRunMembersTx(ctx, tx, runID)

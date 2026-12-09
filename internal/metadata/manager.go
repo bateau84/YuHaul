@@ -31,7 +31,7 @@ type Manager struct {
 	batchSize int
 	now       func() time.Time
 
-	// suspended is the run-long fetch suspension (ARS-005 section 6.2, B7),
+	// suspended is the run-long fetch suspension (ARS-017 section 6.2, B7),
 	// keyed by the run in the context's quota scope.
 	suspendMu sync.Mutex
 	suspended map[int64]ReadFacts
@@ -107,7 +107,7 @@ func NewManager(store *Store, fetcher Fetcher, ledger *quota.Ledger, opts ...Opt
 }
 
 // RunLifecycle is the metadata sweep. It is safe to call repeatedly (e.g., at
-// the start of each processing run). In order (ARS-001 §10.4):
+// the start of each processing run). In order (ARS-020 §10.4):
 //
 //  1. ExpireStale, in chunks of IndexWriteBatch;
 //  2. ReconcileSearchIndex, even when nothing expired or ExpireStale failed;
@@ -161,7 +161,7 @@ func (m *Manager) RunLifecycle(ctx context.Context) error {
 
 // CleanupExpired deletes metadata records older than the configured TTL, at
 // most IndexWriteBatch (200) per call, so one call purges one batch of search
-// entries (ARS-001 §10.10). Call it again while it returns IndexWriteBatch. It
+// entries (ARS-020 §10.10). Call it again while it returns IndexWriteBatch. It
 // performs only local DELETE operations and never consumes API quota.
 // Returns the number of records deleted.
 func (m *Manager) CleanupExpired(ctx context.Context) (int, error) {
@@ -172,7 +172,7 @@ func (m *Manager) CleanupExpired(ctx context.Context) (int, error) {
 // ExpireStale marks active records past expires_at as expired, clearing raw
 // metadata fields. It lists up to 10,000 IDs and expires them in chunks of at
 // most IndexWriteBatch, one transaction per chunk, so no write lock is held
-// for long (ARS-001 §10.10). It returns the number of records expired. If a
+// for long (ARS-020 §10.10). It returns the number of records expired. If a
 // chunk fails it returns the count of the chunks already committed with the
 // error; those stay committed and the next sweep continues.
 func (m *Manager) ExpireStale(ctx context.Context) (int, error) {
@@ -372,7 +372,7 @@ func (m *Manager) refreshCandidates(ctx context.Context, src candidateSource, wi
 		ok, _, err := m.ledger.CanAfford(ctx, cost)
 		if err != nil {
 			// A preflight read error is a local accounting fault, not a
-			// refusal (ARS-005 section 6.1). It stops the sweep and, through
+			// refusal (ARS-017 section 6.1). It stops the sweep and, through
 			// the run owner, every later provider request of the run.
 			return refreshed, fmt.Errorf("metadata: check quota for refresh: %w", errors.Join(auth.ErrQuotaAccounting, err))
 		}
@@ -407,7 +407,7 @@ const fetchChunk = 50
 
 // FetchForEvaluation makes the route inputs of reqs locally current, fetching
 // the rest through the bound read seam, at most 50 unique IDs per call
-// (ARS-005 §6.1, Discovery ARS-001 §3).
+// (ARS-017 §6.1, Discovery ARS-009 §3).
 //
 // Every unique requested ID gets one status. The returned error is only a local
 // classification, preflight or persistence failure; a failed read is carried
@@ -656,7 +656,7 @@ func (m *Manager) runSuspension(ctx context.Context) (ReadFacts, bool) {
 // IsAccountingFault reports whether err carries a local quota accounting or
 // integrity fault: an accounting error from a bound read, a failed quota
 // preflight or a run dispatch stop at the accounting level. It is the run
-// owner's test for failing closed (ARS-005 section 6.1.3, writer W3). A
+// owner's test for failing closed (ARS-017 section 6.1.3, writer W3). A
 // provider refusal, an authorization result and a cancellation are not faults.
 func IsAccountingFault(err error) bool {
 	if err == nil {

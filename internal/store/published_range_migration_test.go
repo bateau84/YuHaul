@@ -70,7 +70,7 @@ func TestMigration024PublishedRange(t *testing.T) {
 		require.Error(t, insert(c.runType, c.from, c.to), name)
 	}
 
-	// Record what the secondary guard does for an impossible day (ARS-001 M4).
+	// Record what the secondary guard does for an impossible day (ARS-013 M4).
 	// The Go parser is authoritative; the application never relies on this.
 	err = insert("backtest", "2026-02-30", nil)
 	t.Logf("SQLite trigger on 2026-02-30: error=%v", err)

@@ -19,7 +19,7 @@ import (
 )
 
 // Run Now resume through the registered POST /api/runs handler (run-initiation
-// ADR-001, ARS-001 §8.4 H1/H2 and §8.6 E1): real binary path pieces — handler,
+// ADR-022, ARS-013 §8.4 H1/H2 and §8.6 E1): real binary path pieces — handler,
 // pipeline, executor, auth service, migrated SQLite — with only the YouTube
 // endpoint controlled. The time limit is shortened through
 // server.WithRunTimeLimit, which keeps the production WithTimeoutCause path.

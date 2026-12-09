@@ -709,7 +709,7 @@ type VideoDetailPresence struct {
 type VideoIDs struct {
 	IDs      []string
 	Complete bool
-	// Live has one entry for every ID in IDs (BR-042, live-status ARS-001 §2).
+	// Live has one entry for every ID in IDs (BR-042, live-status ARS-011 §2).
 	Live map[string]LiveStatus
 }
 
@@ -723,7 +723,7 @@ const (
 	LiveUnconfirmed LiveStatus = "unconfirmed"
 )
 
-// classifyLive applies the first matching rule of live-status ARS-001 §2. It
+// classifyLive applies the first matching rule of live-status ARS-011 §2. It
 // never reads the duration, and keeps no raw value.
 func classifyLive(item map[string]json.RawMessage, duplicateItem map[string]bool) LiveStatus {
 	if duplicateItem["snippet"] {
@@ -792,7 +792,7 @@ func classifyLive(item map[string]json.RawMessage, duplicateItem map[string]bool
 // element in a valid envelope whose ID is the empty string names no video. It
 // is skipped, the other elements keep their own attribution, and Complete is
 // false, so a caller may use the identified peers but must not infer any
-// omission (ARS-005 §6.1). Callers that cannot use partial results must treat
+// omission (ARS-017 §6.1). Callers that cannot use partial results must treat
 // Complete=false as unusable.
 func (c *Client) GetVideosWithReturnedIDs(ctx context.Context, videoIDs []string) ([]VideoDetail, VideoIDs, error) {
 	transport, guarded := c.httpClient.Transport.(authorizationTransport)
@@ -845,7 +845,7 @@ func (c *Client) GetVideosWithReturnedIDs(ctx context.Context, videoIDs []string
 	// (an empty string). It attributes nothing, so it cannot make another
 	// element ambiguous, but it may be the one a requested ID is missing from:
 	// the set of returned IDs is then not complete and proves no omission
-	// (ARS-005 §6.1, D7).
+	// (ARS-017 §6.1, D7).
 	anonymous := false
 	for _, raw := range rawItems {
 		item, duplicateItem, ok := readJSONObject(raw)
@@ -1294,7 +1294,7 @@ func readCategory(status int, err error) string {
 // without the request URL or query. net/url errors embed the full URL
 // (including query parameters) in their message; that URL/query data must
 // not cross diagnostic boundaries, so only the underlying error is kept
-// (ARD-001).
+// (ARD-010).
 func boundedTransportError(err error) error {
 	var uerr *url.Error
 	if errors.As(err, &uerr) {
@@ -1455,7 +1455,7 @@ func youtubeAPIError(status int, body []byte) error {
 		reason = reasons[0]
 	}
 	// The raw response body is deliberately discarded: only the status and a
-	// vetted reason token are retained (ARD-001 failure diagnostic boundary).
+	// vetted reason token are retained (ARD-010 failure diagnostic boundary).
 	return &APIError{Status: status, Reason: reason, Reasons: reasons, Complete: complete}
 }
 

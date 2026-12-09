@@ -1,0 +1,75 @@
+# OKF profile for the YuHaul documentation corpus (docs/).
+#
+# Concept types are the exact frontmatter `type` values in use. Relationships
+# map the section headings that documents already use to classify their links.
+# Allow-lists are left open ("*") because the corpus uses each relationship
+# across many type pairs (for example, decisions and specifications are both
+# derived from requirements, contracts, designs and other decisions); no
+# accepted rule restricts them further. Headings not listed here (for example
+# "Reconciliation" or "Acceptance criteria") remain untyped reading links.
+#
+# Edge rule (2026-12-09 correction): a link carries its section's relationship
+# only when the text states it. Under Satisfies and Implements, that means the
+# link is the subject of the entry: the first cell of a table row, the leading
+# link(s) of a bullet, or a paragraph that opens with the link. Notes-column and
+# trailing-prose links, entries that say the relationship is held elsewhere
+# ("Satisfied elsewhere", "Compatible", "Owned by ...", "unchanged" rows), and
+# architecture documents cited under Satisfies are written as plain text (the
+# label is kept, the link is removed) rather than typed. "Verified by" sections
+# list tests, not documents that verify; links there cite contracts the test
+# checks, so that heading is deliberately not mapped and its links stay untyped.
+# The superseded v1 architecture lists what it addressed under a neutral
+# heading, so it contributes no satisfies coverage.
+#
+# The graph is not acyclic. It intentionally contains two-way derived-from
+# pairs and implements/derived-from pairs, created by amendment chains in
+# which both documents state the derivation (for example, the system
+# architecture and ADR-010...017). graph_trace and coverage queries must
+# tolerate cycles.
+#
+# No cardinality invariants are declared: no accepted documentation rule
+# requires a minimum or maximum number of links for any document type.
+name: yuhaul-docs
+version: "1.0"
+
+concept_types:
+  - name: anchor            # docs/anchors/: accepted product intent
+  - name: requirement       # BR-NNN behavioral requirements
+  - name: obligation-contract
+  - name: quality-scenario
+  - name: design-spec       # human-facing admin UI design specification
+  - name: design-amendment  # accepted amendments to the design specification
+  - name: user-story        # docs/design/user-stories/: US-NNN user stories
+  - name: scenario          # docs/design/scenarios/: SC-NNN design scenarios
+  - name: design            # architecture design (ARD) and system architecture documents
+  - name: decision          # architecture decision records (ADR)
+  - name: specification     # architecture specifications (ARS)
+  - name: guide             # user documentation
+  - name: Log               # reserved log.md files
+
+relationships:
+  - name: derived-from
+    heading_aliases: [Derived from, Sources, Source authorities, Decision and sources]
+    inverse: derives
+    allowed_source_types: ["*"]
+    allowed_target_types: ["*"]
+  - name: satisfies
+    heading_aliases: [Satisfies]
+    inverse: satisfied-by
+    allowed_source_types: ["*"]
+    allowed_target_types: ["*"]
+  - name: implements
+    heading_aliases: [Implements, Implements and satisfies]
+    inverse: implemented-by
+    allowed_source_types: ["*"]
+    allowed_target_types: ["*"]
+  - name: depends-on
+    heading_aliases: [Depends on]
+    inverse: depended-on-by
+    allowed_source_types: ["*"]
+    allowed_target_types: ["*"]
+  - name: superseded-by
+    heading_aliases: [Superseded by]
+    inverse: supersedes
+    allowed_source_types: ["*"]
+    allowed_target_types: ["*"]

@@ -94,7 +94,7 @@ type mockYouTubeServer struct {
 	unauthorizedRequests int
 
 	// Failure-injection knobs let composition tests exercise real
-	// provider-error paths through the same base-URL seam (ARD-001
+	// provider-error paths through the same base-URL seam (ARD-010
 	// diagnostic boundary). Zero/empty means normal provider behavior.
 	subscriptionsFailStatus int
 	subscriptionsFailBody   string
@@ -217,7 +217,7 @@ func (m *mockYouTubeServer) ClearFailures() {
 
 // writeProviderFailure responds with a raw YouTube-style JSON error body so
 // composition tests can prove payload text never crosses the diagnostic
-// boundary (ARD-001).
+// boundary (ARD-010).
 func writeProviderFailure(w http.ResponseWriter, status int, body string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

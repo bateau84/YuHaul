@@ -19,7 +19,7 @@ const msgTooLong = 'The search text is too long. Use at most 200 characters.'
 const msgLink =
   'This link does not contain a video ID YuHaul can use. Paste a youtube.com/watch?v=…, youtu.be/… or youtube.com/shorts/… link, or the 11-character video ID.'
 const msgFailed = 'Could not search. Nothing was changed. Try again.'
-// The server rejects a stale, altered or foreign cursor or page (ARS-001 §7.5),
+// The server rejects a stale, altered or foreign cursor or page (ARS-020 §7.5),
 // and text that is not valid UTF-8 (§3). Copy from the design section "Final
 // Outcomes Are Never Reprocessed", items 6 and 7.
 const msgStale = "This page of results can't be opened any more. Search again to start from page 1."
@@ -94,7 +94,7 @@ export function VideosView() {
   const messageId = `${inputId}-message`
   const headingRef = useRef<HTMLHeadingElement>(null)
   // Cursor of the page the user just asked for by Next/Previous. It lives in
-  // memory only and is never put in the URL (ARS-001 §8.3, §8.4).
+  // memory only and is never put in the URL (ARS-020 §8.3, §8.4).
   const pendingCursor = useRef<{ page: number; cursor: string } | null>(null)
   const focusHeading = useRef(false)
 

@@ -1,6 +1,6 @@
 package queue
 
-// Shared queue-membership predicates of ARS-005 §2.3. Each is a boolean SQL
+// Shared queue-membership predicates of ARS-017 §2.3. Each is a boolean SQL
 // expression that refers only to the alias subject.video_id. Callers supply
 // that alias and never edit the text.
 

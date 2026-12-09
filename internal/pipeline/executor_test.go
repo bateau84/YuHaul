@@ -213,7 +213,7 @@ func TestExecutor_DeferredWhenQuotaExhausted(t *testing.T) {
 	assert.Empty(t, inserter.calls)
 
 	// A proactive quota deferral is not an external attempt: it records
-	// deferred/quota_exhausted evidence with no executed_at (ARD-001).
+	// deferred/quota_exhausted evidence with no executed_at (ARD-010).
 	actions, err := stateStore.GetExecutedActionsForVideoInRun(ctx, videoID, runID)
 	require.NoError(t, err)
 	require.Len(t, actions, 1)
@@ -225,7 +225,7 @@ func TestExecutor_DeferredWhenQuotaExhausted(t *testing.T) {
 }
 
 // A CanAfford read error before a guarded action is a local accounting fault
-// (ARS-005 section 6.1.3, writer W3), not a video failure: no guard and no
+// (ARS-017 section 6.1.3, writer W3), not a video failure: no guard and no
 // send, the run's stop is latched and stored, and the error stops the run.
 func TestExecutor_PreflightReadErrorFailsClosed(t *testing.T) {
 	ctx := context.Background()
@@ -434,7 +434,7 @@ func TestExecutor_GuardedQuotaTailEvidenceFailureRollsBackHandoff(t *testing.T) 
 	consumed, err := f.ledger.ConsumedByRun(ctx, f.runID)
 	require.NoError(t, err)
 	// A provider quota refusal is charged the documented minimum, 1 unit, not
-	// the insert's 50 (quota-stop ARS-001 section 2).
+	// the insert's 50 (quota-stop ARS-012 section 2).
 	assert.Equal(t, 1, consumed,
 		"the one provider request remains counted despite the rolled-back disposition transaction")
 }
@@ -501,7 +501,7 @@ func TestExecutor_FailedActionRecordsOutcome(t *testing.T) {
 	assert.NotNil(t, actions[0].ExecutedAt)
 }
 
-// TestExecutor_PriorCompletionIsCurrentRunNoAttempt proves BR-012/ARD-001: an
+// TestExecutor_PriorCompletionIsCurrentRunNoAttempt proves BR-012/ARD-010: an
 // exact target completed by an earlier production run is suppressed with
 // not_attempted/already_completed evidence in the requested run — no mutation
 // attempt, no fabricated current-run success, and no attempt timestamp.

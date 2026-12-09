@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// K16 (ARS-006 §10.3, invariant 5): the count of production `succeeded` rows
+// K16 (ARS-018 §10.3, invariant 5): the count of production `succeeded` rows
 // for a video never decreases. This is the grep-maintained list of every
 // statement that writes executed_action. A new writer fails this test until it
 // is reviewed and listed here: it must be an INSERT that cannot overwrite a

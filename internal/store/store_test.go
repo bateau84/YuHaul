@@ -231,7 +231,7 @@ func TestMigration013UpgradeSeedsNullTimestampAndPreservesCorpus(t *testing.T) {
 }
 
 // TestMigration016AddsNullableDiagnosticColumnsWithoutBackfill proves the
-// ARD-001 additive contract: a populated version-015 database gains a NULL
+// ARD-010 additive contract: a populated version-015 database gains a NULL
 // run.selected_video_count and a NULL executed_action.outcome_reason without
 // backfilling either, while pre-migration rows stay readable and new rows can
 // record a captured count and reason.

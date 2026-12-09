@@ -10,7 +10,7 @@ import { focusOnAttachWithoutScroll } from '../lib/focus'
 import { fmt, normalizeReport, videosText } from '../lib/stranded'
 import type { RequeueResult, StrandedPreview } from '../types'
 
-// "Re-queue Stranded Videos" (admin UI design, BR-037; ARS-005 §8 and §9). A
+// "Re-queue Stranded Videos" (admin UI design, BR-037; ARS-017 §8 and §9). A
 // page, not a dialog: it holds a table and a list. Opening it, counting and
 // refreshing change nothing and make no YouTube call. Confirming sends the
 // preview's count as expected_requeue. The page branches on HTTP status and

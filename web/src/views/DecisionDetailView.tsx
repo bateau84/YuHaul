@@ -75,7 +75,7 @@ function ConditionAuditRow({ audit }: { audit: ConditionAudit }) {
   )
 }
 
-// A simulation never attempts a YouTube action (ARD-001 / INV-8): its action
+// A simulation never attempts a YouTube action (ARD-010 / INV-8): its action
 // badge is always the neutral "Not attempted", never Succeeded or Executed,
 // regardless of any legacy stored outcome string.
 function actionBadge(outcome: string, reason?: string, simulation?: boolean): { variant: BadgeVariant; label: string } {
@@ -93,7 +93,7 @@ function currentField(value: string | number | null | undefined, availability: s
   return fallback
 }
 
-// Durable requested-run evidence for one action row (ARD-001): attempt
+// Durable requested-run evidence for one action row (ARD-010): attempt
 // timestamp only when a YouTube action was actually attempted, the safe
 // outcome reason when one was recorded, and either the vetted error message
 // or an explicit unavailable state — never an inferred result. Simulation

@@ -34,7 +34,7 @@ func migrateEmbeddedTo(t *testing.T, path string, version uint) *sql.DB {
 	return db
 }
 
-// The real upgrade path (ARS-001 §10.4, §10.9): a database at migration 028
+// The real upgrade path (ARS-020 §10.4, §10.9): a database at migration 028
 // with held titles is opened by store.Open, which applies 029, and then by
 // metadata.PrepareSearchIndex, which is the backfill. Search then takes the
 // indexed path and returns the same results as the scan path did before.

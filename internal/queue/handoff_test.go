@@ -13,7 +13,7 @@ import (
 )
 
 // Tests for HandOffUnfinishedTx and the stopped-owner claim rules
-// (run-initiation ARS-003 §2, tests H1–H4 and Q1) on a real migrated SQLite.
+// (run-initiation ARS-015 §2, tests H1–H4 and Q1) on a real migrated SQLite.
 
 // dump renders every deferred_item and error_entry row so a test can assert
 // "unchanged" byte for byte.
@@ -76,7 +76,7 @@ func deferredRows(t *testing.T, db *sql.DB, video int64) []deferredRow {
 	return out
 }
 
-// H1 (all six cases at once): see ARS-003 §7.2.
+// H1 (all six cases at once): see ARS-015 §7.2.
 func TestHandOffUnfinishedCases(t *testing.T) {
 	ctx := context.Background()
 	s := newTestStore(t)

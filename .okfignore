@@ -1,0 +1,8 @@
+# Repository Markdown that is not part of the OKF documentation corpus.
+# Agent instructions and project READMEs are tooling and onboarding files, not OKF documents.
+AGENTS.md
+README.md
+web/README.md
+# Gitignored local-only report directories.
+docs/ephemeral-reports/
+docs/ephemeral-workflows/

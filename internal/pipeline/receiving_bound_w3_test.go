@@ -14,7 +14,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/store/storetest"
 )
 
-// Assessment 359587ee, finding ee32de34 (ARS-005 section 6.1.3, W1 and W3): a
+// Assessment 359587ee, finding ee32de34 (ARS-017 section 6.1.3, W1 and W3): a
 // receiving run that started with a VALID binding and then met an authorization
 // refusal must route a failed authorization-stop write through W3 exactly as the
 // no-binding path does: the integrity stop is stored best-effort, the classified

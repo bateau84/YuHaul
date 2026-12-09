@@ -262,7 +262,7 @@ func TestProductionAuthority_ExactTargetCompletionBeforeQuota(t *testing.T) {
 	require.Equal(t, state.FinalOutcomeAccepted, out)
 	require.Len(t, env.server.Insertions(), 1)
 	// The suppression is explicit current-run evidence, never a fabricated
-	// success or attempt timestamp (ARD-001/BR-012).
+	// success or attempt timestamp (ARD-007/BR-012).
 	suppressed, err := p.stateStore.GetExecutedActionsForVideoInRun(ctx, v.ID, next.ID)
 	require.NoError(t, err)
 	require.Len(t, suppressed, 1, "duplicate matches must not create repeated evidence")

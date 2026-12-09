@@ -11,7 +11,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/videosearch"
 )
 
-// VideoSearcher answers the two video-search reads (video-search ARS-001). It is
+// VideoSearcher answers the two video-search reads (video-search ARS-020). It is
 // implemented by *videosearch.Service.
 type VideoSearcher interface {
 	Search(ctx context.Context, raw string, p videosearch.Paging) (videosearch.SearchResult, error)
@@ -37,7 +37,7 @@ func WithVideoSearch(v VideoSearcher) Option {
 	}
 }
 
-// handleVideoSearch is GET /api/videos/search (ARS-001 §2). Logs carry the kind,
+// handleVideoSearch is GET /api/videos/search (ARS-020 §2). Logs carry the kind,
 // path (indexed or scan), counts, stage durations and total duration only:
 // never q, a title, a channel name or a cursor.
 func (s *Server) handleVideoSearch(w http.ResponseWriter, r *http.Request) {
@@ -73,7 +73,7 @@ func (s *Server) handleVideoSearch(w http.ResponseWriter, r *http.Request) {
 	if st := res.Stats; st.Path != "" { // a name search read the candidates
 		attrs = append(attrs, "path", string(st.Path),
 			"candidates", st.Candidates, "matches", st.Matches,
-			slog.Group("stages", // time.Duration: nanoseconds in JSON logs (ARS-001 §9.2)
+			slog.Group("stages", // time.Duration: nanoseconds in JSON logs (ARS-020 §9.2)
 				"begin", st.Stages.Begin, "candidates", st.Stages.Candidates,
 				"recheck", st.Stages.Recheck, "sort", st.Stages.Sort,
 				"project", st.Stages.Project, "encode", encode))
@@ -82,7 +82,7 @@ func (s *Server) handleVideoSearch(w http.ResponseWriter, r *http.Request) {
 	s.logger.InfoContext(r.Context(), "video search", attrs...)
 }
 
-// handleGetVideo is GET /api/videos/{videoId} (ARS-001 §2).
+// handleGetVideo is GET /api/videos/{videoId} (ARS-020 §2).
 func (s *Server) handleGetVideo(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	view, err := s.videoSearch.View(r.Context(), r.PathValue("videoId"))

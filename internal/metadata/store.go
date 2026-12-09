@@ -27,7 +27,7 @@ func (s *Store) DB() *sql.DB {
 
 // Upsert inserts or updates a Store A record and keeps its title search entry
 // current. The write and the index update share one write-lock-first
-// transaction (ARS-001 §10.3, §10.5); the entry is judged at the current time.
+// transaction (ARS-020 §10.3, §10.5); the entry is judged at the current time.
 func (s *Store) Upsert(ctx context.Context, m TransientMetadata) error {
 	f := titlekey.NewFolder()
 	err := inWriteTx(ctx, s.db, func(c *sql.Conn) error {
@@ -138,7 +138,7 @@ var ErrNotFound = errors.New("metadata not found")
 
 // CleanupExpired deletes transient_metadata records whose fetched_at is before
 // cutoff. It performs only local database operations and consumes no API quota.
-// limit is clamped to IndexWriteBatch (ARS-001 §10.10), so one call purges at
+// limit is clamped to IndexWriteBatch (ARS-020 §10.10), so one call purges at
 // most one batch of search entries; a non-positive limit means one batch.
 // Returns the number of records deleted.
 func (s *Store) CleanupExpired(ctx context.Context, cutoff time.Time, limit int) (int, error) {
@@ -306,7 +306,7 @@ func (s *Store) Refresh(ctx context.Context, items []TransientMetadata, ttl time
 	fetchedAt := now.UTC()
 	expiresAt := fetchedAt.Add(ttl)
 	// Write lock first; see Expire. Each UPDATE is followed by IndexTitleTx's
-	// logic in the same transaction (ARS-001 §10.3).
+	// logic in the same transaction (ARS-020 §10.3).
 	f := titlekey.NewFolder()
 	err := inWriteTx(ctx, s.db, func(c *sql.Conn) error {
 		stmt, err := c.PrepareContext(ctx, `
