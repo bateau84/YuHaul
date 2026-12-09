@@ -2,7 +2,7 @@
 // The page h1 is a sibling of the stage, never inside it. The stage's only
 // focusable elements are bubble reply buttons and Pause animation.
 import { isWinterSolstice, outfitForDate, type Outfit } from '../../yu/calendar'
-import { useDepot } from '../../yu/depot'
+import { useDepot, useDepotAccountNeedsReconnect } from '../../yu/depot'
 import { moodInputFromOverview, moodLabels, selectMood, type Mood } from '../../yu/mood'
 import {
   effectiveMotion,
@@ -44,7 +44,18 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
   const now = useNow()
   const depot = useDepot()
 
-  const resolvedMood: Mood | null = mood ?? (depot ? selectMood(moodInputFromOverview(depot)) : null)
+  const accountNeeds = useDepotAccountNeedsReconnect()
+  // Without a page mood, the depot decides, including the account (§6.2).
+  const depotMood: Mood | null = depot
+    ? selectMood({ ...moodInputFromOverview(depot), accountNeedsReconnect: accountNeeds })
+    : accountNeeds ? 'needs-you' : null
+  const resolvedMood: Mood | null = mood ?? depotMood
+  // When the account is why Yu needs you, say so first with its one action.
+  const accountBubble: BubbleData[] =
+    mood === undefined && accountNeeds
+      ? [{ text: "YouTube isn't accepting my access. Can you reconnect me?", actions: [{ label: 'Reconnect', to: '/settings#youtube-account' }] }]
+      : []
+  const allBubbles = [...accountBubble, ...bubbles]
   const outfit = previewOutfit !== undefined ? previewOutfit : prefs.seasonalOutfits ? outfitForDate(now) : null
   const sky: SkyState = previewSky ?? (prefs.timeOfDaySky ? skyForTime(now) : { sky: 'day', lightNight: false })
   const solstice = outfit !== null && isWinterSolstice(now)
@@ -53,8 +64,8 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
 
   const shown =
     greet && prefs.chattiness === 'chatty'
-      ? withGreeting(bubbles, 'chatty', greeting({ date: now, sky: sky.sky, outfit, solstice }))
-      : bubbles
+      ? withGreeting(allBubbles, 'chatty', greeting({ date: now, sky: sky.sky, outfit, solstice }))
+      : allBubbles
   // Nothing to pause when the setting is Still or the system asks for reduced motion.
   const canPause = prefs.motion !== 'still' && !reduced
 

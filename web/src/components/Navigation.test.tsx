@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { TopBar } from './TopBar'
@@ -81,5 +81,25 @@ describe('navigation', () => {
     )
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toHaveAttribute('href', '#main-content')
     expect(screen.getByRole('main')).toHaveAttribute('id', 'main-content')
+  })
+})
+
+// §6.2: the account's "needs you" reaches every page's Yu stage, not only the Board's.
+describe('account state in the depot', () => {
+  it('Yu needs you on the Videos page when the account needs reconnecting', async () => {
+    const mock = await import('../api/mock')
+    const spy = vi.spyOn(mock, 'getAccountStatus').mockResolvedValue({ connected: false, email: undefined, authorization_state: 'reconnect_required' } as Awaited<ReturnType<typeof mock.getAccountStatus>>)
+    render(
+      <MemoryRouter initialEntries={['/videos']}>
+        <App />
+      </MemoryRouter>,
+    )
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText('Yu · needs you')).toBeInTheDocument()
+    // The Chatty greeting may lead the first bubble.
+    expect(within(stage).getByText(/YouTube isn't accepting my access\. Can you reconnect me\?$/)).toBeInTheDocument()
+    expect(within(stage).getByRole('link', { name: 'Reconnect' })).toHaveAttribute('href', '/settings#youtube-account')
+    expect(within(stage).getByText('Search by title, video ID or YouTube link.')).toBeInTheDocument()
+    spy.mockRestore()
   })
 })

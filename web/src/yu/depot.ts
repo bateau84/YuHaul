@@ -1,12 +1,24 @@
 // Depot state shared by the layout (fuel gauge) and every Yu stage that has no
-// page-specific mood. Null until GET /api/overview has answered once.
+// page-specific mood: the overview and whether the YouTube account needs
+// reconnecting (§6.2 "needs you", §12). Null overview until GET /api/overview
+// has answered once; the account flag is false until the account status says
+// otherwise.
 import { createContext, useContext } from 'react'
 import type { Overview } from '../api/overview'
 
-export const DepotContext = createContext<Overview | null>(null)
+export interface DepotState {
+  overview: Overview | null
+  accountNeedsReconnect: boolean
+}
+
+export const DepotContext = createContext<DepotState>({ overview: null, accountNeedsReconnect: false })
 
 export function useDepot(): Overview | null {
-  return useContext(DepotContext)
+  return useContext(DepotContext).overview
+}
+
+export function useDepotAccountNeedsReconnect(): boolean {
+  return useContext(DepotContext).accountNeedsReconnect
 }
 
 // Remaining quota as a whole percentage, or null when it cannot be computed.
