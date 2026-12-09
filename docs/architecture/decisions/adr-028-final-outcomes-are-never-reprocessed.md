@@ -54,7 +54,7 @@ Later, a stale item for the rejected video W is claimed by run 50. The item is c
 | AC3 | A closed claim writes no membership row, and the filter keeps final videos out of the run's processing, so no later run records or counts them. |
 | AC4 | Items are closed in the claim transaction with `closed_reason`, and their history is kept. A user retry gets `409 video_already_final`. Closing never fails a start. A run's own just-finalized video is acknowledged, not shown as "not processed" (M2). |
 | AC5 | Unchanged. |
-| AC6 | Open videos keep today's path. |
+| AC6 | Open videos keep today's path. *Amended 2026-12-09 by [ADR-038](adr-038-retry-of-failed-video-completes-original-decision.md) (BR-043 AC6–AC7):* a video that is *failed after decision* is no longer open; every retry continues its original decision like a partly done video (ARS-018 §13). |
 | AC7 | No evaluation. Only R0's matched decisions are passed to the executor, with R0's routes. The executor skips completed targets. Every send goes through `ClaimPlaylistSend` (guard, veto, success check). The main loop never sends under a later or earlier decision (F2). |
 | AC8 | Nothing writes or downgrades a `succeeded` row (`ResolvePlaylistSendTx` already refuses). Test K16 audits this. |
 | AC9 | All missing additions done → the existing `markVideoAccepted`. Deferred or failed → the existing retention, still partly done. |
