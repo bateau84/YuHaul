@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { Board, BoardRow, BoardStatus, Button, Chip, CountStrip, Journey, JourneyStop, Panel, SegmentedControl, Switch } from '.'
+import { Board, BoardRow, BoardStatus, Button, Chip, CountStrip, FlipNumber, Journey, JourneyStop, Panel, SegmentedControl, Switch } from '.'
 
 describe('shared components (design §14)', () => {
   it('Switch is a labelled role=switch with aria-checked', () => {
@@ -80,5 +80,30 @@ describe('shared components (design §14)', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Just delivered' })).toBeInTheDocument()
     expect(screen.getByText('Delivered')).toHaveClass('ui-chip--ok')
     expect(screen.getByRole('button', { name: 'Haul now' })).toHaveAttribute('type', 'button')
+  })
+})
+
+describe('FlipNumber (design §8)', () => {
+  const flipping = () => screen.getByText(/^\d+$/).classList.contains('ui-flip--flip')
+
+  it('does not flip on first render, flips once per changed value at Cozy and Lively', () => {
+    for (const motion of ['cozy', 'lively'] as const) {
+      const { rerender, unmount } = render(<FlipNumber value="3" motion={motion} />)
+      expect(flipping()).toBe(false)
+      rerender(<FlipNumber value="3" motion={motion} />)
+      expect(flipping()).toBe(false)
+      const before = screen.getByText('3')
+      rerender(<FlipNumber value="4" motion={motion} />)
+      expect(flipping()).toBe(true)
+      // A fresh element, so the one-shot animation runs again for this value.
+      expect(screen.getByText('4')).not.toBe(before)
+      unmount()
+    }
+  })
+
+  it('never flips under Still (also what reduced motion and Pause force)', () => {
+    const { rerender } = render(<FlipNumber value="3" motion="still" />)
+    rerender(<FlipNumber value="4" motion="still" />)
+    expect(screen.getByText('4')).not.toHaveClass('ui-flip--flip')
   })
 })

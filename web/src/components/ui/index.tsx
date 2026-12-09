@@ -1,7 +1,8 @@
 // Shared Depot Board components (design §14). Styling lives in index.css
 // under the ui-* classes and uses only the §10.2 tokens.
-import { forwardRef, useId, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react'
+import { forwardRef, useId, useState, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
+import type { MotionLevel } from '../../yu/prefs'
 
 export { Bubble } from './Bubble'
 export { YuStage, type YuStageProps } from './YuStage'
@@ -201,6 +202,20 @@ export function BoardRow({ cells, dimmed, separator }: BoardRowProps) {
 // Status text on the board always carries a symbol and words.
 export function BoardStatus({ tone, children }: { tone: BoardStatusTone; children: ReactNode }) {
   return <span className={`ui-board__status ui-board__status--${tone}`}>{children}</span>
+}
+
+// A board number that flips once each time its value changes (§8). No flip
+// on first render, and none under Still (which reduced motion and Pause force).
+export function FlipNumber({ value, motion }: { value: string; motion: MotionLevel }) {
+  const [seen, setSeen] = useState({ value, flips: 0 })
+  if (seen.value !== value) setSeen({ value, flips: seen.flips + 1 })
+  const flip = motion !== 'still' && seen.flips > 0
+  // A new key restarts the one-shot animation for every changed value.
+  return (
+    <span key={seen.flips} className={cx('ui-flip', flip && 'ui-flip--flip')}>
+      {value}
+    </span>
+  )
 }
 
 // ---- CountStrip -------------------------------------------------------------

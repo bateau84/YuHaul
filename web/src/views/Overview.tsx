@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Play, FlaskConical } from 'lucide-react'
 import * as api from '../api/client'
 import type { Route, VideoOutcome } from '../types'
-import { Board, BoardRow, BoardStatus, Panel } from '../components/ui'
+import { Board, BoardRow, BoardStatus, FlipNumber, Panel } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
 import { daysToChristmasEve, outfitForDate, type Outfit } from '../yu/calendar'
 import { useEffectiveMotion, useNow, useYuPrefs, type MotionLevel } from '../yu/prefs'
@@ -639,7 +639,7 @@ function DeparturesBoard({ overview, extras, outfit, now, motion }: {
                   {num} {r.name}
                   {r.is_final && <span className="board-tag"> LAST STOP</span>}
                 </Link>,
-                run ? (count === null ? 'Unknown' : count > 0 ? `+${count}` : '0') : '–',
+                <FlipNumber key="count" motion={motion} value={run ? (count === null ? 'Unknown' : count > 0 ? `+${count}` : '0') : '–'} />,
                 status ? <BoardStatus key="status" tone={status.tone}>{status.text}</BoardStatus> : '',
               ]}
             />
@@ -649,7 +649,7 @@ function DeparturesBoard({ overview, extras, outfit, now, motion }: {
           separator
           cells={[
             <Link key="name" to="/errors?tab=deferred">Holding bay (deferred)</Link>,
-            String(overview.deferred_count),
+            <FlipNumber key="count" motion={motion} value={String(overview.deferred_count)} />,
             <BoardStatus key="status" tone={overview.quota.remaining === 0 ? 'warn' : 'muted'}>
               {overview.quota.remaining === 0 && reset ? `◷ AFTER ${reset}` : '◷ NEXT HAUL'}
             </BoardStatus>,
@@ -658,7 +658,7 @@ function DeparturesBoard({ overview, extras, outfit, now, motion }: {
         <BoardRow
           cells={[
             <Link key="name" to="/errors">Errors</Link>,
-            String(overview.error_count),
+            <FlipNumber key="count" motion={motion} value={String(overview.error_count)} />,
             overview.error_count > 0 ? <BoardStatus key="status" tone="bad">▲ NEEDS YOU</BoardStatus> : <BoardStatus key="status" tone="ok">● CLEAR</BoardStatus>,
           ]}
         />
@@ -666,7 +666,7 @@ function DeparturesBoard({ overview, extras, outfit, now, motion }: {
           <BoardRow
             cells={[
               <Link key="name" to={`/runs/${run.id}?outcome=rejected`}>Turned away / No entry</Link>,
-              `${run.videos_rejected} / ${run.videos_excluded}`,
+              <FlipNumber key="count" motion={motion} value={`${run.videos_rejected} / ${run.videos_excluded}`} />,
               <Link key="why" to={`/runs/${run.id}?outcome=excluded`} className="board-why">see why →</Link>,
             ]}
           />

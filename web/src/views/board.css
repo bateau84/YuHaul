@@ -144,3 +144,9 @@
 
 /* Loading Yu (§7). */
 .yu-loading { display: flex; align-items: center; gap: 12px; justify-content: center; }
+
+/* §8: a board number flips once when its value changes; never under Still. */
+.ui-flip { display: inline-block; }
+.ui-flip--flip { animation: board-flip 0.45s ease-out 1; transform-origin: 50% 50%; }
+@keyframes board-flip { 0% { transform: rotateX(90deg); opacity: 0.3; } 100% { transform: rotateX(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ui-flip--flip { animation: none; } }
