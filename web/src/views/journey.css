@@ -34,3 +34,22 @@
 @media (prefers-reduced-motion: reduce) {
   .journey-yu--drive { animation: none; }
 }
+
+/* §9.4 header thumbnail; a parcel placeholder when the video has none. */
+.journey-thumb {
+  float: right;
+  width: 160px;
+  max-width: 40%;
+  aspect-ratio: 16 / 9;
+  margin: 0 0 8px 12px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: var(--paper);
+}
+.journey-thumb--placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ink-faint);
+  font-size: 2rem;
+}

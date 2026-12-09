@@ -792,6 +792,21 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
     expect(screen.queryByText(/came closest/)).toBeNull()
   })
 
+  it('shows the video thumbnail in the header, or a parcel placeholder without one', async () => {
+    mockGetDecisionDetail.mockResolvedValue({ ...baseDetail, video: { ...baseDetail.video, thumbnail_url: 'https://img/v.jpg' } })
+    const first = renderJourney()
+    const img = await screen.findByTestId('journey-thumb')
+    expect(img.tagName).toBe('IMG')
+    expect(img).toHaveAttribute('src', 'https://img/v.jpg')
+    expect(img).toHaveAttribute('alt', '')
+    first.unmount()
+    mockGetDecisionDetail.mockResolvedValue({ ...baseDetail, video: { ...baseDetail.video, thumbnail_url: undefined } })
+    renderJourney()
+    const placeholder = await screen.findByTestId('journey-thumb')
+    expect(placeholder.tagName).toBe('SPAN')
+    expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+  })
+
   it('hides the road\'s Yu from assistive technology and drives it in at Cozy', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderJourney()

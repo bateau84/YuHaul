@@ -378,6 +378,11 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
       {mode && <><p>Run {id}</p><p role="status">{simulationExplanation}</p></>}
 
       <Panel as="div" className="journey-header">
+        {video.thumbnail_url ? (
+          <img className="journey-thumb" src={video.thumbnail_url} alt="" data-testid="journey-thumb" />
+        ) : (
+          <span className="journey-thumb journey-thumb--placeholder" aria-hidden="true" data-testid="journey-thumb">📦</span>
+        )}
         <h2 className="section-title">{currentField(local?.title, local?.title_availability, currentLocalUnavailableLabel('title', local?.title_availability))}</h2>
         <div className="journey-outcome">
           <Badge state={detail.processing_state} finalOutcome={detail.final_outcome} mode={run.run_type} />
