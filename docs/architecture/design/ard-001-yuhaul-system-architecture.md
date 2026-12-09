@@ -15,7 +15,7 @@ YuHaul discovers subscription videos, flags historical title matches, and sends 
 - [Anchor](../../anchors/youtube-discovery-routing.md)
 - Requirement Index, `docs/requirements/index.md` (canonical BR/OC baseline and later accepted amendments)
 - [Design Spec](../../design/design-spec/yuhaul-admin-ui-design.md)
-- [Reconciliation Report](../../requirements/legacy/reconciliation-report.md)
+- Reconciliation Report (2026-09-15; its text is now the 2026-09-15 entry of `docs/requirements/log.md`)
 - [YouTube Compliance Analysis](ard-002-yuhaul-youtube-compliance.md)
 - [ADR-010 — Traefik BasicAuth Ingress Boundary](../decisions/adr-010-traefik-basic-auth-ingress-boundary.md)
 - [ADR-011 — Stable UUID Route Identity](../decisions/adr-011-stable-uuid-route-identifiers.md)

@@ -22,12 +22,12 @@ The system SHALL ensure that repeated execution of a run does not repeat playlis
 3. If the action was already completed, it is skipped and recorded as already-applied rather than re-executed.
 4. The idempotency check survives across runs and restarts.
 5. The user can inspect which actions were skipped due to prior completion.
-6. Idempotency is maintained even if the same run is executed multiple times manually. The system distinguishes a completed action from a deferred or failed action for idempotency purposes: only a completed action prevents a later attempt. (From legacy [Idempotent Execution](../legacy/idempotent-execution.md) AC3–AC4.)
+6. Idempotency is maintained even if the same run is executed multiple times manually. The system distinguishes a completed action from a deferred or failed action for idempotency purposes: only a completed action prevents a later attempt. (From legacy Idempotent Execution AC3–AC4.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC12)
-- [Idempotent Execution](../legacy/idempotent-execution.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC12). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Idempotent Execution, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC12). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

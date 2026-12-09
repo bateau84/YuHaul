@@ -22,12 +22,12 @@ The system SHALL minimize unnecessary external API expenditure by avoiding redun
 3. The system short-circuits evaluation for a video whose outcome is already determined (e.g., already added to playlist, already excluded) without consuming additional API quota.
 4. The user can observe the efficiency gains (calls avoided) in the run statistics.
 5. Efficiency behavior is configurable (e.g., freshness windows can be adjusted).
-6. The system does not make API calls for videos already fully processed. (From legacy [Quota-Aware Processing](../legacy/quota-aware-processing.md) AC1. This is not limited to the current run, unlike AC2.)
+6. The system does not make API calls for videos already fully processed. (From legacy Quota-Aware Processing AC1. This is not limited to the current run, unlike AC2.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC19)
-- [Quota-Aware Processing](../legacy/quota-aware-processing.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC19). Its AC1 becomes AC6, its AC2 maps to AC1 and its AC3 to [BR-013](br-013-quota-limited-work-deferral.md) AC1. Its AC4 conflicts with accepted text and is kept under Unresolved legacy conflicts below.
+- Quota-Aware Processing, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC19). Its AC1 becomes AC6, its AC2 maps to AC1 and its AC3 to [BR-013](br-013-quota-limited-work-deferral.md) AC1. Its AC4 conflicts with accepted text and is kept under Unresolved legacy conflicts below.
 
 ## Verified by
 

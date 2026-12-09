@@ -25,7 +25,7 @@ The system SHALL allow a single video to match conditions of multiple routes dur
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC5)
-- [Multi-Route Matching](../legacy/multi-route-matching.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC5). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Multi-Route Matching, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC5). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

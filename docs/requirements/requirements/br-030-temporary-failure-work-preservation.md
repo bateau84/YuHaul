@@ -23,13 +23,13 @@ The system SHALL ensure that temporary failures — including API errors, quota 
 4. When quota is exhausted mid-run, remaining work is deferred with a quota-exhaustion reason.
 5. The system never silently discards a video that was in the processing pipeline at the time of failure.
 6. The user can verify after a failure that all eligible work was preserved.
-7. Failed work is recorded with a categorized failure reason: API error, authorization or runtime. Quota exhaustion is not a failure and is excluded from this categorization; it is an operational state handled by deferral under [BR-013](br-013-quota-limited-work-deferral.md). (From legacy [Failure Retention](../legacy/failure-retention.md) Statement and AC1–AC2.)
+7. Failed work is recorded with a categorized failure reason: API error, authorization or runtime. Quota exhaustion is not a failure and is excluded from this categorization; it is an operational state handled by deferral under [BR-013](br-013-quota-limited-work-deferral.md). (From legacy Failure Retention Statement and AC1–AC2.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC30)
 - User's 2026-11-07 refresh amendment recorded in [BR-034](br-034-automatic-youtube-token-refresh.md); changes expiry remediation only, preserving the existing work-retention promise.
-- [Failure Retention](../legacy/failure-retention.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC30). Its AC1–AC2 become AC7, AC3 maps to AC5, and AC5 to [BR-032](br-032-processing-outcome-distinction.md) AC3. Its AC4 may conflict with accepted text and is kept under Unresolved legacy conflicts below.
+- Failure Retention, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC30). Its AC1–AC2 become AC7, AC3 maps to AC5, and AC5 to [BR-032](br-032-processing-outcome-distinction.md) AC3. Its AC4 may conflict with accepted text and is kept under Unresolved legacy conflicts below.
 
 ## Verified by
 

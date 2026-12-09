@@ -23,12 +23,12 @@ The system SHALL track and present external YouTube API consumption so the user 
 4. The user can view API consumption history across multiple quota windows.
 5. The system exposes remaining quota estimate when available from the YouTube API.
 6. API consumption data is durable and survives restarts.
-7. The system records resource consumption per run, broken down by operation type, and reports quota bucket reset timing where the YouTube API provides this information. (From legacy [Quota Accounting](../legacy/quota-accounting.md) AC2 and AC4.)
+7. The system records resource consumption per run, broken down by operation type, and reports quota bucket reset timing where the YouTube API provides this information. (From legacy Quota Accounting AC2 and AC4.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC18)
-- [Quota Accounting](../legacy/quota-accounting.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC18). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Quota Accounting, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC18). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

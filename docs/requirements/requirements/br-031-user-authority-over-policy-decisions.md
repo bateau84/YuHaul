@@ -23,13 +23,13 @@ The system SHALL provide evidence-backed recommendations and statistics to the u
 4. All policy changes (route modifications, exclusion changes, threshold adjustments) require explicit user action through the administration interface.
 5. The system may surface recommendations (e.g., "this channel has low acceptance rate") but labels them as recommendations, not actions.
 6. The system does not autonomously create, enable, or disable routes.
-7. The system does not execute subscription to any YouTube channel without the user explicitly performing that action. (From legacy [User Authority](../legacy/user-authority.md) Statement and AC2.)
+7. The system does not execute subscription to any YouTube channel without the user explicitly performing that action. (From legacy User Authority Statement and AC2.)
 8. All automated actions are limited to playlist mutations explicitly authorized by route actions. (From legacy User Authority AC6.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC31, Context: user retains authority over all policy decisions; system automates repetitive work but does not autonomously redefine what user wants)
-- [User Authority](../legacy/user-authority.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC31). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- User Authority, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC31). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

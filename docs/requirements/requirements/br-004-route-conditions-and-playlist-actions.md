@@ -25,16 +25,16 @@ The system SHALL allow each route to contain configurable conditions and actions
 6. Conditions and actions are modifiable without requiring a new route; changes persist and take effect on the next evaluation.
 7. Route configuration is preserved across runs and restarts.
 8. Before a route is saved, each action must have a supported action type and its required parameters. In v1, the available action is **Add to playlist**, and a target playlist must be selected; a save missing the action type or target playlist is rejected with a validation error.
-9. The user can set each route's condition composition to ALL (AND) or ANY (OR). Under ALL, a video matches only when every condition in the route is satisfied. Under ANY, a video matches when at least one condition in the route is satisfied. The default is ALL. (From legacy [Condition Composition Semantics](../legacy/condition-composition.md) Statement and AC1–AC3, AC6; makes AC3's “where supported” explicit for every route.)
+9. The user can set each route's condition composition to ALL (AND) or ANY (OR). Under ALL, a video matches only when every condition in the route is satisfied. Under ANY, a video matches when at least one condition in the route is satisfied. The default is ALL. (From legacy Condition Composition Semantics Statement and AC1–AC3, AC6; makes AC3's “where supported” explicit for every route.)
 10. The composition mode is visible in route configuration and in decision evidence, and is applied consistently across all route evaluations. (From legacy Condition Composition Semantics AC4–AC5.)
-11. The user can add, edit and remove conditions on a route, and add, edit and remove actions on a route. (From legacy [Route Conditions and Actions](../legacy/route-conditions-actions.md) AC1 and AC3.)
+11. The user can add, edit and remove conditions on a route, and add, edit and remove actions on a route. (From legacy Route Conditions and Actions AC1 and AC3.)
 
 ## Derived from
 
 - [Anchor](../../anchors/youtube-discovery-routing.md) (AC4)
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md), §Route Editor — Action configuration UI and Validation rules
-- [Route Conditions and Actions](../legacy/route-conditions-actions.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC4). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
-- [Condition Composition Semantics](../legacy/condition-composition.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC4). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Route Conditions and Actions, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC4). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Condition Composition Semantics, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC4). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

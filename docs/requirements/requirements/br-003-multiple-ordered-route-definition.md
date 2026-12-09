@@ -36,7 +36,7 @@ The system SHALL allow the user to create, read, update, delete, and reorder mul
 - [Anchor](../../anchors/youtube-discovery-routing.md) (AC3)
 - Accepted [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md), as amended by the [Route Identity reconciliation](../../design/design-spec/amendment-route-uuid-identity-duplicate-names.md) (non-empty-after-trimming requirement; duplicate names and short-UUID disambiguation)
 - User decision supplied for this amendment (2026-10-24): stable route identifiers, not display names, distinguish routes; display names may be duplicated.
-- [Route Definition](../legacy/route-definition.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC3). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Route Definition, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC3). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

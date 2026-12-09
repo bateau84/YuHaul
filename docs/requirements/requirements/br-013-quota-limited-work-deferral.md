@@ -27,7 +27,7 @@ The system SHALL defer work when YouTube API quota is exhausted or insufficient,
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC13, Context: application treats quota exhaustion as operational state, not error)
-- [Quota Deferral](../legacy/quota-deferral.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC13). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Quota Deferral, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC13). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

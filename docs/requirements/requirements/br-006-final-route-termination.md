@@ -23,12 +23,12 @@ The system SHALL support marking a route as final, such that when a video succes
 4. The final termination is recorded in the evaluation history so the user can see that evaluation was terminated and by which route.
 5. The final flag is preserved across runs and restarts.
 6. If no route is marked final, all routes are evaluated normally.
-7. When a video matches a final route, evaluation of that video stops after the final route's actions execute. Routes evaluated before the final route are not affected by the final designation, and a final route that does not match a video does not block evaluation of subsequent routes. (From legacy [Final Route](../legacy/final-route.md) AC2–AC4 and [Multi-Route Matching](../legacy/multi-route-matching.md) AC4.)
+7. When a video matches a final route, evaluation of that video stops after the final route's actions execute. Routes evaluated before the final route are not affected by the final designation, and a final route that does not match a video does not block evaluation of subsequent routes. (From legacy Final Route AC2–AC4 and [Multi-Route Matching (now BR-005)](br-005-multi-route-video-matching.md) AC4.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC6)
-- [Final Route](../legacy/final-route.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC6). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Final Route, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC6). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

@@ -82,7 +82,7 @@ API metadata refresh/expiry is not itself an instruction to roll off app-owned o
 - [Anchor](../../anchors/youtube-discovery-routing.md) (AC23)
 - User's explicit 2026-10-25 retention preference quoted in “Provenance of this amendment” above (AC7–AC9).
 - User's 2026-11-21 decision on which runs Analytics counts, quoted in “Provenance of the 2026-11-21 run-inclusion decision” above (AC10–AC14).
-- [Temporal Statistics](../legacy/temporal-statistics.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC23). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Temporal Statistics, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC23). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

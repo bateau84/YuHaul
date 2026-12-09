@@ -33,7 +33,7 @@ The system SHALL durably preserve historical title records and support direct im
 - Accepted [ADR-009](../../architecture/decisions/adr-009-web-corpus-import-job-lifecycle.md) and the [SC-004 amendment](../../design/design-spec/amendment-corpus-import-sqlite-reconciliation.md) support append semantics and preservation of already-committed rows on cancellation. The accepted amendment records the user's direct-SQLite/no-export decision; it does not make preview, progress, or export an Anchor AC9 obligation.
 - User-approved clarification for this amendment (2026-10-24): corpus recency means the completion time of the most recent successful corpus import, not source-video publication date. This semantic clarification does not specify a storage or API realization.
 - Specification choice for "successful": an import qualifies when it reaches normal completion with all source rows accounted for under AC5, rather than requiring every row to be newly inserted or error-free. Thus an all-already-present import and an otherwise completed import with explicitly reported row-level errors qualify; preview, rejection, cancellation, or operation-level failure do not.
-- [Historical Title Persistence](../legacy/historical-title-persistence.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC9). Its AC4 maps to AC3 and its AC5 to AC4. Its AC1–AC3 conflict with accepted text and are kept under Unresolved legacy conflicts below.
+- Historical Title Persistence, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC9). Its AC4 maps to AC3 and its AC5 to AC4. Its AC1–AC3 conflict with accepted text and are kept under Unresolved legacy conflicts below.
 
 ## Verified by
 

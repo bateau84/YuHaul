@@ -23,12 +23,12 @@ The system SHALL provide an administration interface that is functional and usab
 4. Tables and data displays are scrollable or adapt layout for narrow screens.
 5. Touch interactions (tap, swipe) work correctly on mobile devices.
 6. No core functionality is unavailable solely due to screen size.
-7. The administration interface is accessible through a web browser. (From legacy [Responsive Administration Interface](../legacy/responsive-administration.md) AC1.)
+7. The administration interface is accessible through a web browser. (From legacy Responsive Administration Interface AC1.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC29)
-- [Responsive Administration Interface](../legacy/responsive-administration.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC29). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Responsive Administration Interface, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC29). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

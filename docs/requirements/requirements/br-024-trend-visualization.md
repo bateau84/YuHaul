@@ -24,7 +24,7 @@ The system SHALL present useful historical statistical trends graphically in the
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC24; v1 Scope states that the acceptance criteria above define v1)
-- [Trend Visualization](../legacy/trend-visualization.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC24). Its AC1–AC2 map to AC1–AC2. Its AC3–AC4 conflict with AC3 and are kept under Unresolved legacy conflicts below.
+- Trend Visualization, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC24). Its AC1–AC2 map to AC1–AC2. Its AC3–AC4 conflict with AC3 and are kept under Unresolved legacy conflicts below.
 
 ## Verified by
 

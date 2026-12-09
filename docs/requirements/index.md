@@ -142,48 +142,48 @@ For first use, [BR-027 AC5](requirements/br-027-historical-backtesting.md)'s sam
 
 ## Legacy Topic Requirements
 
-These 36 unnumbered topic requirements predate the numbered baseline. On 2026-12-09, at the user's direction, each was merged into the numbered requirement(s) shown and marked `superseded`. Every clause has a home: most map to an existing acceptance criterion, some became new criteria in the BR, and one requirement with no counterpart became [BR-043](requirements/br-043-no-silent-reevaluation-after-configuration-change.md). Clauses that conflict with accepted text were not dropped and no winner was chosen: they are carried word for word in an “Unresolved legacy conflicts” or “awaiting reconciliation” section of the receiving BR and listed under [Open Questions](#open-questions). The clause-by-clause merge table is in the [log](log.md#2026-12-09). The files stay in `legacy/` so that links from other documentation still resolve; removing them is a later step.
+These 36 unnumbered topic requirements predate the numbered baseline. On 2026-12-09, at the user's direction, each was merged into the numbered requirement(s) shown and marked `superseded`. Every clause has a home: most map to an existing acceptance criterion, some became new criteria in the BR, and one requirement with no counterpart became [BR-043](requirements/br-043-no-silent-reevaluation-after-configuration-change.md). Clauses that conflict with accepted text were not dropped and no winner was chosen: they are carried word for word in an “Unresolved legacy conflicts” or “awaiting reconciliation” section of the receiving BR and listed under [Open Questions](#open-questions). The clause-by-clause merge table is in the [log](log.md#2026-12-09). The `legacy/` files were removed later on 2026-12-09, after every link was pointed at the receiving BR; their last text is in git history at commit cbf5544 (`docs/requirements/legacy/`).
 
-- [Account Connection Security](legacy/account-connection-security.md) → BR-001
-- [Account Connection](legacy/account-connection.md) → BR-001
-- [Historical Backtesting](legacy/backtesting.md) → BR-027 (dry-run scope conflict in BR-026)
-- [Condition Composition Semantics](legacy/condition-composition.md) → BR-004
-- [Configuration History](legacy/configuration-history.md) → BR-025
-- [Decision Evidence](legacy/decision-evidence.md) → BR-015
-- [Dry-Run Evaluation](legacy/dry-run.md) → BR-026
-- [Duplicate Detection](legacy/duplicate-detection.md) → BR-008, BR-009
-- [Duplicate Provenance](legacy/duplicate-provenance.md) → BR-010
-- [Error Queue](legacy/error-queue.md) → BR-014
-- [Exclusion Behaviors](legacy/exclusion-behaviors.md) → BR-007
-- [Failure Retention](legacy/failure-retention.md) → BR-030
-- [Final Route](legacy/final-route.md) → BR-006
-- [Historical Re-evaluation Semantics](legacy/historical-reevaluation.md) → BR-043 (new)
-- [Historical Title Persistence](legacy/historical-title-persistence.md) → BR-009
-- [Idempotent Execution](legacy/idempotent-execution.md) → BR-012
-- [Manual Runs](legacy/manual-runs.md) → BR-017
-- [Multi-Route Matching](legacy/multi-route-matching.md) → BR-005, BR-006
-- [Outcome Distinction](legacy/outcome-distinction.md) → BR-032, BR-011
-- [Processing State Persistence](legacy/processing-state-persistence.md) → BR-011
-- [Quota Accounting](legacy/quota-accounting.md) → BR-018
-- [Quota-Aware Processing](legacy/quota-aware-processing.md) → BR-019, BR-013
-- [Quota Deferral](legacy/quota-deferral.md) → BR-013
-- [Responsive Administration Interface](legacy/responsive-administration.md) → BR-029
-- [Retention-Signal Configuration and Provenance](legacy/retention-signal-configuration.md) → BR-022, BR-021
-- [Retention/Value Signals](legacy/retention-signals.md) → BR-022, BR-021
-- [Route Conditions and Actions](legacy/route-conditions-actions.md) → BR-004
-- [Route Definition](legacy/route-definition.md) → BR-003
-- [Run Inspection](legacy/run-inspection.md) → BR-028
-- [Run-Level and Route-Level Statistics](legacy/run-route-statistics.md) → BR-020
-- [Scheduled Runs](legacy/scheduled-runs.md) → BR-016
-- [Source/Channel Statistics](legacy/source-channel-statistics.md) → BR-021
-- [Subscription Discovery](legacy/subscription-discovery.md) → BR-002
-- [Temporal Statistics](legacy/temporal-statistics.md) → BR-023
-- [Trend Visualization](legacy/trend-visualization.md) → BR-024
-- [User Authority](legacy/user-authority.md) → BR-031
+- Account Connection Security → BR-001
+- Account Connection → BR-001
+- Historical Backtesting → BR-027 (dry-run scope conflict in BR-026)
+- Condition Composition Semantics → BR-004
+- Configuration History → BR-025
+- Decision Evidence → BR-015
+- Dry-Run Evaluation → BR-026
+- Duplicate Detection → BR-008, BR-009
+- Duplicate Provenance → BR-010
+- Error Queue → BR-014
+- Exclusion Behaviors → BR-007
+- Failure Retention → BR-030
+- Final Route → BR-006
+- Historical Re-evaluation Semantics → BR-043 (new)
+- Historical Title Persistence → BR-009
+- Idempotent Execution → BR-012
+- Manual Runs → BR-017
+- Multi-Route Matching → BR-005, BR-006
+- Outcome Distinction → BR-032, BR-011
+- Processing State Persistence → BR-011
+- Quota Accounting → BR-018
+- Quota-Aware Processing → BR-019, BR-013
+- Quota Deferral → BR-013
+- Responsive Administration Interface → BR-029
+- Retention-Signal Configuration and Provenance → BR-022, BR-021
+- Retention/Value Signals → BR-022, BR-021
+- Route Conditions and Actions → BR-004
+- Route Definition → BR-003
+- Run Inspection → BR-028
+- Run-Level and Route-Level Statistics → BR-020
+- Scheduled Runs → BR-016
+- Source/Channel Statistics → BR-021
+- Subscription Discovery → BR-002
+- Temporal Statistics → BR-023
+- Trend Visualization → BR-024
+- User Authority → BR-031
 
 ## Reports
 
-- [Reconciliation: Clean Obligation Baseline vs Designer Output](legacy/reconciliation-report.md) (2026-09-15, proposed, superseded 2026-12-09). The requirements layout has no place for standalone reports, so its full text now lives in the [log's 2026-09-15 entry](log.md#2026-09-15).
+- [Reconciliation: Clean Obligation Baseline vs Designer Output](log.md#2026-09-15) (2026-09-15, proposed, superseded 2026-12-09). The requirements layout has no place for standalone reports, so its full text now lives in the [log's 2026-09-15 entry](log.md#2026-09-15).
 
 ## Dependencies
 
@@ -193,12 +193,12 @@ These 36 unnumbered topic requirements predate the numbered baseline. On 2026-12
 - OC-002 provides shared vocabulary consumed by BR-015, BR-020, BR-028, and BR-032.
 - OC-003 is consumed by BR-023, BR-025, and BR-027.
 - OC-004 defines the shared import/native-observation/detector/provenance semantics detailed by BR-008–BR-010.
-- Legacy [Duplicate Detection](legacy/duplicate-detection.md) AC6 was superseded by BR-008 AC9–AC11 on 2026-10-25; the whole document was merged into BR-008 and BR-009 on 2026-12-09, with its conflicting clauses carried there. Legacy [Decision Evidence](legacy/decision-evidence.md) followed BR-015 AC13's user-approved generic-only legacy exception and is now merged into BR-015.
+- Legacy [Duplicate Detection (now BR-008)](requirements/br-008-exact-and-fuzzy-duplicate-detection.md) AC6 was superseded by BR-008 AC9–AC11 on 2026-10-25; the whole document was merged into BR-008 and BR-009 on 2026-12-09, with its conflicting clauses carried there. Legacy [Decision Evidence (now BR-015)](requirements/br-015-explainable-route-decisions.md) followed BR-015 AC13's user-approved generic-only legacy exception and is now merged into BR-015.
 - BR-043 depends on BR-025 and BR-027 and is read with BR-013, BR-035, BR-037 and BR-039; see its Related requirements section.
 
 ## Reconciled Interfaces
 
-- **Automatic refresh — documentation reconciliation closed:** User's 2026-11-07 direction supplies BR-034/OC-006 and bounded expiry-remediation amendments to BR-001, [BR-030](requirements/br-030-temporary-failure-work-preservation.md), OC-001 and [Account Connection Security](legacy/account-connection-security.md). Accepted [Admin Interface Design](../design/design-spec/yuhaul-admin-ui-design.md), opening journey, US-001, SC-007 and Account Access section, now covers automatic renewal, temporary/save failure, missing/rejected refresh authorization and uncertain mutations. [System Architecture](../architecture/design/ard-001-yuhaul-system-architecture.md), OAuth and Credential Storage and Failure Modes item 3, is aligned. The decided [authorization ARD](../architecture/design/ard-011-shared-renewal-and-mutation-send-safety.md) and [authorization ARS](../architecture/spec/ars-021-authorization-state-dispatch-and-send-guard.md) supply the concurrency, persistence, status and call-safety realization without changing these requirements. Their single-writer/mechanism choices remain architectural. Implementation and assembled-production-path verification are still outstanding; the reported static-token/expiry-only status is not fixed by documentation. Supplied status/Run20 evidence does not prove restart token loss or Run19's cause. No runtime verification or product acceptance is claimed.
+- **Automatic refresh — documentation reconciliation closed:** User's 2026-11-07 direction supplies BR-034/OC-006 and bounded expiry-remediation amendments to BR-001, [BR-030](requirements/br-030-temporary-failure-work-preservation.md), OC-001 and [Account Connection Security (now BR-001)](requirements/br-001-secure-youtube-account-connection.md). Accepted [Admin Interface Design](../design/design-spec/yuhaul-admin-ui-design.md), opening journey, US-001, SC-007 and Account Access section, now covers automatic renewal, temporary/save failure, missing/rejected refresh authorization and uncertain mutations. [System Architecture](../architecture/design/ard-001-yuhaul-system-architecture.md), OAuth and Credential Storage and Failure Modes item 3, is aligned. The decided [authorization ARD](../architecture/design/ard-011-shared-renewal-and-mutation-send-safety.md) and [authorization ARS](../architecture/spec/ars-021-authorization-state-dispatch-and-send-guard.md) supply the concurrency, persistence, status and call-safety realization without changing these requirements. Their single-writer/mechanism choices remain architectural. Implementation and assembled-production-path verification are still outstanding; the reported static-token/expiry-only status is not fixed by documentation. Supplied status/Run20 evidence does not prove restart token loss or Run19's cause. No runtime verification or product acceptance is claimed.
 
 - **Duplicate handling — fixed continuation with compatibility:** The user's “Continue, yes” settles BR-008 AC9. BR-010 provenance and OC-002 outcome semantics still apply, including for OC-004 imported matches. The accepted Admin Interface Design's threshold tuning and provenance inspection are aligned and do not promise a handling selector. Legacy `legacy/duplicate-detection.md` AC6's configurable-handling promise is explicitly superseded only for that clause. Source inspection found settings/threshold responses, settings writes, configuration snapshots/history/restores, and proposal inputs carrying `duplicate_behavior`; the service defaults it to `skip` and accepts arbitrary strings, while the pipeline run detector reads only threshold. Current Settings renders threshold, not a behavior selector. Production records matches without removing videos from later routing, and dry-run continues simulation; these are source observations, not new implementation verification. **Conflict:** `internal/pipeline/replay.go`, `evaluateHistoricalVideo`, returns on a match before routing, so replay/backtest do not conform to the new continuation obligation. Active `skip` readback/effective-setting descriptions also conflict. BR-008 AC10–AC11 specify retiring the choice without breaking existing configuration/proposal use or rewriting immutable history. Architect owns exact compatibility representation/realization and reconciliation of the system architecture's stale open-policy/rationale notes and historical-mode early return; Designer owns any explanatory presentation. An attempted architecture-document status reconciliation was denied by edit permissions, so those downstream notes remain unchanged. Neither owner needs another user decision to introduce or choose skip, which is not authorized. No API/schema/code is changed here.
 - The accepted [ADR-007](../architecture/decisions/adr-007-canonical-route-action-type-api-boundary.md) and [ARS-001](../architecture/spec/ars-001-route-and-playlist-api-contracts.md) settle the action-type naming seam: public API representations use `add_to_playlist`; internal persistence/execution may retain `playlist_insert`. BR-004 remains phrased in user-visible action semantics and does not prescribe either serialized value.
@@ -217,7 +217,7 @@ These 36 unnumbered topic requirements predate the numbered baseline. On 2026-12
 - The user's 2026-10-25 statement about an A→B→C discovery-credit sequence asked whether the scenario is possible and noted that an earlier video may need to have been accepted before later videos arrive. It was a question, not an accepted choice about duplicate routing or evidence for excluded videos.
 - In the subsequent 2026-10-25 decision, “Ok. i will follow your recommendation”, the user approved pairwise attribution per observed selected match, retaining copies/channel associations without a global fuzzy-group origin. BR-010 now records that approval, including unknown attribution when native chronology cannot be established and no credit propagation through fuzzy-match chains; BR-008 AC6 identifies the selected reference rather than an original. This approval does not settle skip/continue behavior, excluded-video evidence, native reference eligibility, or legacy requirement authority.
 - Evidence descriptions in ARS-002 and the existing log are implementation/test records, not Product Acceptance. This status cleanup inspected current importer, metadata-read, Settings-display, and dry-run source and reran the focused backend tests recorded in the log; it did not independently repeat the referenced review, browser journey, or cluster verification.
-- The [Duplicate Detection legacy requirement](legacy/duplicate-detection.md) still carries `accepted` status but is omitted from the canonical BR/OC tables. The approved clean baseline did not explicitly supersede it. The later “Continue, yes” decision now supersedes AC6's configurable-handling promise only; its conflicting corpus and exact-match claims remain an authority question, not a whole-document supersession. **Update 2026-12-09:** at the user's direction the whole document was merged into BR-008 and BR-009 and marked `superseded`; its conflicting clauses are carried word for word in their “Unresolved legacy conflicts” sections, so their authority question is still open, not settled by the merge.
+- The [Duplicate Detection legacy requirement (now BR-008)](requirements/br-008-exact-and-fuzzy-duplicate-detection.md) still carries `accepted` status but is omitted from the canonical BR/OC tables. The approved clean baseline did not explicitly supersede it. The later “Continue, yes” decision now supersedes AC6's configurable-handling promise only; its conflicting corpus and exact-match claims remain an authority question, not a whole-document supersession. **Update 2026-12-09:** at the user's direction the whole document was merged into BR-008 and BR-009 and marked `superseded`; its conflicting clauses are carried word for word in their “Unresolved legacy conflicts” sections, so their authority question is still open, not settled by the merge.
 
 ## Status Reconciliation
 
@@ -311,7 +311,7 @@ These 36 unnumbered topic requirements predate the numbered baseline. On 2026-12
 - **BR-009 durable titles — compliance/Architect, then product owner if needed:** the 2026-11-10 decision covers decision inspection only. Whether AC1–2's durable titles for duplicate detection fit the metadata-expiry model is still open.
 - **Coordinator — product owner and Architect:** the user's direction (automatic separate schedules; quota exhaustion acceptable) is recorded above as a proposal. Turning it into requirements needs an explicit acceptance and an amendment of BR-016/BR-017.
 - Every Anchor AC has a requirement in the canonical baseline above. BR-009 AC6 recency meaning and BR-010 pairwise provenance scope are resolved by user approval. Current accepted authority also settles import input/lifecycle, durable recency and its Settings presentation, route identity, and same-ID candidate eligibility. ADR-014's documentation reconciliation is closed; the older corpus-import design amendment still requires Designer-owned status maintenance. The remaining semantic questions are:
-  - **Retention signals and policy — product authority, with Designer/Compliance/Architect reconciliation:** BR-022 requires a `MUST` only when reliable provider evidence permits measurement, but the accepted, separately maintained (and not listed in the canonical BR/OC tables above) [Retention/Value Signals](legacy/retention-signals.md) and [Retention-Signal Configuration](legacy/retention-signal-configuration.md) documents describe designated-playlist membership as a primary/unconditional signal. The owner must confirm whether playlist membership itself satisfies the evidence condition and which provider signals qualify. Separately, those requirements call retention data durable while the [proposed compliance analysis](../architecture/design/ard-002-yuhaul-youtube-compliance.md) treats provider data as subject to refresh/deletion and the accepted [system architecture](../architecture/design/ard-001-yuhaul-system-architecture.md) describes durable retention observations. A retention-policy amendment is needed before these claims can be reconciled; BR-022's priority correction does not extend the retention period or settle policy. **Update 2026-12-09:** both legacy retention documents are merged into BR-022 (and the usefulness clauses of Source/Channel Statistics into BR-021); their designated-playlist clauses are carried word for word under “Legacy criteria awaiting reconciliation”, and this question is unchanged.
+  - **Retention signals and policy — product authority, with Designer/Compliance/Architect reconciliation:** BR-022 requires a `MUST` only when reliable provider evidence permits measurement, but the accepted, separately maintained (and not listed in the canonical BR/OC tables above) [Retention/Value Signals (now BR-022)](requirements/br-022-user-retention-and-value-signals.md) and [Retention-Signal Configuration (now BR-022)](requirements/br-022-user-retention-and-value-signals.md) documents describe designated-playlist membership as a primary/unconditional signal. The owner must confirm whether playlist membership itself satisfies the evidence condition and which provider signals qualify. Separately, those requirements call retention data durable while the [proposed compliance analysis](../architecture/design/ard-002-yuhaul-youtube-compliance.md) treats provider data as subject to refresh/deletion and the accepted [system architecture](../architecture/design/ard-001-yuhaul-system-architecture.md) describes durable retention observations. A retention-policy amendment is needed before these claims can be reconciled; BR-022's priority correction does not extend the retention period or settle policy. **Update 2026-12-09:** both legacy retention documents are merged into BR-022 (and the usefulness clauses of Source/Channel Statistics into BR-021); their designated-playlist clauses are carried word for word under “Legacy criteria awaiting reconciliation”, and this question is unchanged.
   - **Video-identifier syntax — product/design authority:** BR-007 requires a specific-video exclusion to contain a non-empty identifier, but the [Anchor](../anchors/youtube-discovery-routing.md) and accepted [Admin Interface Design](../design/design-spec/yuhaul-admin-ui-design.md) specify no syntax or normalization. No stricter validation is asserted until that meaning is supplied.
    - **Remaining legacy authority / fully excluded evidence — product owner:** Legacy AC6 is now superseded by fixed continuation. Its other corpus/identity conflicts remain unresolved; this amendment does not retire the entire document. Requiring duplicate/provenance evidence for fully excluded inputs would need a separate product decision reconciling BR-008 AC7. Neither question blocks continuation for detected distinct matches or retirement of the misleading selectable setting. Architect owns compatibility realization under BR-008 AC10–AC11; exact API representation is a technical decision, not another product-policy question. **Update 2026-12-09:** the corpus and identity conflicts are now carried in BR-008 and BR-009 “Unresolved legacy conflicts”.
   - **Native reference eligibility — product owner:** Should a native video become an eligible duplicate reference only after it has been routed to a playlist, or can any persisted historical discovery serve as a reference? The accepted architecture and legacy requirement use the routed-only rule; canonical BR-008 AC5/BR-009 imply a broader historical corpus but do not state this boundary precisely. This determines whether an earlier A must have been accepted before later B/C can match it.

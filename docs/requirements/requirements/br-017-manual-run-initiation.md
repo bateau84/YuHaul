@@ -87,7 +87,7 @@ Without this, a run that AC11 refuses would block Run Now for good. For example,
   - A repeated discard has the effect of one discard.
 - AC11 startup rule (the "At process start" item) and the AC10 exception: the user's explicit decision of 2026-11-10, relayed in the specification assignment: at startup, a time-limit Run Now run that cannot be resumed because its saved data is damaged must not stop the process from starting. Startup leaves it `interrupted` and unchanged, logs it safely and serves normally, so the user can discard it through AC13–21. Any other invalid data still blocks startup. The original human conversation was not independently inspected. This answers the finding escalated in run-initiation ADR-024, Findings: before this decision, a restart made the discard unreachable. Specification choice: the rule covers every such unusable run, not only the oldest, because a younger one would otherwise still block startup.
 - AC11 "Which conditions count" and AC22: defaults settled in the same assignment. All five conditions that the run-initiation architecture treats as unusable are discardable, with ADR-024's assignment to the three AC16 causes. Inspection shows whether a run is discardable, so Run Detail can show the control. This replaces the earlier gap in which two conditions had no discard control.
-- [Manual Runs](../legacy/manual-runs.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC17). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Manual Runs, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC17). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

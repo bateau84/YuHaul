@@ -32,7 +32,7 @@ For partial discovery, all-local scan failures, and restart when the only source
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC28)
-- [Run Inspection](../legacy/run-inspection.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC28). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Run Inspection, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC28). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

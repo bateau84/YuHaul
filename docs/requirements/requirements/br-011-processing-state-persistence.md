@@ -24,14 +24,14 @@ The system SHALL persist all processing state such that the current run position
 5. Partially completed work is distinguishable from fully completed work.
 6. State corruption or incompleteness is detectable and reported rather than silently ignored.
 7. When startup recovery finds saved run state that is damaged or invalid, production work SHALL NOT start, as before: the corrupt state is reported, not skipped and not rewritten as resumable. The only exception is a time-limit-interrupted manual run that cannot be continued safely. Startup recovery leaves that run `interrupted` and unchanged, records a safe log entry for it and continues starting, as [BR-017](br-017-manual-run-initiation.md) AC11 specifies, so the user can discard it. That run is still reported, so AC6 still holds for it.
-8. The system records, and retains across restart: which videos were processed in each run; each video's processing state (discovered, evaluating, evaluated, acted, completed, deferred, not-yet-evaluated); each video-route evaluation's decision outcome (accepted, rejected with reason, skipped); and each action's execution outcome (succeeded, failed with error, deferred with reason). [BR-032](br-032-processing-outcome-distinction.md) AC8–AC10 define these levels. (From legacy [Processing State Persistence](../legacy/processing-state-persistence.md) Statement and AC1–AC5.)
+8. The system records, and retains across restart: which videos were processed in each run; each video's processing state (discovered, evaluating, evaluated, acted, completed, deferred, not-yet-evaluated); each video-route evaluation's decision outcome (accepted, rejected with reason, skipped); and each action's execution outcome (succeeded, failed with error, deferred with reason). [BR-032](br-032-processing-outcome-distinction.md) AC8–AC10 define these levels. (From legacy Processing State Persistence Statement and AC1–AC5.)
 9. The system can resume processing from the last known state without reprocessing previously completed work. (From legacy Processing State Persistence AC6.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC11)
 - AC7: the existing startup rule that corrupt saved state blocks production, which BR-017 relies on, plus its one exception from the user's explicit decision of 2026-11-10 (see BR-017, Derived from).
-- [Processing State Persistence](../legacy/processing-state-persistence.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC11). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Processing State Persistence, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC11). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

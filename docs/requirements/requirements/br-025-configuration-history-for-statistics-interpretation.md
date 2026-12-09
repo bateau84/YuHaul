@@ -24,13 +24,13 @@ The system SHALL maintain sufficient configuration history so that the user can 
 5. Historical statistics can be viewed alongside the active configuration for the corresponding period.
 6. Configuration history is durable and survives restarts.
 7. The user can compare configuration differences between two time points.
-8. Each configuration change records the full effective route configuration at the time of the change, not merely the nature of the change. (From legacy [Configuration History](../legacy/configuration-history.md) AC1.)
+8. Each configuration change records the full effective route configuration at the time of the change, not merely the nature of the change. (From legacy Configuration History AC1.)
 9. Configuration changes are linked to the runs that occurred under each configuration version, and the user can determine which configuration version was active during any historical run. (From legacy Configuration History AC2 and AC4.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC25)
-- [Configuration History](../legacy/configuration-history.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC25). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Configuration History, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC25). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

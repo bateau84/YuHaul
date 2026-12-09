@@ -11,7 +11,7 @@ timestamp: 2026-12-09T00:00:00Z
 **Status:** accepted
 **Priority:** MUST
 
-This requirement holds the accepted legacy [Historical Re-evaluation Semantics](../legacy/historical-reevaluation.md) requirement, which had no numbered counterpart. It was given a number on 2026-12-09 without changing its meaning. For example, the user tightens route “Lofi” on Monday; Tuesday's scheduled run applies the new rule to the videos it newly discovers, and last week's rejected videos stay rejected unless the user starts a replay or backtest.
+This requirement holds the accepted legacy Historical Re-evaluation Semantics requirement, which had no numbered counterpart. It was given a number on 2026-12-09 without changing its meaning. For example, the user tightens route “Lofi” on Monday; Tuesday's scheduled run applies the new rule to the videos it newly discovers, and last week's rejected videos stay rejected unless the user starts a replay or backtest.
 
 ## Statement
 
@@ -27,7 +27,7 @@ The system SHALL NOT silently reprocess previously observed or rejected videos w
 
 ## Derived from
 
-- [Historical Re-evaluation Semantics](../legacy/historical-reevaluation.md), given this number on 2026-12-09 and superseded by it (Anchor AC25). Its Statement and AC1–AC5 are carried here word for word.
+- Historical Re-evaluation Semantics, given this number on 2026-12-09 and superseded by it (Anchor AC25). Its Statement and AC1–AC5 are carried here word for word.
 
 ## Verified by
 

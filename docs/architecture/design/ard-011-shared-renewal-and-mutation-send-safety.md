@@ -18,7 +18,7 @@ The design supports one application process and one SQLite writer, not overlappi
 
 - [BR-034 — Automatic YouTube Token Refresh](../../requirements/requirements/br-034-automatic-youtube-token-refresh.md).
 - [OC-006 — Refresh Authorization and Call Safety](../../requirements/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md).
-- [BR-001 — Secure YouTube Account Connection](../../requirements/requirements/br-001-secure-youtube-account-connection.md) and [Account Connection Security](../../requirements/legacy/account-connection-security.md).
+- [BR-001 — Secure YouTube Account Connection](../../requirements/requirements/br-001-secure-youtube-account-connection.md) and Account Connection Security (merged into BR-001).
 - [BR-012 — Idempotent Playlist Actions](../../requirements/requirements/br-012-idempotent-playlist-actions.md) and [OC-001 — API Quota and Failure Semantics](../../requirements/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md).
 - [System Architecture](ard-001-yuhaul-system-architecture.md), single-process deployment and run failure/recovery.
 - [Run-Owned Production Action Authority](ard-007-run-owned-production-action-authority.md) and [ARS-006 — Run-Attributed Production Outcomes](../spec/ars-006-run-attributed-production-outcomes.md).

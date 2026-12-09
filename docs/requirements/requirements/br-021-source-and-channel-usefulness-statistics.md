@@ -23,12 +23,12 @@ The system SHALL maintain and present statistics measuring how useful each sourc
 4. Channel statistics are available over configurable time periods, not only lifetime.
 5. Channel statistics are durable and survive restarts.
 6. The user can view channel statistics through the administration interface.
-7. Each channel has statistics on how many of its videos were rejected or excluded, with counts broken down by rejection reason. (From legacy [Source/Channel Statistics](../legacy/source-channel-statistics.md) AC3.)
+7. Each channel has statistics on how many of its videos were rejected or excluded, with counts broken down by rejection reason. (From legacy Source/Channel Statistics AC3.)
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC21)
-- [Source/Channel Statistics](../legacy/source-channel-statistics.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC21). Its AC1–AC2 map to AC1, AC3 becomes AC7, and AC6–AC7 map to AC4–AC6. Its AC4–AC5 depend on the unreconciled retention-signal meaning and are kept under Legacy criteria awaiting retention reconciliation below.
+- Source/Channel Statistics, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC21). Its AC1–AC2 map to AC1, AC3 becomes AC7, and AC6–AC7 map to AC4–AC6. Its AC4–AC5 depend on the unreconciled retention-signal meaning and are kept under Legacy criteria awaiting retention reconciliation below.
 
 ## Verified by
 
@@ -44,7 +44,7 @@ The system SHALL maintain and present statistics measuring how useful each sourc
 
 ## Legacy criteria awaiting retention reconciliation
 
-These clauses come from the superseded legacy [Source/Channel Statistics](../legacy/source-channel-statistics.md) requirement and were accepted. They are kept word for word. They measure usefulness by membership of the user's designated personal playlists, which is the retention signal whose meaning is still open in [BR-022](br-022-user-retention-and-value-signals.md#legacy-criteria-awaiting-reconciliation). They are neither withdrawn nor reconciled by the 2026-12-09 merge.
+These clauses come from the superseded legacy Source/Channel Statistics requirement and were accepted. They are kept word for word. They measure usefulness by membership of the user's designated personal playlists, which is the retention signal whose meaning is still open in [BR-022](br-022-user-retention-and-value-signals.md#legacy-criteria-awaiting-reconciliation). They are neither withdrawn nor reconciled by the 2026-12-09 merge.
 
 - Statement (part): per-channel usefulness is “how often channel content subsequently appears in the user's designated personal retention playlists.”
 - AC4: “Each channel has statistics on how many of its videos were retained in the user's designated personal playlists.”

@@ -23,8 +23,8 @@ The system SHALL allow the user to securely connect their intended YouTube accou
 4. The system stores authorization credentials such that they are not exposed in logs, interfaces, or error output.
 5. The system detects expired or revoked credentials and presents a clear remediation path to the user rather than silently failing downstream operations. Expired access uses automatic renewal under [BR-034](br-034-automatic-youtube-token-refresh.md); expiry alone does not require interactive reauthorization when renewal can recover access.
 6. Authorization state is persisted and survives application restarts.
-7. After authorization completes successfully, the system confirms the successful connection to the user. (From legacy [Account Connection](../legacy/account-connection.md) AC3.)
-8. The system SHALL NOT permit API calls on behalf of an account that has not completed the authorization flow, and rejects API requests that lack valid credentials. (From legacy [Account Connection Security](../legacy/account-connection-security.md) Statement and AC2.)
+7. After authorization completes successfully, the system confirms the successful connection to the user. (From legacy Account Connection AC3.)
+8. The system SHALL NOT permit API calls on behalf of an account that has not completed the authorization flow, and rejects API requests that lack valid credentials. (From legacy Account Connection Security Statement and AC2.)
 9. Revoked or expired access credentials are detected and not knowingly used for further YouTube data calls. Expired access may be renewed under [BR-034](br-034-automatic-youtube-token-refresh.md); valid renewed access permits calls without interactive reconnection. Missing or rejected refresh authorization requires reconnection before further data calls. (From legacy Account Connection Security AC3; complements AC5.)
 10. The user can disconnect an account and have its stored credentials removed. (From legacy Account Connection Security AC4.)
 
@@ -32,8 +32,8 @@ The system SHALL allow the user to securely connect their intended YouTube accou
 
 - Anchor: youtube-discovery-routing.md (AC1)
 - User's 2026-11-07 refresh amendment recorded in [BR-034](br-034-automatic-youtube-token-refresh.md); changes expiry remediation only.
-- [Account Connection](../legacy/account-connection.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC1). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
-- [Account Connection Security](../legacy/account-connection-security.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC1). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Account Connection, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC1). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Account Connection Security, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC1). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

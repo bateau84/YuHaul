@@ -23,14 +23,14 @@ The system SHALL retain failed work in an inspectable error queue, providing the
 4. The user can remove a failed work item from the queue, accepting that it will not be retried.
 5. The error queue is durable and survives application restarts.
 6. The system distinguishes transient failures (eligible for automatic retry) from permanent failures (requiring user intervention).
-7. Resolving or dismissing an error-queue entry removes it from the active queue but preserves the failure history; the record remains available for historical inspection. (From legacy [Error Queue](../legacy/error-queue.md) Statement and AC5–AC6.)
+7. Resolving or dismissing an error-queue entry removes it from the active queue but preserves the failure history; the record remains available for historical inspection. (From legacy Error Queue Statement and AC5–AC6.)
 
 These criteria govern failed video processing work. A permanent uploads-source error is a distinct read-only Errors entry under [OC-001](../obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md); it does not use these controls or require intervention before the next eligible discovery poll.
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC14)
-- [Error Queue](../legacy/error-queue.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC14). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Error Queue, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC14). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

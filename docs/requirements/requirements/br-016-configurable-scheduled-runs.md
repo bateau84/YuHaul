@@ -27,7 +27,7 @@ The system SHALL allow the user to configure a schedule for processing runs, inc
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC16)
-- [Scheduled Runs](../legacy/scheduled-runs.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC16). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Scheduled Runs, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC16). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 

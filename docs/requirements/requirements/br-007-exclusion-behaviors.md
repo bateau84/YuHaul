@@ -28,13 +28,13 @@ The system SHALL support route-scoped exclusion rules that prevent an excluded v
 9. A channel, title, or ignored-word/phrase exclusion entry must have a non-empty value. A video exclusion must identify a specific video with a non-empty identifier. An invalid entry is not added to the route and the user receives an inline validation error.
 10. Duration exclusion limits are optional. Each supplied limit must be numeric and at least zero; when both minimum and maximum are supplied, the minimum must not exceed the maximum. An empty side means no limit on that side, and two empty sides mean no duration exclusion. Invalid duration values are not accepted and are identified with an inline validation error.
 11. A route must not save an exclusion category outside the supported channel, video, title, word/phrase, and duration categories.
-12. For an exact-title exclusion, a video whose title matches an excluded entry exactly is excluded from that route. Exact match means character-for-character equality after trimming leading and trailing whitespace and normalizing Unicode to NFC form. (From legacy [Exclusion Behaviors](../legacy/exclusion-behaviors.md) AC4.)
+12. For an exact-title exclusion, a video whose title matches an excluded entry exactly is excluded from that route. Exact match means character-for-character equality after trimming leading and trailing whitespace and normalizing Unicode to NFC form. (From legacy Exclusion Behaviors AC4.)
 
 ## Derived from
 
 - [Anchor](../../anchors/youtube-discovery-routing.md) (AC7)
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md), §Route Editor — Exclusion semantics, Exclusion list entry states, Exclusion list interaction, and Duration limit interaction
-- [Exclusion Behaviors](../legacy/exclusion-behaviors.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC7). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
+- Exclusion Behaviors, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC7). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
