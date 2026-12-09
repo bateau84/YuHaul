@@ -1,0 +1,146 @@
+/* Board page (Depot Board design §9.1). Tokens only (§10.2). */
+.board-wrap {
+  position: relative;
+}
+
+.board-wrap .ui-board__row a {
+  text-decoration: none;
+}
+.board-wrap .ui-board__row a:hover,
+.board-wrap .ui-board__row a:focus-visible {
+  text-decoration: underline;
+}
+
+.board-tag {
+  margin-left: 6px;
+  font-size: 0.75rem;
+  color: var(--board-warn);
+}
+
+.board-why {
+  font-weight: 600;
+}
+
+/* Christmas: a snow cap and a string of lights around the board (§6.4). */
+.board-wrap--christmas .ui-board {
+  border-top: 6px solid #fbfdff;
+  box-shadow: 0 -2px 0 #e6eef7;
+  background-image: radial-gradient(circle, #ffd166 2px, transparent 2.5px),
+    radial-gradient(circle, #ff6b6b 2px, transparent 2.5px);
+  background-size: 36px 10px, 36px 10px;
+  background-position: 0 2px, 18px 2px;
+  background-repeat: repeat-x;
+  padding-top: 18px;
+}
+
+.board-particles,
+.board-confetti {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 56px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.board-particle {
+  position: absolute;
+  top: -8px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.85;
+}
+.board-particle--leaf { width: 8px; height: 6px; border-radius: 0 6px; background: #d9822b; }
+.board-particle--confetti { width: 5px; height: 8px; border-radius: 1px; background: var(--orange); }
+.board-particle--confetti:nth-child(3n) { background: #7cc4ff; }
+.board-particle--confetti:nth-child(3n + 1) { background: #6ee7a0; }
+
+@keyframes board-fall { from { transform: translateY(0); } to { transform: translateY(60px); opacity: 0; } }
+@keyframes board-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+/* Only animated at Lively; the elements are not rendered otherwise. */
+.board-wrap[data-motion='lively'] .board-particle { animation: board-fall 6s linear infinite; }
+.board-confetti .board-particle { animation: board-fall 2.4s ease-in 1 forwards; }
+
+.board-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.board-actions .button {
+  min-height: 44px;
+}
+
+.board-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.board-phase--later { color: var(--ink-faint); }
+.board-phase__mark { display: inline-block; width: 1.2em; }
+.board-phase__mark--pulse { animation: board-pulse 1.6s ease-in-out infinite; color: var(--orange-text); }
+
+.board-delivered { position: relative; overflow: hidden; }
+.board-delivered__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.board-delivered__item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.board-delivered__thumb {
+  flex: none;
+  width: 96px;
+  height: 54px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--panel);
+}
+.board-delivered__thumb--placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--paper);
+  border: 1px solid var(--ink-faint);
+  font-size: 1.5rem;
+}
+.board-delivered__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.board-muted { color: var(--ink-muted); font-size: 0.875rem; }
+
+.board-quota__meter { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.board-quota__track { flex: 1; height: 12px; background: var(--paper); border-radius: 9999px; overflow: hidden; border: 1px solid var(--ink-faint); }
+.board-quota__fill { height: 100%; background: var(--orange); }
+.board-quota__fill--empty { background: var(--ink-faint); }
+.board-quota__numbers { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Reflow (§11.10): two columns at narrow widths, status under the count. */
+@media (max-width: 480px) {
+  .board-wrap .ui-board__table thead th:nth-child(3) { display: none; }
+  .board-wrap .ui-board__row td:nth-child(3) { display: block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-particle,
+  .board-phase__mark--pulse { animation: none !important; }
+}
+
+/* Loading Yu (§7). */
+.yu-loading { display: flex; align-items: center; gap: 12px; justify-content: center; }

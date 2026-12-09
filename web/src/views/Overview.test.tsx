@@ -88,8 +88,10 @@ describe('Overview', () => {
     renderWithToast(<Overview />)
     await waitFor(() => expect(screen.getByText('No runs yet.')).toBeInTheDocument())
 
-    expect(screen.getByText('Discovered')).toBeInTheDocument()
-    expect(screen.getAllByText('0')[0]).toBeInTheDocument()
+    // The departures board replaces the metric cards; its queue rows still show zero counts.
+    const board = screen.getByRole('table', { name: 'Departures' })
+    expect(within(board).getByRole('row', { name: /Holding bay \(deferred\) 0/ })).toBeInTheDocument()
+    expect(within(board).getByRole('row', { name: /Errors 0/ })).toBeInTheDocument()
   })
 
   it('shows an accessible fetch-error state when the overview fetch fails', async () => {

@@ -1,0 +1,240 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { Overview } from './Overview'
+import { ToastProvider } from '../components/ToastProvider'
+import type { Overview as OverviewData } from '../api/overview'
+import type { Route, RouteMatchRate, Run, VideoOutcome } from '../types'
+
+// The departures board, Just delivered and the account mood (design §9.1, §12).
+
+const getOverview = vi.fn()
+const listRoutes = vi.fn()
+const getRouteMatchRates = vi.fn()
+const getRunVideos = vi.fn()
+const getAccountStatus = vi.fn()
+
+vi.mock('../api/client', () => ({
+  getOverview: () => getOverview(),
+  listRoutes: () => listRoutes(),
+  getRouteMatchRates: () => getRouteMatchRates(),
+  getRunVideos: (...a: unknown[]) => getRunVideos(...a),
+  getAccountStatus: () => getAccountStatus(),
+  startRun: vi.fn(),
+  startDryRun: vi.fn(),
+}))
+
+const NOW = new Date(2026, 11, 9, 8, 40)
+const day = (d: number, m = 11) => new Date(2026, m, d).toISOString()
+
+const run: Run = {
+  id: 42,
+  started_at: day(9),
+  completed_at: day(9),
+  run_type: 'scheduled',
+  status: 'completed',
+  videos_discovered: 42,
+  videos_accepted: 3,
+  videos_rejected: 30,
+  videos_excluded: 7,
+  videos_deferred: 12,
+  videos_failed: 0,
+  videos_not_yet_evaluated: 0,
+  quota_cost: 10000,
+}
+
+const overview: OverviewData = {
+  last_run: run,
+  runs_today: 1,
+  quota: { daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: new Date(2026, 11, 10, 9, 0).toISOString() },
+  error_count: 0,
+  deferred_count: 12,
+}
+
+function route(id: string, name: string, order: number, extra: Partial<Route> = {}): Route {
+  return {
+    id, name, description: '', evaluation_order: order, is_final: false, is_enabled: true,
+    condition_composition: 'all', conditions: [], actions: [], exclusions: [],
+    created_at: day(1, 0), updated_at: day(1, 0), ...extra,
+  } as Route
+}
+
+const routes = [
+  route('r1', 'New Discoveries', 1, { is_final: true }),
+  route('r2', 'Ambient', 2),
+  route('r3', 'Rotation', 3),
+  route('r4', 'Old stuff', 0, { is_enabled: false }),
+]
+
+const rate = (route_id: string, d: number, m = 11): RouteMatchRate =>
+  ({ bucket: day(d, m), route_id, route_name: route_id, evaluated: 4, matched: 1, match_rate: 0.25 })
+
+function video(id: string, routeId: string, thumb = true): VideoOutcome {
+  return {
+    id: 1, video_id: id, channel_id: 'c', title: `Video ${id}`, channel_name: 'Chan',
+    thumbnail_url: thumb ? `https://img/${id}.jpg` : undefined,
+    processing_state: 'completed', final_outcome: 'accepted',
+    route_decisions: [{ id: routeId, route_id: routeId, route_name: routeId, evaluation_order: 1, decision: 'matched' }],
+  } as unknown as VideoOutcome
+}
+
+function setMotion(motion: 'still' | 'cozy' | 'lively', reduced = false) {
+  localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion, chattiness: 'brief' }))
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: reduced && query.includes('reduce'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia
+}
+
+function renderBoard() {
+  return render(
+    <MemoryRouter>
+      <ToastProvider>
+        <Overview />
+      </ToastProvider>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
+  getOverview.mockResolvedValue(overview)
+  listRoutes.mockResolvedValue(routes)
+  // r1 matched yesterday, r2 last 14 days ago (25 Nov), r3 nothing in the window.
+  getRouteMatchRates.mockResolvedValue({ routes: [rate('r1', 8), rate('r2', 25, 10)] })
+  getRunVideos.mockResolvedValue({ videos: [video('a', 'r1'), video('b', 'r1', false), video('c', 'r3')], total: 3, totalPages: 1 })
+  getAccountStatus.mockResolvedValue({ connected: true, authorization_state: 'authorized' })
+  setMotion('cozy')
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.clearAllMocks()
+  localStorage.clear()
+  sessionStorage.clear()
+  // @ts-expect-error jsdom has no matchMedia by default
+  delete window.matchMedia
+})
+
+async function boardRows() {
+  const table = await screen.findByRole('table', { name: 'Departures for haul 42' })
+  await waitFor(() => expect(within(table).getByRole('rowheader', { name: /Rotation/ })).toBeInTheDocument())
+  return table
+}
+
+const rowText = (table: HTMLElement, name: RegExp) =>
+  within(table).getByRole('rowheader', { name }).closest('tr')!.textContent
+
+describe('Departures board', () => {
+  it('shows route rows with delivered counts and statuses, then the queue rows', async () => {
+    renderBoard()
+    const table = await boardRows()
+    expect(rowText(table, /New Discoveries/)).toBe('01 New Discoveries LAST STOP+2● ON TIME')
+    expect(rowText(table, /Ambient/)).toBe('02 Ambient0▲ NOTHING IN 14 DAYS')
+    expect(rowText(table, /Rotation/)).toBe('03 Rotation+1● ON TIME')
+    expect(rowText(table, /Old stuff/)).toBe('– Old stuff0PARKED')
+    expect(rowText(table, /Holding bay/)).toMatch(/^Holding bay \(deferred\)12◷ AFTER \S/)
+    expect(rowText(table, /^Errors$/)).toBe('Errors0● CLEAR')
+    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry30 / 7see why →')
+    expect(within(table).getByRole('link', { name: /Ambient/ })).toHaveAttribute('href', '/routes/r2')
+    expect(within(table).getByRole('link', { name: 'Holding bay (deferred)' })).toHaveAttribute('href', '/errors?tab=deferred')
+    expect(within(table).getByRole('link', { name: 'Errors' })).toHaveAttribute('href', '/errors')
+    expect(within(table).getByRole('link', { name: 'Turned away / No entry' })).toHaveAttribute('href', '/runs/42?outcome=rejected')
+    expect(getRunVideos).toHaveBeenCalledWith(42, expect.objectContaining({ outcome: 'accepted' }))
+  })
+
+  it('shows the Christmas countdown in December', async () => {
+    renderBoard()
+    await boardRows()
+    expect(screen.getByText('🎄 15 days to Christmas Eve')).toBeInTheDocument()
+  })
+
+  it('falls back to counts only when match rates cannot be read', async () => {
+    getRouteMatchRates.mockRejectedValue(new Error('down'))
+    renderBoard()
+    const table = await boardRows()
+    expect(rowText(table, /Ambient/)).toBe('02 Ambient0')
+    expect(rowText(table, /New Discoveries/)).toContain('● ON TIME')
+    expect(screen.queryByText(/hasn't added anything/)).not.toBeInTheDocument()
+  })
+
+  it('reads Unknown, never 0, when the delivered videos cannot be read', async () => {
+    getRunVideos.mockRejectedValue(new Error('down'))
+    renderBoard()
+    const table = await boardRows()
+    expect(rowText(table, /New Discoveries/)).toBe('01 New Discoveries LAST STOPUnknown○ QUIET')
+    expect(screen.getByText('The delivered videos of haul 42 could not be read.')).toBeInTheDocument()
+  })
+
+  it('adds the quiet-route bubble for a route quiet more than 14 days', async () => {
+    getRouteMatchRates.mockResolvedValue({ routes: [rate('r1', 8), rate('r2', 20, 10), rate('r3', 8)] })
+    renderBoard()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText("Route 02 · Ambient hasn't added anything in 19 days.")).toBeInTheDocument()
+  })
+})
+
+describe('Just delivered', () => {
+  it('lists the delivered videos with thumbnails, a placeholder and journey links', async () => {
+    renderBoard()
+    const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
+    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    expect(within(panel).getByRole('link', { name: 'Video a' })).toHaveAttribute('href', '/runs/42/video/a')
+    expect(panel.querySelectorAll('img')).toHaveLength(2)
+    expect(panel.querySelector('.board-delivered__thumb--placeholder')).not.toBeNull()
+    expect(within(panel).getAllByText('→ route 01')).toHaveLength(2)
+  })
+
+  it('is replaced by the phase list while a haul is executing', async () => {
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 10 }, last_run: { ...run, status: 'running', current_phase: 'routing' } })
+    renderBoard()
+    const phases = await screen.findByRole('list', { name: 'Haul phases' })
+    expect(within(phases).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '✓picking up (done)', '✓no-entry check (done)', '✓duplicate check (done)', '●routes (now)', '○playlists (not yet)',
+    ])
+    expect(screen.queryByRole('heading', { name: 'Just delivered' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
+})
+
+describe('Account', () => {
+  it('makes Yu need you when the account needs reconnecting', async () => {
+    getAccountStatus.mockResolvedValue({ connected: false, authorization_state: 'reconnect_required' })
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 10 } })
+    renderBoard()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText('Yu · needs you')).toBeInTheDocument()
+    expect(within(stage).getByText("YouTube isn't accepting my access. Can you reconnect me?")).toBeInTheDocument()
+    expect(within(stage).getByRole('link', { name: 'Reconnect' })).toHaveAttribute('href', '/settings#youtube-account')
+  })
+})
+
+describe('Motion', () => {
+  it('Lively adds board particles and confetti once for new deliveries', async () => {
+    setMotion('lively')
+    const first = renderBoard()
+    await screen.findByTestId('board-particles')
+    expect(await screen.findByTestId('board-confetti')).toBeInTheDocument()
+    first.unmount()
+    renderBoard()
+    await screen.findByTestId('board-particles')
+    await waitFor(() => expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0))
+    expect(screen.queryByTestId('board-confetti')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['reduced motion', 'lively', true],
+    ['Still', 'still', false],
+  ] as const)('%s disables particles, confetti and the pulsing phase dot', async (_n, level, reduced) => {
+    setMotion(level, reduced)
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, status: 'running', current_phase: 'routing' } })
+    renderBoard()
+    await screen.findByRole('list', { name: 'Haul phases' })
+    expect(screen.queryByTestId('board-particles')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('board-confetti')).not.toBeInTheDocument()
+    expect(document.querySelector('.board-phase__mark--pulse')).toBeNull()
+  })
+})

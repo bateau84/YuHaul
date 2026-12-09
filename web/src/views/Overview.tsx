@@ -1,7 +1,24 @@
 import { useEffect, useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Play, FlaskConical, AlertCircle } from 'lucide-react'
+import { Play, FlaskConical } from 'lucide-react'
 import * as api from '../api/client'
+import type { Route, VideoOutcome } from '../types'
+import { Board, BoardRow, BoardStatus, Panel } from '../components/ui'
+import { YuLoading } from '../components/ui/YuLoading'
+import { daysToChristmasEve, outfitForDate, type Outfit } from '../yu/calendar'
+import { useEffectiveMotion, useNow, useYuPrefs, type MotionLevel } from '../yu/prefs'
+import {
+  accountNeedsReconnect,
+  boardRouteOrder,
+  deliveredByRoute,
+  haulPhases,
+  lastMatchDays,
+  phaseStates,
+  quietRoute,
+  routeNumber,
+  routeRowStatus,
+} from '../yu/board'
+import './board.css'
 import { useToast } from '../hooks/useToast'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
@@ -86,14 +103,82 @@ function statusLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1)
 }
 
+// Board extras read beside GET /api/overview (design §12). Each is optional:
+// a failed or unavailable read leaves its part of the Board on a fallback.
+interface BoardExtras {
+  routes: Route[] | null
+  // undefined: match rates could not be read.
+  matchDays: Map<string, number> | undefined
+  // The latest haul's delivered videos; null when they could not be read.
+  delivered: VideoOutcome[] | null
+  accountNeedsReconnect: boolean
+}
+
+const noExtras: BoardExtras = { routes: null, matchDays: undefined, delivered: null, accountNeedsReconnect: false }
+
+// A call that may be missing or throw synchronously still becomes a rejection.
+function attempt<T>(f: () => Promise<T>): Promise<T> {
+  return Promise.resolve().then(f)
+}
+
+const DELIVERED_PAGE_SIZE = 100
+const DELIVERED_MAX_PAGES = 10
+
+// Every accepted video of a haul, so per-route counts equal the haul's record.
+async function readDelivered(runId: number): Promise<VideoOutcome[]> {
+  const first = await api.getRunVideos(runId, { outcome: 'accepted', pageSize: DELIVERED_PAGE_SIZE })
+  const videos = [...first.videos]
+  for (let page = 2; page <= Math.min(first.totalPages, DELIVERED_MAX_PAGES); page++) {
+    const next = await api.getRunVideos(runId, { outcome: 'accepted', pageSize: DELIVERED_PAGE_SIZE, page })
+    videos.push(...next.videos)
+  }
+  if (first.totalPages > DELIVERED_MAX_PAGES) throw new Error('too many delivered videos to count')
+  return videos
+}
+
+function useBoardExtras(runId: number | undefined, ready: boolean, refreshKey: string): BoardExtras {
+  const [extras, setExtras] = useState<BoardExtras>(noExtras)
+  useEffect(() => {
+    if (!ready) return
+    let cancelled = false
+    const now = new Date()
+    void Promise.allSettled([
+      attempt(() => api.listRoutes()),
+      attempt(() => api.getRouteMatchRates()),
+      runId === undefined ? Promise.reject(new Error('no haul')) : attempt(() => readDelivered(runId)),
+      attempt(() => api.getAccountStatus()),
+    ]).then(([routes, rates, delivered, account]) => {
+      if (cancelled) return
+      setExtras({
+        routes: routes.status === 'fulfilled' && Array.isArray(routes.value) ? routes.value : null,
+        matchDays: rates.status === 'fulfilled' && Array.isArray(rates.value?.routes) ? lastMatchDays(rates.value.routes, now) : undefined,
+        delivered: delivered.status === 'fulfilled' ? delivered.value : null,
+        accountNeedsReconnect: account.status === 'fulfilled' && accountNeedsReconnect(account.value),
+      })
+    })
+    return () => {
+      cancelled = true
+    }
+    // refreshKey re-reads when the latest haul changes status.
+  }, [runId, ready, refreshKey])
+  return extras
+}
+
+function clock(iso?: string): string | undefined {
+  if (!iso) return undefined
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? undefined : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+}
+
 // The Board's Yu stage: mood and §6.3 bubbles from this page's own data.
-function BoardYuStage({ overview, mood, resumeRunId, onRetry }: {
+function BoardYuStage({ overview, mood, resumeRunId, onRetry, quiet, account }: {
   overview: OverviewData | null
+  account: boolean
   mood: Mood
   resumeRunId?: number
   onRetry: () => void
+  quiet?: { number: string; name: string; days: number }
 }) {
-  const resetAt = overview?.quota.reset_at ? new Date(overview.quota.reset_at) : null
   return (
     <YuStage
       mood={mood}
@@ -102,16 +187,16 @@ function BoardYuStage({ overview, mood, resumeRunId, onRetry }: {
         deliveredCount: overview?.last_run?.videos_accepted,
         phaseLabel: phaseLabel(overview?.last_run?.current_phase),
         deferredCount: overview?.deferred_count,
-        quotaResetTime:
-          resetAt && !Number.isNaN(resetAt.getTime())
-            ? resetAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : undefined,
+        quotaResetTime: clock(overview?.quota.reset_at),
         errorCount: overview?.error_count,
+        accountNeedsReconnect: account,
         onRetry,
+        quietRoute: quiet,
       })}
     />
   )
 }
+
 
 export function Overview() {
   const [overview, setOverview] = useState<OverviewData | null>(null)
@@ -136,6 +221,14 @@ export function Overview() {
   const [stopOutcome, setStopOutcome] = useState<StopOutcome | null>(null)
   const stopMessageRef = useRef<HTMLDivElement>(null)
   const overviewRefreshInFlightRef = useRef(false)
+  const extras = useBoardExtras(
+    overview?.last_run?.id,
+    overview !== null,
+    `${overview?.last_run?.id ?? ''}:${overview?.last_run?.status ?? ''}`,
+  )
+  const motion = useEffectiveMotion()
+  const prefs = useYuPrefs()
+  const now = useNow()
 
   useEffect(() => {
     let cancelled = false
@@ -283,32 +376,69 @@ export function Overview() {
     }
   }
 
-  if (loading) return <div className="empty-state">Loading overview...</div>
+  if (loading) return <YuLoading>Loading overview...</YuLoading>
 
   // Yu's mood and bubbles from this page's own data (design §6.2, §6.3).
   const resumeNotice = notice?.kind === 'resume_unavailable' && !noticeDiscarded ? notice : null
   const yuMood = selectMood({
     offline: fetchError,
     ...(overview ? moodInputFromOverview(overview) : {}),
+    accountNeedsReconnect: extras.accountNeedsReconnect,
     resumeUnavailable: resumeNotice !== null,
     proudEligible: proud,
   })
-  const yuStage = <BoardYuStage overview={overview} mood={yuMood} resumeRunId={resumeNotice?.runId} onRetry={handleRetry} />
+  const calmMood = yuMood === 'ready' || yuMood === 'proud' || yuMood === 'out-of-fuel'
+  const yuStage = (
+    <BoardYuStage
+      overview={overview}
+      mood={yuMood}
+      resumeRunId={resumeNotice?.runId}
+      onRetry={handleRetry}
+      account={extras.accountNeedsReconnect}
+      quiet={calmMood && extras.routes ? quietRoute(extras.routes, extras.matchDays) : undefined}
+    />
+  )
 
   const header = (
     <div className="page-header">
       <h1 className="page-title" ref={headingRef} tabIndex={-1}>
         Overview
       </h1>
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button className="button button--primary" onClick={() => setConfirmRun(true)} disabled={fetchError || startingRun || lastRunActive || startUncertain}>
-          <Play size={16} aria-hidden="true" /> Run Now
-        </button>
-        <button className="button" onClick={() => setConfirmDry(true)} disabled={fetchError}>
-          <FlaskConical size={16} aria-hidden="true" /> Dry Run
-        </button>
-      </div>
     </div>
+  )
+
+  // Haul Now and Test drive sit under the board (§9.1); same rules as before.
+  const actions = (
+    <div className="board-actions">
+      <button className="button button--primary" onClick={() => setConfirmRun(true)} disabled={fetchError || startingRun || lastRunActive || startUncertain}>
+        <Play size={16} aria-hidden="true" /> Run Now
+      </button>
+      <button className="button" onClick={() => setConfirmDry(true)} disabled={fetchError}>
+        <FlaskConical size={16} aria-hidden="true" /> Dry Run
+      </button>
+    </div>
+  )
+
+  const dialogs = (
+    <>
+      <ConfirmDialog
+        open={confirmRun}
+        title="Start a processing run now?"
+        onConfirm={startRun}
+        onCancel={() => setConfirmRun(false)}
+      >
+        This will discover new videos and apply your current routes. If an earlier Run Now run stopped at its time limit, this continues the oldest such run instead of starting a new one.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmDry}
+        title="Start a dry run?"
+        onConfirm={startDryRun}
+        onCancel={() => setConfirmDry(false)}
+      >
+        This will evaluate pending videos without adding anything to playlists.
+      </ConfirmDialog>
+    </>
   )
 
   // Fetch-error replaces the dashboard body; the toolbar stays visible but
@@ -318,6 +448,7 @@ export function Overview() {
       <>
         {yuStage}
         {header}
+        {actions}
         <FetchErrorRegion
           ref={retryButtonRef}
           message="Failed to load overview. Check your connection and try again."
@@ -333,10 +464,13 @@ export function Overview() {
   const run = overview.last_run
   const activeRun = run?.status === 'running' && run.endable !== true ? run : null
   const statusWord = activeRun && isStopping(activeRun) ? 'Stopping' : 'Running'
+  const outfit = prefs.seasonalOutfits ? outfitForDate(now) : null
   return (
     <>
       {yuStage}
       {header}
+      <DeparturesBoard overview={overview} extras={extras} outfit={outfit} now={now} motion={motion} />
+      {actions}
       {notice && (
         <div className="card" role="alert" style={{ marginBottom: 16 }}>
           {notice.kind === 'active' && (
@@ -404,6 +538,7 @@ export function Overview() {
             <>
               {isStopping(activeRun) && <p style={{ margin: 0 }}>Run {activeRun.id} is stopping. Run Now stays unavailable until it has stopped.</p>}
               <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Run {activeRun.id} — {statusStale ? `Last known status: ${statusWord}` : statusWord}{phaseLabel(activeRun.current_phase) ? ` — ${statusStale ? 'Last known phase' : 'Current phase'}: ${phaseLabel(activeRun.current_phase)}` : ` — ${statusStale ? 'last known' : 'current'} phase unavailable.`}</strong></p>
+              <PhaseList phase={activeRun.current_phase} motion={motion} />
               <p style={{ margin: '8px 0' }}>
                 <Link to={`/runs/${activeRun.id}`}>View run</Link>
               </p>
@@ -422,87 +557,229 @@ export function Overview() {
           )}
         </section>
       )}
-      <div className="card-grid">
-        <div className="card">
-          <div className="metric-value">{run?.videos_discovered ?? 0}</div>
-          <div className="metric-label">Discovered</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run?.videos_accepted ?? 0}</div>
-          <div className="metric-label">Accepted</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run?.videos_deferred ?? 0}</div>
-          <div className="metric-label">Deferred</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{overview.error_count}</div>
-          <div className="metric-label">Errors</div>
-        </div>
-      </div>
+      {run && !activeRun && (
+        <JustDelivered runId={run.id} videos={extras.delivered} routes={extras.routes} motion={motion} />
+      )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 className="section-title">Quota today</h2>
+      <Panel title="Quota today" className="board-quota">
         <p>YouTube API quota used today—not run progress or playlist additions.</p>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-          <div style={{ flex: 1, height: 12, background: 'var(--color-surface-elevated)', borderRadius: 9999, overflow: 'hidden' }}>
+        <div className="board-quota__meter">
+          <div className="board-quota__track" aria-hidden="true">
             <div
-              style={{
-                width: `${Math.min(100, (overview.quota.consumed_today / overview.quota.daily_limit) * 100)}%`,
-                height: '100%',
-                background: overview.quota.remaining === 0 ? 'var(--color-status-deferred)' : 'var(--color-interactive-primary)',
-              }}
+              className={`board-quota__fill${overview.quota.remaining === 0 ? ' board-quota__fill--empty' : ''}`}
+              style={{ width: `${Math.min(100, (overview.quota.consumed_today / overview.quota.daily_limit) * 100)}%` }}
             />
           </div>
-          <span style={{ fontWeight: 600 }}>
+          <span className="board-quota__numbers">
             {overview.quota.consumed_today} / {overview.quota.daily_limit}
           </span>
         </div>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+        <p className="board-muted">
           Resets at {overview.quota.reset_at ? new Date(overview.quota.reset_at).toLocaleString() : 'unknown'}
         </p>
-      </div>
+      </Panel>
 
-      <div className="card">
-        <h2 className="section-title">Recent runs</h2>
-        {!run || overview.runs_today === 0 ? (
-          <div className="empty-state">No runs yet.</div>
-        ) : (
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid var(--color-border-default)' }}>
-              <Link to={`/runs/${run.id}`}>
-                {new Date(run.started_at).toLocaleString()} — {run.run_type}
-              </Link>
-              <span>{run.videos_discovered} videos</span>
-            </li>
-          </ul>
-        )}
-        {overview.error_count > 0 && (
-          <div style={{ marginTop: 16 }}>
-            <Link to="/errors" className="button" style={{ width: 'auto' }}>
-              <AlertCircle size={16} /> View {overview.error_count} error{overview.error_count === 1 ? '' : 's'}
-            </Link>
-          </div>
-        )}
-      </div>
-
-      <ConfirmDialog
-        open={confirmRun}
-        title="Start a processing run now?"
-        onConfirm={startRun}
-        onCancel={() => setConfirmRun(false)}
-      >
-        This will discover new videos and apply your current routes. If an earlier Run Now run stopped at its time limit, this continues the oldest such run instead of starting a new one.
-      </ConfirmDialog>
-
-      <ConfirmDialog
-        open={confirmDry}
-        title="Start a dry run?"
-        onConfirm={startDryRun}
-        onCancel={() => setConfirmDry(false)}
-      >
-        This will evaluate pending videos without adding anything to playlists.
-      </ConfirmDialog>
+      {dialogs}
     </>
+  )
+}
+
+// The departures board (§9.1): route rows in evaluation order, then the
+// queue rows. A semantic table; every status is words plus a symbol.
+function DeparturesBoard({ overview, extras, outfit, now, motion }: {
+  overview: OverviewData
+  extras: BoardExtras
+  outfit: Outfit | null
+  now: Date
+  motion: MotionLevel
+}) {
+  const run = overview.last_run
+  const christmas = outfit === 'christmas'
+  const countdown = christmas ? daysToChristmasEve(now) : null
+  const delivered = extras.delivered ? deliveredByRoute(extras.delivered) : null
+  const routes = extras.routes ? boardRouteOrder(extras.routes) : []
+  const start = clock(run?.started_at)
+  const end = clock(run?.completed_at)
+  const reset = clock(overview.quota.reset_at)
+  const particles = motion === 'lively' && outfit !== null ? boardParticles(outfit) : null
+  let enabledIndex = 0
+
+  return (
+    <div className={`board-wrap${christmas ? ' board-wrap--christmas' : ''}`} data-motion={motion}>
+      {particles && (
+        <div className="board-particles" aria-hidden="true" data-testid="board-particles">
+          {particles}
+        </div>
+      )}
+      <Board
+        caption={run ? `Departures for haul ${run.id}` : 'Departures'}
+        columns={['Route', 'Delivered', 'Status']}
+        header={
+          <>
+            <span>
+              {run ? `Departures · Haul ${run.id}${start ? ` · ${start}${end ? `–${end}` : ''}` : ''}` : 'Departures'}
+            </span>
+            {countdown !== null && <span>🎄 {countdown} {countdown === 1 ? 'day' : 'days'} to Christmas Eve</span>}
+          </>
+        }
+      >
+        {!run && (
+          <BoardRow cells={['No runs yet.', '', '']} />
+        )}
+        {routes.map((r) => {
+          const num = r.is_enabled ? routeNumber(enabledIndex++) : '–'
+          const count = run ? (delivered ? (delivered.get(r.id) ?? 0) : null) : null
+          const status = routeRowStatus({ route: r, delivered: count, daysSinceMatch: extras.matchDays === undefined ? undefined : (extras.matchDays.get(r.id) ?? null), now })
+          return (
+            <BoardRow
+              key={r.id}
+              dimmed={!r.is_enabled}
+              cells={[
+                <Link key="route" to={`/routes/${r.id}`}>
+                  {num} {r.name}
+                  {r.is_final && <span className="board-tag"> LAST STOP</span>}
+                </Link>,
+                run ? (count === null ? 'Unknown' : count > 0 ? `+${count}` : '0') : '–',
+                status ? <BoardStatus key="status" tone={status.tone}>{status.text}</BoardStatus> : '',
+              ]}
+            />
+          )
+        })}
+        <BoardRow
+          separator
+          cells={[
+            <Link key="name" to="/errors?tab=deferred">Holding bay (deferred)</Link>,
+            String(overview.deferred_count),
+            <BoardStatus key="status" tone={overview.quota.remaining === 0 ? 'warn' : 'muted'}>
+              {overview.quota.remaining === 0 && reset ? `◷ AFTER ${reset}` : '◷ NEXT HAUL'}
+            </BoardStatus>,
+          ]}
+        />
+        <BoardRow
+          cells={[
+            <Link key="name" to="/errors">Errors</Link>,
+            String(overview.error_count),
+            overview.error_count > 0 ? <BoardStatus key="status" tone="bad">▲ NEEDS YOU</BoardStatus> : <BoardStatus key="status" tone="ok">● CLEAR</BoardStatus>,
+          ]}
+        />
+        {run && (
+          <BoardRow
+            cells={[
+              <Link key="name" to={`/runs/${run.id}?outcome=rejected`}>Turned away / No entry</Link>,
+              `${run.videos_rejected} / ${run.videos_excluded}`,
+              <Link key="why" to={`/runs/${run.id}?outcome=excluded`} className="board-why">see why →</Link>,
+            ]}
+          />
+        )}
+      </Board>
+      {extras.routes === null && <p className="board-muted">Routes could not be read, so the board shows only the queue rows.</p>}
+    </div>
+  )
+}
+
+function boardParticles(outfit: Outfit) {
+  const kind = outfit === 'christmas' || outfit === 'deep-winter' ? 'snow' : outfit === 'autumn' || outfit === 'halloween' ? 'leaf' : outfit === 'new-year' ? 'confetti' : null
+  if (!kind) return null
+  // At most about 8 particles (§8).
+  return Array.from({ length: 8 }, (_, i) => (
+    <span key={i} className={`board-particle board-particle--${kind}`} style={{ left: `${6 + ((i * 37) % 88)}%`, animationDelay: `${-i * 1.3}s` }} />
+  ))
+}
+
+// Phases of the executing haul (§9.1). No progress bar and no percentage.
+function PhaseList({ phase, motion }: { phase?: string; motion: MotionLevel }) {
+  const states = phaseStates(phase)
+  return (
+    <ol className="board-phases" aria-label="Haul phases">
+      {haulPhases.map((p, i) => (
+        <li key={p.key} className={`board-phase board-phase--${states[i]}`}>
+          <span className={`board-phase__mark${states[i] === 'current' && motion !== 'still' ? ' board-phase__mark--pulse' : ''}`} aria-hidden="true">
+            {states[i] === 'done' ? '✓' : states[i] === 'current' ? '●' : '○'}
+          </span>
+          {p.label}
+          <span className="sr-only">{states[i] === 'done' ? ' (done)' : states[i] === 'current' ? ' (now)' : ' (not yet)'}</span>
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+const CONFETTI_KEY = 'yuhaul.yu.confetti-run'
+
+// Lively only: confetti once when a haul's deliveries are first shown (§8).
+function useConfettiOnce(runId: number, show: boolean): boolean {
+  // Decided once per haul while shown (like useProud): remembered at once so
+  // the next visit does not repeat it.
+  const [decidedFor, setDecidedFor] = useState<number | null>(null)
+  const [burstFor, setBurstFor] = useState<number | null>(null)
+  if (show && decidedFor !== runId) {
+    setDecidedFor(runId)
+    let seen = true
+    try {
+      seen = localStorage.getItem(CONFETTI_KEY) === String(runId)
+    } catch {
+      // Storage unavailable: no confetti.
+    }
+    setBurstFor(seen ? null : runId)
+  }
+  useEffect(() => {
+    if (burstFor === null) return
+    try {
+      localStorage.setItem(CONFETTI_KEY, String(burstFor))
+    } catch {
+      // Storage unavailable: nothing to remember.
+    }
+  }, [burstFor])
+  return show && burstFor === runId
+}
+
+// Just delivered (§9.1): up to 6 delivered videos of the latest haul.
+function JustDelivered({ runId, videos, routes, motion }: {
+  runId: number
+  videos: VideoOutcome[] | null
+  routes: Route[] | null
+  motion: MotionLevel
+}) {
+  const shown = (videos ?? []).slice(0, 6)
+  const confetti = useConfettiOnce(runId, motion === 'lively' && shown.length > 0)
+  const numbers = new Map<string, string>()
+  if (routes) boardRouteOrder(routes).filter((r) => r.is_enabled).forEach((r, i) => numbers.set(r.id, routeNumber(i)))
+  return (
+    <Panel title="Just delivered" className="board-delivered">
+      {confetti && (
+        <div className="board-confetti" aria-hidden="true" data-testid="board-confetti">
+          {Array.from({ length: 8 }, (_, i) => (
+            <span key={i} className="board-particle board-particle--confetti" style={{ left: `${8 + i * 11}%`, animationDelay: `${i * 0.1}s` }} />
+          ))}
+        </div>
+      )}
+      {videos === null ? (
+        <p className="board-muted">The delivered videos of haul {runId} could not be read.</p>
+      ) : shown.length === 0 ? (
+        <p className="board-muted">Nothing delivered in haul {runId}.</p>
+      ) : (
+        <ul className="board-delivered__list">
+          {shown.map((v) => {
+            const routeId = v.route_decisions?.find((d) => d.decision === 'matched')?.route_id
+            const num = routeId ? numbers.get(routeId) : undefined
+            const title = v.title ?? v.video_id
+            return (
+              <li key={v.video_id} className="board-delivered__item">
+                {v.thumbnail_url ? (
+                  <img className="board-delivered__thumb" src={v.thumbnail_url} alt="" loading="lazy" />
+                ) : (
+                  <span className="board-delivered__thumb board-delivered__thumb--placeholder" aria-hidden="true">📦</span>
+                )}
+                <span className="board-delivered__text">
+                  <Link to={`/runs/${runId}/video/${encodeURIComponent(v.video_id)}`}>{title}</Link>
+                  {v.channel_name && <span className="board-muted">{v.channel_name}</span>}
+                  {num && <span className="board-muted">→ route {num}</span>}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </Panel>
   )
 }

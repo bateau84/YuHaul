@@ -40,10 +40,11 @@ export function ConfirmDialog({
       <h2 id={titleId} style={{ marginTop: 0 }}>{title}</h2>
       <div id={contentId} style={{ marginBottom: 24 }}>{children}</div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-        <button className="button" onClick={onCancel}>
+        <button type="button" className="button" onClick={onCancel}>
           {cancelLabel}
         </button>
         <button
+          type="button"
           className={`button ${destructive ? 'button--danger' : 'button--primary'}`}
           onClick={onConfirm}
         >
