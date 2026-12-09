@@ -45,8 +45,6 @@ function videoFixture(
     id,
     video_id: videoId,
     channel_id: 'c1',
-    title: `Title ${videoId}`,
-    channel_name: 'Channel One',
     current_local_metadata: {
       attribution: 'current_local_not_necessarily_evaluated',
       title: `Title ${videoId}`, title_availability: 'current_local',

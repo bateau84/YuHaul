@@ -14,7 +14,7 @@ import { FailureReason } from '../components/FailureReason'
 import { ChannelCoverage } from '../components/ChannelCoverage'
 import { parseDiag } from '../lib/failure-reason'
 import { formatDuration, simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
-import { currentLocalObservedAt, currentLocalUnavailableLabel } from '../lib/current-local-metadata'
+import { currentLocalObservedAt, currentLocalText } from '../lib/current-local-metadata'
 import { canOfferStop, isStopping, type PublishedRange, type Run, type RunStatus, type VideoFinalOutcome, type VideoOutcome } from '../types'
 import { Chip, CountStrip, YuStage, type ChipTone } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
@@ -139,15 +139,7 @@ function statusText(run: Run): string {
 const outcomeOptions = Object.entries(videoOutcomeLabels) as [VideoFinalOutcome, string][]
 
 function currentMetadata(value: VideoOutcome['current_local_metadata'], field: 'title' | 'channel_name' | 'duration_seconds'): string {
-  const availability = field === 'duration_seconds'
-    ? value?.duration_availability
-    : value?.[`${field}_availability`]
-  if (availability === 'current_local' && value?.[field] != null) {
-    return field === 'duration_seconds'
-      ? value.duration_seconds === 0 ? '0 seconds' : `${value.duration_seconds} seconds`
-      : String(value[field])
-  }
-  return currentLocalUnavailableLabel(field, availability)
+  return currentLocalText(value, field)
 }
 
 // The range saved with a Backtest/Replay run. Days are shown exactly as stored
@@ -790,11 +782,8 @@ function RunDetailContent({ id }: { id?: string }) {
                   return <tr key={v.id}>
                     <td data-label="Title">
                       <span className="haul-video">
-                      {v.thumbnail_url ? (
-                        <img className="haul-video__thumb" src={v.thumbnail_url} alt="" loading="lazy" />
-                      ) : (
-                        <span className="haul-video__thumb haul-video__thumb--placeholder" aria-hidden="true">📦</span>
-                      )}
+                      {/* The run-videos API sends no thumbnail (§13): always the parcel. */}
+                      <span className="haul-video__thumb haul-video__thumb--placeholder" aria-hidden="true">📦</span>
                       <Link to={`/runs/${runId}/video/${v.video_id}`} aria-label={`${currentMetadata(v.current_local_metadata, 'title')}. Video ID: ${v.video_id}`}>
                         {currentMetadata(v.current_local_metadata, 'title')}
                         {(v.current_local_metadata?.title_availability === 'current_local' || v.current_local_metadata?.channel_name_availability === 'current_local') && <small style={{ display: 'block', marginTop: 4 }}>Current/local information</small>}

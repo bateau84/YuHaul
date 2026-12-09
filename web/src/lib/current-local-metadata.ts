@@ -1,4 +1,4 @@
-import type { MetadataAvailability } from '../types'
+import type { CurrentLocalMetadata, MetadataAvailability } from '../types'
 
 export type CurrentLocalField = 'title' | 'channel_name' | 'duration_seconds'
 
@@ -48,4 +48,21 @@ export function currentLocalObservedAt(sourceFetchedAt?: string | null): string 
   ) return undefined
 
   return `Observed at ${sourceFetchedAt}`
+}
+
+// A current/local field as display text: the value when it is held, otherwise
+// the label that says why it is not (never the video ID passed off as a title).
+export function currentLocalText(value: CurrentLocalMetadata | null | undefined, field: CurrentLocalField): string {
+  const availability = field === 'duration_seconds' ? value?.duration_availability : value?.[`${field}_availability`]
+  if (availability === 'current_local' && value?.[field] != null) {
+    return field === 'duration_seconds'
+      ? value.duration_seconds === 0 ? '0 seconds' : `${value.duration_seconds} seconds`
+      : String(value[field])
+  }
+  return currentLocalUnavailableLabel(field, availability)
+}
+
+// The value when it is held, else undefined (for optional secondary text).
+export function heldText(value: CurrentLocalMetadata | null | undefined, field: 'title' | 'channel_name'): string | undefined {
+  return value?.[`${field}_availability`] === 'current_local' && value[field] ? String(value[field]) : undefined
 }

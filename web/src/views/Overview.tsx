@@ -31,6 +31,7 @@ import { StopRunControl, StopRunMessage, type StopOutcome } from '../components/
 import { DiscardRunControl } from '../components/DiscardRunControl'
 import { canOfferStop, isStopping } from '../types'
 import { unavailableSummary } from '../lib/outcome'
+import { currentLocalText, heldText } from '../lib/current-local-metadata'
 import { YuStage } from '../components/ui'
 import { moodInputFromOverview, selectMood, type Mood } from '../yu/mood'
 import { boardBubbles, clockTime as clock } from '../yu/speech'
@@ -796,17 +797,16 @@ function JustDelivered({ runId, videos, routes, motion }: {
           {shown.map((v) => {
             const routeId = v.route_decisions?.find((d) => d.decision === 'matched')?.route_id
             const num = routeId ? numbers.get(routeId) : undefined
-            const title = v.title ?? v.video_id
+            // Same source as haul detail and Journey: the current/local metadata.
+            const title = currentLocalText(v.current_local_metadata, 'title')
+            const channel = heldText(v.current_local_metadata, 'channel_name')
             return (
               <li key={v.video_id} className="board-delivered__item">
-                {v.thumbnail_url ? (
-                  <img className="board-delivered__thumb" src={v.thumbnail_url} alt="" loading="lazy" />
-                ) : (
-                  <span className="board-delivered__thumb board-delivered__thumb--placeholder" aria-hidden="true">📦</span>
-                )}
+                {/* The run-videos API sends no thumbnail (§13): always the parcel. */}
+                <span className="board-delivered__thumb board-delivered__thumb--placeholder" aria-hidden="true">📦</span>
                 <span className="board-delivered__text">
                   <Link to={`/runs/${runId}/video/${encodeURIComponent(v.video_id)}`}>{title}</Link>
-                  {v.channel_name && <span className="board-muted">{v.channel_name}</span>}
+                  {channel && <span className="board-muted">{channel}</span>}
                   {num && <span className="board-muted">→ route {num}</span>}
                 </span>
               </li>

@@ -11,7 +11,7 @@ const route = (n: number, over: Partial<RouteDecision> = {}): RouteDecision => (
 })
 
 const detail = (over: Partial<DecisionDetail> = {}, video: Partial<DecisionDetail['video']> = {}): DecisionDetail => ({
-  video: { id: 1, video_id: 'v1', channel_id: 'c1', processing_state: 'completed', final_outcome: 'rejected', published_at: '2026-12-01T08:00:00Z', ...video },
+  video: { id: 1, video_id: 'v1', channel_id: 'c1', processing_state: 'completed', final_outcome: 'rejected', ...video },
   processing_state: 'completed',
   final_outcome: 'rejected',
   route_decisions: [],
@@ -46,7 +46,7 @@ describe('deriveJourney', () => {
       'end',
     ])
     const stops = deriveJourney(d, { simulation: false })
-    expect(stops[0]).toMatchObject({ kind: 'picked-up', publishedAt: '2026-12-01T08:00:00Z' })
+    expect(stops[0]).toEqual({ kind: 'picked-up', key: 'picked-up' })
     expect(stops.slice(1, -1).map((s) => ('number' in s ? s.number : null))).toEqual([1, 2, 3, 4, 5, 6])
     expect(stops.at(-1)).toEqual({ kind: 'end', key: 'end', sentence: 'Delivered. Playlist results are shown at each matched stop.' })
   })

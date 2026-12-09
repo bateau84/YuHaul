@@ -375,11 +375,8 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
       {mode && <><p>Haul {id}</p><p role="status">{simulationExplanation}</p></>}
 
       <Panel as="div" className="journey-header">
-        {video.thumbnail_url ? (
-          <img className="journey-thumb" src={video.thumbnail_url} alt="" data-testid="journey-thumb" />
-        ) : (
-          <span className="journey-thumb journey-thumb--placeholder" aria-hidden="true" data-testid="journey-thumb">📦</span>
-        )}
+        {/* The run-videos API sends no thumbnail (§13): always the parcel. */}
+        <span className="journey-thumb journey-thumb--placeholder" aria-hidden="true" data-testid="journey-thumb">📦</span>
         <h2 className="section-title">{currentField(local?.title, local?.title_availability, currentLocalUnavailableLabel('title', local?.title_availability))}</h2>
         <div className="journey-outcome">
           <Badge state={detail.processing_state} finalOutcome={detail.final_outcome} mode={run.run_type} />
@@ -463,9 +460,8 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
             switch (stop.kind) {
               case 'picked-up':
                 return (
-                  <JourneyStop key={stop.key} kind="picked-up" heading="Picked up">
-                    <p className="journey-plain">{stop.publishedAt ? `Published ${new Date(stop.publishedAt).toLocaleString()}` : 'Published time unavailable.'}</p>
-                  </JourneyStop>
+                  // The run-videos API sends no published time (§13), so the stop has no time line.
+                  <JourneyStop key={stop.key} kind="picked-up" heading="Picked up" />
                 )
               case 'continued':
                 return (

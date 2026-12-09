@@ -71,13 +71,20 @@ const routes = [
 const rate = (route_id: string, d: number, m = 11): RouteMatchRate =>
   ({ bucket: day(d, m), route_id, route_name: route_id, evaluated: 4, matched: 1, match_rate: 0.25 })
 
-function video(id: string, routeId: string, thumb = true): VideoOutcome {
+// The real GET /api/runs/{id}/videos shape: title and channel name come only
+// from current_local_metadata; there is no thumbnail or published time.
+function video(id: string, routeId: string, titled = true): VideoOutcome {
   return {
-    id: 1, video_id: id, channel_id: 'c', title: `Video ${id}`, channel_name: 'Chan',
-    thumbnail_url: thumb ? `https://img/${id}.jpg` : undefined,
+    id: 1, video_id: id, channel_id: 'c',
     processing_state: 'completed', final_outcome: 'accepted',
+    current_local_metadata: {
+      attribution: 'current_local_not_necessarily_evaluated',
+      title: titled ? `Video ${id}` : null, title_availability: titled ? 'current_local' : 'known_expired',
+      channel_name: 'Chan', channel_name_availability: 'current_local',
+      duration_seconds: 60, duration_availability: 'current_local',
+    },
     route_decisions: [{ id: routeId, route_id: routeId, route_name: routeId, evaluation_order: 1, decision: 'matched' }],
-  } as unknown as VideoOutcome
+  } as VideoOutcome
 }
 
 function setMotion(motion: 'still' | 'cozy' | 'lively', reduced = false) {
@@ -220,8 +227,12 @@ describe('Just delivered', () => {
     const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
     await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
     expect(within(panel).getByRole('link', { name: 'Video a' })).toHaveAttribute('href', '/runs/42/video/a')
-    expect(panel.querySelectorAll('img')).toHaveLength(2)
-    expect(panel.querySelector('.board-delivered__thumb--placeholder')).not.toBeNull()
+    expect(within(panel).getAllByText('Chan')).toHaveLength(3)
+    // A title the depot no longer holds says so; the video ID is never passed off as a title.
+    expect(within(panel).getByRole('link', { name: 'Video title unavailable — local metadata expired' })).toHaveAttribute('href', '/runs/42/video/b')
+    // The API sends no thumbnail: every item shows the parcel placeholder.
+    expect(panel.querySelectorAll('img')).toHaveLength(0)
+    expect(panel.querySelectorAll('.board-delivered__thumb--placeholder')).toHaveLength(3)
     expect(within(panel).getAllByText('→ route 01')).toHaveLength(2)
   })
 

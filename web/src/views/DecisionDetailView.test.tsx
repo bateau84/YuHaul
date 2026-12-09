@@ -23,9 +23,6 @@ const baseDetail: DecisionDetail = {
     id: 1001,
     video_id: 'dQw4w9WgXcQ',
     channel_id: 'UCdemo1',
-    title: 'Late Night Jazz Mix',
-    channel_name: 'Jazz Club',
-    duration_seconds: 184,
     current_local_metadata: {
       attribution: 'current_local_not_necessarily_evaluated',
       title: 'Late Night Jazz Mix', title_availability: 'current_local',
@@ -429,7 +426,7 @@ describe('DecisionDetailView', () => {
     let resolveOld!: (value: DecisionDetail) => void
     mockGetDecisionDetail.mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve }))
       .mockResolvedValueOnce({ ...baseDetail, video: {
-        ...baseDetail.video, video_id: 'new-video', title: 'New video',
+        ...baseDetail.video, video_id: 'new-video',
         current_local_metadata: { ...baseDetail.video.current_local_metadata!, title: 'New video' },
       } })
     render(
@@ -441,7 +438,7 @@ describe('DecisionDetailView', () => {
     )
     fireEvent.click(screen.getByRole('link', { name: 'Next video' }))
     await screen.findByText('New video')
-    resolveOld({ ...baseDetail, video: { ...baseDetail.video, title: 'Stale video' } })
+    resolveOld({ ...baseDetail, video: { ...baseDetail.video, current_local_metadata: { ...baseDetail.video.current_local_metadata!, title: 'Stale video' } } })
     expect(screen.queryByText('Stale video')).not.toBeInTheDocument()
   })
 
@@ -460,9 +457,6 @@ describe('DecisionDetailView', () => {
         id: 1002,
         video_id: 'abc123',
         channel_id: 'UCdemo2',
-        title: 'Ambient Study Session',
-        channel_name: 'Focus Sounds',
-        duration_seconds: 620,
         current_local_metadata: {
           attribution: 'current_local_not_necessarily_evaluated',
           title: 'Ambient Study Session', title_availability: 'current_local',
@@ -804,15 +798,8 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
     expect(screen.queryByText(/came closest/)).toBeNull()
   })
 
-  it('shows the video thumbnail in the header, or a parcel placeholder without one', async () => {
-    mockGetDecisionDetail.mockResolvedValue({ ...baseDetail, video: { ...baseDetail.video, thumbnail_url: 'https://img/v.jpg' } })
-    const first = renderJourney()
-    const img = await screen.findByTestId('journey-thumb')
-    expect(img.tagName).toBe('IMG')
-    expect(img).toHaveAttribute('src', 'https://img/v.jpg')
-    expect(img).toHaveAttribute('alt', '')
-    first.unmount()
-    mockGetDecisionDetail.mockResolvedValue({ ...baseDetail, video: { ...baseDetail.video, thumbnail_url: undefined } })
+  it('shows the parcel placeholder in the header: the API sends no thumbnail', async () => {
+    mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderJourney()
     const placeholder = await screen.findByTestId('journey-thumb')
     expect(placeholder.tagName).toBe('SPAN')

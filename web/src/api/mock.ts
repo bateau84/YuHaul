@@ -105,15 +105,23 @@ let mockRuns: Run[] = [
   },
 ]
 
+// Run videos carry title, channel and duration only as current/local metadata,
+// exactly as GET /api/runs/{id}/videos sends them.
+function local(title: string, channel_name: string, duration_seconds: number): VideoOutcome['current_local_metadata'] {
+  return {
+    attribution: 'current_local_not_necessarily_evaluated', source_fetched_at: '2026-09-08T06:00:00Z',
+    title, title_availability: 'current_local', channel_name, channel_name_availability: 'current_local',
+    duration_seconds, duration_availability: 'current_local',
+  }
+}
+
 const mockVideos: Record<number, VideoOutcome[]> = {
   1: [
     {
       id: 1001,
       video_id: 'dQw4w9WgXcQ',
       channel_id: 'UCdemo1',
-      title: 'Late Night Jazz Mix',
-      channel_name: 'Jazz Club',
-      duration_seconds: 184,
+      current_local_metadata: local('Late Night Jazz Mix', 'Jazz Club', 184),
       processing_state: 'completed',
       final_outcome: 'accepted',
     },
@@ -121,9 +129,7 @@ const mockVideos: Record<number, VideoOutcome[]> = {
       id: 1002,
       video_id: 'abc123',
       channel_id: 'UCdemo2',
-      title: 'Ambient Study Session',
-      channel_name: 'Focus Sounds',
-      duration_seconds: 620,
+      current_local_metadata: local('Ambient Study Session', 'Focus Sounds', 620),
       processing_state: 'evaluated',
       final_outcome: 'rejected',
     },
@@ -131,9 +137,7 @@ const mockVideos: Record<number, VideoOutcome[]> = {
       id: 1003,
       video_id: 'xyz789',
       channel_id: 'UCdemo3',
-      title: 'Pop Hit 2026',
-      channel_name: 'Pop Central',
-      duration_seconds: 210,
+      current_local_metadata: local('Pop Hit 2026', 'Pop Central', 210),
       processing_state: 'deferred',
       final_outcome: 'deferred',
       deferred_reason: 'quota',
@@ -236,7 +240,7 @@ const mockChannels: ChannelDetail[] = [
     duplicate_rate: 0.25,
     duplicate_provenance: { discovery_credit: 45, relevance_credit: 15 },
     retention_signals: { user_driven: 6, yuhaul_routed: 2 },
-    recent_videos: [mockVideos[1][0]],
+    recent_videos: [{ id: 1001, video_id: 'dQw4w9WgXcQ', channel_id: 'UCdemo1', title: 'Late Night Jazz Mix', processing_state: 'completed', final_outcome: 'accepted', discovered_at: '2026-09-08T06:00:00Z' }],
     recent_video_provenance: [
       { video_id: 'dQw4w9WgXcQ', title: 'Late Night Jazz Mix', duplicate_credit: 'discovery', retention_source: 'user_driven' },
     ],
@@ -270,7 +274,7 @@ const mockChannels: ChannelDetail[] = [
     duplicate_rate: 0.667,
     duplicate_provenance: { discovery_credit: 10, relevance_credit: 20 },
     retention_signals: { user_driven: 1, yuhaul_routed: 0 },
-    recent_videos: [mockVideos[1][1]],
+    recent_videos: [{ id: 1002, video_id: 'abc123', channel_id: 'UCdemo2', title: 'Ambient Study Session', processing_state: 'evaluated', final_outcome: 'rejected', discovered_at: '2026-09-08T06:00:00Z' }],
     recent_video_provenance: [
       { video_id: 'abc123', title: 'Ambient Study Session', duplicate_credit: 'relevance', retention_source: 'user_driven' },
     ],

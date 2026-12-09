@@ -5,7 +5,7 @@ import type { BubbleData } from '../yu/speech'
 import type { JourneyStopKind } from '../components/ui'
 
 export type JourneyStopModel =
-  | { kind: 'picked-up'; key: string; publishedAt?: string }
+  | { kind: 'picked-up'; key: string }
   | { kind: 'matched' | 'no-match' | 'no-entry' | 'skipped' | 'waiting'; key: string; number: number; phrase: string; decision: RouteDecision }
   | { kind: 'waiting'; key: string; videoDeferred: true }
   | { kind: 'continued'; key: string; runIds: number[] }
@@ -79,7 +79,7 @@ export function endSentence(detail: DecisionDetail, opts: JourneyOptions, playli
 
 export function deriveJourney(detail: DecisionDetail, opts: JourneyOptions, playlistNames?: ReadonlyMap<string, string>): JourneyStopModel[] {
   const unavailable = !opts.simulation && detail.final_outcome === 'unavailable_on_youtube'
-  const stops: JourneyStopModel[] = [{ kind: 'picked-up', key: 'picked-up', publishedAt: detail.video.published_at }]
+  const stops: JourneyStopModel[] = [{ kind: 'picked-up', key: 'picked-up' }]
   if (!unavailable) {
     const ordered = [...(detail.route_decisions ?? [])].sort((a, b) => a.evaluation_order - b.evaluation_order)
     ordered.forEach((decision, i) => {
