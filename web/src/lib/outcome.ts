@@ -70,9 +70,9 @@ export function deriveBadge(state: VideoProcessingState, finalOutcome: VideoFina
 }
 
 const skipReasonLabels: Record<SkipReason, string> = {
-  final_route_matched: 'A prior final route already matched this video',
+  final_route_matched: 'A prior last-stop route already matched this video',
   exclusion: 'Route exclusion recorded; specific rule and compared input unavailable.',
-  disabled: 'This route is currently disabled',
+  disabled: 'This route is currently parked',
 }
 
 export function deriveRouteDecision(decision: RouteDecisionType, skipReason?: SkipReason): { variant: BadgeVariant; label: string; reason?: string } {

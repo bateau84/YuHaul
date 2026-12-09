@@ -64,7 +64,7 @@ describe('deriveRouteDecision', () => {
     expect(deriveRouteDecision('skipped', 'final_route_matched')).toEqual({
       variant: 'not-evaluated',
       label: 'Skipped',
-      reason: 'A prior final route already matched this video',
+      reason: 'A prior last-stop route already matched this video',
     })
     expect(deriveRouteDecision('skipped', 'exclusion')).toEqual({
       variant: 'not-evaluated',
@@ -74,7 +74,7 @@ describe('deriveRouteDecision', () => {
     expect(deriveRouteDecision('skipped', 'disabled')).toEqual({
       variant: 'not-evaluated',
       label: 'Skipped',
-      reason: 'This route is currently disabled',
+      reason: 'This route is currently parked',
     })
   })
 

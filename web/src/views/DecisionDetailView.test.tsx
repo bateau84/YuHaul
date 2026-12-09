@@ -95,7 +95,7 @@ describe('DecisionDetailView', () => {
       'End of the road',
     ])
     expect(screen.getAllByText('Music Discovery').length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText('Matched')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: /: matched$/ })).toBeInTheDocument()
     expect(screen.getByText('Conditions evaluated')).toBeInTheDocument()
     expect(screen.getByText('Actions')).toBeInTheDocument()
 
@@ -438,8 +438,8 @@ describe('DecisionDetailView', () => {
     renderView('1', 'dQw4w9WgXcQ')
     await waitFor(() => expect(screen.getByText('Late Night Jazz Mix')).toBeInTheDocument())
 
-    expect(screen.getByText('Skipped')).toBeInTheDocument()
-    expect(screen.getByText(/A prior final route already matched this video/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: /: skipped, an earlier last-stop route added it$/ })).toBeInTheDocument()
+    expect(screen.getByText(/A prior last-stop route already matched this video/)).toBeInTheDocument()
   })
 
   it('shows condition mismatch for a rejected video', async () => {
@@ -492,9 +492,9 @@ describe('DecisionDetailView', () => {
     renderView('1', 'abc123')
     await waitFor(() => expect(screen.getByText('Ambient Study Session')).toBeInTheDocument())
 
-    expect(screen.getByText('Did not match')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: /: didn't match$/ })).toBeInTheDocument()
     expect(screen.getByText(/title does not contain/)).toBeInTheDocument()
-    expect(screen.getByText(/This route is currently disabled/)).toBeInTheDocument()
+    expect(screen.getByText(/This route is currently parked/)).toBeInTheDocument()
   })
 
   // Two routes may share a display name (BR-003 AC10); the decision rows must
@@ -598,7 +598,7 @@ describe('DecisionDetailView', () => {
     expect(await screen.findByText('Could not load local video information. Decision evidence remains available.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry local information' }))
     expect(await screen.findByText('Recovered local title')).toBeInTheDocument()
-    expect(screen.getByText('Matched')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: /: matched$/ })).toBeInTheDocument()
     expect(mockGetDecisionDetail).toHaveBeenNthCalledWith(2, 1, 'dQw4w9WgXcQ')
   })
 
@@ -613,7 +613,7 @@ describe('DecisionDetailView', () => {
     mockGetRun.mockResolvedValue({ id: 1, run_type: 'backtest' })
     renderView('1', 'dQw4w9WgXcQ')
     expect(await screen.findByText('Hypothetical delivered')).toBeInTheDocument()
-    expect(screen.getByText('Skipped — excluded from this route.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: /: no entry$/ })).toBeInTheDocument()
     expect(screen.getByText('Route exclusion recorded; rule unavailable. This explanation is incomplete.')).toBeInTheDocument()
     expect(screen.getByText('Compared input unavailable in this rule-reference record.')).toBeInTheDocument()
     expect(screen.queryByText('This video was excluded')).not.toBeInTheDocument()

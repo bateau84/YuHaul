@@ -38,27 +38,12 @@ function ActionOutcomeBadge({ outcome, reason, simulation }: { outcome: string; 
   )
 }
 
-function DecisionBadge({ decision, skipReason }: { decision: RouteDecision['decision']; skipReason?: RouteDecision['skip_reason'] }) {
-  const { variant, label, reason } = deriveRouteDecision(decision, skipReason)
-  const icons = {
-    accepted: Check,
-    rejected: X,
-    excluded: Ban,
-    deferred: Clock,
-    failed: AlertTriangle,
-    'not-evaluated': Minus,
-    'in-progress': PlayCircle,
-  }
-  const Icon = icons[variant]
-  return (
-    <div>
-      <span className={`badge badge--${variant}`}>
-        <Icon size={14} aria-hidden="true" />
-        {label}
-      </span>
-      {reason && skipReason !== 'exclusion' && <p style={{ margin: '4px 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>{reason}</p>}
-    </div>
-  )
+// The stop heading already names the decision (§9.4), so the evidence panel
+// adds only a skip reason, never a second badge with the same words.
+function DecisionReason({ decision, skipReason }: { decision: RouteDecision['decision']; skipReason?: RouteDecision['skip_reason'] }) {
+  const { reason } = deriveRouteDecision(decision, skipReason)
+  if (!reason || skipReason === 'exclusion') return null
+  return <p className="journey-muted journey-small journey-plain">{reason}</p>
 }
 
 function ConditionAuditRow({ audit }: { audit: ConditionAudit }) {
@@ -185,12 +170,12 @@ function ContinuedGroup({ runId, videoId, actions }: { runId: string | undefined
   )
 }
 
-// Evidence panel for one route stop: the decision badge, recorded exclusion,
+// Evidence panel for one route stop: the skip reason, recorded exclusion,
 // rejection reason, condition audits and this route's actions.
 function RouteEvidence({ decision, simulation }: { decision: RouteDecision; simulation: boolean }) {
   return (
     <>
-      <DecisionBadge decision={decision.decision} skipReason={decision.skip_reason} />
+      <DecisionReason decision={decision.decision} skipReason={decision.skip_reason} />
       {decision.decision === 'skipped' && decision.skip_reason === 'exclusion' && <CausalExclusion decision={decision} />}
       {decision.rejection_reason && (
         <p className="journey-muted">Rejection reason: {decision.rejection_reason}</p>
