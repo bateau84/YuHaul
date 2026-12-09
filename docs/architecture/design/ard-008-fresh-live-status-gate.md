@@ -6,7 +6,7 @@ tags: [architecture, design, live, upcoming, deferral, deferred-queue, metadata,
 timestamp: 2026-11-19T00:00:00Z
 ---
 
-**Status:** proposed technical realization of accepted BR-042 and the amended OC-002 Guarantee 5. Revised 2026-11-19 after critic `ses_e0ca5c4cdffeU13eZuktRfYwvH` (CHANGES REQUIRED; see *Review disposition*). AC7 (time limit) is designed for its default (no limit) and leaves room for a later cap. Accepted by the critic after the focused recheck, with the ARS-011 precision fixes for §4, §5.1 and §6.2 applied. Not implemented. The ARS-011 §10 amendments were applied on 2026-11-19 (Plan r29 node `b42-amend`). Those to ARS-017, ARS-018, authorization ARS-021 and safe-diagnostic ARS-019 are committed. Those to capacity ARD-009 and Discovery ARS-009 sit in their still-untracked documents, for those documents' owners to commit.
+**Status:** proposed technical realization of accepted BR-042 and the amended OC-002 Guarantee 5. Revised 2026-11-19 after critic `ses_e0ca5c4cdffeU13eZuktRfYwvH` (CHANGES REQUIRED; see *Review disposition*). AC7 (time limit) is designed for its default (no limit) and leaves room for a later cap. Accepted by the critic after the focused recheck, with the ARS-011 precision fixes for §4, §5.1 and §6.2 applied. Not implemented. The ARS-011 §10 amendments were applied on 2026-11-19 (Plan r29 node `b42-amend`). Those to ARS-017, ARS-018, authorization ARS-021 and safe-diagnostic ARS-019 are committed. Those to capacity ARD-009 and Discovery ARS-009 sat in their still-untracked documents, for those documents' owners to commit. *(2026-12-09: both documents were committed with those amendments in `eed90f1`; [ARD-009](ard-009-exact-target-capacity-and-waiting-work.md) is accepted, Discovery ARS-009 remains proposed.)*
 
 ## Summary
 
@@ -93,7 +93,7 @@ BR-042 needs a status that comes from the routing run itself. It must be obtaine
 
   The live gate is an **addition to** that precondition, not a reuse of something built. BR-042 must not be released on claimed paths before §6.2 ships. That also pulls in its migration prerequisites: the receipt-provenance migration and the §6.1.1 clearing. A claimed path without §6.2 has no AC3 disposition, and its backstops would release the same item on every run without ever processing it.
 - **P2. New discoveries do not wait for Discovery ARS-009.** The main-loop gate defines its own native retention (ARS-011 §5.2). It uses exactly the reasons and pairing that [Discovery ARS-009](../spec/ars-009-durable-discovery-page-handoff.md) defines, so the two converge on one writer when Discovery readiness lands. In this case the main-loop gate requests **`Live` only**. Ordinary routing inputs and their `NULL` behavior (ARS-017 §6.1.1) do not change before Discovery lands.
-- **P3. Capacity.** If capacity (ARD-008) ships first or together with this, its count-GET and admission steps call the gate and the clearance check as described here. If it ships later, it must include them.
+- **P3. Capacity.** If capacity ([ARD-009](ard-009-exact-target-capacity-and-waiting-work.md)) ships first or together with this, its count-GET and admission steps call the gate and the clearance check as described here. If it ships later, it must include them.
 
 ## Constraints and forces
 

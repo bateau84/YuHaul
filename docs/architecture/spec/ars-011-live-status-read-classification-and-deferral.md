@@ -230,7 +230,7 @@ One forward migration:
 
 ## 10. Amendments to other contracts (applied 2026-11-19)
 
-Each target section now states its amendment and links back here. The capacity ARD-009 and Discovery ARS-009 amendments are in those documents' working-tree copies. Those documents are not yet committed, so their owners commit them.
+Each target section now states its amendment and links back here. The capacity ARD-009 and Discovery ARS-009 amendments are in those documents' working-tree copies. Those documents are not yet committed, so their owners commit them. *(2026-12-09: both were committed with these amendments in `eed90f1`.)*
 
 - [ARS-017](ars-017-requeue-stranded-videos.md):
   - §6.1: the `Live` requirement, `liveStreamingDetails`, and `Live` in `VideoIDs`, `FetchResult` and `FetchOutcome`.
