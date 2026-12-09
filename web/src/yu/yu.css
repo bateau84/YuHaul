@@ -1,0 +1,155 @@
+/* Yu and Yu's scene (Depot Board design §6, §8).
+   Animations run only under .yu--animated / .yu-scene--animated, which the
+   components set only when the effective motion level is not Still.
+   No cycle is shorter than 1.2 s (WCAG 2.3.1); the motion test checks this. */
+
+@keyframes yu-breathe { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-1.5px) scaleY(1.015); } }
+@keyframes yu-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+@keyframes yu-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+@keyframes yu-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes yu-hop { 0%, 80%, 100% { transform: translateY(0); } 88% { transform: translateY(-6px); } }
+@keyframes yu-spin { to { transform: rotate(360deg); } }
+@keyframes yu-float { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-8px); opacity: 0.3; } }
+@keyframes yu-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes yu-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes yu-pom { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(8deg); } }
+@keyframes yu-speed { 0% { transform: translateX(0); opacity: 0.9; } 100% { transform: translateX(-6px); opacity: 0.2; } }
+@keyframes yu-fall { from { transform: translateY(-10px); } to { transform: translateY(140px); } }
+@keyframes yu-leaf { 0% { transform: translate(0, -10px) rotate(0); } 100% { transform: translate(30px, 140px) rotate(320deg); } }
+@keyframes yu-flicker { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.85); } }
+
+.yu--animated .yu-breathe { animation: yu-breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+.yu--animated .yu-breathe-slow { animation: yu-breathe 5s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+.yu--animated .yu-blink { animation: yu-blink 4.5s infinite; transform-origin: center; transform-box: fill-box; }
+.yu--animated .yu-wobble { animation: yu-wobble 1.6s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+.yu--animated .yu-bounce { animation: yu-bounce 1.2s ease-in-out infinite; }
+.yu--animated .yu-hop { animation: yu-hop 2.6s ease-in-out infinite; }
+.yu--animated .yu-spin { animation: yu-spin 1.2s linear infinite; transform-origin: center; transform-box: fill-box; }
+.yu--animated .yu-float { animation: yu-float 2.4s ease-in-out infinite alternate; }
+.yu--animated .yu-bob { animation: yu-bob 1.8s ease-in-out infinite; }
+.yu--animated .yu-twinkle { animation: yu-twinkle 2.5s ease-in-out infinite; }
+.yu--animated .yu-bulb { animation: yu-twinkle 1.8s ease-in-out infinite; }
+.yu--animated .yu-delay { animation-delay: 0.9s; }
+.yu--animated .yu-pom { animation: yu-pom 3.2s ease-in-out infinite; transform-origin: 0% 100%; transform-box: fill-box; }
+.yu--animated .yu-speed { animation: yu-speed 1.2s linear infinite; }
+
+/* ---- Scene ---- */
+.yu-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius-panel);
+}
+.yu-sky {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.yu-sky--on { opacity: 1; }
+.yu-scene--animated .yu-sky { transition: opacity 2s ease; }
+.yu-sky--morning { background: linear-gradient(#f9c6b8, #fde2c2 55%, #fff1dc); }
+.yu-sky--day { background: linear-gradient(#bfe0ff, #e6f3ff 60%, #f4f9ff); }
+.yu-sky--dusk { background: linear-gradient(#3b2d6b, #a0508a 45%, #f19a6b 80%, #f7c58a); }
+.yu-sky--night { background: linear-gradient(#070b1f, #12204a 70%, #1c2c5c); }
+.yu-sky--light-night { background: linear-gradient(#6f8fbf, #a9c1e0 60%, #d7e3f2); }
+
+.yu-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 22%;
+  background: #cfe7b0;
+}
+.yu-ground--snow { background: #fbfdff; box-shadow: 0 -3px 0 #e6eef7 inset; }
+.yu-ground--melt { background: linear-gradient(90deg, #fbfdff 0 40%, #cfe7b0 40% 55%, #fbfdff 55%); }
+.yu-ground--night { filter: brightness(0.75); }
+
+.yu-celestial { position: absolute; top: 12%; right: 8%; width: 28px; height: 28px; border-radius: 50%; }
+.yu-celestial--sun { background: #ffcf7a; box-shadow: 0 0 20px #ffcf7a; }
+.yu-celestial--moon { background: #fff3c4; box-shadow: -6px -4px 0 0 #12204a inset; }
+
+.yu-particle {
+  position: absolute;
+  top: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.9;
+}
+.yu-particle--leaf { width: 8px; height: 6px; border-radius: 0 6px; background: #d9822b; }
+.yu-particle--confetti { width: 5px; height: 8px; border-radius: 1px; }
+.yu-star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff; }
+.yu-aurora {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  top: 18%;
+  height: 18px;
+  border-radius: 50%;
+  background: #5ef0b4;
+  opacity: 0.25;
+  transform: rotate(-4deg);
+}
+.yu-scene-svg { position: absolute; bottom: 14%; }
+
+.yu-scene--animated .yu-particle { animation: yu-fall 7s linear infinite; }
+.yu-scene--animated .yu-particle--leaf { animation: yu-leaf 8s linear infinite; }
+.yu-scene--animated .yu-particle--confetti { animation: yu-fall 5s linear 2; }
+.yu-scene--animated .yu-star { animation: yu-twinkle 2.5s ease-in-out infinite; }
+.yu-scene--animated .yu-bulb { animation: yu-twinkle 1.8s ease-in-out infinite; }
+.yu-scene--animated .yu-flame { animation: yu-flicker 1.4s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+
+/* ---- Stage ---- */
+.yu-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  min-height: 140px;
+  padding: 10px 12px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-panel);
+  box-shadow: 0 2px 0 var(--shelf);
+}
+.yu-stage__yu { position: relative; flex-shrink: 0; line-height: 0; }
+.yu-stage__talk {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  align-self: stretch;
+  justify-content: space-between;
+}
+.yu-stage__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.yu-stage__label,
+.yu-stage__pause {
+  font: 700 0.8125rem/1.2 var(--font-rounded);
+  background: var(--panel);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 4px 10px;
+  min-height: 24px;
+}
+.yu-stage__pause {
+  border: 1px solid var(--ink-faint);
+  cursor: pointer;
+}
+.yu-stage__bubbles { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.yu-stage__extra { position: relative; font: 600 0.8125rem/1.2 var(--font-rounded); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 3px 10px; align-self: flex-start; }
+
+@media (max-width: 1023px) {
+  .yu-stage { min-height: 96px; padding: 8px; gap: 8px; }
+  .yu-stage .yu-stage__bubbles > :not(:first-child) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yu *,
+  .yu-scene * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

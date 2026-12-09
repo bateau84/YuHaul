@@ -1,0 +1,214 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { YuStage } from '../components/ui'
+import { Yu } from './Yu'
+import { YuLooksSettings } from './YuLooksSettings'
+import { setYuPrefs } from './prefs'
+
+function mockReducedMotion(reduce: boolean) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: reduce && query.includes('prefers-reduced-motion: reduce'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  })) as unknown as typeof window.matchMedia
+}
+
+const renderStage = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
+const stage = () => screen.getByRole('region', { name: "Yu's summary" })
+
+beforeEach(() => {
+  localStorage.clear()
+  sessionStorage.clear()
+  mockReducedMotion(false)
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  // @ts-expect-error jsdom has no matchMedia by default
+  delete window.matchMedia
+})
+
+describe('YuStage text and semantics (design §6.2, §6.3, §11.1)', () => {
+  it('shows the mood as visible text, the bubbles as plain text, and hides the drawing', () => {
+    renderStage(<YuStage mood="out-of-fuel" bubbles={[{ text: 'I used up the quota.' }]} greet={false} />)
+    const region = stage()
+    expect(within(region).getByText('Yu · out of fuel')).toBeInTheDocument()
+    expect(within(region).getByText('I used up the quota.')).toBeInTheDocument()
+    for (const svg of region.querySelectorAll('svg')) expect(svg.closest('[aria-hidden="true"]')).not.toBeNull()
+    expect(region.querySelector('.yu-scene')).toHaveAttribute('aria-hidden', 'true')
+    // Not a live region: the views announce their own status changes.
+    expect(region.querySelector('[aria-live],[role="status"],[role="alert"]')).toBeNull()
+  })
+
+  it('the only focusable elements are reply buttons and Pause animation', () => {
+    renderStage(<YuStage mood="needs-you" bubbles={[{ text: 'x', actions: [{ label: 'Open errors', to: '/errors' }] }]} />)
+    const focusable = stage().querySelectorAll('a[href],button,input,select,[tabindex]')
+    expect([...focusable].map((e) => e.textContent)).toEqual(['Pause animation', 'Open errors'])
+  })
+
+  it('with no mood and no depot state, Yu claims no state', () => {
+    renderStage(<YuStage />)
+    expect(within(stage()).getByText('Yu')).toBeInTheDocument()
+  })
+
+  it('Chatty adds a greeting in front of the first bubble; Brief does not', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // December mornings start at 08:15 (§6.5 table).
+    vi.setSystemTime(new Date(2026, 11, 9, 8, 40))
+    const { unmount } = renderStage(<YuStage mood="ready" bubbles={[{ text: 'All quiet.' }]} />)
+    expect(within(stage()).getByText('Morning! All quiet.')).toBeInTheDocument()
+    unmount()
+    setYuPrefs({ chattiness: 'brief' })
+    renderStage(<YuStage mood="ready" bubbles={[{ text: 'All quiet.' }]} />)
+    expect(within(stage()).getByText('All quiet.')).toBeInTheDocument()
+  })
+})
+
+describe('outfit and sky layers (design §6.4, §6.5)', () => {
+  it('dresses for the date and paints the sky from the clock', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 10))
+    renderStage(<YuStage mood="ready" />)
+    const svg = stage().querySelector('svg.yu')!
+    expect(svg).toHaveAttribute('data-outfit', 'christmas')
+    expect(stage().querySelector('.yu-scene')).toHaveAttribute('data-sky', 'night')
+  })
+
+  it('night never means asleep: headlights on, Ready face kept', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 10))
+    renderStage(<YuStage mood="ready" />)
+    const svg = stage().querySelector('svg.yu')!
+    expect(svg).toHaveAttribute('data-mood', 'ready')
+    expect(svg.querySelector('[data-face="ready"]')).not.toBeNull()
+    expect(svg.querySelector('[data-face="out-of-fuel"]')).toBeNull()
+    expect(svg.querySelector('[data-headlights]')).not.toBeNull()
+  })
+
+  it('uses the light-night sky on a June night', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 5, 23, 23, 50))
+    renderStage(<YuStage mood="ready" />)
+    expect(stage().querySelector('.yu-scene')).toHaveAttribute('data-sky', 'light-night')
+    expect(stage().querySelector('.yu-star')).toBeNull()
+  })
+
+  it('Seasonal outfits off removes the outfit and the scene extras; Time-of-day sky off keeps it day', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 9, 23, 10))
+    setYuPrefs({ seasonalOutfits: false, timeOfDaySky: false })
+    renderStage(<YuStage mood="ready" />)
+    expect(stage().querySelector('svg.yu')).toHaveAttribute('data-outfit', 'none')
+    expect(stage().querySelector('[data-extra]')).toBeNull()
+    expect(stage().querySelector('.yu-particle')).toBeNull()
+    expect(stage().querySelector('.yu-scene')).toHaveAttribute('data-sky', 'day')
+  })
+
+  it('every mood renders with every outfit and prop', () => {
+    const moods = ['offline', 'needs-you', 'stuck', 'hauling', 'out-of-fuel', 'proud', 'ready'] as const
+    for (const mood of moods) {
+      const { container, unmount } = render(<Yu mood={mood} outfit="christmas" prop="clipboard" night roofLights />)
+      expect(container.querySelector(`[data-face="${mood}"]`)).not.toBeNull()
+      unmount()
+    }
+  })
+})
+
+describe('motion (design §8, §11.4)', () => {
+  const animatedNodes = () => stage().querySelectorAll('.yu--animated, .yu-scene--animated')
+
+  it('Cozy animates by default', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 9, 12, 0))
+    renderStage(<YuStage mood="ready" />)
+    expect(stage()).toHaveAttribute('data-motion', 'cozy')
+    expect(animatedNodes().length).toBe(2)
+    expect(stage().querySelectorAll('.yu-particle').length).toBeLessThanOrEqual(8)
+  })
+
+  it('prefers-reduced-motion forces Still whatever the setting: nothing animates', () => {
+    mockReducedMotion(true)
+    setYuPrefs({ motion: 'lively' })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 30, 23, 0)) // New Year: confetti in Lively
+    renderStage(<YuStage mood="hauling" />)
+    expect(stage()).toHaveAttribute('data-motion', 'still')
+    expect(animatedNodes()).toHaveLength(0)
+    expect(stage().querySelector('.yu-particle, [data-extra]')).toBeNull()
+    // Nothing to pause: the button is not offered.
+    expect(within(stage()).queryByRole('button', { name: /animation/ })).toBeNull()
+  })
+
+  it('the Still setting animates nothing', () => {
+    setYuPrefs({ motion: 'still' })
+    renderStage(<YuStage mood="proud" />)
+    expect(animatedNodes()).toHaveLength(0)
+  })
+
+  it('Pause animation switches to Still for this browser session', () => {
+    renderStage(<YuStage mood="ready" />)
+    const pause = within(stage()).getByRole('button', { name: 'Pause animation' })
+    expect(pause).toHaveAttribute('aria-pressed', 'false')
+    act(() => fireEvent.click(pause))
+    const play = within(stage()).getByRole('button', { name: 'Play animation' })
+    expect(play).toHaveAttribute('aria-pressed', 'true')
+    expect(stage()).toHaveAttribute('data-motion', 'still')
+    expect(animatedNodes()).toHaveLength(0)
+    expect(sessionStorage.getItem('yuhaul.yu-paused')).toBe('1')
+    expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
+  })
+
+  it('every animation is gated on the animated class, and no cycle is under 1.2 s', () => {
+    const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+    const rules = [...css.matchAll(/([^{}]+)\{[^{}]*?animation:\s*([\w-]+)\s+([\d.]+)s/g)]
+    expect(rules.length).toBeGreaterThan(10)
+    for (const [, selector, , seconds] of rules) {
+      expect(selector).toMatch(/\.yu--animated|\.yu-scene--animated/)
+      expect(Number(seconds)).toBeGreaterThanOrEqual(1.2)
+    }
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation: none !important/)
+  })
+})
+
+describe('Settings → Yu & looks (design §9.5)', () => {
+  it('stores each choice in this browser and applies it at once', () => {
+    render(
+      <MemoryRouter>
+        <YuLooksSettings />
+        <YuStage mood="ready" />
+      </MemoryRouter>,
+    )
+    const seasonal = screen.getByRole('switch', { name: 'Seasonal outfits' })
+    expect(seasonal).toHaveAttribute('aria-checked', 'true')
+    fireEvent.click(seasonal)
+    expect(seasonal).toHaveAttribute('aria-checked', 'false')
+    expect(JSON.parse(localStorage.getItem('yuhaul.yu-looks')!)).toMatchObject({ seasonalOutfits: false })
+
+    const motion = screen.getByRole('group', { name: 'Motion' })
+    expect(within(motion).getByRole('radio', { name: 'Cozy' })).toBeChecked()
+    fireEvent.click(within(motion).getByRole('radio', { name: 'Still' }))
+    expect(within(motion).getByRole('radio', { name: 'Still' })).toBeChecked()
+    expect(screen.getByRole('region', { name: "Yu's summary" })).toHaveAttribute('data-motion', 'still')
+
+    fireEvent.click(within(screen.getByRole('group', { name: "Yu's chattiness" })).getByRole('radio', { name: 'Brief' }))
+    expect(JSON.parse(localStorage.getItem('yuhaul.yu-looks')!)).toMatchObject({ motion: 'still', chattiness: 'brief' })
+  })
+
+  it('the wardrobe previews any outfit and sky without saving', () => {
+    render(
+      <MemoryRouter>
+        <YuLooksSettings />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'midsummer' } })
+    fireEvent.change(screen.getByLabelText('Preview sky'), { target: { value: 'dusk' } })
+    const preview = screen.getByRole('region', { name: 'Wardrobe preview' })
+    expect(preview.querySelector('svg.yu')).toHaveAttribute('data-outfit', 'midsummer')
+    expect(preview.querySelector('.yu-scene')).toHaveAttribute('data-sky', 'dusk')
+    expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
+  })
+})
