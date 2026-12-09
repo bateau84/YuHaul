@@ -3,10 +3,19 @@ type: Log
 title: User and Operator Documentation Change Log
 description: Changes to the user and operator documentation bundle.
 tags: [changelog, user-docs, operations]
-timestamp: 2026-12-01T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
 # User and Operator Documentation Change Log
+
+## 2026-12-09
+
+**Updated (documentation review, restructure stage 2):** [Upgrade notes](/docs/user-docs/upgrade-notes.md). Reviewed against the current documentation method and the repository's tags. Release facts were corrected and the page now leads with what an operator needs; no step, command, check, warning or rollback instruction changed.
+
+- The page now starts with **Which section applies**, a table that maps each release to the database version it leaves (`v1.1.0` → 30, `v1.2.0`–`v1.2.3` → 31, `v1.3.0` → 32, `v1.4.0` and `v1.4.1` → 32 with no migration). The mapping was read from the migration files in each tag on 2026-12-09.
+- The old **Status** paragraph is now **Where these notes come from**, with the same facts (PR #4 and #5, release checks `6d65f7ef` and `df803f9f`, the `v1.3.0` release, the rehearsal, the operator report, and no recorded production backup, deployment or approval). Its sentence saying the version 32 candidate wording "is superseded" was replaced by rewriting that wording.
+- The version 32 heading now ends `(v1.3.0)` instead of `(release candidate)`. Its opening paragraph says the release shipped and that **What has been checked** and **Not established** describe 2026-11-24. **Not established** is dated, and its last bullet adds that the release was later merged and tagged.
+- **Corrected:** the initial upload lookback section said the release "is not shipped". It shipped as `v1.4.0` (tag on `7fee2be`, PR #11, 2026-12-01). The heading now ends `(v1.4.0)`. The opening and **Not established** paragraphs say what was known on 2026-12-01 and that this page records no later rehearsal or deployment. Rollback notes that `v1.4.1` (`d69dfc5`) also adds no migration.
 
 ## 2026-12-01
 
