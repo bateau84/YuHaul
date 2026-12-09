@@ -198,6 +198,19 @@ describe('Settings → Yu & looks (design §9.5)', () => {
     expect(JSON.parse(localStorage.getItem('yuhaul.yu-looks')!)).toMatchObject({ motion: 'still', chattiness: 'brief' })
   })
 
+  it('says when the system reduced-motion setting is in effect (SC-103 step 4)', () => {
+    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'lively' }))
+    mockReducedMotion(true)
+    const { unmount } = render(<MemoryRouter><YuLooksSettings /></MemoryRouter>)
+    const motion = screen.getByRole('group', { name: 'Motion' })
+    expect(within(motion).getByRole('radio', { name: 'Lively' })).toBeChecked()
+    expect(motion).toHaveAccessibleDescription("Your device's reduced-motion setting is on, so Yu stays still whatever you choose here.")
+    unmount()
+    mockReducedMotion(false)
+    render(<MemoryRouter><YuLooksSettings /></MemoryRouter>)
+    expect(screen.queryByText(/reduced-motion setting is on/)).toBeNull()
+  })
+
   it('the wardrobe previews any outfit and sky without saving', () => {
     render(
       <MemoryRouter>

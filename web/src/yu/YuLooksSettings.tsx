@@ -3,7 +3,7 @@
 import { useId, useState } from 'react'
 import { Panel, SegmentedControl, Switch, YuStage } from '../components/ui'
 import { outfitLabels, outfits, type Outfit } from './calendar'
-import { setYuPrefs, useYuPrefs, type MotionLevel } from './prefs'
+import { setYuPrefs, usePrefersReducedMotion, useYuPrefs, type MotionLevel } from './prefs'
 import { skyLabels, skies, type SkyState } from './sky'
 import type { Chattiness } from './speech'
 
@@ -18,6 +18,7 @@ function skyFromChoice(c: SkyChoice): SkyState | undefined {
 
 export function YuLooksSettings() {
   const prefs = useYuPrefs()
+  const reduced = usePrefersReducedMotion()
   const [outfit, setOutfit] = useState<OutfitChoice>('today')
   const [sky, setSky] = useState<SkyChoice>('today')
   const outfitId = useId()
@@ -72,6 +73,7 @@ export function YuLooksSettings() {
         legend="Motion"
         value={prefs.motion}
         onChange={(v) => setYuPrefs({ motion: v })}
+        note={reduced ? "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here." : undefined}
         options={[
           { value: 'still', label: 'Still' },
           { value: 'cozy', label: 'Cozy' },

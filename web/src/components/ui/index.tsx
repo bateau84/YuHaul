@@ -118,15 +118,18 @@ export interface SegmentedControlProps<T extends string> {
   value: T
   onChange: (value: T) => void
   name?: string
+  // A note shown under the options and used as the group's description.
+  note?: ReactNode
 }
 
 // A radio group drawn as segments: native radios give arrow-key movement and
 // radio-group semantics for free.
-export function SegmentedControl<T extends string>({ legend, options, value, onChange, name }: SegmentedControlProps<T>) {
+export function SegmentedControl<T extends string>({ legend, options, value, onChange, name, note }: SegmentedControlProps<T>) {
   const auto = useId()
   const group = name ?? auto
+  const noteId = `${auto}-note`
   return (
-    <fieldset className="ui-segmented">
+    <fieldset className="ui-segmented" aria-describedby={note ? noteId : undefined}>
       <legend className="ui-segmented__legend">{legend}</legend>
       <div className="ui-segmented__options">
         {options.map((o) => (
@@ -142,6 +145,7 @@ export function SegmentedControl<T extends string>({ legend, options, value, onC
           </label>
         ))}
       </div>
+      {note && <p id={noteId} className="ui-segmented__note">{note}</p>}
     </fieldset>
   )
 }
