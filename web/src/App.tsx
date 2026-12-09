@@ -1,7 +1,9 @@
 import { Routes, Route, useLocation } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
-import { Sidebar } from './components/Sidebar'
-import { BottomNav } from './components/BottomNav'
+import { TopBar } from './components/TopBar'
+import { BottomNav, PhoneHeader } from './components/BottomNav'
+import { getOverview, type Overview as OverviewData } from './api/overview'
+import { DepotContext } from './yu/depot'
 import { Overview } from './views/Overview'
 import { RoutesView } from './views/RoutesView'
 import { RouteEditorView } from './views/RouteEditorView'
@@ -32,17 +34,38 @@ function Layout({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('resize', check)
   }, [])
 
+  // Depot state for the fuel gauge and Yu's mood on pages without their own.
+  // Refreshed on navigation and every minute; a failure keeps the last value.
+  const [depot, setDepot] = useState<OverviewData | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    const load = () => {
+      getOverview().then(
+        (o) => { if (!cancelled) setDepot(o) },
+        () => {},
+      )
+    }
+    load()
+    const id = window.setInterval(load, 60_000)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+    }
+  }, [location.pathname])
+
   useEffect(() => {
     const h1 = mainRef.current?.querySelector('h1') as HTMLElement | null
     h1?.focus()
   }, [location.pathname])
 
   return (
+    <DepotContext.Provider value={depot}>
     <div className="layout">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
-      <Sidebar />
+      <TopBar />
+      <PhoneHeader />
       <BottomNav />
       <div className="main">
         {smallScreen && (
@@ -55,6 +78,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+    </DepotContext.Provider>
   )
 }
 
