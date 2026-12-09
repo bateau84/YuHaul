@@ -125,6 +125,9 @@ a {
   display: flex;
   flex-direction: column;
   height: 100dvh;
+  /* The scroll area ends above the fixed bottom bar, so the bar can never
+     cover a focused element (WCAG 2.4.11). Removed on desktop. */
+  padding-bottom: 64px;
 }
 
 .main {
@@ -270,10 +273,6 @@ a {
   background: var(--nav-surface);
   border-top: 1px solid var(--line);
   z-index: 50;
-}
-
-.main-scroll {
-  padding-bottom: 80px;
 }
 
 .more-sheet {
@@ -697,8 +696,8 @@ button.bottom-nav-link:focus-visible {
     display: none;
   }
 
-  .main-scroll {
-    padding-bottom: 16px;
+  .layout {
+    padding-bottom: 0px;
   }
 }
 
