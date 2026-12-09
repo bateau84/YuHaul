@@ -16,6 +16,7 @@ import { skyForTime, type SkyState } from '../../yu/sky'
 import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, withGreeting, type BubbleData } from '../../yu/speech'
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
+import { Link } from 'react-router-dom'
 import { Bubble } from './Bubble'
 import type { Overview } from '../../api/overview'
 import type { AccountNeed } from '../../yu/board'
@@ -64,6 +65,13 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
   // first bubble always says why Yu looks the way it does.
   const lead: BubbleData[] = offline || mood !== undefined ? [] : depotLead(depotMood, depot, account, speaksForErrors)
   const allBubbles = offline ? [offlineBubble(onRetry)] : [...lead, ...bubbles]
+  // On phones the stage shows one bubble and the page's own bubble wins
+  // (§7). Needs you, stuck and offline then make the mood label a link (or
+  // the retry button) to where the mood is resolved: the lead's own action.
+  const labelAction =
+    resolvedMood === 'needs-you' || resolvedMood === 'stuck' || resolvedMood === 'offline'
+      ? allBubbles.length > 0 && (offline || lead.length > 0) ? allBubbles[0].actions?.[0] : undefined
+      : undefined
   const outfit = previewOutfit !== undefined ? previewOutfit : prefs.seasonalOutfits ? outfitForDate(now) : null
   const sky: SkyState = previewSky ?? (prefs.timeOfDaySky ? skyForTime(now) : { sky: 'day', lightNight: false })
   const solstice = outfit !== null && isWinterSolstice(now)
@@ -93,7 +101,16 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
       </div>
       <div className="yu-stage__talk">
         <div className="yu-stage__top">
-          <p className="yu-stage__label">{resolvedMood ? `Yu · ${moodLabels[resolvedMood]}` : 'Yu'}</p>
+          <p className={`yu-stage__label${labelAction ? ' yu-stage__label--desktop' : ''}`}>{resolvedMood ? `Yu · ${moodLabels[resolvedMood]}` : 'Yu'}</p>
+          {labelAction && resolvedMood && (labelAction.to ? (
+            <Link className="yu-stage__label yu-stage__label--phone" to={labelAction.to}>
+              Yu · {moodLabels[resolvedMood]}{' '}<span className="sr-only">({labelAction.label})</span>
+            </Link>
+          ) : (
+            <button type="button" className="yu-stage__label yu-stage__label--phone" onClick={labelAction.onClick}>
+              Yu · {moodLabels[resolvedMood]}{' '}<span className="sr-only">({labelAction.label})</span>
+            </button>
+          ))}
           {canPause && (
             <button type="button" className="yu-stage__pause" aria-pressed={paused} onClick={() => setAnimationPaused(!paused)}>
               {paused ? 'Play animation' : 'Pause animation'}
@@ -101,9 +118,9 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
           )}
         </div>
         {shown.length > 0 && (
-          <div className="yu-stage__bubbles">
-            {shown.slice(0, 2).map((b) => (
-              <Bubble key={b.text} {...b} />
+          <div className={`yu-stage__bubbles${lead.length > 0 && bubbles.length > 0 ? ' yu-stage__bubbles--paged' : ''}`}>
+            {shown.slice(0, 2).map((b, i) => (
+              <Bubble key={b.text} {...b} className={i < lead.length ? 'yu-stage__lead' : undefined} />
             ))}
           </div>
         )}

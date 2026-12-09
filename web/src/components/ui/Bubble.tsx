@@ -3,9 +3,9 @@ import type { BubbleData } from '../../yu/speech'
 
 // One of Yu's speech bubbles. Plain text, never a live region (design §6.3):
 // the views announce their own status changes. At most two reply buttons.
-export function Bubble({ text, actions }: BubbleData) {
+export function Bubble({ text, actions, className }: BubbleData & { className?: string }) {
   return (
-    <div className="ui-bubble">
+    <div className={className ? `ui-bubble ${className}` : 'ui-bubble'}>
       <p className="ui-bubble__text">{text}</p>
       {actions && actions.length > 0 && (
         <div className="ui-bubble__actions">

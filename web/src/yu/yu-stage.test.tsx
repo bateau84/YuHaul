@@ -241,7 +241,7 @@ describe('YuStage depot mood on other pages', () => {
 
   it('needs you for errors: leads with the errors sentence and an Open errors button', () => {
     withDepot({ overview: depot({ error_count: 2 }), account: null }, <YuStage prop="clipboard" greet={false} bubbles={[{ text: 'You have 3 routes.' }]} />)
-    expect(within(stage()).getByText('Yu · needs you')).toBeInTheDocument()
+    expect(within(stage()).getByText('Yu · needs you', { selector: 'p' })).toBeInTheDocument()
     expect(bubbles()).toEqual(['2 things went wrong and are waiting in Errors.', 'You have 3 routes.'])
     expect(within(stage()).getByRole('link', { name: 'Open errors' })).toHaveAttribute('href', '/errors')
   })
@@ -266,5 +266,59 @@ describe('YuStage depot mood on other pages', () => {
   it('a calm depot adds nothing: the page bubble stays first', () => {
     withDepot({ overview: depot(), account: null }, <YuStage greet={false} bubbles={[{ text: 'Page fact.' }]} />)
     expect(bubbles()).toEqual(['Page fact.'])
+  })
+})
+
+// Phones show one bubble (§7, decision by General): the page's own bubble
+// wins; the mood label becomes a link to where the mood is resolved. Desktop
+// keeps the plain label and the lead bubble. jsdom applies no CSS, so the
+// phone/desktop split is asserted through the classes the stylesheet keys on.
+describe('YuStage on phones: page bubble first, mood label links to the fix', () => {
+  const depot = (over: Partial<Overview> = {}): Overview => ({
+    last_run: null, runs_today: 0, error_count: 0, deferred_count: 0,
+    quota: { daily_limit: 100, consumed_today: 10, remaining: 90 }, ...over,
+  })
+  const withDepot = (state: DepotState, ui: React.ReactElement) =>
+    render(<MemoryRouter><DepotContext.Provider value={state}>{ui}</DepotContext.Provider></MemoryRouter>)
+
+  it('marks the mood lead bubble so phones show the page bubble instead', () => {
+    withDepot({ overview: depot({ error_count: 2 }), account: null }, <YuStage greet={false} bubbles={[{ text: 'You have 3 routes.' }]} />)
+    const lead = within(stage()).getByText('2 things went wrong and are waiting in Errors.').closest('.ui-bubble')!
+    const page = within(stage()).getByText('You have 3 routes.').closest('.ui-bubble')!
+    expect(lead).toHaveClass('yu-stage__lead')
+    expect(page).not.toHaveClass('yu-stage__lead')
+    expect(stage().querySelector('.yu-stage__bubbles')).toHaveClass('yu-stage__bubbles--paged')
+  })
+
+  it.each([
+    ['errors', { overview: depot({ error_count: 2 }), account: null }, 'Open errors', '/errors'],
+    ['account', { overview: depot(), account: 'reconnect' as const }, 'Reconnect', '/settings#youtube-account'],
+    ['stuck haul', { overview: depot({ last_run: { id: 7, status: 'running', endable: true, run_type: 'manual' } as Overview['last_run'] }), account: null }, 'Open haul 7', '/runs/7'],
+  ])('needs you / stuck (%s): the phone label is a link to where it is resolved', (_, state, action, href) => {
+    withDepot(state as DepotState, <YuStage greet={false} bubbles={[{ text: 'Page fact.' }]} />)
+    const link = within(stage()).getByRole('link', { name: new RegExp(`^Yu · .+ \\(${action}\\)$`) })
+    expect(link).toHaveAttribute('href', href)
+    expect(link).toHaveClass('yu-stage__label--phone')
+    expect(stage().querySelector('p.yu-stage__label--desktop')).toHaveTextContent(/^Yu · /)
+  })
+
+  it('offline: the phone label is the page retry action', () => {
+    const retry = vi.fn()
+    renderStage(<YuStage offline onRetry={retry} greet={false} />)
+    fireEvent.click(within(stage()).getByRole('button', { name: "Yu · can't reach the depot (Try again)" }))
+    expect(retry).toHaveBeenCalledTimes(1)
+  })
+
+  it('a calm mood keeps a plain label everywhere', () => {
+    withDepot({ overview: depot(), account: null }, <YuStage greet={false} bubbles={[{ text: 'Page fact.' }]} />)
+    expect(stage().querySelector('.yu-stage__label--phone')).toBeNull()
+  })
+
+  it('the stylesheet hides the lead on phones only when a page bubble exists, and swaps the labels', () => {
+    const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+    const phone = css.slice(css.indexOf('@media (max-width: 1023px)'))
+    expect(phone).toMatch(/\.yu-stage__bubbles--paged \.yu-stage__lead\s*\{\s*display:\s*none/)
+    expect(phone).toMatch(/\.yu-stage__label--desktop\s*\{\s*display:\s*none/)
+    expect(css).toMatch(/@media \(min-width: 1024px\)\s*\{[^}]*\.yu-stage__label--phone\s*\{\s*display:\s*none/)
   })
 })

@@ -96,7 +96,7 @@ describe('account state in the depot', () => {
       </MemoryRouter>,
     )
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
-    expect(await within(stage).findByText('Yu · needs you')).toBeInTheDocument()
+    expect(await within(stage).findByText('Yu · needs you', { selector: 'p' })).toBeInTheDocument()
     // The Chatty greeting may lead the first bubble.
     expect(within(stage).getByText(/YouTube isn't accepting my access\. Can you reconnect me\?$/)).toBeInTheDocument()
     expect(within(stage).getByRole('link', { name: 'Reconnect' })).toHaveAttribute('href', '/settings#youtube-account')

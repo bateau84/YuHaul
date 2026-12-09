@@ -67,7 +67,7 @@ describe('Yu offline on every page whose main request fails', () => {
       </MemoryRouter>,
     )
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
-    expect(await within(stage).findByText("Yu · can't reach the depot")).toBeInTheDocument()
+    expect(await within(stage).findByText("Yu · can't reach the depot", { selector: 'p' })).toBeInTheDocument()
     expect(within(stage).getByText("I can't reach the depot right now.")).toBeInTheDocument()
     const said = [...stage.querySelectorAll('.ui-bubble')].map((b) => b.textContent ?? '').join(' ')
     expect(said).not.toMatch(/\d/)

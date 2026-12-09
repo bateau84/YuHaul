@@ -144,7 +144,22 @@
 @media (max-width: 1023px) {
   .yu-stage { min-height: 96px; padding: 8px; gap: 8px; }
   .yu-stage__yu svg { width: 72px; height: auto; }
-  .yu-stage .yu-stage__bubbles > :not(:first-child) { display: none; }
+  /* One bubble on phones: the page's own bubble wins over the mood lead (§7). */
+  .yu-stage .yu-stage__bubbles:not(.yu-stage__bubbles--paged) > :not(:first-child) { display: none; }
+  .yu-stage .yu-stage__bubbles--paged .yu-stage__lead { display: none; }
+  .yu-stage .yu-stage__bubbles--paged > :not(.yu-stage__lead) ~ :not(.yu-stage__lead) { display: none; }
+  .yu-stage .yu-stage__label--desktop { display: none; }
+}
+
+@media (min-width: 1024px) {
+  .yu-stage .yu-stage__label--phone { display: none; }
+}
+
+a.yu-stage__label--phone,
+button.yu-stage__label--phone {
+  border: 1px solid var(--ink-faint);
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 @media (prefers-reduced-motion: reduce) {
