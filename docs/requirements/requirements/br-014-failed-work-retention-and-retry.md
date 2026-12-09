@@ -25,6 +25,8 @@ The system SHALL retain failed work in an inspectable error queue, providing the
 6. The system distinguishes transient failures (eligible for automatic retry) from permanent failures (requiring user intervention).
 7. Resolving or dismissing an error-queue entry removes it from the active queue but preserves the failure history; the record remains available for historical inspection. (From legacy Error Queue Statement and AC5–AC6.)
 
+*Consistency note 2026-12-09 (user decisions 2026-12-09; AC3 and AC6 unchanged):* when a failed video's routes were already evaluated, a retry under AC3 (by the user) or AC6 (automatic) completes the original routing decision and does not evaluate exclusions or routes again ([BR-043](br-043-no-silent-reevaluation-after-configuration-change.md) AC6–AC7, [BR-039](br-039-final-outcomes-are-never-reprocessed.md) AC7). “Re-attempts processing” in the tests below means this.
+
 These criteria govern failed video processing work. A permanent uploads-source error is a distinct read-only Errors entry under [OC-001](../obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md); it does not use these controls or require intervention before the next eligible discovery poll.
 
 ## Derived from
