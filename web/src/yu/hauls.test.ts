@@ -26,4 +26,10 @@ describe('Hauls bubbles (§7)', () => {
     expect(haulDetailBubbles(run({ status: 'running' }), true, 'Evaluating routes')).toEqual([{ text: 'Haul 1 is on the road: Evaluating routes.' }])
     expect(haulDetailBubbles(run({ status: 'running', endable: true }), false, 'Evaluating routes')).toEqual([{ text: 'Haul 1: 9 picked up, 2 delivered.' }])
   })
+
+  it.each(['dry_run', 'replay', 'backtest'] as const)('never says a %s delivered anything', (run_type) => {
+    const [bubble] = haulDetailBubbles(run({ run_type }), false, undefined)
+    expect(bubble.text).toBe('Haul 1: 9 picked up, 2 hypothetical delivered. Nothing was added to a playlist.')
+    expect(bubble.text).not.toMatch(/\b2 delivered\b/)
+  })
 })

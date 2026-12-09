@@ -1,7 +1,7 @@
 // Departures board derivations (Depot Board design §9.1 and §12). Pure
 // functions: the Board view fetches, these decide what each row says.
 import type { BoardStatusTone } from '../components/ui'
-import type { Route, RouteMatchRate, VideoOutcome } from '../types'
+import type { Route, RouteMatchRate, Run, VideoOutcome } from '../types'
 
 const DAY_MS = 86_400_000
 // A route that last matched this many days ago or more is flagged. The design's
@@ -77,6 +77,26 @@ export function routeRowStatus({ route, delivered, daysSinceMatch, now }: RouteS
   }
   if (daysSinceMatch >= QUIET_LIMIT_DAYS) return { text: `▲ NOTHING IN ${daysSinceMatch} DAYS`, tone: 'warn' }
   return { text: '○ QUIET', tone: 'muted' }
+}
+
+// Production hauls deliver; test drives, replays and backtests are simulations
+// and never count as deliveries (§9.1, §6.2).
+export function isProductionRun(run: Pick<Run, 'run_type'>): boolean {
+  return run.run_type === 'scheduled' || run.run_type === 'manual'
+}
+
+export function isFinishedProductionRun(run: Pick<Run, 'run_type' | 'status'>): boolean {
+  return isProductionRun(run) && run.status !== 'running'
+}
+
+// The newest finished production haul, or null when there is none.
+export function latestFinishedProduction<T extends Pick<Run, 'run_type' | 'status' | 'started_at'>>(runs: ReadonlyArray<T>): T | null {
+  let best: T | null = null
+  for (const r of runs) {
+    if (!isFinishedProductionRun(r)) continue
+    if (!best || new Date(r.started_at).getTime() > new Date(best.started_at).getTime()) best = r
+  }
+  return best
 }
 
 // Two-digit route number in evaluation order among enabled routes ("01").

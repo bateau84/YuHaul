@@ -13,6 +13,7 @@ const listRoutes = vi.fn()
 const getRouteMatchRates = vi.fn()
 const getRunVideos = vi.fn()
 const getAccountStatus = vi.fn()
+const listRuns = vi.fn()
 
 vi.mock('../api/client', () => ({
   getOverview: () => getOverview(),
@@ -20,6 +21,7 @@ vi.mock('../api/client', () => ({
   getRouteMatchRates: () => getRouteMatchRates(),
   getRunVideos: (...a: unknown[]) => getRunVideos(...a),
   getAccountStatus: () => getAccountStatus(),
+  listRuns: () => listRuns(),
   startRun: vi.fn(),
   startDryRun: vi.fn(),
 }))
@@ -107,6 +109,7 @@ beforeEach(() => {
   getRouteMatchRates.mockResolvedValue({ routes: [rate('r1', 8), rate('r2', 25, 10)] })
   getRunVideos.mockResolvedValue({ videos: [video('a', 'r1'), video('b', 'r1', false), video('c', 'r3')], total: 3, totalPages: 1 })
   getAccountStatus.mockResolvedValue({ connected: true, authorization_state: 'authorized' })
+  listRuns.mockResolvedValue([run])
   setMotion('cozy')
 })
 
@@ -174,6 +177,40 @@ describe('Departures board', () => {
     renderBoard()
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
     expect(await within(stage).findByText("Route 02 · Ambient hasn't added anything in 19 days.")).toBeInTheDocument()
+  })
+})
+
+describe('Latest production haul', () => {
+  // A simulation is never a delivery (design §9.1, §6.2): the Board reads the
+  // latest finished production haul even when a test drive is newer.
+  it('ignores a newer test drive for the header, counts, Just delivered and proud', async () => {
+    const drive: Run = { ...run, id: 50, run_type: 'dry_run', videos_accepted: 9, videos_rejected: 1, videos_excluded: 1 }
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 10 }, last_run: drive })
+    listRuns.mockResolvedValue([drive, run])
+    renderBoard()
+    const table = await boardRows()
+    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry30 / 7see why →')
+    expect(getRunVideos).toHaveBeenCalledWith(42, expect.anything())
+    expect(getRunVideos).not.toHaveBeenCalledWith(50, expect.anything())
+    const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
+    expect(within(panel).getByRole('link', { name: 'Video a' })).toHaveAttribute('href', '/runs/42/video/a')
+    const stage = screen.getByRole('region', { name: "Yu's summary" })
+    expect(within(stage).getByText('Yu · proud')).toBeInTheDocument()
+    expect(within(stage).getByText('I delivered 3 videos in haul 42.')).toBeInTheDocument()
+    expect(screen.queryByText(/haul 50/)).not.toBeInTheDocument()
+  })
+
+  it('shows no deliveries when only simulations exist', async () => {
+    const drive: Run = { ...run, id: 50, run_type: 'backtest', videos_accepted: 9 }
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 10 }, last_run: drive })
+    listRuns.mockResolvedValue([drive])
+    renderBoard()
+    const table = await screen.findByRole('table', { name: 'Departures' })
+    expect(await within(table).findByText('No production hauls yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Just delivered' })).not.toBeInTheDocument()
+    expect(getRunVideos).not.toHaveBeenCalled()
+    const stage = screen.getByRole('region', { name: "Yu's summary" })
+    expect(within(stage).getByText('Yu · ready')).toBeInTheDocument()
   })
 })
 

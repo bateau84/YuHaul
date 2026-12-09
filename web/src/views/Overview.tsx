@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Play, FlaskConical } from 'lucide-react'
 import * as api from '../api/client'
-import type { Route, VideoOutcome } from '../types'
+import type { Route, Run, VideoOutcome } from '../types'
 import { Board, BoardRow, BoardStatus, FlipNumber, Panel } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
 import { daysToChristmasEve, outfitForDate, type Outfit } from '../yu/calendar'
@@ -12,7 +12,9 @@ import {
   boardRouteOrder,
   deliveredByRoute,
   haulPhases,
+  isFinishedProductionRun,
   lastMatchDays,
+  latestFinishedProduction,
   phaseStates,
   quietRoute,
   routeNumber,
@@ -164,6 +166,33 @@ function useBoardExtras(runId: number | undefined, ready: boolean, refreshKey: s
   return extras
 }
 
+// The haul the Board reports deliveries for: the latest finished production
+// haul (§9.1). `last_run` is the newest haul of any type, so when it is not a
+// finished production haul the hauls list decides. undefined while unknown
+// (loading, or the list could not be read); null when there is none.
+type BoardHaul = { run: Run | null } | { run: undefined; failed: boolean }
+
+function useBoardHaul(lastRun: Run | null | undefined, ready: boolean): BoardHaul {
+  const direct = !ready ? undefined : lastRun === null ? null : lastRun && isFinishedProductionRun(lastRun) ? lastRun : undefined
+  const needList = ready && direct === undefined
+  const listKey = needList ? `${lastRun?.id}:${lastRun?.status}` : ''
+  const [listed, setListed] = useState<{ key: string; run: Run | null | 'failed' } | null>(null)
+  useEffect(() => {
+    if (!listKey) return
+    let cancelled = false
+    attempt(() => api.listRuns()).then(
+      (runs) => { if (!cancelled) setListed({ key: listKey, run: latestFinishedProduction(runs) }) },
+      () => { if (!cancelled) setListed({ key: listKey, run: 'failed' }) },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [listKey])
+  if (direct !== undefined) return { run: direct }
+  if (listed && listed.key === listKey) return listed.run === 'failed' ? { run: undefined, failed: true } : { run: listed.run }
+  return { run: undefined, failed: false }
+}
+
 function clock(iso?: string): string | undefined {
   if (!iso) return undefined
   const d = new Date(iso)
@@ -171,8 +200,10 @@ function clock(iso?: string): string | undefined {
 }
 
 // The Board's Yu stage: mood and §6.3 bubbles from this page's own data.
-function BoardYuStage({ overview, mood, resumeRunId, onRetry, quiet, account }: {
+function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, account }: {
   overview: OverviewData | null
+  // The latest finished production haul; the only haul Yu is proud of.
+  boardRun: Run | null | undefined
   account: boolean
   mood: Mood
   resumeRunId?: number
@@ -183,8 +214,8 @@ function BoardYuStage({ overview, mood, resumeRunId, onRetry, quiet, account }: 
     <YuStage
       mood={mood}
       bubbles={boardBubbles(mood, {
-        runId: mood === 'stuck' && resumeRunId !== undefined ? resumeRunId : overview?.last_run?.id,
-        deliveredCount: overview?.last_run?.videos_accepted,
+        runId: mood === 'proud' ? boardRun?.id : mood === 'stuck' && resumeRunId !== undefined ? resumeRunId : overview?.last_run?.id,
+        deliveredCount: mood === 'proud' ? boardRun?.videos_accepted : undefined,
         phaseLabel: phaseLabel(overview?.last_run?.current_phase),
         deferredCount: overview?.deferred_count,
         quotaResetTime: clock(overview?.quota.reset_at),
@@ -200,7 +231,9 @@ function BoardYuStage({ overview, mood, resumeRunId, onRetry, quiet, account }: 
 
 export function Overview() {
   const [overview, setOverview] = useState<OverviewData | null>(null)
-  const proud = useProud(overview?.last_run)
+  const boardHaul = useBoardHaul(overview?.last_run, overview !== null)
+  const boardRun = boardHaul.run
+  const proud = useProud(boardRun)
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -222,9 +255,9 @@ export function Overview() {
   const stopMessageRef = useRef<HTMLDivElement>(null)
   const overviewRefreshInFlightRef = useRef(false)
   const extras = useBoardExtras(
-    overview?.last_run?.id,
-    overview !== null,
-    `${overview?.last_run?.id ?? ''}:${overview?.last_run?.status ?? ''}`,
+    boardRun?.id,
+    overview !== null && boardRun !== undefined,
+    `${boardRun?.id ?? ''}:${overview?.last_run?.id ?? ''}:${overview?.last_run?.status ?? ''}`,
   )
   const motion = useEffectiveMotion()
   const prefs = useYuPrefs()
@@ -391,6 +424,7 @@ export function Overview() {
   const yuStage = (
     <BoardYuStage
       overview={overview}
+      boardRun={boardRun}
       mood={yuMood}
       resumeRunId={resumeNotice?.runId}
       onRetry={handleRetry}
@@ -469,7 +503,7 @@ export function Overview() {
     <>
       {yuStage}
       {header}
-      <DeparturesBoard overview={overview} extras={extras} outfit={outfit} now={now} motion={motion} />
+      <DeparturesBoard overview={overview} haul={boardHaul} extras={extras} outfit={outfit} now={now} motion={motion} />
       {actions}
       {notice && (
         <div className="card" role="alert" style={{ marginBottom: 16 }}>
@@ -557,8 +591,8 @@ export function Overview() {
           )}
         </section>
       )}
-      {run && !activeRun && (
-        <JustDelivered runId={run.id} videos={extras.delivered} routes={extras.routes} motion={motion} />
+      {boardRun && !activeRun && (
+        <JustDelivered runId={boardRun.id} videos={extras.delivered} routes={extras.routes} motion={motion} />
       )}
 
       <Panel title="Quota today" className="board-quota">
@@ -586,14 +620,15 @@ export function Overview() {
 
 // The departures board (§9.1): route rows in evaluation order, then the
 // queue rows. A semantic table; every status is words plus a symbol.
-function DeparturesBoard({ overview, extras, outfit, now, motion }: {
+function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
   overview: OverviewData
+  haul: BoardHaul
   extras: BoardExtras
   outfit: Outfit | null
   now: Date
   motion: MotionLevel
 }) {
-  const run = overview.last_run
+  const run = haul.run
   const christmas = outfit === 'christmas'
   const countdown = christmas ? daysToChristmasEve(now) : null
   const delivered = extras.delivered ? deliveredByRoute(extras.delivered) : null
@@ -623,8 +658,11 @@ function DeparturesBoard({ overview, extras, outfit, now, motion }: {
           </>
         }
       >
-        {!run && (
-          <BoardRow cells={['No hauls yet.', '', '']} />
+        {haul.run === null && (
+          <BoardRow cells={[overview.last_run ? 'No production hauls yet.' : 'No hauls yet.', '', '']} />
+        )}
+        {haul.run === undefined && 'failed' in haul && haul.failed && (
+          <BoardRow cells={['The latest production haul could not be read.', '', '']} />
         )}
         {routes.map((r) => {
           const num = r.is_enabled ? routeNumber(enabledIndex++) : '–'

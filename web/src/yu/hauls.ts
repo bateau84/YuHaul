@@ -1,6 +1,7 @@
 // Yu's bubbles on the Hauls pages (Depot Board design §7). Real data only.
 import type { Run } from '../types'
 import type { BubbleData } from './speech'
+import { simulationMode } from '../lib/outcome'
 
 // "The latest one {status phrase}." Endable and stopping runs are told apart
 // from executing ones, as the admin design requires.
@@ -42,6 +43,10 @@ export function haulsListBubbles(runs: ReadonlyArray<Run>): BubbleData[] {
 export function haulDetailBubbles(run: Run, executing: boolean, phaseLabel: string | undefined): BubbleData[] {
   if (executing) {
     return [{ text: phaseLabel ? `Haul ${run.id} is on the road: ${phaseLabel}.` : `Haul ${run.id} is on the road.` }]
+  }
+  // A simulation's results are hypothetical (admin design: simulation labels).
+  if (simulationMode(run.run_type)) {
+    return [{ text: `Haul ${run.id}: ${run.videos_discovered} picked up, ${run.videos_accepted} hypothetical delivered. Nothing was added to a playlist.` }]
   }
   return [{ text: `Haul ${run.id}: ${run.videos_discovered} picked up, ${run.videos_accepted} delivered.` }]
 }
