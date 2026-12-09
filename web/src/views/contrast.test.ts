@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -114,5 +114,56 @@ describe('Depot Board token contrast (§10.2)', () => {
   it('dark mode: segmented selection (paper on ink) and the skip link stay readable', () => {
     expect(ratio(T('paper', dark), T('ink', dark))).toBeGreaterThanOrEqual(AA)
     expect(ratio(T('paper'), T('ink'))).toBeGreaterThanOrEqual(AA)
+  })
+})
+
+// Status colour as it is actually used (Depot Board §10.2, dark theme note):
+// chip foregrounds belong on their own chip background, which stays light in
+// dark mode. Status colour used as plain text, an icon, a chart series or a
+// border on a page surface uses the theme-aware --{tone}-text tokens instead.
+describe('status colour on page surfaces, light and dark', () => {
+  const token = (name: string, theme: 'light' | 'dark') => {
+    if (theme === 'dark') {
+      const m = dark.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))
+      if (m) return m[1]
+    }
+    return v(light, `--${name}`)
+  }
+  const tones = ['ok', 'warn', 'bad', 'neutral', 'info']
+  it.each(tones.flatMap((t) => (['light', 'dark'] as const).flatMap((theme) => ['paper', 'panel'].map((bg) => [t, theme, bg] as const))))(
+    '--%s-text in %s on %s ≥ 4.5:1',
+    (tone, theme, bg) => {
+      expect(ratio(token(`${tone}-text`, theme), token(bg, theme))).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+  it.each(tones.filter((t) => t !== 'info').flatMap((t) => (['light', 'dark'] as const).map((theme) => [t, theme] as const)))(
+    '%s chip in %s keeps 4.5:1 on its own background',
+    (tone, theme) => {
+      expect(ratio(token(`${tone}-chip-fg`, theme), token(`${tone}-chip-bg`, theme))).toBeGreaterThanOrEqual(4.5)
+    },
+  )
+
+  const files = (dir: string, ext: RegExp): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const p = join(dir, e.name)
+      return e.isDirectory() ? files(p, ext) : ext.test(e.name) && !/\.test\./.test(e.name) ? [p] : []
+    })
+  const src = join(process.cwd(), 'src')
+
+  it('components never use a chip foreground directly (chips are styled in CSS)', () => {
+    const offenders = files(src, /\.tsx?$/).filter((f) => /-chip-fg/.test(readFileSync(f, 'utf8')))
+    expect(offenders).toEqual([])
+  })
+
+  it('a stylesheet rule uses a chip foreground only together with that chip background', () => {
+    const offenders: string[] = []
+    for (const f of files(src, /\.css$/)) {
+      for (const m of readFileSync(f, 'utf8').matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
+        for (const fg of m[2].matchAll(/var\(--(\w+)-chip-fg\)/g)) {
+          if (!m[2].includes(`var(--${fg[1]}-chip-bg)`)) offenders.push(`${f.slice(src.length)}: ${m[1].trim()}`)
+        }
+      }
+    }
+    expect(offenders).toEqual([])
   })
 })

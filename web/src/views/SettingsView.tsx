@@ -45,7 +45,7 @@ const MUTED_STYLE: React.CSSProperties = { color: 'var(--ink-faint)', fontSize: 
 
 const CORPUS_NOTICE_STYLE: React.CSSProperties = {
   border: '1px solid var(--line)',
-  borderLeft: '4px solid var(--info-chip-fg)',
+  borderLeft: '4px solid var(--info-text)',
   borderRadius: 4,
   padding: '8px 12px',
   margin: '0 0 12px',
@@ -54,7 +54,7 @@ const CORPUS_NOTICE_STYLE: React.CSSProperties = {
 
 const CORPUS_ERROR_STYLE: React.CSSProperties = {
   ...CORPUS_NOTICE_STYLE,
-  borderLeftColor: 'var(--bad-chip-fg)',
+  borderLeftColor: 'var(--bad-text)',
 }
 
 // Initial upload lookback card (BR-002 AC12; Settings design). The wording of a

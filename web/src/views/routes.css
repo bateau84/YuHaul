@@ -96,10 +96,10 @@
   font-weight: 500;
 }
 .route-chip__state--on {
-  color: var(--ok-chip-fg);
+  color: var(--ok-text);
 }
 .route-chip__state--off {
-  color: var(--neutral-chip-fg);
+  color: var(--neutral-text);
 }
 .route-chip__actions {
   display: inline-flex;
@@ -151,7 +151,7 @@
   min-height: 1.25rem;
 }
 .route-sheet__ok {
-  color: var(--ok-chip-fg);
+  color: var(--ok-text);
 }
 .route-sheet__muted {
   margin: var(--space-unit) 0 0;

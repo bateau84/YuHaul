@@ -103,7 +103,7 @@ function DiffPanel({ diff }: { diff: ConfigDiffResult }) {
               ) : (
                 <li key={key}>
                   {key}: <span className="u-c-danger-text">{change.old}</span> →{' '}
-                  <span className="u-c-ok-chip-fg">{change.new}</span>
+                  <span className="u-c-ok-text">{change.new}</span>
                 </li>
               )
             ))}
@@ -146,7 +146,7 @@ function DiffPanel({ diff }: { diff: ConfigDiffResult }) {
                 {(rc.changes ?? []).map((c, idx) => (
                   <li key={idx}>
                     {c.field}: <span className="u-c-danger-text">{c.old}</span> →{' '}
-                    <span className="u-c-ok-chip-fg">{c.new}</span>
+                    <span className="u-c-ok-text">{c.new}</span>
                   </li>
                 ))}
               </ul>

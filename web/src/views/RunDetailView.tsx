@@ -538,7 +538,7 @@ function RunDetailContent({ id }: { id?: string }) {
           aria-live="assertive"
           style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}
         >
-          <p style={{ margin: 0, color: 'var(--bad-chip-fg)' }}>
+          <p style={{ margin: 0, color: 'var(--bad-text)' }}>
             Could not refresh status. This haul may still be processing. Last known status: {statusText(run)}.
           </p>
           <button type="button" className="button" onClick={handleRunRetry} disabled={runRetrying}>
@@ -635,12 +635,12 @@ function RunDetailContent({ id }: { id?: string }) {
           )}
           {/* A discarded run has its own accepted copy; its stored cause is a run-level code. */}
           {isTerminal && !endedByUser && ending === 'discarded_by_user' && (
-            <p style={{ margin: '8px 0 0', color: 'var(--bad-chip-fg)' }}>
+            <p style={{ margin: '8px 0 0', color: 'var(--bad-text)' }}>
               Reason: {discardReasonSentence(parseDiag(run.interrupt_reason)?.code)}
             </p>
           )}
           {isTerminal && !endedByUser && ending !== 'discarded_by_user' && (
-            <div style={{ margin: '8px 0 0', color: 'var(--bad-chip-fg)' }}>{failureExplanation(run)}</div>
+            <div style={{ margin: '8px 0 0', color: 'var(--bad-text)' }}>{failureExplanation(run)}</div>
           )}
           {ending === 'discarded_by_user' && (
             <p style={{ margin: '8px 0 0' }}>
@@ -731,7 +731,7 @@ function RunDetailContent({ id }: { id?: string }) {
         {videosLoading ? (
           <div className="empty-state" role="status">Loading {mode ? 'hypothetical video outcomes' : 'video outcomes'}…</div>
         ) : videosError ? (
-          <div role="alert" style={{ color: 'var(--bad-chip-fg)' }}>
+          <div role="alert" style={{ color: 'var(--bad-text)' }}>
             <p style={{ margin: '0 0 8px' }}>
               Failed to load {mode ? 'hypothetical video outcomes' : 'video outcomes'}. Check your connection and try
               again.

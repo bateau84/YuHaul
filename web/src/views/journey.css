@@ -9,7 +9,7 @@
 .journey-block { margin-top: 12px; }
 .journey-label { font-size: 0.875rem; color: var(--ink-muted); }
 .journey-list { list-style: none; padding: 0; margin: 8px 0 0; }
-.journey-error { margin-top: 8px; color: var(--neutral-chip-fg); }
+.journey-error { margin-top: 8px; color: var(--neutral-text); }
 
 .journey-road { position: relative; margin-top: 12px; }
 

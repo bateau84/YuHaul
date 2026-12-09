@@ -543,7 +543,7 @@ export function BacktestView() {
           requested from YouTube. With no days chosen, nothing is filtered.
         </p>
         {rangeError && (
-          <p role="alert" className="u-m-0 u-mt-8 u-c-bad-chip-fg">
+          <p role="alert" className="u-m-0 u-mt-8 u-c-bad-text">
             {rangeError}. No haul was started.
           </p>
         )}
@@ -575,7 +575,7 @@ export function BacktestView() {
               aria-live="assertive"
               className="u-flex u-col u-start u-gap-12 u-mb-12"
             >
-              <p className="u-m-0 u-c-bad-chip-fg">
+              <p className="u-m-0 u-c-bad-text">
                 Could not refresh haul #{requested.runId}'s persisted status. The status shown may be out of date.
               </p>
               <button type="button" className="button" onClick={handleStatusRetry} disabled={statusRetrying}>
@@ -597,7 +597,7 @@ export function BacktestView() {
             {simulationExplanation}
           </p>
           {runDetail && (runDetail.status === 'failed' || runDetail.status === 'interrupted') && (
-            <p className="u-c-bad-chip-fg u-small u-m-0 u-mb-12">
+            <p className="u-c-bad-text u-small u-m-0 u-mb-12">
               Open the haul detail for the recorded reason and per-video evidence.
             </p>
           )}

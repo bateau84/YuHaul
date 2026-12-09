@@ -38,6 +38,13 @@
 
   --info-chip-fg: #1d4e89;
   --info-chip-bg: #e6f0fb;
+  /* Status colour as text, icon, series or border on paper and panel. The chip
+     foregrounds stay on their own chip backgrounds (light in both themes). */
+  --ok-text: #14532d;
+  --warn-text: #7a4b00;
+  --bad-text: #9b1c1c;
+  --neutral-text: #5b4a33;
+  --info-text: #1d4e89;
   --orange-text-hover: #9a3707;
 
   --space-unit: 4px;
@@ -59,6 +66,11 @@
     --line: #3d3226;
     --nav-surface: #221c15;
     --orange-text-hover: #ffb27f;
+    --ok-text: #6ee7a0;
+    --warn-text: #fbbf24;
+    --bad-text: #ff8a7a;
+    --neutral-text: #d8bf98;
+    --info-text: #8cc4ff;
 
     --shadow: 0 2px 0 #3a2e20;
   }
@@ -490,7 +502,7 @@ dialog.card::backdrop {
 
 .form-input[aria-invalid='true'],
 .form-select[aria-invalid='true'] {
-  border-color: var(--neutral-chip-fg);
+  border-color: var(--neutral-text);
 }
 
 /* Error text: 6.5:1 on white (#b91c1c), 7.5:1 on the dark card (#fca5a5). */
@@ -592,15 +604,15 @@ dialog.card::backdrop {
 }
 
 .toast--error {
-  border-left: 4px solid var(--neutral-chip-fg);
+  border-left: 4px solid var(--neutral-text);
 }
 
 .toast--success {
-  border-left: 4px solid var(--ok-chip-fg);
+  border-left: 4px solid var(--ok-text);
 }
 
 .toast--info {
-  border-left: 4px solid var(--info-chip-fg);
+  border-left: 4px solid var(--info-text);
 }
 
 .bottom-nav-list {
@@ -1277,7 +1289,7 @@ button.bottom-nav-link:focus-visible {
 .page-tall { min-height: 44px; }
 .page-target { display: inline-block; min-height: 24px; }
 .page-old { color: var(--danger-text); }
-.page-new { color: var(--ok-chip-fg); }
+.page-new { color: var(--ok-text); }
 
 /* Section tabs drawn as links (Insights) or as an ARIA tablist (Errors). */
 .ui-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
@@ -1311,8 +1323,8 @@ button.bottom-nav-link:focus-visible {
 .u-center { align-items: center; } .u-end { align-items: end; } .u-start { align-items: flex-start; } .u-between { justify-content: space-between; }
 .u-gap-4 { gap: 4px; } .u-gap-6 { gap: 6px; } .u-gap-8 { gap: 8px; } .u-gap-12 { gap: 12px; }
 .u-small { font-size: 0.875rem; } .u-large { font-size: 1.125rem; } .u-bold { font-weight: 600; } .u-no-underline { text-decoration: none; }
-.u-c-ink-faint { color: var(--ink-faint); } .u-c-danger-text { color: var(--danger-text); } .u-c-ok-chip-fg { color: var(--ok-chip-fg); }
-.u-c-bad-chip-fg { color: var(--bad-chip-fg); } .u-c-neutral-chip-fg { color: var(--neutral-chip-fg); }
+.u-c-ink-faint { color: var(--ink-faint); } .u-c-danger-text { color: var(--danger-text); } .u-c-ok-text { color: var(--ok-text); }
+.u-c-bad-text { color: var(--bad-text); } .u-c-neutral-text { color: var(--neutral-text); }
 .u-grid { display: grid; }
 .u-two-col { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
 @media (max-width: 480px) { .u-two-col { grid-template-columns: 1fr; } }

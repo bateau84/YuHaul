@@ -35,7 +35,7 @@ export function ChannelScanErrors() {
       {list.load === 'loading' && list.items.length === 0 && <p role="status">Loading channel scan errors…</p>}
 
       {list.load === 'failed' && (
-        <div role="alert" style={{ color: 'var(--bad-chip-fg)' }}>
+        <div role="alert" style={{ color: 'var(--bad-text)' }}>
           <p style={{ margin: 0 }}>Could not load channel scan errors. Nothing was changed.</p>
           {list.stale && <p style={{ margin: '4px 0 0' }}>The list below may be out of date.</p>}
           <button type="button" className="button" onClick={list.reload} style={{ marginTop: 8 }}>
@@ -60,7 +60,7 @@ export function ChannelScanErrors() {
                 tabIndex={-1}
                 style={{ borderTop: '1px solid var(--line)', paddingTop: 12, overflowWrap: 'anywhere' }}
               >
-                <strong style={{ color: 'var(--bad-chip-fg)' }}>Channel scan error</strong>
+                <strong style={{ color: 'var(--bad-text)' }}>Channel scan error</strong>
                 <div>{sourceChannelLabel(f)}</div>
                 {showSourceChannelId(f) && <div>Channel ID: {f.channel_id}</div>}
                 <div>

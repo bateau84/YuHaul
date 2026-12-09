@@ -339,7 +339,7 @@ export function RunsView() {
       aria-live="assertive"
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}
     >
-      <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--bad-chip-fg)' }}>
+      <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--bad-text)' }}>
         Could not refresh haul status. The list below may be out of date.
       </p>
       <button

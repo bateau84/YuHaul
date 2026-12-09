@@ -55,7 +55,7 @@ export function ChannelCoverage({ run }: { run: Run }) {
         style={{ marginBottom: 16 }}
       >
         {list.load === 'failed' && (
-          <div role="alert" style={{ color: 'var(--bad-chip-fg)', marginBottom: 8 }}>
+          <div role="alert" style={{ color: 'var(--bad-text)', marginBottom: 8 }}>
             <p style={{ margin: 0 }}>Could not load channel scan details. Nothing was changed.</p>
             {list.stale && <p style={{ margin: '4px 0 0' }}>The channels below may be out of date.</p>}
             <button type="button" className="button" onClick={list.reload} style={{ marginTop: 8 }}>

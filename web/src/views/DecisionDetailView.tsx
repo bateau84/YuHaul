@@ -50,9 +50,9 @@ function ConditionAuditRow({ audit }: { audit: ConditionAudit }) {
   return (
     <li style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '6px 0' }}>
       {audit.matched ? (
-        <Check size={18} color="var(--ok-chip-fg)" aria-hidden="true" />
+        <Check size={18} color="var(--ok-text)" aria-hidden="true" />
       ) : (
-        <X size={18} color="var(--neutral-chip-fg)" aria-hidden="true" />
+        <X size={18} color="var(--neutral-text)" aria-hidden="true" />
       )}
       <span>
         <strong>{audit.field}</strong> {audit.operator} <code>{audit.expected_value}</code>
@@ -103,7 +103,7 @@ function ActionOutcomeEvidence({ action, simulation }: { action: ActionOutcome; 
         <span style={detail}>Action explanation unavailable.</span>
       )}
       {action.error_message ? (
-        <span style={{ color: 'var(--neutral-chip-fg)', fontSize: '0.875rem' }}>
+        <span style={{ color: 'var(--neutral-text)', fontSize: '0.875rem' }}>
           <FailureReason message={action.error_message} subject={action.target_playlist_id ? `the action on playlist ${action.target_playlist_id}` : 'this action'} run={{ kind: 'own' }} />
         </span>
       ) : action.error_message_unavailable ? (
