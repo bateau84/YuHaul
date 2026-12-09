@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation } from 'react-router-dom'
+import { Routes, Route, useLocation, useSearchParams } from 'react-router-dom'
 import { useEffect, useRef, useState } from 'react'
 import { TopBar } from './components/TopBar'
 import { BottomNav, PhoneHeader } from './components/BottomNav'
@@ -15,6 +15,7 @@ import { DecisionDetailView } from './views/DecisionDetailView'
 import { VideosView } from './views/VideosView'
 import { VideoView } from './views/VideoView'
 import { AnalyticsView } from './views/AnalyticsView'
+import { QuotaView } from './views/QuotaView'
 import { ChannelsView } from './views/ChannelsView'
 import { ErrorsView } from './views/ErrorsView'
 import { RequeueStrandedView } from './views/RequeueStrandedView'
@@ -91,6 +92,12 @@ function Layout({ children }: { children: React.ReactNode }) {
   )
 }
 
+// /analytics holds two Insights sections: Trends, and Quota at ?tab=quota.
+function AnalyticsRoute() {
+  const [params] = useSearchParams()
+  return params.get('tab') === 'quota' ? <QuotaView /> : <AnalyticsView />
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -103,7 +110,7 @@ function AppRoutes() {
       <Route path="/runs/:id/video/:videoId" element={<DecisionDetailView />} />
       <Route path="/videos" element={<VideosView />} />
       <Route path="/videos/:videoId" element={<VideoView />} />
-      <Route path="/analytics" element={<AnalyticsView />} />
+      <Route path="/analytics" element={<AnalyticsRoute />} />
       <Route path="/analytics/channels" element={<ChannelsView />} />
       <Route path="/analytics/channels/:channelId" element={<ChannelsView />} />
       <Route path="/errors" element={<ErrorsView />} />

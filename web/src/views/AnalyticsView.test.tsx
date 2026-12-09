@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { AnalyticsView, rateTooltipFormatter } from './AnalyticsView'
 import * as api from '../api/client'
 import { LineChart, Line, XAxis, Tooltip } from 'recharts'
@@ -83,7 +84,7 @@ describe('AnalyticsView', () => {
       return realFetch(input as RequestInfo)
     }) as typeof fetch
 
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Acceptance rate')).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: /Show data table/i }))
     const table = await screen.findByRole('table')
@@ -107,7 +108,7 @@ describe('AnalyticsView', () => {
   })
 
   it('renders trend charts and a data table toggle', async () => {
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Acceptance rate')).toBeInTheDocument())
 
     expect(screen.getByText('Volume & outcome breakdown')).toBeInTheDocument()
@@ -118,7 +119,7 @@ describe('AnalyticsView', () => {
   })
 
   it('lets every chart container shrink below 300px so 320px viewports do not scroll', async () => {
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Acceptance rate')).toBeInTheDocument())
 
     const charts = screen.getAllByRole('img')
@@ -130,7 +131,7 @@ describe('AnalyticsView', () => {
   })
 
   it('requests both endpoints with the default 30d range', async () => {
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Acceptance rate')).toBeInTheDocument())
 
     const trends = requestsFor('/api/analytics/trends')
@@ -152,7 +153,7 @@ describe('AnalyticsView', () => {
   })
 
   it('refetches both endpoints when a preset range is selected', async () => {
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Acceptance rate')).toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: '7d' }))
@@ -172,7 +173,7 @@ describe('AnalyticsView', () => {
   })
 
   it('requests the full history when the all preset is selected', async () => {
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Acceptance rate')).toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: 'all' }))
@@ -185,7 +186,7 @@ describe('AnalyticsView', () => {
   })
 
   it('requests both endpoints with a custom date range', async () => {
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Acceptance rate')).toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
@@ -206,7 +207,7 @@ describe('AnalyticsView', () => {
   })
 
   it('shows a validation error and stops refetching for an inverted custom range', async () => {
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
     await waitFor(() => expect(screen.getByText('Acceptance rate')).toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: 'Custom' }))
@@ -238,7 +239,7 @@ describe('AnalyticsView', () => {
       routes: rates,
     })
 
-    render(<AnalyticsView />)
+    render(<MemoryRouter><AnalyticsView /></MemoryRouter>)
 
     // The accessible series summary keeps the two same-named routes separate,
     // each identified by its short UUID suffix and its own aggregate rate.

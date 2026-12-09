@@ -12,7 +12,8 @@ export const boardItem: NavItem = { path: '/', label: 'Board', matches: [] }
 export const routesItem: NavItem = { path: '/routes', label: 'Routes', matches: ['/routes'] }
 export const haulsItem: NavItem = { path: '/runs', label: 'Hauls', matches: ['/runs'] }
 export const videosItem: NavItem = { path: '/videos', label: 'Videos', matches: ['/videos'] }
-export const insightsItem: NavItem = { path: '/analytics', label: 'Insights', matches: ['/analytics'] }
+// Insights opens on its Channels section (§5).
+export const insightsItem: NavItem = { path: '/analytics/channels', label: 'Insights', matches: ['/analytics'] }
 export const settingsItem: NavItem = { path: '/settings', label: 'Settings', matches: ['/settings', '/backtest', '/history'] }
 
 export const desktopItems = [boardItem, routesItem, haulsItem, videosItem, insightsItem]

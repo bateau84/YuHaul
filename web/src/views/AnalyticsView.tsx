@@ -15,6 +15,7 @@ import * as api from '../api/client'
 import { routeLabel } from '../lib/route'
 import type { TrendBucket, RouteMatchRate } from '../types'
 import { YuStage } from '../components/ui'
+import { InsightsTabs } from '../components/InsightsTabs'
 
 // Chart row: acceptance_rate as a percentage, or null for "no data".
 interface CombinedBucket extends Omit<TrendBucket, 'acceptance_rate'> {
@@ -212,7 +213,7 @@ export function AnalyticsView() {
       <YuStage prop="binoculars" />
       <div className="page-header">
         <h1 className="page-title">Analytics</h1>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <div className="page-row">
           {PRESETS.map((r) => (
             <button
               key={r}
@@ -235,6 +236,8 @@ export function AnalyticsView() {
           </button>
         </div>
       </div>
+
+      <InsightsTabs />
 
       {range === 'custom' && (
         <div className="card" style={{ marginBottom: 16 }}>
