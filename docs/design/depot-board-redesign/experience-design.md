@@ -88,7 +88,7 @@ The number of top-level items goes from 9 to 5 plus Settings. All paths are unch
 | **Routes** | `/routes`, `/routes/new`, `/routes/:id` | Route order and delivery sheets |
 | **Hauls** | `/runs`, `/runs/:id`, `/runs/:id/video/:videoId` | Haul list, haul detail, journey |
 | **Videos** | `/videos`, `/videos/:videoId` | Video search and video view |
-| **Insights** | `/analytics`, `/analytics/channels[/:id]` | Tabs: Channels (default), Trends, Quota |
+| **Insights** | `/analytics`, `/analytics/channels[/:id]` | Tabs: Channels (default, `/analytics/channels`, where the Insights item leads), Trends (`/analytics`), Quota (`/analytics?tab=quota`, today's budget and breakdown from `GET /api/analytics/quota`) |
 | **⚙ Settings** | `/settings`, `/backtest`, `/history` | Settings sections, plus "Test drives & backtest" and "Change history" as Settings sections that link to the existing pages |
 
 - **Errors** (`/errors`, `/errors/deferred/requeue`) is no longer a navigation item. Its entry points are the board's **Holding bay** row (opens `/errors` on the Holding bay tab), its **Returned** and **Errors** rows (open the Errors tab), and Yu's "needs you" button. Its page title stays "Errors" and its tabs become "Errors" and "Holding bay (deferred)".
