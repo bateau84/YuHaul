@@ -8,9 +8,11 @@ import type { DecisionDetail } from '../types'
 const mockGetDecisionDetail = vi.fn()
 const mockGetRun = vi.fn()
 
+const mockListPlaylists = vi.fn(() => Promise.resolve([{ playlist_id: 'PLmusic', playlist_name: 'Music' }]))
 vi.mock('../api/client', () => ({
   getDecisionDetail: (...args: [number, string]) => mockGetDecisionDetail(...args),
   getRun: (...args: unknown[]) => mockGetRun(...args),
+  listPlaylists: () => mockListPlaylists(),
 }))
 
 const ROUTE_A = '3a554e96-47ba-4f3d-a7bb-a61e3f50c1ce'
@@ -79,6 +81,16 @@ describe('DecisionDetailView', () => {
       </MemoryRouter>,
     )
   }
+
+  it('shows plain evidence rows and ends the road with the playlists the video was added to (§9.4, SC-101)', async () => {
+    mockGetDecisionDetail.mockResolvedValue(baseDetail)
+    renderView('1', 'dQw4w9WgXcQ')
+    const road = await screen.findByRole('list', { name: 'Journey' })
+    expect(within(road).getByText('Duration longer than 3 min → yes (3:04)')).toBeInTheDocument()
+    expect(within(road).getByText('Title contains "music" → yes ("Late Night Jazz Mix")')).toBeInTheDocument()
+    expect(road.textContent).not.toMatch(/duration_seconds|\bgt\b/)
+    expect(await within(road).findByText('Added to Music.')).toBeInTheDocument()
+  })
 
   it('renders the outcome, the road of route stops and the action outcomes for an accepted video', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)

@@ -47,15 +47,37 @@ const simulationEndSentences: Partial<Record<VideoFinalOutcome, string>> = {
   excluded: 'Would have had no entry. This was a simulation; no playlist was changed.',
 }
 
-export function endSentence(detail: DecisionDetail, opts: JourneyOptions): string {
+// Playlists this haul's matched routes actually added the video to, in order.
+export function addedPlaylists(detail: DecisionDetail): string[] {
+  const ids = (detail.route_decisions ?? [])
+    .filter((d) => d.decision === 'matched')
+    .flatMap((d) => d.actions ?? [])
+    .filter((a) => a.outcome === 'succeeded')
+    .map((a) => a.target_playlist_id)
+  return [...new Set(ids)]
+}
+
+const joinWords = (words: string[]) =>
+  words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
+
+// `playlistNames` maps playlist IDs to their names when they could be read.
+export function endSentence(detail: DecisionDetail, opts: JourneyOptions, playlistNames?: ReadonlyMap<string, string>): string {
   const outcome = detail.final_outcome
   if (!opts.simulation && (detail.processing_state === 'discovered' || detail.processing_state === 'evaluating')) return 'Still on the road.'
   if (!outcome) return 'The outcome is unavailable.'
   if (opts.simulation) return simulationEndSentences[outcome] ?? endSentences[outcome]
+  if (outcome === 'accepted') {
+    const added = addedPlaylists(detail)
+    if (added.length > 0) {
+      const named = added.map((id) => playlistNames?.get(id))
+      if (named.every((n): n is string => !!n)) return `Added to ${joinWords(named)}.`
+      return `Added to ${added.length === 1 ? 'playlist' : 'playlists'} ${joinWords(added.map((id, i) => named[i] ?? id))}.`
+    }
+  }
   return endSentences[outcome]
 }
 
-export function deriveJourney(detail: DecisionDetail, opts: JourneyOptions): JourneyStopModel[] {
+export function deriveJourney(detail: DecisionDetail, opts: JourneyOptions, playlistNames?: ReadonlyMap<string, string>): JourneyStopModel[] {
   const unavailable = !opts.simulation && detail.final_outcome === 'unavailable_on_youtube'
   const stops: JourneyStopModel[] = [{ kind: 'picked-up', key: 'picked-up', publishedAt: detail.video.published_at }]
   if (!unavailable) {
@@ -68,7 +90,7 @@ export function deriveJourney(detail: DecisionDetail, opts: JourneyOptions): Jou
   if (!opts.simulation && detail.video.deferred_reason) stops.push({ kind: 'waiting', key: 'video-deferred', videoDeferred: true })
   const continued = opts.simulation || unavailable ? [] : (detail.continued_actions ?? [])
   if (continued.length > 0) stops.push({ kind: 'continued', key: 'continued', runIds: [...new Set(continued.map((a) => a.decision_run_id))] })
-  stops.push({ kind: 'end', key: 'end', sentence: endSentence(detail, opts) })
+  stops.push({ kind: 'end', key: 'end', sentence: endSentence(detail, opts, playlistNames) })
   return stops
 }
 
@@ -172,6 +194,27 @@ export function plainCondition(field: string, operator: string, value: string): 
     return `${f} between ${lo.trim()} and ${hi.trim()}`
   }
   return `${f} ${op} "${value}"`
+}
+
+// Recorded duration as a clock reading: "400" → "6:40", "3725" → "1:02:05".
+function clockDuration(raw: string): string {
+  const s = Number(raw.trim())
+  if (raw.trim() === '' || !Number.isInteger(s) || s < 0) return raw
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = String(s % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+// One condition-audit row in plain words (§9.4):
+// "Duration longer than 10 min → no (6:40)".
+export function evidenceRow(audit: ConditionAudit): string {
+  const condition = plainCondition(audit.field, audit.operator, audit.expected_value)
+  let text = `${condition.charAt(0).toUpperCase()}${condition.slice(1)} → ${audit.matched ? 'yes' : 'no'}`
+  if (audit.actual_value !== undefined && audit.actual_value !== null) {
+    text += audit.field === 'duration_seconds' ? ` (${clockDuration(audit.actual_value)})` : ` ("${audit.actual_value}")`
+  }
+  return text
 }
 
 // Yu's Journey bubble (§7): "{title} {outcome phrase}." plus the near miss.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cameClosest, continuedHeading, deriveJourney, journeyBubbles, plainCondition } from './journey'
+import { cameClosest, continuedHeading, deriveJourney, endSentence, evidenceRow, journeyBubbles, plainCondition } from './journey'
 import type { ConditionAudit, DecisionDetail, RouteDecision } from '../types'
 
 const audit = (id: number, matched: boolean, field = 'duration_seconds', operator = 'gt', expected_value = '600'): ConditionAudit =>
@@ -143,5 +143,39 @@ describe('plainCondition', () => {
     expect(plainCondition('channel_name', 'equals', 'Focus Sounds')).toBe('channel name equals "Focus Sounds"')
     expect(plainCondition('title', 'starts_with', 'Live')).toBe('title starts with "Live"')
     expect(plainCondition('some_field', 'odd_op', 'x')).toBe('some field odd op "x"')
+  })
+})
+
+describe('evidenceRow (§9.4)', () => {
+  it('reads as a plain sentence with the answer and the recorded value', () => {
+    expect(evidenceRow({ ...audit(1, false), actual_value: '400' })).toBe('Duration longer than 10 min → no (6:40)')
+    expect(evidenceRow({ ...audit(2, true, 'title', 'contains', 'music'), actual_value: 'Late Night Jazz Mix' })).toBe(
+      'Title contains "music" → yes ("Late Night Jazz Mix")',
+    )
+    expect(evidenceRow({ ...audit(3, true, 'duration_seconds', 'gt', '180'), actual_value: '3725' })).toBe('Duration longer than 3 min → yes (1:02:05)')
+    expect(evidenceRow(audit(4, false, 'channel_name', 'equals', 'Focus Sounds'))).toBe('Channel name equals "Focus Sounds" → no')
+  })
+  it('never shows raw field or operator names', () => {
+    expect(evidenceRow({ ...audit(1, false), actual_value: '400' })).not.toMatch(/duration_seconds|\bgt\b/)
+  })
+})
+
+describe('end of the road for a delivered video (SC-101 step 4)', () => {
+  const added = (id: number, playlist: string, outcome: 'succeeded' | 'deferred' = 'succeeded') =>
+    ({ id, action_type: 'add_to_playlist' as const, target_playlist_id: playlist, outcome })
+  const delivered = (actions: ReturnType<typeof added>[]) =>
+    detail({ final_outcome: 'accepted', route_decisions: [route(1, { decision: 'matched', actions })] })
+
+  it('names the playlists the video was added to', () => {
+    const names = new Map([['PLnew', 'New Discoveries'], ['PLjazz', 'Jazz']])
+    expect(endSentence(delivered([added(1, 'PLnew')]), { simulation: false }, names)).toBe('Added to New Discoveries.')
+    expect(endSentence(delivered([added(1, 'PLnew'), added(2, 'PLjazz')]), { simulation: false }, names)).toBe('Added to New Discoveries and Jazz.')
+  })
+  it('falls back to the playlist ID when its name is not known', () => {
+    expect(endSentence(delivered([added(1, 'PLnew')]), { simulation: false })).toBe('Added to playlist PLnew.')
+  })
+  it('keeps the general sentence when nothing was added, and never claims additions in a simulation', () => {
+    expect(endSentence(delivered([added(1, 'PLnew', 'deferred')]), { simulation: false })).toBe('Delivered. Playlist results are shown at each matched stop.')
+    expect(endSentence(delivered([added(1, 'PLnew')]), { simulation: true })).toMatch(/^Would have been delivered/)
   })
 })
