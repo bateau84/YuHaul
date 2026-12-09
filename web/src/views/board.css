@@ -131,10 +131,30 @@
 .board-quota__fill--empty { background: var(--ink-faint); }
 .board-quota__numbers { font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Reflow (§11.10): two columns at narrow widths, status under the count. */
+/* Reflow (§11.10): two columns at narrow widths, the status under the count.
+   The column headers stay in the accessibility tree (visually hidden), and the
+   explicit ARIA roles on the board keep it a table under the grid display. */
 @media (max-width: 480px) {
-  .board-wrap .ui-board__table thead th:nth-child(3) { display: none; }
-  .board-wrap .ui-board__row td:nth-child(3) { display: block; }
+  .board-wrap .ui-board__table,
+  .board-wrap .ui-board__table thead,
+  .board-wrap .ui-board__table tbody { display: block; }
+  .board-wrap .ui-board__table thead tr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .board-wrap .ui-board__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    margin-bottom: 4px;
+  }
+  .board-wrap .ui-board__caption { display: block; }
+  .board-wrap .ui-board__row td { text-align: right; }
+  .board-wrap .ui-board__row td:nth-child(3) { grid-column: 1 / -1; padding-top: 0; }
+  .board-wrap .ui-board__row td:nth-child(3):empty { padding: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

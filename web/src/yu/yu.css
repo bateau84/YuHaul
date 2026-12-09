@@ -143,6 +143,7 @@
 
 @media (max-width: 1023px) {
   .yu-stage { min-height: 96px; padding: 8px; gap: 8px; }
+  .yu-stage__yu svg { width: 72px; height: auto; }
   .yu-stage .yu-stage__bubbles > :not(:first-child) { display: none; }
 }
 

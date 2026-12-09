@@ -165,18 +165,20 @@ export function Board({ caption, columns, header, children, className }: BoardPr
   return (
     <div className={cx('ui-board', className)}>
       {header && <div className="ui-board__header">{header}</div>}
-      <table className="ui-board__table">
+      {/* Explicit roles keep the table semantics when the phone layout
+          (§11.10) changes the display of rows and cells. */}
+      <table className="ui-board__table" role="table">
         <caption className="ui-board__caption">{caption}</caption>
-        <thead>
-          <tr>
+        <thead role="rowgroup">
+          <tr role="row">
             {columns.map((c, i) => (
-              <th key={i} scope="col">
+              <th key={i} scope="col" role="columnheader">
                 {c}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody role="rowgroup">{children}</tbody>
       </table>
     </div>
   )
@@ -194,10 +196,10 @@ export interface BoardRowProps {
 export function BoardRow({ cells, dimmed, separator }: BoardRowProps) {
   const [head, ...rest] = cells
   return (
-    <tr className={cx('ui-board__row', dimmed && 'ui-board__row--dimmed', separator && 'ui-board__row--separator')}>
-      <th scope="row">{head}</th>
+    <tr role="row" className={cx('ui-board__row', dimmed && 'ui-board__row--dimmed', separator && 'ui-board__row--separator')}>
+      <th scope="row" role="rowheader">{head}</th>
       {rest.map((c, i) => (
-        <td key={i}>{c}</td>
+        <td key={i} role="cell">{c}</td>
       ))}
     </tr>
   )
