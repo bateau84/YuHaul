@@ -46,10 +46,13 @@ describe('accessibility', () => {
 
   it('RouteEditor enabled toggle exposes role=switch and aria-checked', () => {
     render(<RouteEditor route={testRoute} onSave={() => {}} onCancel={() => {}} />)
-    const toggle = screen.getByRole('switch')
-    expect(toggle).toBeInTheDocument()
+    // The sheet has two labelled switches (design §9.2); the visible label is
+    // the accessible name, and Last stop carries its explanation.
+    const toggle = screen.getByRole('switch', { name: 'On the road' })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
-    expect(toggle).toHaveAttribute('aria-label', 'Disable route Music Discovery (11111111)')
+    const lastStop = screen.getByRole('switch', { name: 'Last stop' })
+    expect(lastStop).toHaveAttribute('aria-checked', String(testRoute.is_final))
+    expect(lastStop).toHaveAccessibleDescription('Later routes are skipped if this one adds it.')
   })
 
   it('ConfirmDialog labels itself via aria-labelledby', () => {

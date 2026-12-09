@@ -11,6 +11,7 @@ import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog'
 import { shortRouteId, routeLabel } from '../lib/route'
 import type { Route, RouteCondition } from '../types'
 import { YuStage } from '../components/ui'
+import './routes.css'
 
 const fieldLabels: Record<RouteCondition['field'], string> = {
   title: 'title',
@@ -309,8 +310,11 @@ export function RoutesView() {
           </Link>
         </div>
       ) : (
-        <div className="card">
+        // The route order strip (design §9.2): routes in evaluation order,
+        // reordered by drag or by the move up / move down buttons.
+        <div className="card routes-strip">
           <table className="table">
+            <caption className="sr-only">Routes in evaluation order</caption>
             <thead>
               <tr>
                 <th scope="col">Order</th>
