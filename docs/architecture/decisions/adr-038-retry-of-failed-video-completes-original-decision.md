@@ -104,7 +104,8 @@ Any failure gives `ErrOriginalDecisionUnavailable`, so nothing is sent. The vide
 ### 3. Claims and dispatch
 
 - The claim resets a failed-after-decision video exactly like a partly done one: `processing_state='evaluated'`, `final_outcome='not_yet_evaluated'`. Final videos and open videos are unchanged.
-- `processRetryVideo` dispatches the class to `continueOriginalDecision`. Like a partly done video, it gets no input requirement, no metadata hydration, no `receivingDecisionSaved` check and no exclusion gate, duplicate detection or routing.
+- `processRetryVideo` dispatches the class to `continueOriginalDecision` when its decision of record is **another run**. Like a partly done video, it then gets no input requirement, no metadata hydration, no `receivingDecisionSaved` check and no exclusion gate, duplicate detection or routing.
+- *Amended 2026-12-09 (ruling on the implementation deviation):* when the decision of record is **the receiving run itself**, the receipt is that run's own interrupted send. It keeps ARS-017 §6.2's saved-decision path, which evaluates nothing, including that path's authorization-stop settlement. Its decision is always complete there, because evidence under it is written only after the run finished evaluating. If the saved decision is ever not found, the branch fails closed with `original_decision_unavailable` and does not evaluate. ARS-018 §13.4 has the exact rule and K39 the tests. The cross-run send clause (§5) is not involved: such sends use the same-run authority.
 - Every other place that treats partly done videos as "continue, do not evaluate" treats this class the same way (ARS-018 §13.4 lists them).
 - **Normalization at dispatch (critic F3).** A claim made by the old code, still in flight at the upgrade, reset the video to `not_yet_evaluated`, and same-owner recovery does not reset again. Before `continueOriginalDecision`, `processRetryVideo` therefore moves a video of either continuing class whose `processing_state` is `not_yet_evaluated` or `evaluating` to the claim's continuing reset (`evaluated`, `not_yet_evaluated`), in one writer transaction that first validates the exact receipt. Without it the continuation's `evaluated → acted` transition is refused and the video lands in Errors with a confusing reason. A release precondition ("no retries in flight") was rejected: it cannot be enforced across a crash, and the normalization is one guarded statement.
 - The class does not depend on which queue delivered the work. The user's Errors retry, the user's deferred retry, the automatic claim of a handed-off or deferred item, re-queue, resume and startup recovery all behave the same.
@@ -168,7 +169,7 @@ No column, trigger or table changes. `retry_claim_provenance` and the receipt ar
 
 ## Confirmation
 
-ARS-018 §13.9 lists the tests (K23–K38). The implementation is conformant only when they pass against real migrated SQLite and the counting controlled provider, and the release counts in §13.8 have been taken and reported.
+ARS-018 §13.9 lists the tests (K23–K39). The implementation is conformant only when they pass against real migrated SQLite and the counting controlled provider, and the release counts in §13.8 have been taken and reported.
 
 ## Revisit triggers
 
@@ -189,3 +190,4 @@ ARS-018 §13.9 lists the tests (K23–K38). The implementation is conformant onl
 - **F3 (minor):** normalization at dispatch for claims made by the old code that are still in flight; test K38.
 - **F4 (minor):** the findings rows on the BR-035/BR-037 notes and the BR-043 status note are closed (`3023061`).
 - **Advisories:** the continue-or-evaluate table; the SQL aliases in `DecisionOfRecordRun` renamed so they cannot shadow `continuedAuthorityQuery`'s `dr`; rule 2b stays in the main-loop filter only.
+- **2026-12-09, ruling on the implementation deviation:** the receiving run's own failed-after-decision decision stays on ARS-017 §6.2's saved-decision path (§3); a fail-closed backstop and test K39 are added in ARS-018 §13.4 and §13.9. The send clause and its review are unaffected.
