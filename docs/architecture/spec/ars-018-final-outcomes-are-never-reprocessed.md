@@ -590,7 +590,7 @@ K18 (the BR-039 example through restart, run, retry and re-queue preview) is imp
 
 ## 13. Failed after decision — a retry completes the original decision (BR-043 AC6–AC7, added 2026-12-09)
 
-**Status of this section:** accepted; implemented in `1f11887` (2026-12-09) with verification partly open, see §13.10. Decision: [ADR-038](../decisions/adr-038-retry-of-failed-video-completes-original-decision.md). It adds no migration, no column, no receipt field, no API field and no `ClaimResult` value.
+**Status of this section:** accepted; implemented in `1f11887` (2026-12-09). *Updated 2026-12-09:* verification is complete (all K23–K39 pass; send-guard review closed) except the §13.8 release counts on a production copy, which the user owns; see §13.10. Decision: [ADR-038](../decisions/adr-038-retry-of-failed-video-completes-original-decision.md). It adds no migration, no column, no receipt field, no API field and no `ClaimResult` value.
 
 **What changes.** Today a retry routes a failed video again under the receiving run's configuration unless it is partly done (`internal/queue/retry.go:519–528`, `internal/pipeline/retry.go:303–351`). After this section, a video that is *failed after decision* (§13.1) is continued under its original decision exactly like a partly done video, whichever queue path delivers it: the user's Errors-queue retry, the user's deferred-queue retry, an automatic claim (batch claim or new-run claim), resume or startup recovery. Final videos, partly done videos and every other open video keep their current behavior.
 
@@ -685,6 +685,8 @@ Everything else in §3 and §4 is unchanged: final videos are still closed, a us
 3. log at info `continuation state normalized` (run id, video id, previous state).
 
 It then re-reads the video. Any other state is left as it is. This is the claim's continuing reset, applied late; it writes no outcome, decision or action.
+
+*Note 2026-12-09 (`a0d4879`):* normalization applies only when the receipt continues **another** run's decision (`continuesAnotherRunsDecision`, §13.4). A `failed_after_decision` video whose decision of record is the receiving run itself skips normalization; if it is at `not_yet_evaluated` or `evaluating`, its decision is not saved and it reaches the §13.4 fail-closed backstop (`original_decision_unavailable`; test `TestOwnDecisionLeftUnevaluatedIsNotNormalized`).
 
 ### 13.4 Dispatch and the other partly done sites (package `pipeline`)
 
