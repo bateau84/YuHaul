@@ -112,12 +112,12 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
 
 | Priority | Mood | Label shown | Chosen when | Face and animation |
 |---|---|---|---|---|
-| 1 | **Offline** | "Yu · can't reach the depot" | The page's main data request failed | Greyed body, X eyes, slow breathing |
-| 2 | **Needs you** | "Yu · needs you" | The account needs reconnecting (authorization state is not usable), or the error count is greater than 0 | Worried brows, round eyes, wobble, a single sweat drop |
+| 1 | **Offline** | "Yu · can't reach the depot" | The page's main data request failed, on any page (not only the Board). Yu then says only the Offline sentence: no bubble states a count or an all-clear the page does not have | Greyed body, X eyes, slow breathing |
+| 2 | **Needs you** | "Yu · needs you" | The account needs connecting or reconnecting (authorization state is not usable), or the error count is greater than 0 | Worried brows, round eyes, wobble, a single sweat drop |
 | 3 | **Stuck** | "Yu · stuck" | The latest haul is endable, or the last Haul Now was refused with `resume_unavailable` | Head tilt, one squint, bobbing "?" |
 | 4 | **Hauling** | "Yu · hauling" | A production haul is executing (`status = running`, not endable) | Determined eyes, bounce, spinning wheels, speed lines |
 | 5 | **Out of fuel** | "Yu · out of fuel" | Quota remaining is 0 | Closed eyes, slow breathing, floating "z" |
-| 6 | **Proud** | "Yu · proud" | The latest finished haul delivered ≥ 1 video and this browser has not yet shown that haul as proud | Happy arc eyes, blush, a hop every ~2.6 s, two sparkles |
+| 6 | **Proud** | "Yu · proud" | The latest finished production haul (scheduled or manual) delivered ≥ 1 video and this browser has not yet shown that haul as proud. A test drive, replay or backtest is a simulation and never counts as a delivery | Happy arc eyes, blush, a hop every ~2.6 s, two sparkles |
 | 7 | **Ready** | "Yu · ready" | Otherwise | Blinking, gentle breathing |
 
 - "Shown as proud" is remembered per browser (the latest haul id seen in local storage). The proud mood lasts until the person leaves the Board, so it doesn't repeat on every visit.
@@ -131,11 +131,12 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
 - Each bubble may carry **at most two** reply buttons, and each button leads to a real page or opens an existing confirmation.
 - The bubbles are plain text in a region labelled "Yu's summary". They are **not** a live region, because the underlying views already announce their own status changes (see the admin interface design) and announcing twice is noise.
 - **Templates on the Board** (the first matching template per mood; `{}` marks data):
-  - Ready: "All quiet. Next haul at {next_scheduled_time}." If no schedule: "All quiet. No haul is scheduled." If the next scheduled time is not known on the page (the overview does not provide it): "All quiet."
+  - Ready: "All quiet. Next haul at {next_scheduled_time}." If no schedule: "All quiet. No haul is scheduled." If the next scheduled time is not known on the page (the overview does not provide it): "All quiet." *Current release:* always "All quiet.", because the next haul time cannot be derived correctly in the browser (see §9.1, "Next haul").
   - Proud: "I delivered {n} video(s) in haul {id}." plus a second bubble from the next rule if it applies.
   - Hauling: "Haul {id} is on the road: {phase label}." The phase label comes from the existing phase labels. If unknown: "Haul {id} is on the road."
   - Out of fuel: "I've used up today's YouTube quota. {deferred_count} video(s) are in the holding bay. I'll take them after {reset_time}."
-  - Needs you (account): "YouTube isn't accepting my access. Can you reconnect me?" [Reconnect] goes to Settings → YouTube account.
+  - Needs you (account), when the authorization state is `reconnect_required`: "YouTube isn't accepting my access. Can you reconnect me?" [Reconnect] goes to Settings → YouTube account.
+  - Needs you (account), when the account is not configured or not connected: "I'm not connected to YouTube yet. Can you connect me?" [Connect] goes to Settings → YouTube account.
   - Needs you (errors): "{error_count} thing(s) went wrong and are waiting in Errors." [Open errors]
   - Stuck: "Haul {id} stopped and I can't safely pick it up again." [Open haul {id}]
   - Offline: "I can't reach the depot right now." [Try again] (the existing retry action)
@@ -188,7 +189,10 @@ The scene behind Yu has four skies: **morning, day, dusk, night**. The sky is ch
 
 ## 7. The Yu stage on every page
 
-Every main page has a **Yu stage** at the top. On desktop it is a band about 140 px high: the scene, Yu at about 120 px wide, the mood label, and one or two bubbles. On a phone it is about 96 px high, with Yu at about 72 px and one bubble. The stage never pushes the page's main heading below the first screen on a 320 × 568 viewport. The page `h1` is a sibling of the stage, not inside it, and is the focus target on navigation, as today.
+Every main page has a **Yu stage** directly under the page heading. **The page `h1` comes first**, in both visual and DOM order, so a screen reader meets the page's name before Yu (decision by General, 2026-12-09). The `h1` is a sibling of the stage, not inside it, and is the focus target on navigation, as today. On desktop the stage is a band about 140 px high: the scene, Yu at about 120 px wide, the mood label, and one or two bubbles. On a phone (< 1024 px) Yu is drawn about 72 px wide and the stage shows one bubble; the stage is about 96 px high, growing only when the bubble wraps on a narrow screen.
+
+- **The bubble matches the mood on every page.** A page with its own mood (the Board, a haul that is executing, Settings with an account problem) speaks for it. On any other page the depot state decides the mood; when that mood is not calm, Yu's first bubble is the mood's §6.3 Board sentence with its action (for example "2 things went wrong and are waiting in Errors." [Open errors]), followed by the page bubble. The Errors page states the count itself, so it adds no lead bubble.
+- **Offline on every page.** When the page's main data request fails, Yu is Offline and says only "I can't reach the depot right now." with the page's existing retry action as [Try again].
 
 | Page | Prop | Bubble (templates use real data only) |
 |---|---|---|
@@ -205,7 +209,7 @@ Every main page has a **Yu stage** at the top. On desktop it is a band about 140
 | Not found (404) | Unfolded map, confused face (the Stuck face) | "I can't find that address." [Back to the board] |
 | Loading | Hauling animation at small size | No bubble. The text "Loading {page}…" stays as today. |
 
-Props are a decoration layer. The Yu stage on every page also offers a small **"Pause animation"** button (§8).
+Props are a decoration layer. The Yu stage on every page also offers a small **"Pause animation"** button (§8), except when there is nothing to pause: the Motion setting is Still or the system asks for reduced motion.
 
 ## 8. Motion
 
@@ -216,7 +220,7 @@ Props are a decoration layer. The Yu stage on every page also offers a small **"
 | **Lively** | Same | On, also across the top of the board. Confetti once when new deliveries are first shown | Same | On |
 
 - `prefers-reduced-motion: reduce` forces **Still**, whatever the setting says.
-- **Pause animation** on the Yu stage switches to Still for the current browser session. It becomes "Play animation". The button has a visible label, and its state is exposed with `aria-pressed`. (This satisfies WCAG 2.2 SC 2.2.2 Pause, Stop, Hide for animation longer than 5 s.)
+- **Pause animation** on the Yu stage switches to Still for the current browser session. It is not shown while the Motion setting is Still or reduced motion is on, because nothing moves then. It becomes "Play animation". The button has a visible label, and its state is exposed with `aria-pressed`. (This satisfies WCAG 2.2 SC 2.2.2 Pause, Stop, Hide for animation longer than 5 s.)
 - Nothing flashes more than 3 times per second. The twinkle and bulb cycles are ≥ 1.2 s (WCAG 2.3.1).
 - Motion never carries information on its own. Every animated state has a text equivalent (the mood label, the bubble, the phase text).
 
@@ -228,15 +232,17 @@ The behavior of each view is unchanged from the admin interface design. Only lay
 
 The regions, in reading order:
 
-1. Yu stage.
-2. **Departures board** (dark panel, monospace numbers). Header: "Departures · Haul {id} · {start}–{end}" and "Next haul {time}".
+1. The page heading **"Board"** (`h1`).
+2. Yu stage.
+3. **Departures board** (dark panel, monospace numbers). Header: "Departures · Haul {id} · {start}–{end}". **"Latest haul" on the Board always means the latest finished production haul** (scheduled or manual): the header, per-route counts, Turned away / No entry, Just delivered, the proud mood and Yu's delivery sentence all use it. `GET /api/overview` `last_run` is the newest haul of any type, so when it is not a finished production haul the Board reads `GET /api/runs` to find one. With no production haul the board reads "No production hauls yet." (or "No hauls yet." when there are no hauls at all).
+   - **Next haul (not shown in the current release).** "Next haul {time}" was planned here. It is left out because it cannot be derived correctly in the browser: the server matches cron fields against its own process time zone, which no API exposes, and an `@every` schedule counts from the scheduler's in-memory last firing, which resets on restart and is not exposed either. Showing it needs a server-provided next firing time (a future capability, owner: architect).
    - Rows 01…n: enabled routes in evaluation order, showing number, name, a "LAST STOP" tag if final, the count delivered in the latest haul, and a status. The statuses are "● ON TIME" when the route delivered in that haul, "○ QUIET" when it delivered 0 but last matched fewer than 14 days ago, "▲ NOTHING IN {d} DAYS" when its last match is 14 or more days ago (as in §1 and SC-101; "NOTHING IN 30+ DAYS" when it has no match in the 30-day window and is more than 14 days old), and "PARKED" for disabled routes, which are listed last and dimmed. Yu's second bubble (§6.3) keeps its stricter "older than 14 days" rule, so at exactly 14 days the board warns and Yu stays quiet, as SC-101 shows.
    - Separator, then the queue rows: **Holding bay (deferred)** {deferred_count} with "◷ AFTER {quota reset time}" when quota is 0, otherwise "◷ NEXT HAUL". **Errors** {error_count} with "● CLEAR" or "▲ NEEDS YOU". **Turned away / No entry** {rejected} / {excluded} from the latest haul, with "see why →".
    - Every row is a link to its page: the route's sheet, the Holding bay tab, the Errors tab, or the latest haul filtered by outcome.
    - Implemented as a semantic table: caption "Departures for haul {id}", column headers, and status text in the cell, never colour alone.
-3. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions.
-4. **Just delivered:** up to 6 accepted videos of the latest finished production haul. Each shows the thumbnail (`thumbnail_url`, or a parcel placeholder when it is missing), title, channel, "→ {route nn}" and a link to its journey. Empty state: "Nothing delivered in haul {id}."
-5. The **active-haul region** (phase, stop control, stale status) replaces Just delivered while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
+4. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions.
+5. **Just delivered:** up to 6 accepted videos of the latest finished production haul. Each shows the thumbnail (`thumbnail_url`, or a parcel placeholder when it is missing), title, channel, "→ {route nn}" and a link to its journey. Empty state: "Nothing delivered in haul {id}."
+6. The **active-haul region** (phase, stop control, stale status) replaces Just delivered while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
 
 ### 9.2 Routes (`/routes`) and the delivery sheet (`/routes/:id`)
 
@@ -246,7 +252,7 @@ The regions, in reading order:
   - **"Add a video when {ALL|ANY} of these are true"** (composition and conditions), with field, operator and value as labelled controls.
   - **"Never add (this route's no-entry list)"** (exclusions) as removable chips plus Add.
   - **"Deliver to"** (playlist picker).
-  - **Save sheet** (primary), **Cancel**, and **Retire this route…** (delete, keeping today's confirmation).
+  - **Save sheet** (primary), **Cancel**, and **Delete this route…** (keeping today's confirmation). The Routes list uses the same words: each row's delete button is named "Delete this route ({name} ({short id}))…". Toasts keep the admin design's copy: "Route created", "Route saved", "Route deleted". The ALL/ANY control keeps its accessible name "Condition composition"; the visible heading "Add a video when ALL of these are true" stays.
 - **Test drive this sheet:** starts a dry run with the draft configuration, including the unsaved edits to this sheet. This uses the existing `POST /api/runs/dry-run` `draft_configuration`. On success it navigates to the new test-drive haul, labelled as a simulation as today. It does not save the sheet. Unsaved edits are kept when the person comes back (the existing unsaved-changes behavior applies).
 
 ### 9.3 Hauls (`/runs`) and haul detail (`/runs/:id`)
@@ -268,7 +274,8 @@ The regions, in reading order:
   - Skipped: an earlier last-stop route added it.
   - Skipped: route parked.
   - Waiting (deferred, with its reason).
-- **The end of the road:** a final stop with the plain outcome sentence.
+- **The end of the road:** a final stop with the plain outcome sentence. For a delivered video in a production haul it names the playlists the matched routes added it to: "Added to {playlist}." ("Added to New Discoveries and Jazz."). Names come from `GET /api/playlists`; if they cannot be read, the sentence names the playlist IDs ("Added to playlist PLnew."). Simulations and videos with no successful addition keep the general sentence.
+- **Evidence rows** use plain words, never raw field or operator names: "{Condition} → yes|no ({recorded value})", for example "Duration longer than 10 min → no (6:40)" and 'Title contains "music" → yes ("Late Night Jazz Mix")'.
 - Continued actions from an earlier haul's decision appear as a stop titled "Continues haul {n}'s decision".
 - Semantics: an ordered list (`ol`). Each stop is a list item with a heading (`h2`). The decorative line and dots are hidden from assistive technology.
 
@@ -276,7 +283,7 @@ The regions, in reading order:
 
 There is a section list on the left (desktop) or as stacked sections (phone):
 
-- **Yu & looks:** the wardrobe preview, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group), **Yu's chattiness** (Chatty / Brief, a radio group).
+- **Yu & looks:** the wardrobe preview, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
 - **YouTube account**, **Schedule**, **Discovery** (initial lookback), **Quota**, **Duplicate scanner**, **Import old titles**, **Keeper playlists**: existing content, restyled only.
 - **Test drives & backtest:** links to `/backtest`.
 - **Change history:** links to `/history`.
@@ -285,7 +292,7 @@ The "Yu & looks" settings are stored per browser (local storage). No server sett
 
 ### 9.6 Videos, Insights and Errors
 
-Same content and behavior as today, restyled with shared components, with the Yu stage and the §4 vocabulary.
+Same content and behavior as today, restyled with shared components, with the Yu stage and the §4 vocabulary. Page headings match the navigation: the Board's `h1` is "Board", and the Insights sections are "Insights · Channels", "Insights · Trends" and "Insights · Quota".
 
 ## 10. Visual system
 
@@ -312,10 +319,11 @@ Warm, rounded and toy-like around the edges (Yu, the logo, buttons, chips), with
 | `warn-chip` | `#7a4b00` on `#fff4d6` | Holding bay | 6.8:1 |
 | `bad-chip` / `danger-text` | `#9b1c1c` on `#fdecea` / `#b42318` on paper | No entry, destructive links | 7.1:1 / 6.3:1 |
 | `neutral-chip` | `#5b4a33` on `#f3efe8` | Turned away | 7.4:1 |
+| `ok-text` / `warn-text` / `bad-text` / `neutral-text` / `info-text` | Light: the chip foregrounds (`#14532d` / `#7a4b00` / `#9b1c1c` / `#5b4a33` / `#1d4e89`). Dark: `#6ee7a0` / `#fbbf24` / `#ff8a7a` / `#d8bf98` / `#8cc4ff` | Status colour used as text, an icon, a chart series or a border on paper or panel | ≥ 4.5:1 on paper and panel in both themes |
 | `switch-on` | `#22a35a` | Switch track (non-text) | 3.1:1 on paper (meets SC 1.4.11) |
 | `focus` | 2 px `ink` outline, 2 px offset | All focusable elements | 16:1 |
 
-These correct the mock-ups, which used white text on orange and a pale switch-off track; both fail.
+These correct the mock-ups, which used white text on orange and a pale switch-off track; both fail. Chip foregrounds belong only on their own chip background (which stays light in dark mode); anywhere else, status colour uses the `*-text` tokens.
 
 - **Dark theme** (`prefers-color-scheme: dark`): paper `#17130e`, panel `#221c15`, ink `#fff3e0`, ink-muted `#d8bf98`. The board is unchanged. Yu's colours are unchanged. Every pair must be re-measured to the same thresholds before it ships.
 - **Sky backgrounds** never sit behind text directly. Scene text always sits on a panel-coloured bubble or label.
@@ -339,14 +347,14 @@ These are HTML fragments made for the design companion. Opened directly they ren
 
 1. **Text alternatives (1.1.1):** every Yu drawing, scene and prop is `aria-hidden="true"`. The mood label and bubbles are real text. *Check:* a screen reader on the Board reads "Yu · out of fuel" and the bubble text, and nothing for the drawing.
 2. **Use of colour (1.4.1):** every board status has a symbol and words ("▲ NOTHING IN 14 DAYS"). Chips carry a word. *Check:* in a greyscale screenshot every status is still distinguishable.
-3. **Contrast (1.4.3, 1.4.11):** all text and component pairs meet the §10.2 ratios. *Check:* automated contrast test over the token pairs (extend `web/src/views/contrast.test.ts`), plus a manual check of each sky with its bubbles.
+3. **Contrast (1.4.3, 1.4.11):** all text and component pairs meet the §10.2 ratios. *Check:* automated contrast test over the token pairs as they are used, in light and dark (`web/src/views/contrast.test.ts`, which also rejects a chip foreground used off its chip), plus a manual check of each sky with its bubbles.
 4. **Pause, Stop, Hide (2.2.2) and Animation from Interactions (2.3.3):** the Pause animation button, the Motion setting, and reduced motion forcing Still. *Check:* with reduced motion on, no element has a running CSS animation (computed `animation-name: none` or paused).
 5. **Three flashes (2.3.1):** no cycle is shorter than 1.2 s.
 6. **Info and relationships (1.3.1):** the board is a table, the journey is an ordered list with stop headings, the settings use radio groups and switches with labels.
 7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 outline. The Yu stage's only focusable elements are its reply buttons and Pause animation.
-8. **Focus not obscured (2.4.11):** the phone bottom bar and Yu stage never cover the focused element. The Yu stage is not sticky.
+8. **Focus not obscured (2.4.11):** the phone bottom bar and Yu stage never cover the focused element. The Yu stage is not sticky. Below 1024 px the layout reserves the bar's height under the scroll area, so no content can scroll beneath the bar.
 9. **Target size (2.5.8):** buttons, chips and nav items are ≥ 24 × 24 CSS px. Primary actions are ≥ 44 px tall on a phone.
-10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. The board collapses to two columns (route, count with status underneath).
+10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below the board collapses to two columns (route, count), with the status on its own line underneath. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
 11. **Status messages (4.1.3):** unchanged from the admin interface design. Yu's bubbles are not live regions.
 
 ## 12. Data sources (no new backend capability needed)
@@ -356,9 +364,10 @@ These are HTML fragments made for the design companion. Opened directly they ren
 | Mood, board queue rows, Haul Now state | `GET /api/overview` (`last_run`, `quota`, `error_count`, `deferred_count`), Haul Now refusal codes |
 | Account "needs you" | Settings `authorization_state` (already read by the account views) |
 | Board route rows and statuses | `GET /api/routes` (order, enabled, final, `match_count`). The days since the last match come from the route match rates (`getRouteMatchRates`, daily buckets over the last 30 days): the newest bucket with `matched > 0`. No such bucket in 30 days reads "NOTHING IN 30+ DAYS". If the match rates cannot be read, the board omits the "QUIET" and "NOTHING IN {d} DAYS" statuses and Yu's second bubble, and shows only the latest haul's count |
+| The latest finished production haul | `GET /api/overview` `last_run` when it is one; otherwise `GET /api/runs` (newest finished scheduled or manual haul) |
 | Per-route delivered count in the latest haul | The latest haul's accepted videos with their matched routes (`GET /api/runs/{id}/videos?outcome=accepted`, `route_decisions`) |
 | Just delivered | Same request, first page, up to 6 |
-| Journey | `GET /api/runs/{id}/videos/{videoId}` (decisions, condition audits, actions, causal exclusion, continued actions) |
+| Journey | `GET /api/runs/{id}/videos/{videoId}` (decisions, condition audits, actions, causal exclusion, continued actions); playlist names for "Added to {playlist}." from `GET /api/playlists` |
 | Test drive this sheet | `POST /api/runs/dry-run` with `draft_configuration` |
 | Proud "seen" marker, Yu & looks settings | Browser local storage |
 | Outfit and sky | Device local date and time, the §6.4 calendar, the §6.5 table, computed Easter |
@@ -366,6 +375,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 ## 13. Suggested future capabilities (not part of this redesign)
 
 - **Near-miss summary per route:** for example "all 11 failed duration longer than 10 min". It would let Yu explain *why* a route is quiet. It needs aggregation over decisions that does not exist today. Owner: product owner, then specifier and architect.
+- **Next scheduled haul time:** the server would report its next firing time (it alone knows its time zone and last firing), so the Board header and Yu's Ready bubble could say "Next haul {time}" (§9.1). Owner: architect.
 - **Duplicate count per haul:** the haul summary has no separate duplicate count, so the board shows only Turned away and No entry.
 - **Language setting:** English only for now (owner's decision, 2026-12-09).
 
