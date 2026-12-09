@@ -23,8 +23,9 @@ export function PhoneHeader() {
         YuHaul
       </Link>
       {fuel !== null && (
-        <p className="phone-header__fuel" aria-label={`YouTube quota: ${fuel} % left`}>
+        <p className="phone-header__fuel">
           <span aria-hidden="true">⛽ {fuel} %</span>
+          <span className="sr-only">YouTube quota: {fuel} % left</span>
         </p>
       )}
     </header>

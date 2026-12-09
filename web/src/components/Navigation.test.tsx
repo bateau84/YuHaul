@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { TopBar } from './TopBar'
-import { BottomNav } from './BottomNav'
+import { BottomNav, PhoneHeader } from './BottomNav'
+import { DepotContext } from '../yu/depot'
 import { isCurrent, settingsItem, haulsItem } from './nav'
 import App from '../App'
 
@@ -101,5 +102,27 @@ describe('account state in the depot', () => {
     expect(within(stage).getByRole('link', { name: 'Reconnect' })).toHaveAttribute('href', '/settings#youtube-account')
     expect(within(stage).getByText('Search by title, video ID or YouTube link.')).toBeInTheDocument()
     spy.mockRestore()
+  })
+})
+
+describe('phone fuel gauge', () => {
+  // aria-label on a <p> is not announced (it has no role that takes a name),
+  // so the figure must be real text that assistive technology reads.
+  it('is announced as "YouTube quota: N % left"', () => {
+    const overview = {
+      last_run: null, runs_today: 0, error_count: 0, deferred_count: 0,
+      quota: { daily_limit: 10000, consumed_today: 6000, remaining: 4000 },
+    }
+    render(
+      <MemoryRouter>
+        <DepotContext.Provider value={{ overview, accountNeedsReconnect: false }}>
+          <PhoneHeader />
+        </DepotContext.Provider>
+      </MemoryRouter>,
+    )
+    const header = screen.getByRole('banner')
+    const name = within(header).getByText('YouTube quota: 40 % left')
+    expect(name.closest('[aria-hidden="true"]')).toBeNull()
+    expect(header.querySelector('[aria-label]:not(a)')).toBeNull()
   })
 })
