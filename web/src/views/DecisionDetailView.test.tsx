@@ -80,21 +80,25 @@ describe('DecisionDetailView', () => {
     )
   }
 
-  it('renders the three-layer evidence model for an accepted video', async () => {
+  it('renders the outcome, the road of route stops and the action outcomes for an accepted video', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderView('1', 'dQw4w9WgXcQ')
     await waitFor(() => expect(screen.getByText('Late Night Jazz Mix')).toBeInTheDocument())
 
-    expect(screen.getByText('Layer 1 — Processing outcome')).toBeInTheDocument()
     expect(screen.getByText('Accepted')).toBeInTheDocument()
 
-    expect(screen.getByText('Layer 2 — Route decisions')).toBeInTheDocument()
+    const road = screen.getByRole('list', { name: 'Journey' })
+    expect(within(road).getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Picked up',
+      'Route 01 · Music Discovery (3a554e96): matched',
+      'Route 02 · Ambient (4c7c3b7e): skipped, an earlier last-stop route added it',
+      'End of the road',
+    ])
     expect(screen.getAllByText('Music Discovery').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Matched')).toBeInTheDocument()
     expect(screen.getByText('Conditions evaluated')).toBeInTheDocument()
     expect(screen.getByText('Actions')).toBeInTheDocument()
 
-    expect(screen.getByText('Layer 3 — Action outcomes')).toBeInTheDocument()
     expect(screen.getAllByText('Succeeded').length).toBeGreaterThanOrEqual(1)
     // Public action representations use the canonical API action type (ADR-007).
     expect(screen.getAllByText('add_to_playlist → PLmusic').length).toBeGreaterThanOrEqual(1)
@@ -162,8 +166,8 @@ describe('DecisionDetailView', () => {
     expect(mockGetRun).toHaveBeenCalledWith(1)
     expect(screen.getByText('Run 1')).toBeInTheDocument()
     expect(screen.getByText('Simulated actions')).toBeInTheDocument()
-    expect(screen.getByText('Layer 3 — Simulated action outcomes')).toBeInTheDocument()
-    expect(screen.getAllByText('Not attempted')).toHaveLength(2)
+    expect(screen.getByText("These actions were not executed. Accepted means the video matched this simulation's routing rules, not that a playlist was changed.")).toBeInTheDocument()
+    expect(screen.getAllByText('Not attempted')).toHaveLength(1)
     expect(screen.queryByText(/Processing state:/)).not.toBeInTheDocument()
     expect(screen.queryByText('Actions executed')).not.toBeInTheDocument()
   })
@@ -636,7 +640,7 @@ describe('DecisionDetailView', () => {
       ...over,
     })
 
-    it('shows the continued group after Layer 3, with the Layer 2 text and each row labelled', async () => {
+    it('shows the continued group as a stop before the end of the road, with the no-routes text and each row labelled', async () => {
       mockGetRun.mockResolvedValue({ id: 2, run_type: 'manual' })
       mockGetDecisionDetail.mockResolvedValue(continuedDetail())
       renderView('2', 'dQw4w9WgXcQ')
@@ -647,8 +651,12 @@ describe('DecisionDetailView', () => {
       // The group replaces the usual empty Layer 3 text.
       expect(screen.queryByText('No action outcomes recorded for this video.')).toBeNull()
 
-      const layer3 = screen.getByText('Layer 3 — Action outcomes')
-      expect(layer3.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      const stop = group.closest('li')!
+      expect(within(stop).getByRole('heading', { level: 2, name: "Continues haul 1's decision" })).toBeInTheDocument()
+      const pickedUp = screen.getByRole('heading', { level: 2, name: 'Picked up' })
+      const end = screen.getByRole('heading', { level: 2, name: 'End of the road' })
+      expect(pickedUp.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(end.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
 
       const first = within(group).getByRole('group', { name: "PL2 — Continues run 1's decision" })
       expect(within(first).getByText('Succeeded')).toBeInTheDocument()
@@ -676,7 +684,7 @@ describe('DecisionDetailView', () => {
     it('shows no group and the usual empty text when nothing was continued', async () => {
       mockGetDecisionDetail.mockResolvedValue({ ...baseDetail, route_decisions: [] })
       renderView('1', 'dQw4w9WgXcQ')
-      await screen.findByText('Layer 3 — Action outcomes')
+      await screen.findByRole('heading', { level: 2, name: 'End of the road' })
       expect(screen.queryByRole('region', { name: 'Continued from an earlier run' })).toBeNull()
       expect(screen.getByText('No action outcomes recorded for this video.')).toBeInTheDocument()
     })
@@ -685,7 +693,7 @@ describe('DecisionDetailView', () => {
       mockGetRun.mockResolvedValue({ id: 2, run_type: 'dry_run' })
       mockGetDecisionDetail.mockResolvedValue(continuedDetail())
       renderView('2', 'dQw4w9WgXcQ')
-      await screen.findByText('Layer 3 — Simulated action outcomes')
+      await screen.findByText("These actions were not executed. Accepted means the video matched this simulation's routing rules, not that a playlist was changed.")
       expect(screen.queryByRole('region', { name: 'Continued from an earlier run' })).toBeNull()
     })
 
@@ -726,5 +734,83 @@ describe('DecisionDetailView', () => {
     renderView('1', 'dQw4w9WgXcQ')
     expect(await screen.findByText("Playlist additions not finished: the earlier run's decision could not be read.")).toBeInTheDocument()
     expect(screen.queryByText(/diag:v1/)).toBeNull()
+  })
+})
+
+describe('Journey road (Depot Board §7, §8, §9.4)', () => {
+  const rejected: DecisionDetail = {
+    ...baseDetail,
+    final_outcome: 'rejected',
+    route_decisions: [{
+      ...baseDetail.route_decisions[0],
+      decision: 'not_matched',
+      actions: [],
+      condition_audits: [
+        { id: 0, condition_index: 0, field: 'duration_seconds', operator: 'gt', expected_value: '600', actual_value: '400', matched: false },
+        { id: 1, condition_index: 1, field: 'title', operator: 'contains', expected_value: 'music', matched: true },
+      ],
+    }],
+  }
+  function setReducedMotion(reduce: boolean) {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: reduce && query.includes('prefers-reduced-motion: reduce'),
+      media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+  }
+  function renderJourney() {
+    return render(
+      <MemoryRouter initialEntries={['/runs/1/video/dQw4w9WgXcQ']}>
+        <ToastProvider>
+          <Routes><Route path="/runs/:id/video/:videoId" element={<DecisionDetailView />} /></Routes>
+        </ToastProvider>
+      </MemoryRouter>,
+    )
+  }
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    setReducedMotion(false)
+    mockGetRun.mockReset().mockResolvedValue({ id: 1, run_type: 'manual' })
+    mockGetDecisionDetail.mockReset()
+  })
+
+  it('tells the outcome in Yu\'s bubble with the came-closest sentence for a single near miss', async () => {
+    mockGetDecisionDetail.mockResolvedValue(rejected)
+    renderJourney()
+    expect(await screen.findByText(/Late Night Jazz Mix was turned away: no route matched\. It came closest on Music Discovery: duration_seconds gt 600 was not met\./)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: "Open Music Discovery's sheet" })).toHaveAttribute('href', `/routes/${ROUTE_A}`)
+    const road = screen.getByRole('list', { name: 'Journey' })
+    expect(within(road).getByRole('heading', { level: 2, name: "Route 01 · Music Discovery (3a554e96): didn't match" })).toBeInTheDocument()
+    expect(within(road).getByText('Turned away. Nothing was added to any playlist.')).toBeInTheDocument()
+  })
+
+  it('leaves out the came-closest sentence when the route failed by more than one condition', async () => {
+    const audits = rejected.route_decisions[0].condition_audits.map((a) => ({ ...a, matched: false }))
+    mockGetDecisionDetail.mockResolvedValue({ ...rejected, route_decisions: [{ ...rejected.route_decisions[0], condition_audits: audits }] })
+    renderJourney()
+    expect(await screen.findByText(/Late Night Jazz Mix was turned away: no route matched\./)).toBeInTheDocument()
+    expect(screen.queryByText(/came closest/)).toBeNull()
+  })
+
+  it('hides the road\'s Yu from assistive technology and drives it in at Cozy', async () => {
+    mockGetDecisionDetail.mockResolvedValue(baseDetail)
+    renderJourney()
+    const yu = await screen.findByTestId('journey-yu')
+    expect(yu).toHaveAttribute('aria-hidden', 'true')
+    expect(yu).toHaveClass('journey-yu--drive')
+  })
+
+  it('does not drive in when the system asks for reduced motion', async () => {
+    setReducedMotion(true)
+    mockGetDecisionDetail.mockResolvedValue(baseDetail)
+    renderJourney()
+    expect(await screen.findByTestId('journey-yu')).not.toHaveClass('journey-yu--drive')
+  })
+
+  it('does not drive in when Motion is Still', async () => {
+    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'still' }))
+    mockGetDecisionDetail.mockResolvedValue(baseDetail)
+    renderJourney()
+    expect(await screen.findByTestId('journey-yu')).not.toHaveClass('journey-yu--drive')
   })
 })

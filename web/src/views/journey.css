@@ -1,0 +1,36 @@
+/* Journey page (Depot Board design §9.4). Shared stop styling lives in the
+   ui-journey classes; this file holds only page layout and Yu's drive-in. */
+.journey-header { margin-bottom: 16px; }
+.journey-outcome { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; }
+.journey-muted { color: var(--color-text-muted); margin: 4px 0; }
+.journey-small { font-size: 0.875rem; }
+.journey-plain { margin: 0; }
+.journey-meta { margin-top: 12px; }
+.journey-block { margin-top: 12px; }
+.journey-label { font-size: 0.875rem; color: var(--color-text-secondary); }
+.journey-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.journey-error { margin-top: 8px; color: var(--color-status-rejected); }
+
+.journey-road { position: relative; margin-top: 12px; }
+
+/* Yu sits on the road's line, parked at the last stop. */
+.journey-yu {
+  position: absolute;
+  left: -6px;
+  bottom: 0;
+  z-index: 1;
+  line-height: 0;
+  pointer-events: none;
+}
+
+/* Cozy and Lively only: drive down the road once, then stay parked. */
+.journey-yu--drive { animation: journey-drive 1.6s ease-out both; }
+
+@keyframes journey-drive {
+  from { bottom: calc(100% - 40px); }
+  to { bottom: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-yu--drive { animation: none; }
+}

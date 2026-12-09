@@ -11,7 +11,11 @@ import { currentLocalObservedAt, currentLocalUnavailableLabel } from '../lib/cur
 import { diagCode, ORIGINAL_DECISION_UNAVAILABLE, originalDecisionUnavailable } from '../lib/final-outcome'
 import { FailureReason } from '../components/FailureReason'
 import type { Run, DecisionDetail, RouteDecision, ConditionAudit, ActionOutcome, ContinuedAction } from '../types'
-import { YuStage } from '../components/ui'
+import { Journey, JourneyStop, Panel, YuStage } from '../components/ui'
+import { Yu } from '../yu/Yu'
+import { useEffectiveMotion } from '../yu/prefs'
+import { continuedHeading, deriveJourney, journeyBubbles } from '../lib/journey'
+import './journey.css'
 
 const actionIcons = {
   accepted: Check,
@@ -181,53 +185,20 @@ function ContinuedGroup({ runId, videoId, actions }: { runId: string | undefined
   )
 }
 
-function DecisionRow({ decision, index, simulation }: { decision: RouteDecision; index: number; simulation: boolean }) {
+// Evidence panel for one route stop: the decision badge, recorded exclusion,
+// rejection reason, condition audits and this route's actions.
+function RouteEvidence({ decision, simulation }: { decision: RouteDecision; simulation: boolean }) {
   return (
-    <div className="card" style={{ marginBottom: 12 }}>
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: 12,
-          flexWrap: 'wrap',
-        }}
-      >
-        <div>
-          <span
-            style={{
-              display: 'inline-block',
-              width: 24,
-              height: 24,
-              borderRadius: '50%',
-              background: 'var(--color-surface-elevated)',
-              color: 'var(--color-text-secondary)',
-              textAlign: 'center',
-              lineHeight: '24px',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              marginRight: 8,
-            }}
-            aria-hidden="true"
-          >
-            {index + 1}
-          </span>
-          <strong>
-            {decision.decision === 'skipped' && decision.skip_reason === 'exclusion' ? routeAttribution(decision) : <>{decision.route_name}{' '}<span className="route-short-id">({shortRouteId(decision.route_id)})</span></>}
-          </strong>
-        </div>
-        <DecisionBadge decision={decision.decision} skipReason={decision.skip_reason} />
-      </div>
+    <>
+      <DecisionBadge decision={decision.decision} skipReason={decision.skip_reason} />
       {decision.decision === 'skipped' && decision.skip_reason === 'exclusion' && <CausalExclusion decision={decision} />}
       {decision.rejection_reason && (
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 8 }}>
-          Rejection reason: {decision.rejection_reason}
-        </p>
+        <p className="journey-muted">Rejection reason: {decision.rejection_reason}</p>
       )}
       {(decision.condition_audits ?? []).length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <strong style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>Conditions evaluated</strong>
-          <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
+        <div className="journey-block">
+          <strong className="journey-label">Conditions evaluated</strong>
+          <ul className="journey-list">
             {(decision.condition_audits ?? []).map((c) => (
               <ConditionAuditRow key={c.id} audit={c} />
             ))}
@@ -235,15 +206,38 @@ function DecisionRow({ decision, index, simulation }: { decision: RouteDecision;
         </div>
       )}
       {(decision.actions ?? []).length > 0 && (
-        <div style={{ marginTop: 12 }}>
-          <strong style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>{simulation ? 'Simulated actions' : 'Actions'}</strong>
-          <ul style={{ listStyle: 'none', padding: 0, margin: '8px 0 0' }}>
+        <div className="journey-block">
+          <strong className="journey-label">{simulation ? 'Simulated actions' : 'Actions'}</strong>
+          <ul className="journey-list">
             {(decision.actions ?? []).map((a) => (
               <ActionRow key={a.id} action={a} simulation={simulation} />
             ))}
           </ul>
         </div>
       )}
+    </>
+  )
+}
+
+function RouteHeading({ decision, number, phrase }: { decision: RouteDecision; number: number; phrase: string }) {
+  const exclusion = decision.decision === 'skipped' && decision.skip_reason === 'exclusion'
+  return (
+    <>
+      Route {String(number).padStart(2, '0')} ·{' '}
+      {exclusion ? <span>{routeAttribution(decision)}</span> : <><span>{decision.route_name}</span>{' '}<span className="route-short-id">({shortRouteId(decision.route_id)})</span></>}
+      <span>: {phrase}</span>
+    </>
+  )
+}
+
+// Yu drives along the road to the last stop on page entry, then parks.
+// Still (or reduced motion, or paused) shows Yu already parked.
+function RoadYu() {
+  const motion = useEffectiveMotion()
+  const drive = motion !== 'still'
+  return (
+    <div className={`journey-yu${drive ? ' journey-yu--drive' : ''}`} data-testid="journey-yu" aria-hidden="true">
+      <Yu mood="ready" size={40} motion={motion} />
     </div>
   )
 }
@@ -368,9 +362,13 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
     ? 'Could not load local video information.'
     : undefined
 
+  const stops = deriveJourney(detail, { simulation: !!mode })
+  const hasOwnActions = (detail.route_decisions ?? []).some((d) => (d.actions ?? []).length > 0)
+  const title = local?.title_availability === 'current_local' && local.title ? local.title : null
+
   return (
     <>
-      <YuStage />
+      <YuStage bubbles={journeyBubbles(detail, { simulation: !!mode, title })} />
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode} decision detail` : 'Decision Detail'}</h1>
         <Link to={`/runs/${id}`} className="button">
@@ -379,19 +377,25 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
       </div>
       {mode && <><p>Run {id}</p><p role="status">{simulationExplanation}</p></>}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <Panel as="div" className="journey-header">
         <h2 className="section-title">{currentField(local?.title, local?.title_availability, currentLocalUnavailableLabel('title', local?.title_availability))}</h2>
-        <p style={{ color: 'var(--color-text-muted)' }}>
+        <div className="journey-outcome">
+          <Badge state={detail.processing_state} finalOutcome={detail.final_outcome} mode={run.run_type} />
+          {!mode && <span className="journey-muted">
+            Processing state: <code>{detail.processing_state}</code>
+          </span>}
+        </div>
+        <p className="journey-muted">
           {local?.channel_name_availability === 'current_local' && local.channel_name != null
             ? `Source channel: ${local.channel_name}`
             : currentLocalUnavailableLabel('channel_name', local?.channel_name_availability)}
         </p>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>Current/local information — not necessarily the information evaluated by this run.</p>
+        <p className="journey-muted journey-small">Current/local information — not necessarily the information evaluated by this run.</p>
         {(local?.title_availability === 'current_local' || local?.channel_name_availability === 'current_local' || local?.duration_availability === 'current_local') && observedAt && (
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>{observedAt}</p>
+          <p className="journey-muted journey-small">{observedAt}</p>
         )}
         {video.metadata_context_status === 'context_read_failed' && (
-          <div role="status" aria-live="polite" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+          <div role="status" aria-live="polite" className="journey-muted journey-small">
             <span>Could not load local video information. Decision evidence remains available.</span>{' '}
             <button type="button" className="button" onClick={retryLocalContext} disabled={localContextRetrying}>
               {localContextRetrying ? 'Retrying…' : 'Retry local information'}
@@ -399,19 +403,17 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
             {localContextRetryError && <span role="alert"> Retry failed. The current/local information remains unavailable.</span>}
           </div>
         )}
-        <dl className="metadata-list" style={{ marginTop: 12 }}>
+        <dl className="metadata-list journey-meta">
           <div>
             <dt>Duration</dt>
             <dd>{local?.duration_availability === 'current_local' && local.duration_seconds != null
               ? local.duration_seconds === 0 ? '0 seconds' : formatDuration(local.duration_seconds)
               : metadataFallback ?? currentLocalUnavailableLabel('duration_seconds', local?.duration_availability)}</dd>
           </div>
-          {video.published_at && (
-            <div>
-              <dt>Published</dt>
-              <dd>{new Date(video.published_at).toLocaleDateString()}</dd>
-            </div>
-          )}
+          <div>
+            <dt>Haul</dt>
+            <dd>{id}</dd>
+          </div>
           <div>
             <dt>Channel ID</dt>
             <dd>{video.channel_id}</dd>
@@ -421,7 +423,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
             <dd>{video.video_id}</dd>
           </div>
         </dl>
-      </div>
+      </Panel>
 
       {unresolvedMutations.length > 0 && (
         <section className="card" aria-label="Unresolved playlist actions" style={{ marginBottom: 16 }}>
@@ -435,89 +437,80 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
               {mutation.prepared_at && <p>Prepared {new Date(mutation.prepared_at).toLocaleString()} — not an attempt time.</p>}
             </div>
           ))}
-          {unresolvedMutations.length > 0 && (detail.route_decisions ?? []).every((decision) => decision.actions.length === 0) && (
+          {(detail.route_decisions ?? []).every((decision) => decision.actions.length === 0) && (
             <p>An unresolved playlist action is recorded above; no action outcome was recorded.</p>
           )}
         </section>
       )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 className="section-title">{mode ? 'Layer 1 — Hypothetical outcome' : 'Layer 1 — Processing outcome'}</h2>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <Badge state={detail.processing_state} finalOutcome={detail.final_outcome} mode={run.run_type} />
-          {!mode && <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-            Processing state: <code>{detail.processing_state}</code>
-          </span>}
-        </div>
-        {unavailable && <p style={{ marginTop: 8 }}>{unavailableDetailText}</p>}
-        {!mode && video.deferred_reason && (
-          <p style={{ marginTop: 8, color: 'var(--color-text-muted)' }}>Deferred reason: {video.deferred_reason}</p>
-        )}
-        {!mode && video.error_message && (
-          <div style={{ marginTop: 8, color: 'var(--color-status-rejected)' }}>
-            {diagCode(video.error_message) === ORIGINAL_DECISION_UNAVAILABLE ? (
-              originalDecisionUnavailable.videoReason
-            ) : (
-              <FailureReason message={video.error_message} subject={local?.title_availability === 'current_local' && local.title ? local.title : video.video_id} run={{ kind: 'own' }} />
-            )}
-          </div>
-        )}
-        {!mode && !video.error_message && video.error_message_unavailable && (
-          <p style={{ marginTop: 8, color: 'var(--color-text-muted)' }}>
-            An error reason was recorded for this video, but it cannot be displayed safely.
-          </p>
-        )}
-      </div>
-
-      <h2 className="section-title">Layer 2 — Route decisions</h2>
+      {mode && <p>These actions were not executed. Accepted means the video matched this simulation's routing rules, not that a playlist was changed.</p>}
       {unavailable ? (
-        <p style={{ color: 'var(--color-text-muted)', marginBottom: 12 }}>{unavailableNoRoutesDetail}</p>
+        <p className="journey-muted">{unavailableNoRoutesDetail}</p>
       ) : noOwnRoutes && continued.length > 0 ? (
-        <p style={{ color: 'var(--color-text-muted)', marginBottom: 12 }}>
+        <p className="journey-muted">
           No routes were evaluated for this video in this run. Its routes were decided in {decisionRunList(continued).plural ? 'runs' : 'run'} {decisionRunList(continued).text}.
         </p>
       ) : (
-        <>
-          <p style={{ color: 'var(--color-text-muted)', marginBottom: 12 }}>
-            Routes evaluated in order. Numbers show evaluation sequence.
-          </p>
-          {(detail.route_decisions ?? []).map((d, i) => (
-            <DecisionRow key={d.id} decision={d} index={i} simulation={!!mode} />
-          ))}
-        </>
+        <p className="journey-muted">Routes evaluated in order. Numbers show evaluation sequence.</p>
       )}
 
-      <div className="card" style={{ marginTop: 16 }}>
-        <h2 className="section-title">{mode ? 'Layer 3 — Simulated action outcomes' : 'Layer 3 — Action outcomes'}</h2>
-        {mode && <p>These actions were not executed. Accepted means the video matched this simulation's routing rules, not that a playlist was changed.</p>}
-      {unavailable ? (
-        <p style={{ color: 'var(--color-text-muted)' }}>{unavailableNoAction}</p>
-      ) : (detail.route_decisions ?? []).some((d) => (d.actions ?? []).length > 0) ? (
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-          {(detail.route_decisions ?? []).flatMap((d) =>
-            (d.actions ?? []).map((a) => (
-              <li key={`${d.id}-${a.id}`} style={{ marginBottom: 8 }}>
-                <strong>
-                  {d.route_name}{' '}
-                  <span className="route-short-id">({shortRouteId(d.route_id)})</span>
-                </strong>:
-                <span style={{ marginLeft: 8 }}>
-                  <ActionOutcomeBadge outcome={a.outcome} reason={a.outcome_reason} simulation={!!mode} />
-                </span>
-                <span style={{ marginLeft: 8 }}>
-                  {a.action_type} → {a.target_playlist_id}
-                </span>
-                <span style={{ marginLeft: 8 }}>
-                  <ActionOutcomeEvidence action={a} simulation={!!mode} />
-                </span>
-              </li>
-            ))
-          )}
-        </ul>
-      ) : continued.length > 0 ? null : (
-        <p style={{ color: 'var(--color-text-muted)' }}>{mode ? 'No simulated actions recorded for this video.' : 'No action outcomes recorded for this video.'}</p>
-      )}
-      {!unavailable && continued.length > 0 && <ContinuedGroup runId={id} videoId={video.video_id} actions={continued} />}
+      <div className="journey-road">
+        <RoadYu />
+        <Journey label="Journey">
+          {stops.map((stop) => {
+            switch (stop.kind) {
+              case 'picked-up':
+                return (
+                  <JourneyStop key={stop.key} kind="picked-up" heading="Picked up">
+                    <p className="journey-plain">{stop.publishedAt ? `Published ${new Date(stop.publishedAt).toLocaleString()}` : 'Published time unavailable.'}</p>
+                  </JourneyStop>
+                )
+              case 'continued':
+                return (
+                  <JourneyStop key={stop.key} kind="continued" heading={continuedHeading(stop.runIds)}>
+                    <ContinuedGroup runId={id} videoId={video.video_id} actions={continued} />
+                  </JourneyStop>
+                )
+              case 'end':
+                return (
+                  <JourneyStop key={stop.key} kind="end" heading="End of the road">
+                    <p className="journey-plain">{stop.sentence}</p>
+                    {unavailable && <p>{unavailableDetailText}</p>}
+                    {!mode && video.error_message && (
+                      <div className="journey-error">
+                        {diagCode(video.error_message) === ORIGINAL_DECISION_UNAVAILABLE ? (
+                          originalDecisionUnavailable.videoReason
+                        ) : (
+                          <FailureReason message={video.error_message} subject={title ?? video.video_id} run={{ kind: 'own' }} />
+                        )}
+                      </div>
+                    )}
+                    {!mode && !video.error_message && video.error_message_unavailable && (
+                      <p className="journey-muted">An error reason was recorded for this video, but it cannot be displayed safely.</p>
+                    )}
+                    {unavailable ? (
+                      <p className="journey-muted">{unavailableNoAction}</p>
+                    ) : !hasOwnActions && continued.length === 0 ? (
+                      <p className="journey-muted">{mode ? 'No simulated actions recorded for this video.' : 'No action outcomes recorded for this video.'}</p>
+                    ) : null}
+                  </JourneyStop>
+                )
+              default:
+                if ('videoDeferred' in stop) {
+                  return (
+                    <JourneyStop key={stop.key} kind="waiting" heading="Waiting in the holding bay">
+                      <p className="journey-muted">Deferred reason: {video.deferred_reason}</p>
+                    </JourneyStop>
+                  )
+                }
+                return (
+                  <JourneyStop key={stop.key} kind={stop.kind} heading={<RouteHeading decision={stop.decision} number={stop.number} phrase={stop.phrase} />}>
+                    <RouteEvidence decision={stop.decision} simulation={!!mode} />
+                  </JourneyStop>
+                )
+            }
+          })}
+        </Journey>
       </div>
     </>
   )

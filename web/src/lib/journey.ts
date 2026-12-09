@@ -1,0 +1,127 @@
+// The Journey road (Depot Board design §9.4): one stop per recorded decision,
+// in evaluation order, derived purely from the recorded Decision Detail.
+import type { DecisionDetail, RouteDecision, VideoFinalOutcome, ConditionAudit } from '../types'
+import type { BubbleData } from '../yu/speech'
+import type { JourneyStopKind } from '../components/ui'
+
+export type JourneyStopModel =
+  | { kind: 'picked-up'; key: string; publishedAt?: string }
+  | { kind: 'matched' | 'no-match' | 'no-entry' | 'skipped' | 'waiting'; key: string; number: number; phrase: string; decision: RouteDecision }
+  | { kind: 'waiting'; key: string; videoDeferred: true }
+  | { kind: 'continued'; key: string; runIds: number[] }
+  | { kind: 'end'; key: string; sentence: string }
+
+export interface JourneyOptions {
+  // Simulations never continue earlier decisions and never end as unavailable.
+  simulation: boolean
+}
+
+// Route stop kind and heading phrase for one recorded route decision.
+export function routeStop(decision: RouteDecision): { kind: Exclude<JourneyStopKind, 'picked-up' | 'continued' | 'end'>; phrase: string } {
+  switch (decision.decision) {
+    case 'matched': return { kind: 'matched', phrase: 'matched' }
+    case 'not_matched': return { kind: 'no-match', phrase: "didn't match" }
+    case 'deferred': return { kind: 'waiting', phrase: 'waiting (deferred)' }
+    case 'skipped':
+      if (decision.skip_reason === 'exclusion') return { kind: 'no-entry', phrase: 'no entry' }
+      if (decision.skip_reason === 'final_route_matched') return { kind: 'skipped', phrase: 'skipped, an earlier last-stop route added it' }
+      if (decision.skip_reason === 'disabled') return { kind: 'skipped', phrase: 'skipped, route parked' }
+      return { kind: 'skipped', phrase: 'skipped' }
+    default: return { kind: 'skipped', phrase: String(decision.decision) }
+  }
+}
+
+const endSentences: Record<VideoFinalOutcome, string> = {
+  accepted: 'Delivered. Playlist results are shown at each matched stop.',
+  rejected: 'Turned away. Nothing was added to any playlist.',
+  excluded: 'No entry. Nothing was added to any playlist.',
+  deferred: 'Waiting in the holding bay (deferred).',
+  failed: 'Stopped by a failure.',
+  unavailable_on_youtube: 'Unavailable on YouTube.',
+  not_yet_evaluated: 'Not evaluated yet.',
+}
+
+const simulationEndSentences: Partial<Record<VideoFinalOutcome, string>> = {
+  accepted: 'Would have been delivered. This was a simulation; no playlist was changed.',
+  rejected: 'Would have been turned away. This was a simulation; no playlist was changed.',
+  excluded: 'Would have had no entry. This was a simulation; no playlist was changed.',
+}
+
+export function endSentence(detail: DecisionDetail, opts: JourneyOptions): string {
+  const outcome = detail.final_outcome
+  if (!opts.simulation && (detail.processing_state === 'discovered' || detail.processing_state === 'evaluating')) return 'Still on the road.'
+  if (!outcome) return 'The outcome is unavailable.'
+  if (opts.simulation) return simulationEndSentences[outcome] ?? endSentences[outcome]
+  return endSentences[outcome]
+}
+
+export function deriveJourney(detail: DecisionDetail, opts: JourneyOptions): JourneyStopModel[] {
+  const unavailable = !opts.simulation && detail.final_outcome === 'unavailable_on_youtube'
+  const stops: JourneyStopModel[] = [{ kind: 'picked-up', key: 'picked-up', publishedAt: detail.video.published_at }]
+  if (!unavailable) {
+    const ordered = [...(detail.route_decisions ?? [])].sort((a, b) => a.evaluation_order - b.evaluation_order)
+    ordered.forEach((decision, i) => {
+      const { kind, phrase } = routeStop(decision)
+      stops.push({ kind, key: `route-${decision.id}`, number: i + 1, phrase, decision })
+    })
+  }
+  if (!opts.simulation && detail.video.deferred_reason) stops.push({ kind: 'waiting', key: 'video-deferred', videoDeferred: true })
+  const continued = opts.simulation || unavailable ? [] : (detail.continued_actions ?? [])
+  if (continued.length > 0) stops.push({ kind: 'continued', key: 'continued', runIds: [...new Set(continued.map((a) => a.decision_run_id))] })
+  stops.push({ kind: 'end', key: 'end', sentence: endSentence(detail, opts) })
+  return stops
+}
+
+// "1", "1 and 5", "1, 3 and 5".
+export function joinIds(ids: number[]): string {
+  if (ids.length <= 1) return String(ids[0] ?? '')
+  return `${ids.slice(0, -1).join(', ')} and ${ids[ids.length - 1]}`
+}
+
+export function continuedHeading(runIds: number[]): string {
+  return runIds.length > 1 ? `Continues hauls ${joinIds(runIds)}'s decisions` : `Continues haul ${joinIds(runIds)}'s decision`
+}
+
+const outcomePhrases: Record<VideoFinalOutcome, string> = {
+  accepted: 'was delivered',
+  rejected: 'was turned away: no route matched',
+  excluded: 'had no entry',
+  deferred: 'is waiting in the holding bay',
+  failed: 'was stopped by a failure',
+  unavailable_on_youtube: 'is unavailable on YouTube',
+  not_yet_evaluated: 'has not been evaluated yet',
+}
+
+const simulationPhrases: Partial<Record<VideoFinalOutcome, string>> = {
+  accepted: 'would have been delivered in this simulation',
+  rejected: 'would have been turned away in this simulation: no route matched',
+  excluded: 'would have had no entry in this simulation',
+}
+
+// The near miss: only when exactly one route failed by exactly one condition.
+export function cameClosest(detail: DecisionDetail): { decision: RouteDecision; audit: ConditionAudit } | null {
+  const nearMisses = (detail.route_decisions ?? []).flatMap((decision) => {
+    if (decision.decision !== 'not_matched') return []
+    const failed = (decision.condition_audits ?? []).filter((a) => !a.matched)
+    return failed.length === 1 ? [{ decision, audit: failed[0] }] : []
+  })
+  return nearMisses.length === 1 ? nearMisses[0] : null
+}
+
+// Yu's Journey bubble (§7): "{title} {outcome phrase}." plus the near miss.
+export function journeyBubbles(detail: DecisionDetail, opts: JourneyOptions & { title: string | null }): BubbleData[] {
+  const outcome = detail.final_outcome
+  const subject = opts.title ?? 'This video'
+  const inProgress = !opts.simulation && (detail.processing_state === 'discovered' || detail.processing_state === 'evaluating')
+  const phrase = inProgress
+    ? 'is still on the road'
+    : !outcome
+      ? 'has no recorded outcome'
+      : (opts.simulation ? simulationPhrases[outcome] : undefined) ?? outcomePhrases[outcome]
+  let text = `${subject} ${phrase}.`
+  const near = !inProgress && outcome === 'rejected' ? cameClosest(detail) : null
+  if (!near) return [{ text }]
+  const { decision, audit } = near
+  text += ` It came closest on ${decision.route_name}: ${audit.field} ${audit.operator} ${audit.expected_value} was not met.`
+  return [{ text, actions: [{ label: `Open ${decision.route_name}'s sheet`, to: `/routes/${decision.route_id}` }] }]
+}
