@@ -22,8 +22,8 @@ const DEFERRED_URL = '/errors?tab=deferred'
 
 const PREFIX = 'Re-queue did nothing.'
 const refusalSentence = {
-  production_run_active: 'A production run is running, so no videos were re-queued. Nothing was changed. Wait for it to finish, then try again.',
-  startup_recovery_active: 'YuHaul is starting up and recovering runs, so no videos were re-queued. Nothing was changed. Try again in a minute.',
+  production_run_active: 'A production haul is running, so no videos were re-queued. Nothing was changed. Wait for it to finish, then try again.',
+  startup_recovery_active: 'YuHaul is starting up and recovering hauls, so no videos were re-queued. Nothing was changed. Try again in a minute.',
   shutting_down: 'YuHaul is shutting down, so no videos were re-queued. Nothing was changed. Try again after it has started again.',
   unspecified: "YuHaul can't re-queue videos right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.",
   not_saved: 'The videos could not be saved to the deferred queue, so none was re-queued. Nothing was changed. You can try again.',
@@ -38,7 +38,7 @@ function refusalBody(kind: RefusalKind): ReactNode {
       {kind === 'production_run_active' && (
         <>
           {' '}
-          <Link to="/runs">View runs</Link>
+          <Link to="/runs">View hauls</Link>
         </>
       )}
     </>
@@ -87,9 +87,9 @@ function acknowledgement(res: RequeueResult, previewed: number): string {
     return 'Nothing to re-queue. The stranded videos in the preview are no longer stranded. Nothing was changed.'
   }
   if (res.differs_from_preview) {
-    return `Re-queued ${videosText(res.requeued)}. The preview showed ${fmt(previewed)}, because the videos changed between the preview and your confirmation. Each is now in the deferred queue with the reason “Re-queued by user”. Nothing was sent to YouTube and no run was started.`
+    return `Re-queued ${videosText(res.requeued)}. The preview showed ${fmt(previewed)}, because the videos changed between the preview and your confirmation. Each is now in the deferred queue with the reason “Re-queued by user”. Nothing was sent to YouTube and no haul was started.`
   }
-  return `Re-queued ${videosText(res.requeued)}. Each is now in the deferred queue with the reason “Re-queued by user”, eligible for the next run. The next new run will process them as far as quota allows. Nothing was sent to YouTube and no run was started.`
+  return `Re-queued ${videosText(res.requeued)}. Each is now in the deferred queue with the reason “Re-queued by user”, eligible for the next haul. The next new haul will process them as far as quota allows. Nothing was sent to YouTube and no haul was started.`
 }
 
 // ---- Page -------------------------------------------------------------------
@@ -257,8 +257,8 @@ export function RequeueStrandedView() {
     body = (
       <>
         <p>
-          A stranded video was found by YuHaul, has no final outcome, is in no queue, and every run that touched it has ended.
-          Re-queuing adds each one to the deferred queue so the next run processes it. Nothing is sent to YouTube now and no run is
+          A stranded video was found by YuHaul, has no final outcome, is in no queue, and every haul that touched it has ended.
+          Re-queuing adds each one to the deferred queue so the next haul processes it. Nothing is sent to YouTube now and no haul is
           started.
         </p>
         {pageFailure && (
@@ -275,7 +275,7 @@ export function RequeueStrandedView() {
             </p>
             {!available && <p id={unavailableId}>{unavailableBody(preview.unavailable_reason)}</p>}
             <p>
-              The next new run, from Run Now or the schedule, will use as much of each day&apos;s quota as these videos need. Newly
+              The next new haul, from Haul Now or the schedule, will use as much of each day&apos;s quota as these videos need. Newly
               uploaded videos may wait. This can take more than one day.
             </p>
           </>
@@ -335,16 +335,16 @@ export function RequeueStrandedView() {
               </h2>
               <div id={descId}>
                 <p>
-                  YuHaul will add {videosText(n)} to the deferred queue. Each will be eligible for the next run at once.
+                  YuHaul will add {videosText(n)} to the deferred queue. Each will be eligible for the next haul at once.
                 </p>
                 <ul>
                   <li>
-                    The next new run, from Run Now or the schedule, will process them as far as each day&apos;s quota allows. It may use
+                    The next new haul, from Haul Now or the schedule, will process them as far as each day&apos;s quota allows. It may use
                     the whole day&apos;s quota, so newly uploaded videos may wait, and this can take more than one day.
                   </li>
-                  <li>Nothing is sent to YouTube now, and no run is started.</li>
+                  <li>Nothing is sent to YouTube now, and no haul is started.</li>
                   <li>
-                    Blocked videos, videos held by a run that has not ended, videos you removed, and videos already in a queue are not
+                    Blocked videos, videos held by a haul that has not ended, videos you removed, and videos already in a queue are not
                     re-queued.
                   </li>
                   <li>The counts are checked again when you confirm. If they have changed, you will be told.</li>

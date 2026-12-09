@@ -19,7 +19,7 @@ describe('RemovalAlert', () => {
     elsewhere.focus()
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent(`Some Video: ${retryRemovedNotice}`)
-    expect(screen.getByRole('link', { name: 'View run 7' })).toHaveAttribute('href', '/runs/7')
+    expect(screen.getByRole('link', { name: 'View haul 7' })).toHaveAttribute('href', '/runs/7')
     expectUnfocusedAlert(alert)
     expect(elsewhere).toHaveFocus()
   })

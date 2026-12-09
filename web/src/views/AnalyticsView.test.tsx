@@ -33,8 +33,8 @@ afterEach(() => {
 
 describe('AnalyticsView', () => {
   it('words the acceptance-rate tooltip for data and for no data', () => {
-    expect(rateTooltipFormatter(15.4)).toEqual(['15.4% (runs that finished discovery)', 'Acceptance rate'])
-    expect(rateTooltipFormatter(null)).toEqual(['No data (no run finished discovery)', 'Acceptance rate'])
+    expect(rateTooltipFormatter(15.4)).toEqual(['15.4% (hauls that finished discovery)', 'Acceptance rate'])
+    expect(rateTooltipFormatter(null)).toEqual(['No data (no haul finished discovery)', 'Acceptance rate'])
   })
 
   it('keeps a no-data bucket in the rate tooltip (filterNull={false})', () => {
@@ -46,7 +46,7 @@ describe('AnalyticsView', () => {
         <Line dataKey="acceptance_rate" name="Acceptance rate" />
       </LineChart>
     )
-    expect(screen.getByText(/No data \(no run finished discovery\)/)).toBeInTheDocument()
+    expect(screen.getByText(/No data \(no haul finished discovery\)/)).toBeInTheDocument()
   })
 
   it('shows non-zero values from the real videos_* trends JSON', async () => {
@@ -96,14 +96,14 @@ describe('AnalyticsView', () => {
     expect(rows[2].slice(1)).toEqual(['3', '1', '33.3%', '2', '0', '0', '0', '0'])
     // Exact counts: 11 accepted of 43 discovered (25.6%); 18 accepted over all
     // runs is not part of the rate. Rounded bucket percentages are not used.
-    expect(screen.getByText(/Overall acceptance rate 25\.6%: 11 accepted of 43 discovered, counting only runs that finished discovery\./)).toBeInTheDocument()
-    expect(screen.getByText(/Across all ended production runs: 18 accepted, 22 rejected, 6 deferred, 3 failed\. 43 discovered in runs that finished discovery\./)).toBeInTheDocument()
+    expect(screen.getByText(/Overall acceptance rate 25\.6%: 11 accepted of 43 discovered, counting only hauls that finished discovery\./)).toBeInTheDocument()
+    expect(screen.getByText(/Across all ended production hauls: 18 accepted, 22 rejected, 6 deferred, 3 failed\. 43 discovered in hauls that finished discovery\./)).toBeInTheDocument()
     // Persistent notes are visible text, tied to the charts and the table.
-    expect(screen.getByText(/Acceptance rate is accepted ÷ discovered, counting only runs that finished discovery/)).toBeVisible()
+    expect(screen.getByText(/Acceptance rate is accepted ÷ discovered, counting only hauls that finished discovery/)).toBeVisible()
     expect(screen.getAllByText(/so outcomes can add up to more than Discovered/)).toHaveLength(2)
     expect(table).toHaveAccessibleDescription(/never counted\./)
-    expect(screen.getByRole('columnheader', { name: 'Acceptance rate (runs that finished discovery)' })).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Discovered (runs that finished discovery)' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Acceptance rate (hauls that finished discovery)' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Discovered (hauls that finished discovery)' })).toBeInTheDocument()
   })
 
   it('renders trend charts and a data table toggle', async () => {

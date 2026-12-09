@@ -51,7 +51,7 @@ describe('moodInputFromOverview', () => {
     const m = moodInputFromOverview({ ...base, last_run: { status: 'running', endable: true, run_type: 'scheduled' } })
     expect(selectMood(m)).toBe('stuck')
   })
-  it('a running production haul is hauling; a running dry run is not', () => {
+  it('a running production haul is hauling; a running test drive is not', () => {
     expect(selectMood(moodInputFromOverview({ ...base, last_run: { status: 'running', run_type: 'manual' } }))).toBe('hauling')
     expect(selectMood(moodInputFromOverview({ ...base, last_run: { status: 'running', run_type: 'dry_run' } }))).toBe('ready')
   })

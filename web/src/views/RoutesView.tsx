@@ -135,7 +135,7 @@ function RouteChip({ route, index, total, onMove, onToggle, onDelete, chipRef }:
             </span>
           </span>
           <span className={route.is_enabled ? 'route-chip__state route-chip__state--on' : 'route-chip__state route-chip__state--off'}>
-            {route.is_enabled ? 'Enabled' : 'Disabled'}
+            {route.is_enabled ? 'On the road' : 'Parked'}
           </span>
         </label>
         <span className="route-chip__actions">
@@ -261,7 +261,7 @@ export function RoutesView() {
       await api.deleteRoute(route.id)
       if (deletedIndex >= 0) focusRowAfterDeleteRef.current = deletedIndex
       setRoutes((prev) => prev.filter((r) => r.id !== route.id))
-      addToast('Route deleted', 'success')
+      addToast('Route retired', 'success')
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Failed to delete route', 'error')
     }
@@ -284,11 +284,11 @@ export function RoutesView() {
         {fetchError ? (
           // Toolbar stays visible but non-functional until a retry succeeds.
           <button type="button" className="button button--primary" disabled>
-            <Plus size={16} aria-hidden="true" /> New Route
+            <Plus size={16} aria-hidden="true" /> New route
           </button>
         ) : (
           <Link to="/routes/new" className="button button--primary">
-            <Plus size={16} aria-hidden="true" /> New Route
+            <Plus size={16} aria-hidden="true" /> New route
           </Link>
         )}
       </div>
@@ -303,7 +303,7 @@ export function RoutesView() {
         <div className="card empty-state">
           <p>No routes yet. Create your first route to start routing videos.</p>
           <Link to="/routes/new" className="button button--primary" style={{ marginTop: 16 }} ref={emptyActionRef}>
-            New Route
+            New route
           </Link>
         </div>
       ) : (

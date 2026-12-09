@@ -9,11 +9,11 @@ export type OutcomeBadgeVariant = BadgeVariant | 'unavailable'
 // Badge/filter labels for the BR-032 outcome-category vocabulary, shared by
 // the Run Detail outcome filter and the outcome badge so the two never drift.
 export const videoOutcomeLabels: Record<VideoFinalOutcome, string> = {
-  accepted: 'Accepted',
-  rejected: 'Rejected',
-  excluded: 'Excluded',
-  deferred: 'Deferred',
-  failed: 'Failed',
+  accepted: 'Delivered',
+  rejected: 'Turned away',
+  excluded: 'No entry',
+  deferred: 'Holding bay',
+  failed: 'Returned',
   unavailable_on_youtube: 'Unavailable on YouTube',
   not_yet_evaluated: 'Not evaluated',
 }
@@ -30,13 +30,13 @@ export function unavailableSummary(count: number | undefined): string | null {
   return count && count > 0 ? `${count} unavailable on YouTube` : null
 }
 
-export const simulationExplanation = 'Simulation only. Results are hypothetical; no playlist actions were executed by this run.'
+export const simulationExplanation = 'Simulation only. Results are hypothetical; no playlist actions were executed by this haul.'
 
 export function simulationMode(mode: RunType): string | null {
   switch (mode) {
     case 'backtest': return 'Backtest'
     case 'replay': return 'Replay'
-    case 'dry_run': return 'Dry-run'
+    case 'dry_run': return 'Test drive'
     default: return null
   }
 }
@@ -44,9 +44,9 @@ export function simulationMode(mode: RunType): string | null {
 export function deriveBadge(state: VideoProcessingState, finalOutcome: VideoFinalOutcome | null | undefined, mode?: RunType): { variant: OutcomeBadgeVariant; label: string } {
   if (mode && simulationMode(mode)) {
     switch (finalOutcome) {
-      case 'accepted': return { variant: 'accepted', label: 'Hypothetical accepted' }
-      case 'rejected': return { variant: 'rejected', label: 'Hypothetical rejected' }
-      case 'excluded': return { variant: 'excluded', label: 'Hypothetical excluded' }
+      case 'accepted': return { variant: 'accepted', label: 'Hypothetical delivered' }
+      case 'rejected': return { variant: 'rejected', label: 'Hypothetical turned away' }
+      case 'excluded': return { variant: 'excluded', label: 'Hypothetical no entry' }
       case 'deferred': return { variant: 'deferred', label: 'Deferred' }
       case 'failed': return { variant: 'failed', label: 'Failed' }
       case 'not_yet_evaluated': return { variant: 'not-evaluated', label: 'Not evaluated' }
@@ -55,11 +55,11 @@ export function deriveBadge(state: VideoProcessingState, finalOutcome: VideoFina
   }
   if (state === 'discovered' || state === 'evaluating') return { variant: 'in-progress', label: 'In progress' }
   switch (finalOutcome) {
-    case 'accepted': return { variant: 'accepted', label: 'Accepted' }
-    case 'rejected': return { variant: 'rejected', label: 'Rejected' }
-    case 'excluded': return { variant: 'excluded', label: 'Excluded' }
-    case 'deferred': return { variant: 'deferred', label: 'Deferred' }
-    case 'failed': return { variant: 'failed', label: 'Failed' }
+    case 'accepted': return { variant: 'accepted', label: 'Delivered' }
+    case 'rejected': return { variant: 'rejected', label: 'Turned away' }
+    case 'excluded': return { variant: 'excluded', label: 'No entry' }
+    case 'deferred': return { variant: 'deferred', label: 'Holding bay' }
+    case 'failed': return { variant: 'failed', label: 'Returned' }
     case 'not_yet_evaluated': return { variant: 'not-evaluated', label: 'Not evaluated' }
     // Final and its own category (BR-032 AC1): never Rejected or Failed.
     // Simulations never produce it, so the simulation branch above keeps the
@@ -99,9 +99,9 @@ export function deriveActionOutcome(outcome: string): { variant: BadgeVariant; l
     case 'succeeded':
       return { variant: 'accepted', label: 'Succeeded' }
     case 'failed':
-      return { variant: 'failed', label: 'Failed' }
+      return { variant: 'failed', label: 'Returned' }
     case 'deferred':
-      return { variant: 'deferred', label: 'Deferred' }
+      return { variant: 'deferred', label: 'Holding bay' }
     case 'not_attempted':
       return { variant: 'not-evaluated', label: 'Not attempted' }
     default:
@@ -122,11 +122,11 @@ export function actionOutcomeLabel(outcome: string, reason?: string): { variant:
 // verbatim rather than being guessed at. `already_completed` is explicitly
 // run-scoped: the prior success is not a success in this run.
 const outcomeReasonLabels: Record<string, string> = {
-  authorization_pending: 'Not attempted in this run. YouTube access was unavailable; the work was retained.',
+  authorization_pending: 'Not attempted in this haul. YouTube access was unavailable; the work was retained.',
   mutation_application_uncertain: 'YuHaul could not confirm whether this playlist action was applied. Repeating it could add the video again, so it remains blocked.',
-  already_completed: 'Not attempted in this run — already completed by an earlier run',
+  already_completed: 'Not attempted in this haul — already completed by an earlier haul',
   quota_exhausted: 'Not attempted — the daily quota was exhausted before this action could run',
-  prior_action_failed: 'Not attempted in this run — an earlier action on this video failed',
+  prior_action_failed: 'Not attempted in this haul — an earlier action on this video failed',
 }
 
 export function actionOutcomeReasonLabel(reason: string): string {

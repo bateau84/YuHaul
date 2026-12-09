@@ -127,9 +127,9 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
     // BR-003 AC10 (amended) / design amendment: names need not be unique —
     // identity is the UUID, so only non-empty and length are validated.
     if (!nameTrimmed) {
-      next.name = 'Route name is required'
+      next.name = 'Truck name is required'
     } else if (nameTrimmed.length > 100) {
-      next.name = 'Route name must be 100 characters or fewer'
+      next.name = 'Truck name must be 100 characters or fewer'
     }
 
     if (form.conditions.length === 0) {
@@ -387,7 +387,7 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
     <form onSubmit={submit} className="route-sheet">
       <Panel title="Truck" className="route-sheet__section">
         <label className="form-label" htmlFor="route-name">
-          Route name
+          Truck name
         </label>
         <input
           id="route-name"
@@ -471,7 +471,7 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
         className="route-sheet__section"
       >
         <SegmentedControl<Composition>
-          legend="Condition composition"
+          legend="All or any"
           options={[
             { value: 'AND', label: 'All must be true (AND)' },
             { value: 'OR', label: 'Any may be true (OR)' },

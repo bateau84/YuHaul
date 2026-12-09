@@ -72,19 +72,19 @@ function notEligibleYet(d: DeferredItem): boolean {
 }
 
 function reasonText(d: DeferredItem): string {
-  if (d.deferred_reason_unavailable) return 'Waiting for the next run.'
+  if (d.deferred_reason_unavailable) return 'Waiting for the next haul.'
   if (isHandedOver(d)) {
     const what = d.deferral_reason === 'stopped_by_user' ? 'stopped by user' : 'discarded'
-    return `Waiting for the next run. Run ${d.run_id} was ${what}.`
+    return `Waiting for the next haul. Haul ${d.run_id} was ${what}.`
   }
-  if (!isReason(d.deferral_reason)) return 'Waiting for the next run.'
+  if (!isReason(d.deferral_reason)) return 'Waiting for the next haul.'
   const label = deferredReasonLabels[d.deferral_reason]
   return notEligibleYet(d) ? `${label} Not eligible yet.` : label
 }
 
 function eligibilityText(d: DeferredItem): string {
   if (d.retry_after) return new Date(d.retry_after).toLocaleString()
-  return isHandedOver(d) || d.deferral_reason === 'requeued_by_user' ? 'Eligible for the next run' : 'Next run'
+  return isHandedOver(d) || d.deferral_reason === 'requeued_by_user' ? 'Eligible for the next haul' : 'Next haul'
 }
 
 // ---- Component ---------------------------------------------------------------

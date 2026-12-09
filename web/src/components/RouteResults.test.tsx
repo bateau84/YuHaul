@@ -112,9 +112,9 @@ describe('RouteResults', () => {
         'Matched rule: Duration is strictly less than configured minimum 75 seconds.',
         'Conditions were not evaluated for this route because this exclusion matched.',
         'Compared input unavailable in this rule-reference record.',
-        'Open full decision detail',
+        'Open the full journey',
       ])
-      expect(screen.getByRole('link', { name: 'Open full decision detail' })).toHaveAttribute('href', '/runs/7/video/vid1')
+      expect(screen.getByRole('link', { name: 'Open the full journey' })).toHaveAttribute('href', '/runs/7/video/vid1')
     })
 
     it('explains a current/local name and an unavailable name', () => {
@@ -124,7 +124,7 @@ describe('RouteResults', () => {
       ])
       fireEvent.click(screen.getByRole('button', { name: 'Details for route Route 1 (00000001)' }))
       expect(screen.getByText(`Route: Route 1 (current/local name; ID: ${uuid(1)})`)).toBeInTheDocument()
-      expect(screen.getByText('This is the current route name, not necessarily the name when this run was evaluated.')).toBeInTheDocument()
+      expect(screen.getByText('This is the current route name, not necessarily the name when this haul was evaluated.')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Details for route name unavailable (00000002)' }))
       expect(screen.getByText(`Route name unavailable (ID: ${uuid(2)})`)).toBeInTheDocument()
     })
@@ -144,13 +144,13 @@ describe('RouteResults', () => {
       expect(screen.getByRole('listitem')).toHaveTextContent(`needs title contains “${'v'.repeat(40)}…” (+2 more)`)
       fireEvent.click(screen.getByRole('button', { name: /Details for route/ }))
       expect(screen.getByText(`title contains “${long}” — not met`)).toBeInTheDocument()
-      expect(screen.getByText('2 more conditions were not met. Condition details are in the full decision detail.')).toBeInTheDocument()
+      expect(screen.getByText('2 more conditions were not met. Condition details are in the full journey.')).toBeInTheDocument()
     })
 
     it('points to the full detail when the list read carries no failed condition', () => {
       renderLines([route(1, { decision: 'not_matched' })])
       fireEvent.click(screen.getByRole('button', { name: /Details for route/ }))
-      expect(screen.getByText('Condition details are in the full decision detail.')).toBeInTheDocument()
+      expect(screen.getByText('Condition details are in the full journey.')).toBeInTheDocument()
     })
 
     it('opens one line without changing the others', () => {

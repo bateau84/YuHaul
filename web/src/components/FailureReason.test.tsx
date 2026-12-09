@@ -16,20 +16,20 @@ const view = (code: string, run?: Parameters<typeof FailureReason>[0]['run']) =>
   )
 
 describe('FailureReason retry-run context', () => {
-  it.each(['retry_claim_unverifiable', 'retry_work_removed'])('%s with a run id names the run and links to it', (code) => {
+  it.each(['retry_claim_unverifiable', 'retry_work_removed'])('%s with a haul id names the haul and links to it', (code) => {
     const { container } = view(code, { kind: 'id', id: 41 })
     const sentence = container.querySelector('span')!.textContent ?? ''
-    expect(sentence).toMatch(/run 41|Run 41/)
-    expect(sentence).toMatch(/Open the run to see what was recorded\./)
-    expect(screen.getByRole('link', { name: 'View run 41' })).toHaveAttribute('href', '/runs/41')
+    expect(sentence).toMatch(/haul 41|Haul 41/)
+    expect(sentence).toMatch(/Open the haul to see what was recorded\./)
+    expect(screen.getByRole('link', { name: 'View haul 41' })).toHaveAttribute('href', '/runs/41')
   })
 
-  it.each(['retry_claim_unverifiable', 'retry_work_removed'])('%s with no run id says "a retry", links nothing and has no "Open the run" sentence', (code) => {
+  it.each(['retry_claim_unverifiable', 'retry_work_removed'])('%s with no haul id says "a retry", links nothing and has no "Open the haul" sentence', (code) => {
     view(code)
     expect(screen.getByText(/a retry/i)).toBeInTheDocument()
     expect(screen.queryByRole('link')).toBeNull()
-    expect(screen.queryByText(/Open the run/)).toBeNull()
-    expect(screen.queryByText(/this run/)).toBeNull()
+    expect(screen.queryByText(/Open the haul/)).toBeNull()
+    expect(screen.queryByText(/this haul/)).toBeNull()
   })
 
   it('keeps the support code under Technical details', () => {

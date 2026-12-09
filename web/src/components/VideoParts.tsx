@@ -35,11 +35,11 @@ export function QueueShort({ state }: { state: VideoQueueState }) {
     case 'deferred_pending':
       return <>Deferred — pending</>
     case 'deferred_claimed':
-      return <>Deferred — claimed by run {state.claiming_run_id ?? 'unknown'}</>
+      return <>Deferred — claimed by haul {state.claiming_run_id ?? 'unknown'}</>
     case 'errors_active':
       return <>Errors — active</>
     case 'errors_claimed':
-      return <>Errors — claimed by run {state.claiming_run_id ?? 'unknown'}</>
+      return <>Errors — claimed by haul {state.claiming_run_id ?? 'unknown'}</>
     case 'removed_by_user':
       return <>Removed by you</>
     default:

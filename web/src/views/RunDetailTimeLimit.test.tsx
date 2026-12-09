@@ -50,19 +50,19 @@ async function renderRun(run: Run) {
   await screen.findByRole('heading', { level: 1 })
 }
 
-const timeLimitExplanation = 'Work done up to this point is saved. Pressing Run Now continues the oldest run stopped this way. This run continues only if it is the oldest and can be resumed safely.'
+const timeLimitExplanation = 'Work done up to this point is saved. Pressing Haul Now continues the oldest haul stopped this way. This haul continues only if it is the oldest and can be resumed safely.'
 
-describe('Run Detail — manual run stopped at its time limit', () => {
+describe('Haul Detail — manual haul stopped at its time limit', () => {
   afterEach(() => vi.clearAllMocks())
 
   it('says the time limit was reached, keeps phase and counts, and links to Overview', async () => {
     await renderRun(interrupted)
 
-    expect(screen.getByText('Run interrupted — time limit reached.')).toBeInTheDocument()
+    expect(screen.getByText('Haul interrupted — time limit reached.')).toBeInTheDocument()
     expect(screen.getByText(/Work done up to this point is saved\./).textContent).toContain(timeLimitExplanation)
     expect(screen.getByRole('link', { name: 'Go to Overview' })).toHaveAttribute('href', '/')
     expect(screen.getByText('Last recorded phase: Processing playlist actions')).toBeInTheDocument()
-    expect(screen.getByText('Discovered').nextElementSibling).toHaveTextContent('4')
+    expect(screen.getByText('Picked up').nextElementSibling).toHaveTextContent('4')
   })
 
   it('offers no Resume or Cancel button and makes no promise to resume', async () => {
@@ -76,19 +76,19 @@ describe('Run Detail — manual run stopped at its time limit', () => {
     ['shutdown', { interrupt_cause: 'shutdown' as const }],
     ['unknown cause (null)', { interrupt_cause: null }],
     ['cause not reported by the API', { interrupt_cause: undefined }],
-    ['scheduled run', { run_type: 'scheduled' as const, initiated_by: 'schedule' as const }],
-    ['legacy run without initiator', { initiated_by: null }],
+    ['scheduled haul', { run_type: 'scheduled' as const, initiated_by: 'schedule' as const }],
+    ['legacy haul without initiator', { initiated_by: null }],
     ['initiator not reported by the API', { initiated_by: undefined }],
-    ['queue retry run', { initiated_by: 'queue_retry' as const }],
-    ['failed run', { status: 'failed' as const }],
-    ['dry run', { run_type: 'dry_run' as const }],
+    ['queue retry haul', { initiated_by: 'queue_retry' as const }],
+    ['failed haul', { status: 'failed' as const }],
+    ['test drive', { run_type: 'dry_run' as const }],
     ['backtest', { run_type: 'backtest' as const }],
   ])('uses the generic copy for %s', async (_name, patch) => {
     await renderRun({ ...interrupted, ...patch })
 
-    expect(screen.queryByText('Run interrupted — time limit reached.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Haul interrupted — time limit reached.')).not.toBeInTheDocument()
     expect(document.body.textContent).not.toContain(timeLimitExplanation)
     expect(screen.queryByRole('link', { name: 'Go to Overview' })).not.toBeInTheDocument()
-    expect(screen.getByText(patch.status === 'failed' ? 'Run failed' : 'Run interrupted')).toBeInTheDocument()
+    expect(screen.getByText(patch.status === 'failed' ? 'Haul failed' : 'Haul interrupted')).toBeInTheDocument()
   })
 })

@@ -122,15 +122,15 @@ function ProvenanceBadge({ type, label }: { type: 'discovery' | 'relevance' | 'u
 function outcomeLabel(outcome?: string | null): string | null {
   switch (outcome) {
     case 'accepted':
-      return 'Accepted'
+      return 'Delivered'
     case 'rejected':
-      return 'Rejected'
+      return 'Turned away'
     case 'excluded':
-      return 'Excluded'
+      return 'No entry'
     case 'deferred':
-      return 'Deferred'
+      return 'Holding bay'
     case 'failed':
-      return 'Failed'
+      return 'Returned'
     case 'not_yet_evaluated':
       return 'Not evaluated'
     default:

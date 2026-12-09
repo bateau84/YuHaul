@@ -37,6 +37,6 @@ export function reasonLabel(reason: string): string {
 }
 
 export function runLabel(id: number): string {
-  return `Run ${id}`
+  return `Haul ${id}`
 }
 

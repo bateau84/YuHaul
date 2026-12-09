@@ -45,17 +45,17 @@ describe('Errors Category and Reason presentation', () => {
   // is back in its queue), so the retry-run codes use the no-id wording and no
   // link, even when the entry carries a retry_run_id or an origin run_id.
   it.each([
-    ['retry_claim_unverifiable', 'YuHaul could not verify which queue items a retry run had claimed, so it stopped instead of continuing that work.'],
+    ['retry_claim_unverifiable', 'YuHaul could not verify which queue items a retry haul had claimed, so it stopped instead of continuing that work.'],
     ['retry_work_removed', 'A retry stopped because the item it was working on was removed by you.'],
-  ])('shows %s with the no-id wording and no run link', async (code, sentence) => {
+  ])('shows %s with the no-id wording and no haul link', async (code, sentence) => {
     vi.spyOn(queueApi, 'listErrors').mockResolvedValue([
       entry({ error_message: `diag:v1 phase=unknown operation=retry code=${code}`, retry_run_id: 77 }),
     ])
     renderErrors()
     const row = (await screen.findByText('Same Title')).closest('tr')!
     expect(within(row).getByText(sentence)).toBeInTheDocument()
-    expect(within(row).queryByRole('link', { name: /^View run/ })).toBeNull()
-    expect(within(row).queryByText(/Open the run/)).toBeNull()
+    expect(within(row).queryByRole('link', { name: /^View haul/ })).toBeNull()
+    expect(within(row).queryByText(/Open the haul/)).toBeNull()
     // The support code stays available under Technical details.
     expect(row.querySelector('code')?.textContent).toContain(`code=${code}`)
   })
@@ -304,13 +304,13 @@ describe('Focus after a successful Retry', () => {
     expect(screen.getAllByText('Error queued for retry').length).toBeGreaterThan(0)
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry Second' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Errors & Deferred' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Errors' })).toHaveFocus())
   })
 
   // Regression: the click lands in the microtask after the load's commit, before React
   // has run that commit's passive effects. The focus request must not be consumed by
   // that earlier commit against the old list (focusing the row being removed).
-  it('moves focus to the next row when Retry is clicked before the load effects have run', async () => {
+  it('moves focus to the next row when Retry is clicked before the load effects have haul', async () => {
     const rows = [entry({ id: 1, video_title: 'First' }), entry({ id: 2, video_title: 'Second', external_video_id: 'bbbbbbbbbbb' })]
     vi.spyOn(queueApi, 'listErrors').mockResolvedValue(rows)
     vi.spyOn(queueApi, 'retryError').mockResolvedValue(rows[0])
@@ -342,7 +342,7 @@ describe('Focus after a successful Retry', () => {
     vi.spyOn(queueApi, 'retryError').mockResolvedValue(rows[1])
     renderErrors()
     fireEvent.click(await screen.findByRole('button', { name: 'Retry Last' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Errors & Deferred' })).toHaveFocus())
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Errors' })).toHaveFocus())
     expect(screen.getByText('First')).toBeInTheDocument()
   })
 })

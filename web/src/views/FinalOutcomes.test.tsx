@@ -182,7 +182,7 @@ describe('Errors: original_decision_unavailable', () => {
     expect(within(row).getByText('Original decision unavailable')).toBeInTheDocument()
     expect(
       within(row).getByText(
-        "This video already has a playlist addition that YuHaul sent in an earlier run. YuHaul cannot read that run's saved decision, so it cannot safely send the remaining additions. Nothing was sent now.",
+        "This video already has a playlist addition that YuHaul sent in an earlier haul. YuHaul cannot read that haul's saved decision, so it cannot safely send the remaining additions. Nothing was sent now.",
       ),
     ).toBeInTheDocument()
     expect(within(row).queryByRole('button', { name: /^Retry / })).toBeNull()
@@ -223,7 +223,7 @@ describe('Deferred: Retry refused with video_already_final', () => {
       refused('accepted', { ...items[0], closed_reason: 'final_outcome', video_final_outcome: 'accepted', status: 'discarded' }),
     )
     renderErrors('?tab=deferred')
-    expect(await screen.findByRole('tab', { name: 'Deferred (120)' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Holding bay (deferred) (120)' })).toBeInTheDocument()
     const row = screen.getByText('Video 1').closest('tr')!
     fireEvent.click(within(row).getByRole('button', { name: /^Retry now: / }))
 
@@ -237,7 +237,7 @@ describe('Deferred: Retry refused with video_already_final', () => {
     expect(within(closedRow).queryByRole('button')).toBeNull()
     expect(within(closedRow).getByRole('link', { name: 'View video: Video 1' })).toHaveAttribute('href', '/videos/vid00000001')
     // The closed item is not pending: the tab count and the count line fall by one.
-    expect(await screen.findByRole('tab', { name: 'Deferred (119)' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Holding bay (deferred) (119)' })).toBeInTheDocument()
     expect(screen.getByText('Showing 1–1 of 119 items.')).toBeInTheDocument()
     // No toast, no reload, and the other row keeps its controls.
     expect(page).toHaveBeenCalledTimes(1)
@@ -257,7 +257,7 @@ describe('Deferred: Retry refused with video_already_final', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     // A row that arrives closed from a read takes no focus.
     expect(screen.getByRole('link', { name: 'View video: Video 1' })).not.toHaveFocus()
-    expect(screen.getByRole('tab', { name: 'Deferred (7)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Holding bay (deferred) (7)' })).toBeInTheDocument()
   })
 })
 
@@ -323,7 +323,7 @@ describe('Refusal focus and Deferred range', () => {
     expectUnfocusedAlert(await screen.findByRole('alert'))
     expect(screen.getByRole('link', { name: 'View video: Video 51' })).toHaveFocus()
     expect(screen.getByText('Showing 0 of 50 items.')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Deferred (50)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Holding bay (deferred) (50)' })).toBeInTheDocument()
     expect(within(screen.getByText('Video 51').closest('tr')!).getByText('Closed')).toBeInTheDocument()
     expect(screen.getByText('Page 2 (no active items on this page)')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Previous page' }))
@@ -349,7 +349,7 @@ describe('Refusal focus and Deferred range', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Retry / }))
     expectUnfocusedAlert(await screen.findByRole('alert'))
     expect(screen.queryByRole('link', { name: /^View video/ })).toBeNull()
-    expect(screen.getByRole('heading', { name: 'Errors & Deferred' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Errors' })).toHaveFocus()
   })
 
   it('moves focus to the list heading when the Deferred closed row has no video link', async () => {
@@ -370,7 +370,7 @@ describe('Refusal focus and Deferred range', () => {
     renderErrors()
     fireEvent.click(await screen.findByRole('button', { name: /^Retry / }))
     expect(await screen.findByRole('link', { name: 'View video: Final Video' })).toHaveFocus()
-    fireEvent.click(screen.getByRole('tab', { name: /^Deferred/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Holding bay \(deferred\)/ }))
     await screen.findByRole('heading', { name: 'Deferred queue' })
     const errorsTab = screen.getByRole('tab', { name: /^Errors/ })
     errorsTab.focus()
@@ -430,7 +430,7 @@ describe('Focus after Dismiss', () => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Dismiss' }))
       await waitFor(() => expect(screen.queryByText(name)).toBeNull())
       if (next) await waitFor(() => expect(screen.getByText(next).closest('tr')).toHaveFocus())
-      else await waitFor(() => expect(screen.getByRole('heading', { name: 'Errors & Deferred' })).toHaveFocus())
+      else await waitFor(() => expect(screen.getByRole('heading', { name: 'Errors' })).toHaveFocus())
     }
   })
 

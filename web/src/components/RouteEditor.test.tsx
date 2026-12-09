@@ -43,7 +43,7 @@ describe('RouteEditor', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
-    await waitFor(() => expect(screen.getByText('Route name is required')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Truck name is required')).toBeInTheDocument())
     expect(screen.getByText('Add at least one condition')).toBeInTheDocument()
     expect(screen.getByText('Add at least one action')).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
@@ -66,7 +66,7 @@ describe('RouteEditor', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
-    await waitFor(() => expect(screen.getByText('Route name is required')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Truck name is required')).toBeInTheDocument())
     expect(screen.getByText('Add at least one condition')).toBeInTheDocument()
     expect(screen.getByText('Add at least one action')).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
@@ -85,7 +85,7 @@ describe('RouteEditor', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     await waitFor(() =>
-      expect(screen.getByText('Route name must be 100 characters or fewer')).toBeInTheDocument()
+      expect(screen.getByText('Truck name must be 100 characters or fewer')).toBeInTheDocument()
     )
     expect(onSave).not.toHaveBeenCalled()
   })
@@ -375,7 +375,7 @@ describe('RouteEditor', () => {
     const onCancel = vi.fn()
     render(<RouteEditor route={routeFixture()} onSave={() => {}} onCancel={onCancel} />)
 
-    fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Renamed route' } })
+    fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Renamed route' } })
     const cancelButton = screen.getByRole('button', { name: /^Cancel$/ })
     cancelButton.focus()
     fireEvent.click(cancelButton)
@@ -396,7 +396,7 @@ describe('RouteEditor', () => {
     const onCancel = vi.fn()
     render(<RouteEditor route={routeFixture()} onSave={() => {}} onCancel={onCancel} />)
 
-    fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Renamed route' } })
+    fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Renamed route' } })
     fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }))
 
     const dialog = await waitFor(() => screen.getByRole('alertdialog'))

@@ -225,7 +225,7 @@ export function ErrorsView() {
     <>
       <YuStage bubbles={errorsBubbles(depot)} />
       <div className="page-header">
-        <h1 className="page-title" ref={headingRef} tabIndex={-1}>Errors & Deferred</h1>
+        <h1 className="page-title" ref={headingRef} tabIndex={-1}>Errors</h1>
       </div>
       {/* Tab controls stay visible but disabled while the fetch has failed. */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 16 }} role="tablist">
@@ -245,7 +245,7 @@ export function ErrorsView() {
           aria-selected={tab === 'deferred'}
           disabled={fetchError}
         >
-          {fetchError || queueTotal === null ? 'Deferred' : `Deferred (${queueTotal.toLocaleString()})`}
+          {fetchError || queueTotal === null ? 'Holding bay (deferred)' : `Holding bay (deferred) (${queueTotal.toLocaleString()})`}
         </button>
       </div>
 

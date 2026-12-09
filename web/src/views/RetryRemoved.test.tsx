@@ -132,7 +132,7 @@ describe('Errors: Retry ended with retry_work_removed', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(NOTICE)
-    expect(within(alert).getByRole('link', { name: 'View run 77' })).toHaveAttribute('href', '/runs/77')
+    expect(within(alert).getByRole('link', { name: 'View haul 77' })).toHaveAttribute('href', '/runs/77')
     expectUnfocusedAlert(alert)
     expect(screen.getAllByRole('alert')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'View video: Removed Video' })).toHaveFocus()
@@ -151,7 +151,7 @@ describe('Errors: Retry ended with retry_work_removed', () => {
     expect(screen.getByRole('tab', { name: 'Errors (1)' })).toBeInTheDocument()
   })
 
-  it('with no retry run in the entry there is no run link and no sentence about checking a run', async () => {
+  it('with no retry haul in the entry there is no haul link and no sentence about checking a haul', async () => {
     vi.spyOn(queueApi, 'listErrors').mockResolvedValue([errorEntry()])
     vi.spyOn(queueApi, 'retryError').mockRejectedValue(removed({ ...errorEntry(), status: 'dismissed' }))
     renderErrors()
@@ -171,7 +171,7 @@ describe('Errors: Retry ended with retry_work_removed', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(`Removed Video: ${NOTICE}`)
     expectUnfocusedAlert(alert)
-    expect(screen.getByRole('heading', { name: 'Errors & Deferred' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'Errors' })).toHaveFocus()
     expect(screen.queryByRole('link', { name: 'View video: Removed Video' })).toBeNull()
     expect(screen.getByRole('tab', { name: 'Errors (0)' })).toBeInTheDocument()
   })
@@ -194,7 +194,7 @@ describe('Errors: Retry ended with retry_work_removed', () => {
     call.reject(removed({ ...errorEntry(), status: 'dismissed', retry_run_id: 5 }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(`Removed Video: ${NOTICE}`)
-    expect(within(alert).getByRole('link', { name: 'View run 5' })).toBeInTheDocument()
+    expect(within(alert).getByRole('link', { name: 'View haul 5' })).toBeInTheDocument()
     expect(document.activeElement).toBe(focusBefore)
     expect(document.activeElement).not.toBe(alert)
     expect(screen.queryByText('Removed Video', { selector: 'td' })).toBeNull()
@@ -225,12 +225,12 @@ describe('Deferred: Retry ended with retry_work_removed', () => {
     const items = [deferredItem(1), deferredItem(2)]
     await openWith(items, 120)
     vi.spyOn(queueApi, 'retryDeferred').mockRejectedValue(removed({ ...items[0], status: 'discarded', retry_run_id: 31 }))
-    expect(await screen.findByRole('tab', { name: 'Deferred (120)' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Holding bay (deferred) (120)' })).toBeInTheDocument()
     fireEvent.click(within(screen.getByText('Video 1').closest('tr')!).getByRole('button', { name: /^Retry now: / }))
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent(NOTICE)
-    expect(within(alert).getByRole('link', { name: 'View run 31' })).toHaveAttribute('href', '/runs/31')
+    expect(within(alert).getByRole('link', { name: 'View haul 31' })).toHaveAttribute('href', '/runs/31')
     expectUnfocusedAlert(alert)
     expect(screen.getByRole('link', { name: 'View video: Video 1' })).toHaveFocus()
     const row = screen.getByText('Video 1').closest('tr')!
@@ -238,7 +238,7 @@ describe('Deferred: Retry ended with retry_work_removed', () => {
     expect(within(row).getByText(REMOVED_ROW)).toBeInTheDocument()
     expect(within(row).queryByRole('button')).toBeNull()
     expect(within(row).getByRole('link', { name: 'View video: Video 1' })).toBeInTheDocument()
-    expect(await screen.findByRole('tab', { name: 'Deferred (119)' })).toBeInTheDocument()
+    expect(await screen.findByRole('tab', { name: 'Holding bay (deferred) (119)' })).toBeInTheDocument()
     expect(screen.getByText('Showing 1–1 of 119 items.')).toBeInTheDocument()
     expect(screen.queryByText(/queued for retry|Failed to retry/)).toBeNull()
     expect(within(screen.getByText('Video 2').closest('tr')!).getByRole('button', { name: /^Retry now: / })).toBeInTheDocument()

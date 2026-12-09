@@ -43,7 +43,7 @@ describe('RunsView', () => {
     vi.useRealTimers()
   })
 
-  it('renders run rows when runs are returned', async () => {
+  it('renders haul rows when hauls are returned', async () => {
     vi.spyOn(mock, 'listRuns').mockResolvedValueOnce([runFixture()])
 
     renderView()
@@ -55,15 +55,15 @@ describe('RunsView', () => {
     expect(within(table).getByText('42')).toBeInTheDocument()
   })
 
-  it('offers Stop run N only in rows of running runs', async () => {
+  it('offers Stop haul N only in rows of running hauls', async () => {
     vi.spyOn(mock, 'listRuns').mockResolvedValueOnce([
       runFixture({ id: 41, status: 'running', executing: true }),
       runFixture({ id: 40, status: 'completed' }),
       runFixture({ id: 39, status: 'stopped' }),
     ])
     renderView()
-    expect(await screen.findByRole('button', { name: 'Stop run 41' })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /^Stop run/ })).toHaveLength(1)
+    expect(await screen.findByRole('button', { name: 'Stop haul 41' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Stop haul/ })).toHaveLength(1)
   })
 
   it('renders empty state when the fetch succeeds with an empty list', async () => {
@@ -71,17 +71,17 @@ describe('RunsView', () => {
 
     renderView()
 
-    await waitFor(() => expect(screen.getByText(/No runs yet/i)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/No hauls yet/i)).toBeInTheDocument())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('rejects a null runs response as an error instead of normalizing it to empty', async () => {
+  it('rejects a null hauls response as an error instead of normalizing it to empty', async () => {
     vi.spyOn(mock, 'listRuns').mockResolvedValueOnce(null as unknown as Run[])
 
     renderView()
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Failed to load runs/i))
-    expect(screen.queryByText(/No runs yet/i)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Failed to load hauls/i))
+    expect(screen.queryByText(/No hauls yet/i)).not.toBeInTheDocument()
   })
 
   it('shows the fetch error state with an accessible retry button when the list fetch fails', async () => {
@@ -90,14 +90,14 @@ describe('RunsView', () => {
     renderView()
 
     const alert = await waitFor(() => screen.getByRole('alert'))
-    expect(alert).toHaveTextContent('Failed to load runs. Check your connection and try again.')
+    expect(alert).toHaveTextContent('Failed to load hauls. Check your connection and try again.')
     expect(alert).toHaveAttribute('aria-live', 'assertive')
 
     const retry = screen.getByRole('button', { name: /^Retry$/ })
     expect(retry).toBeEnabled()
     await waitFor(() => expect(retry).toHaveFocus())
 
-    expect(screen.queryByText(/No runs yet/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/No hauls yet/i)).not.toBeInTheDocument()
   })
 
   it('stays in the fetch error state and re-enables retry when retry also fails', async () => {
@@ -112,9 +112,9 @@ describe('RunsView', () => {
 
     await waitFor(() => expect(document.querySelector('.toast')).toHaveTextContent(/Retry failed. Please try again./i))
     // The error region persists (disambiguated from the error toast, which is also role=alert).
-    expect(screen.getByText(/Failed to load runs\. Check your connection and try again\./)).toBeInTheDocument()
+    expect(screen.getByText(/Failed to load hauls\. Check your connection and try again\./)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: /^Retry$/ })).toBeEnabled())
-    expect(screen.queryByText(/No runs yet/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/No hauls yet/i)).not.toBeInTheDocument()
   })
 
   it('recovers to the populated list after a successful retry', async () => {
@@ -145,7 +145,7 @@ describe('RunsView', () => {
     const retry = await waitFor(() => screen.getByRole('button', { name: /^Retry$/ }))
     fireEvent.click(retry)
 
-    await waitFor(() => expect(screen.getByText(/No runs yet/i)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/No hauls yet/i)).toBeInTheDocument())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
@@ -191,7 +191,7 @@ describe('RunsView', () => {
       const table = screen.getByRole('table')
       expect(within(table).getByRole('columnheader', { name: 'Selected' })).toBeInTheDocument()
       expect(within(table).getByRole('columnheader', { name: 'Evaluated' })).toBeInTheDocument()
-      expect(within(table).getByRole('columnheader', { name: 'Discovered' })).toBeInTheDocument()
+      expect(within(table).getByRole('columnheader', { name: 'Picked up' })).toBeInTheDocument()
 
       const [, row1, row2, row3] = within(table).getAllByRole('row')
       // Known counts render as numbers.
@@ -207,7 +207,7 @@ describe('RunsView', () => {
       expect(within(row3).getByText('5')).toBeInTheDocument()
     })
 
-    it('polls a running run and adopts the stored terminal status, then stops polling', async () => {
+    it('polls a running haul and adopts the stored terminal status, then stops polling', async () => {
       vi.useFakeTimers()
       const listSpy = vi
         .spyOn(mock, 'listRuns')
@@ -246,7 +246,7 @@ describe('RunsView', () => {
       await advance(RUN_POLL_INTERVAL_MS)
 
       const alert = screen.getByRole('alert')
-      expect(alert).toHaveTextContent('Could not refresh run status. The list below may be out of date.')
+      expect(alert).toHaveTextContent('Could not refresh haul status. The list below may be out of date.')
       // The stale-but-truthful list stays visible instead of being cleared or
       // replaced by an empty state.
       expect(within(screen.getByRole('table')).getByText('Running')).toBeInTheDocument()
@@ -292,17 +292,17 @@ describe('RunsView', () => {
       await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
     }
 
-    it('filters runs by run type', async () => {
+    it('filters hauls by haul type', async () => {
       await renderWithRuns(filterRuns())
 
-      fireEvent.change(screen.getByLabelText('Run type'), { target: { value: 'manual' } })
+      fireEvent.change(screen.getByLabelText('Haul type'), { target: { value: 'manual' } })
 
       await waitFor(() => expect(screen.getByText('22')).toBeInTheDocument())
       expect(screen.queryByText('11')).not.toBeInTheDocument()
       expect(screen.queryByText('33')).not.toBeInTheDocument()
     })
 
-    it('filters runs by status', async () => {
+    it('filters hauls by status', async () => {
       await renderWithRuns(filterRuns())
 
       fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'running' } })
@@ -312,7 +312,7 @@ describe('RunsView', () => {
       expect(screen.queryByText('22')).not.toBeInTheDocument()
     })
 
-    it('filters runs by the date range of the run start', async () => {
+    it('filters hauls by the date range of the haul start', async () => {
       await renderWithRuns(filterRuns())
 
       fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-09-07' } })
@@ -323,7 +323,7 @@ describe('RunsView', () => {
       expect(screen.queryByText('33')).not.toBeInTheDocument()
     })
 
-    it('combines the date range, run type, and status filters', async () => {
+    it('combines the date range, haul type, and status filters', async () => {
       await renderWithRuns(filterRuns())
 
       fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-09-07' } })
@@ -335,13 +335,13 @@ describe('RunsView', () => {
       expect(screen.queryByText('33')).not.toBeInTheDocument()
     })
 
-    it('shows a filtered empty state instead of the unfiltered empty state when filters exclude every run', async () => {
+    it('shows a filtered empty state instead of the unfiltered empty state when filters exclude every haul', async () => {
       await renderWithRuns(filterRuns())
 
-      fireEvent.change(screen.getByLabelText('Run type'), { target: { value: 'replay' } })
+      fireEvent.change(screen.getByLabelText('Haul type'), { target: { value: 'replay' } })
 
-      await waitFor(() => expect(screen.getByText('No runs match the current filters.')).toBeInTheDocument())
-      expect(screen.queryByText(/No runs yet/i)).not.toBeInTheDocument()
+      await waitFor(() => expect(screen.getByText('No hauls match the current filters.')).toBeInTheDocument())
+      expect(screen.queryByText(/No hauls yet/i)).not.toBeInTheDocument()
       expect(screen.queryByRole('table')).not.toBeInTheDocument()
     })
 
@@ -349,12 +349,12 @@ describe('RunsView', () => {
       vi.spyOn(mock, 'listRuns').mockResolvedValueOnce([])
       renderView()
 
-      expect(await screen.findByText(/No runs yet/i)).toBeInTheDocument()
-      expect(screen.queryByText(/No runs match the current filters/i)).not.toBeInTheDocument()
+      expect(await screen.findByText(/No hauls yet/i)).toBeInTheDocument()
+      expect(screen.queryByText(/No hauls match the current filters/i)).not.toBeInTheDocument()
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     })
 
-    describe('stopping and stopped runs', () => {
+    describe('stopping and stopped hauls', () => {
       const stopRuns = (): Run[] => [
         runFixture({ id: 1, status: 'completed', videos_discovered: 11 }),
         runFixture({ id: 2, status: 'failed', videos_discovered: 22 }),
@@ -390,25 +390,25 @@ describe('RunsView', () => {
         expect(within(select).getByRole('option', { name: 'Stopped by user' })).toBeInTheDocument()
       })
 
-      it('Stopping filter shows only stopping runs', async () => {
+      it('Stopping filter shows only stopping hauls', async () => {
         await renderWithRuns(stopRuns())
         fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'stopping' } })
         await waitFor(() => expect(visible()).toEqual(['44']))
       })
 
-      it('Running filter also shows a stopping run, because it is still running', async () => {
+      it('Running filter also shows a stopping haul, because it is still running', async () => {
         await renderWithRuns(stopRuns())
         fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'running' } })
         await waitFor(() => expect(visible()).toEqual(['33', '44']))
       })
 
-      it('Stopped by user filter shows only stopped runs', async () => {
+      it('Stopped by user filter shows only stopped hauls', async () => {
         await renderWithRuns(stopRuns())
         fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'stopped' } })
         await waitFor(() => expect(visible()).toEqual(['55']))
       })
 
-      it('counts a stopped run as neither failed nor completed', async () => {
+      it('counts a stopped haul as neither failed nor completed', async () => {
         await renderWithRuns(stopRuns())
 
         fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'failed' } })
@@ -424,10 +424,10 @@ describe('RunsView', () => {
 
       renderView()
 
-      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Failed to load runs/i))
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Failed to load hauls/i))
       expect(screen.getByLabelText('From date')).toBeDisabled()
       expect(screen.getByLabelText('To date')).toBeDisabled()
-      expect(screen.getByLabelText('Run type')).toBeDisabled()
+      expect(screen.getByLabelText('Haul type')).toBeDisabled()
       expect(screen.getByLabelText('Status')).toBeDisabled()
     })
   })

@@ -40,11 +40,11 @@ function classify(err: unknown, run: StopTarget): StopOutcome {
 
 function runKind(run: StopTarget): string {
   const sim = simulationMode(run.run_type)
-  if (sim) return run.run_type === 'dry_run' ? 'a dry run' : run.run_type === 'replay' ? 'a replay' : 'a backtest'
-  if (run.initiated_by === 'queue_retry') return 'a queue retry run'
-  if (run.initiated_by === 'run_now' || run.run_type === 'manual') return 'a Run Now run'
-  if (run.initiated_by === 'schedule' || run.run_type === 'scheduled') return 'a scheduled run'
-  return 'a production run'
+  if (sim) return run.run_type === 'dry_run' ? 'a test drive' : run.run_type === 'replay' ? 'a replay' : 'a backtest'
+  if (run.initiated_by === 'queue_retry') return 'a queue retry haul'
+  if (run.initiated_by === 'run_now' || run.run_type === 'manual') return 'a Haul Now haul'
+  if (run.initiated_by === 'schedule' || run.run_type === 'scheduled') return 'a scheduled haul'
+  return 'a production haul'
 }
 
 interface StopRunControlProps {
@@ -70,7 +70,7 @@ export function StopRunControl({ run, onOutcome }: StopRunControlProps) {
   // but nothing executes it, so it never gets Stop.
   if (!canOfferStop(run)) return null
   if (accepted || isStopping(run)) {
-    return <p style={{ margin: '8px 0 0' }}>Stopping run {id}…</p>
+    return <p style={{ margin: '8px 0 0' }}>Stopping haul {id}…</p>
   }
 
   function close() {
@@ -106,18 +106,18 @@ export function StopRunControl({ run, onOutcome }: StopRunControlProps) {
   return (
     <>
       <button type="button" className="button button--danger" onClick={() => setOpen(true)}>
-        Stop run {id}
+        Stop haul {id}
       </button>
       {open && (
         <ModalDialog labelledBy={titleId} describedBy={descId} initialFocusRef={keepRef} onCancel={close}>
           <div aria-busy={pending}>
-            <h2 id={titleId} className="modal-title">Stop run {id}?</h2>
+            <h2 id={titleId} className="modal-title">Stop haul {id}?</h2>
             <div id={descId}>
               {simulation ? (
                 <>
-                  <p>Run {id} is {runKind(run)} and is running now. It makes no changes to your playlists.</p>
+                  <p>Haul {id} is {runKind(run)} and is running now. It makes no changes to your playlists.</p>
                   <ul>
-                    <li>Run {id} will stop and will never be resumed. It will be shown as “Stopped by user”.</li>
+                    <li>Haul {id} will stop and will never be resumed. It will be shown as “Stopped by user”.</li>
                     <li>Results saved so far stay visible and are marked incomplete.</li>
                     <li>Nothing is added to the deferred queue, and no queue item or playlist is changed.</li>
                     <li>No new request is sent to YouTube after you confirm. This cannot be undone.</li>
@@ -125,33 +125,33 @@ export function StopRunControl({ run, onOutcome }: StopRunControlProps) {
                 </>
               ) : (
                 <>
-                  <p>Run {id} is {runKind(run)} and is running now.</p>
+                  <p>Haul {id} is {runKind(run)} and is running now.</p>
                   <ul>
-                    <li>Run {id} will stop and will never be resumed. It will be shown as “Stopped by user”, not as failed.</li>
-                    <li>Its unfinished videos will be put in the deferred queue. The next new run, from Run Now or the schedule, will process them automatically.</li>
+                    <li>Haul {id} will stop and will never be resumed. It will be shown as “Stopped by user”, not as failed.</li>
+                    <li>Its unfinished videos will be put in the deferred queue. The next new haul, from Haul Now or the schedule, will process them automatically.</li>
                     <li>No new request is sent to YouTube after you confirm. A playlist addition that was already sent and has no answer yet will be shown as unconfirmed and will not be sent again automatically.</li>
                     <li>Results saved so far are kept. This cannot be undone.</li>
                   </ul>
-                  <p>Stopping can take a moment while the run saves its work.</p>
+                  <p>Stopping can take a moment while the haul saves its work.</p>
                 </>
               )}
             </div>
             {dialogRefusal && (
               <div role="alert">
                 {dialogRefusal.kind === 'shutting_down' ? (
-                  <p>Stop did nothing. YuHaul is shutting down, so run {id} was not stopped. Nothing was changed. The shutdown will interrupt the run, and you can stop it again once it is running again.</p>
+                  <p>Stop did nothing. YuHaul is shutting down, so haul {id} was not stopped. Nothing was changed. The shutdown will interrupt the haul, and you can stop it again once it is running again.</p>
                 ) : (
                   <p>Stop did nothing. YuHaul can&apos;t accept a stop right now. It may be shutting down. Nothing was changed. Try again in a minute.</p>
                 )}
-                <p><Link to="/runs">View runs</Link></p>
+                <p><Link to="/runs">View hauls</Link></p>
               </div>
             )}
             <div className="modal-actions">
               <button ref={keepRef} type="button" className="button" onClick={close} disabled={pending}>
-                Keep run {id} running
+                Keep haul {id} running
               </button>
               <button type="button" className="button button--danger" onClick={confirm} disabled={pending}>
-                {pending ? `Stopping run ${id}…` : `Stop run ${id}`}
+                {pending ? `Stopping haul ${id}…` : `Stop haul ${id}`}
               </button>
             </div>
           </div>
@@ -176,28 +176,28 @@ export const StopRunMessage = forwardRef<HTMLDivElement, StopRunMessageProps>(fu
 ) {
   const id = outcome.runId
   const isStatus = outcome.kind === 'accepted' || outcome.kind === 'already_stopping'
-  const viewRun = !onRunPage && <Link to={`/runs/${id}`}>View run {id}</Link>
+  const viewRun = !onRunPage && <Link to={`/runs/${id}`}>View haul {id}</Link>
   let body: React.ReactNode
   let link: React.ReactNode = viewRun
   switch (outcome.kind) {
     case 'accepted':
-      body = <p style={{ margin: 0 }}>Stopping: run {id} is stopping and will never be resumed. It is not stopped yet. The status will change to “Stopped by user” when it has finished saving.</p>
+      body = <p style={{ margin: 0 }}>Stopping: haul {id} is stopping and will never be resumed. It is not stopped yet. The status will change to “Stopped by user” when it has finished saving.</p>
       break
     case 'already_stopping':
-      body = <p style={{ margin: 0 }}>Stopping: run {id} is already stopping.</p>
+      body = <p style={{ margin: 0 }}>Stopping: haul {id} is already stopping.</p>
       break
     case 'not_found':
-      body = <p style={{ margin: 0 }}>Stop did nothing. Run {id} was not found. Nothing was changed.</p>
-      link = <Link to="/runs">View runs</Link>
+      body = <p style={{ margin: 0 }}>Stop did nothing. Haul {id} was not found. Nothing was changed.</p>
+      link = <Link to="/runs">View hauls</Link>
       break
     case 'ended':
-      body = <p style={{ margin: 0 }}>Stop did nothing. Run {id} has already ended, so there is nothing to stop. Nothing was changed.</p>
+      body = <p style={{ margin: 0 }}>Stop did nothing. Haul {id} has already ended, so there is nothing to stop. Nothing was changed.</p>
       break
     case 'not_active':
       body = (
         <p style={{ margin: 0 }}>
-          Stop did nothing. Run {id} is not running, so there is nothing to stop. Nothing was changed.
-          {outcome.discardable && ' It cannot be resumed. You can discard it from its run page.'}
+          Stop did nothing. Haul {id} is not running, so there is nothing to stop. Nothing was changed.
+          {outcome.discardable && ' It cannot be resumed. You can discard it from its haul page.'}
         </p>
       )
       break
@@ -205,10 +205,10 @@ export const StopRunMessage = forwardRef<HTMLDivElement, StopRunMessageProps>(fu
     case 'unavailable':
       // Normally shown inside the dialog; kept here so the type is total.
       body = <p style={{ margin: 0 }}>Stop did nothing. Nothing was changed.</p>
-      link = <Link to="/runs">View runs</Link>
+      link = <Link to="/runs">View hauls</Link>
       break
     default:
-      body = <p style={{ margin: 0 }}>Could not confirm whether run {id} was stopped. Open the run to check its status. If it is still running, you can press Stop again; stopping twice has the same result as stopping once.</p>
+      body = <p style={{ margin: 0 }}>Could not confirm whether haul {id} was stopped. Open the haul to check its status. If it is still running, you can press Stop again; stopping twice has the same result as stopping once.</p>
   }
   return (
     <div

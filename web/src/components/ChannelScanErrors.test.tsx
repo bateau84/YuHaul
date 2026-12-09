@@ -39,7 +39,7 @@ function renderSection() {
 afterEach(() => vi.restoreAllMocks())
 
 describe('Errors: Channel scan errors', () => {
-  it('shows one read-only entry with the accepted copy and only a View run link', async () => {
+  it('shows one read-only entry with the accepted copy and only a View haul link', async () => {
     vi.spyOn(sourceApi, 'getSourceFailures').mockResolvedValue(page([failure()]))
     renderSection()
 
@@ -49,10 +49,10 @@ describe('Errors: Channel scan errors', () => {
     expect(within(section).getByText('Channel scan error')).toBeInTheDocument()
     expect(within(section).getByText('Channel B')).toBeInTheDocument()
     expect(within(section).getByText(`Channel ID: ${CH_B}`)).toBeInTheDocument()
-    expect(within(section).getByText(/Failed in run 9 on /)).toBeInTheDocument()
+    expect(within(section).getByText(/Failed in haul 9 on /)).toBeInTheDocument()
     expect(within(section).getByText(/Uploads could not be scanned\. YouTube reported that the uploads playlist was not found\./)).toBeInTheDocument()
-    expect(within(section).getByText(/This entry records what happened in run 9\. It does not show whether this channel scans successfully now\./)).toBeInTheDocument()
-    expect(within(section).getByRole('link', { name: 'View run 9' })).toHaveAttribute('href', '/runs/9')
+    expect(within(section).getByText(/This entry records what happened in haul 9\. It does not show whether this channel scans successfully now\./)).toBeInTheDocument()
+    expect(within(section).getByRole('link', { name: 'View haul 9' })).toHaveAttribute('href', '/runs/9')
     // No command of any kind, and no status number or raw text.
     expect(within(section).queryByRole('button')).not.toBeInTheDocument()
     expect(section.textContent).not.toMatch(/Retry|Dismiss|Remove|suppress|404|UU/)
@@ -86,7 +86,7 @@ describe('Errors: Channel scan errors', () => {
     renderSection()
     expect(screen.getByText('Loading channel scan errors…')).toBeInTheDocument()
     resolve(page([]))
-    expect(await screen.findByText('No channel scan errors are recorded. Runs from before YuHaul kept these records show none.')).toBeInTheDocument()
+    expect(await screen.findByText('No channel scan errors are recorded. Hauls from before YuHaul kept these records show none.')).toBeInTheDocument()
     expect(screen.queryByText(/healthy|all channels/i)).not.toBeInTheDocument()
   })
 
@@ -161,7 +161,7 @@ describe('Errors view with channel scan errors', () => {
     const video = (await screen.findByRole('heading', { name: 'Video errors' })).closest('section')!
     const channel = screen.getByRole('heading', { name: 'Channel scan errors' }).closest('section')!
     expect(await within(video).findByText('No video errors in the queue.')).toBeInTheDocument()
-    expect(await within(channel).findByText('No channel scan errors are recorded. Runs from before YuHaul kept these records show none.')).toBeInTheDocument()
+    expect(await within(channel).findByText('No channel scan errors are recorded. Hauls from before YuHaul kept these records show none.')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/running smoothly|no problems|all clear|✓/i)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })

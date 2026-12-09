@@ -118,12 +118,12 @@ function ScenarioDiff({ current, proposed }: { current: Route[]; proposed: Route
               )}
               {row.oldRoute.is_enabled !== row.newRoute.is_enabled && (
                 <li>
-                  Enabled: {String(row.oldRoute.is_enabled)} → {String(row.newRoute.is_enabled)}
+                  On the road: {row.oldRoute.is_enabled ? 'yes' : 'no'} → {row.newRoute.is_enabled ? 'yes' : 'no'}
                 </li>
               )}
               {row.oldRoute.is_final !== row.newRoute.is_final && (
                 <li>
-                  Final: {String(row.oldRoute.is_final)} → {String(row.newRoute.is_final)}
+                  Last stop: {row.oldRoute.is_final ? 'yes' : 'no'} → {row.newRoute.is_final ? 'yes' : 'no'}
                 </li>
               )}
               {(row.oldRoute.conditions ?? []).length !== (row.newRoute.conditions ?? []).length && (
@@ -315,7 +315,7 @@ export function BacktestView() {
             addToast(
               completed
                 ? `${kindLabel(target.kind)} evaluation finished`
-                : `${kindLabel(target.kind)} run ${next.status}`,
+                : `${kindLabel(target.kind)} haul ${next.status}`,
               completed ? 'success' : 'error'
             )
           }
@@ -388,7 +388,7 @@ export function BacktestView() {
         setRangeError(err.message)
         return
       }
-      addToast(err instanceof Error ? err.message : 'Failed to start run', 'error')
+      addToast(err instanceof Error ? err.message : 'Failed to start haul', 'error')
     } finally {
       setRunning(false)
     }
@@ -552,7 +552,7 @@ export function BacktestView() {
         </p>
         {rangeError && (
           <p role="alert" style={{ margin: '8px 0 0', color: 'var(--color-status-failed)' }}>
-            {rangeError}. No run was started.
+            {rangeError}. No haul was started.
           </p>
         )}
       </div>
@@ -563,14 +563,14 @@ export function BacktestView() {
 
       {requested && (
         <div className="card" style={{ marginTop: 16 }}>
-          <h2 className="section-title">Requested run</h2>
+          <h2 className="section-title">Requested haul</h2>
           {/* A failed first status read leaves the result unknown: same
               FetchErrorRegion recovery shape as Run Detail's initial-load
               failure (ARD-010) — never a completion claim. */}
           {statusReadError && !runDetail && (
             <FetchErrorRegion
               ref={statusRetryRef}
-              message={`Could not read run #${requested.runId}'s persisted status. The result is unknown — it is not treated as completed.`}
+              message={`Could not read haul #${requested.runId}'s persisted status. The result is unknown — it is not treated as completed.`}
               onRetry={handleStatusRetry}
               retrying={statusRetrying}
             />
@@ -584,7 +584,7 @@ export function BacktestView() {
               style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}
             >
               <p style={{ margin: 0, color: 'var(--color-status-failed)' }}>
-                Could not refresh run #{requested.runId}'s persisted status. The status shown may be out of date.
+                Could not refresh haul #{requested.runId}'s persisted status. The status shown may be out of date.
               </p>
               <button type="button" className="button" onClick={handleStatusRetry} disabled={statusRetrying}>
                 {statusRetrying ? 'Retrying…' : 'Retry'}
@@ -592,7 +592,7 @@ export function BacktestView() {
             </div>
           )}
           <p role="status" aria-live="polite" style={{ margin: '0 0 8px' }}>
-            <strong>Run #{requested.runId}</strong> ({kindLabel(requested.kind)}) —{' '}
+            <strong>Haul #{requested.runId}</strong> ({kindLabel(requested.kind)}) —{' '}
             <span>
               {runDetail
                 ? persistedStatusText(runDetail.status)
@@ -606,11 +606,11 @@ export function BacktestView() {
           </p>
           {runDetail && (runDetail.status === 'failed' || runDetail.status === 'interrupted') && (
             <p style={{ color: 'var(--color-status-failed)', fontSize: '0.875rem', margin: '0 0 12px' }}>
-              Open the run detail for the recorded reason and per-video evidence.
+              Open the haul detail for the recorded reason and per-video evidence.
             </p>
           )}
           <Link to={`/runs/${requested.runId}`} className="button">
-            View run #{requested.runId} detail
+            View haul #{requested.runId} detail
           </Link>
         </div>
       )}

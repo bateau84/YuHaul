@@ -68,12 +68,12 @@ export function RouteEditorView() {
       if (isNew) {
         const created = await api.createRoute(form)
         forgetDraft()
-        addToast('Route created', 'success')
+        addToast('New route saved', 'success')
         navigate(`/routes/${created.id}`)
       } else {
         await api.updateRoute(id ?? '', form)
         forgetDraft()
-        addToast('Route updated', 'success')
+        addToast('Sheet saved', 'success')
         // Stay on the editor after an update so the operator can keep iterating.
       }
     } catch (err) {
@@ -86,7 +86,7 @@ export function RouteEditorView() {
     try {
       await api.deleteRoute(id ?? '')
       clearSheetDraft(draftKey)
-      addToast('Route deleted', 'success')
+      addToast('Route retired', 'success')
       navigate('/routes')
     } catch (err) {
       addToast(err instanceof Error ? err.message : 'Failed to delete route', 'error')
@@ -155,8 +155,8 @@ export function RouteEditorView() {
       <div className="page-header">
         <h1 className="page-title">
           {isNew
-            ? 'New Route'
-            : `Edit Route · ${routeLabel(route?.name ?? '', route?.id ?? '')}`}
+            ? 'New route'
+            : `Delivery sheet · ${routeLabel(route?.name ?? '', route?.id ?? '')}`}
         </h1>
       </div>
       {orderedRoutes.length > 0 && (

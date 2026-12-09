@@ -54,7 +54,7 @@ const resumeReasonSentences: Record<string, string> = {
   snapshot_inadmissible: 'Its saved settings cannot be used safely.',
   checkpoint_unrecognized: 'Its saved progress point is not recognized.',
   terminal_timestamp_contradiction: 'Its saved record is contradictory: it has a completion time but is marked interrupted.',
-  recheck_at_write: 'Its saved state changed while Run Now was checking it. Check the run, then press Run Now again if that is still what you want.',
+  recheck_at_write: 'Its saved state changed while Haul Now was checking it. Check the haul, then press Haul Now again if that is still what you want.',
 }
 const resumeReasonFallback = 'The reason is not available in this version of the interface.'
 
@@ -75,11 +75,11 @@ function isDiscardableReason(reason?: string): boolean {
 function resumeRefusalPromise(reason: string | undefined, runId: number | undefined): string {
   const id = runId ?? 'it'
   if (isDiscardableReason(reason)) {
-    return `While run ${id} is the oldest run stopped this way, Run Now will keep refusing. To unblock Run Now, you can discard run ${id}. The schedule is not affected.`
+    return `While haul ${id} is the oldest haul stopped this way, Haul Now will keep refusing. To unblock Haul Now, you can discard haul ${id}. The schedule is not affected.`
   }
   // The recheck_at_write sentence already says what to do; no refusal promise.
   if (reason === 'recheck_at_write') return ''
-  return `While run ${id} is the oldest run stopped this way, Run Now may keep refusing. Open the run to see whether it can be discarded. The schedule is not affected.`
+  return `While haul ${id} is the oldest haul stopped this way, Haul Now may keep refusing. Open the haul to see whether it can be discarded. The schedule is not affected.`
 }
 
 type RunNowNotice =
@@ -370,9 +370,9 @@ export function Overview() {
     setConfirmDry(false)
     try {
       const res = await api.startDryRun()
-      addToast(`Dry run ${res.run_id} started`, 'success')
+      addToast(`Test drive ${res.run_id} started`, 'success')
     } catch (err) {
-      addToast(err instanceof Error ? err.message : 'Failed to start dry run', 'error')
+      addToast(err instanceof Error ? err.message : 'Failed to start test drive', 'error')
     }
   }
 
@@ -411,10 +411,10 @@ export function Overview() {
   const actions = (
     <div className="board-actions">
       <button className="button button--primary" onClick={() => setConfirmRun(true)} disabled={fetchError || startingRun || lastRunActive || startUncertain}>
-        <Play size={16} aria-hidden="true" /> Run Now
+        <Play size={16} aria-hidden="true" /> Haul Now
       </button>
       <button className="button" onClick={() => setConfirmDry(true)} disabled={fetchError}>
-        <FlaskConical size={16} aria-hidden="true" /> Dry Run
+        <FlaskConical size={16} aria-hidden="true" /> Test drive (dry run)
       </button>
     </div>
   )
@@ -423,16 +423,16 @@ export function Overview() {
     <>
       <ConfirmDialog
         open={confirmRun}
-        title="Start a processing run now?"
+        title="Start a processing haul now?"
         onConfirm={startRun}
         onCancel={() => setConfirmRun(false)}
       >
-        This will discover new videos and apply your current routes. If an earlier Run Now run stopped at its time limit, this continues the oldest such run instead of starting a new one.
+        This will discover new videos and apply your current routes. If an earlier Haul Now haul stopped at its time limit, this continues the oldest such haul instead of starting a new one.
       </ConfirmDialog>
 
       <ConfirmDialog
         open={confirmDry}
-        title="Start a dry run?"
+        title="Start a test drive?"
         onConfirm={startDryRun}
         onCancel={() => setConfirmDry(false)}
       >
@@ -475,24 +475,24 @@ export function Overview() {
         <div className="card" role="alert" style={{ marginBottom: 16 }}>
           {notice.kind === 'active' && (
             <>
-              <p style={{ margin: 0 }}><strong>Run Now did nothing.</strong> A production run is already running. Nothing was started or resumed.</p>
-              <p style={{ margin: '8px 0 0' }}>Wait for it to finish, then press Run Now again.</p>
+              <p style={{ margin: 0 }}><strong>Haul Now did nothing.</strong> A production haul is already running. Nothing was started or resumed.</p>
+              <p style={{ margin: '8px 0 0' }}>Wait for it to finish, then press Haul Now again.</p>
               <p style={{ margin: '8px 0 0' }}>
-                {activeRun ? <Link to={`/runs/${activeRun.id}`}>View run</Link> : <Link to="/runs">View runs</Link>}
+                {activeRun ? <Link to={`/runs/${activeRun.id}`}>View haul</Link> : <Link to="/runs">View hauls</Link>}
               </p>
             </>
           )}
           {notice.kind === 'resume_unavailable' && (
             <>
               <p style={{ margin: 0 }}>
-                <strong>Run Now did nothing.</strong> Run {notice.runId ?? 'unknown'} stopped at its time limit but cannot be resumed safely. No new run was started and nothing was changed. {resumeReasonSentences[notice.reason ?? ''] ?? resumeReasonFallback}
+                <strong>Haul Now did nothing.</strong> Haul {notice.runId ?? 'unknown'} stopped at its time limit but cannot be resumed safely. No new haul was started and nothing was changed. {resumeReasonSentences[notice.reason ?? ''] ?? resumeReasonFallback}
               </p>
               {notice.runId !== undefined && (
-                <p style={{ margin: '8px 0 0' }}><Link to={`/runs/${notice.runId}`}>View run {notice.runId}</Link></p>
+                <p style={{ margin: '8px 0 0' }}><Link to={`/runs/${notice.runId}`}>View haul {notice.runId}</Link></p>
               )}
               {!noticeDiscarded && (
                 <p style={{ margin: '8px 0 0' }}>
-                  {resumeRefusalPromise(notice.reason, notice.runId)} Dry Run stays available.
+                  {resumeRefusalPromise(notice.reason, notice.runId)} Test drive stays available.
                 </p>
               )}
               {notice.runId !== undefined && isDiscardableReason(notice.reason) && (
@@ -509,14 +509,14 @@ export function Overview() {
           )}
           {notice.kind === 'unavailable' && (
             <>
-              <p style={{ margin: 0 }}><strong>Run Now did nothing.</strong> YuHaul can&apos;t accept a run right now. It may be starting up or shutting down. Nothing was started or resumed. Try again in a minute.</p>
-              <p style={{ margin: '8px 0 0' }}><Link to="/runs">View runs</Link></p>
+              <p style={{ margin: 0 }}><strong>Haul Now did nothing.</strong> YuHaul can&apos;t accept a haul right now. It may be starting up or shutting down. Nothing was started or resumed. Try again in a minute.</p>
+              <p style={{ margin: '8px 0 0' }}><Link to="/runs">View hauls</Link></p>
             </>
           )}
           {notice.kind === 'unconfirmed' && (
             <>
-              <p style={{ margin: 0 }}>Could not confirm whether a run started or resumed. Check Runs before pressing Run Now again.</p>
-              <p style={{ margin: '8px 0 0' }}><Link to="/runs">View runs</Link></p>
+              <p style={{ margin: 0 }}>Could not confirm whether a haul started or resumed. Check Hauls before pressing Haul Now again.</p>
+              <p style={{ margin: '8px 0 0' }}><Link to="/runs">View hauls</Link></p>
             </>
           )}
           {notice.kind !== 'unconfirmed' && (
@@ -530,29 +530,29 @@ export function Overview() {
         <StopRunMessage ref={stopMessageRef} outcome={stopOutcome} onDismiss={() => setStopOutcome(null)} />
       )}
       {(run || startingRun) && (
-        <section className="card" role="region" aria-label="Latest run" aria-live="off" style={{ marginBottom: 16 }}>
+        <section className="card" role="region" aria-label="Latest haul" aria-live="off" style={{ marginBottom: 16 }}>
           {startingRun ? (
-            <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Starting run…</strong></p>
+            <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Starting haul…</strong></p>
           ) : null}
           {activeRun && (
             <>
-              {isStopping(activeRun) && <p style={{ margin: 0 }}>Run {activeRun.id} is stopping. Run Now stays unavailable until it has stopped.</p>}
-              <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Run {activeRun.id} — {statusStale ? `Last known status: ${statusWord}` : statusWord}{phaseLabel(activeRun.current_phase) ? ` — ${statusStale ? 'Last known phase' : 'Current phase'}: ${phaseLabel(activeRun.current_phase)}` : ` — ${statusStale ? 'last known' : 'current'} phase unavailable.`}</strong></p>
+              {isStopping(activeRun) && <p style={{ margin: 0 }}>Haul {activeRun.id} is stopping. Haul Now stays unavailable until it has stopped.</p>}
+              <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Haul {activeRun.id} — {statusStale ? `Last known status: ${statusWord}` : statusWord}{phaseLabel(activeRun.current_phase) ? ` — ${statusStale ? 'Last known phase' : 'Current phase'}: ${phaseLabel(activeRun.current_phase)}` : ` — ${statusStale ? 'last known' : 'current'} phase unavailable.`}</strong></p>
               <PhaseList phase={activeRun.current_phase} motion={motion} />
               <p style={{ margin: '8px 0' }}>
-                <Link to={`/runs/${activeRun.id}`}>View run</Link>
+                <Link to={`/runs/${activeRun.id}`}>View haul</Link>
               </p>
               {canOfferStop(activeRun) && <StopRunControl run={activeRun} onOutcome={handleStopOutcome} />}
               {statusStale
-                ? <p role="alert" aria-live="assertive" style={{ margin: 0 }}>Could not refresh run status; this run may still be processing.</p>
+                ? <p role="alert" aria-live="assertive" style={{ margin: 0 }}>Could not refresh haul status; this haul may still be processing.</p>
                 : <p style={{ margin: 0 }}>Status checked at {statusCheckedAt?.toLocaleTimeString() ?? 'unknown'}.</p>}
             </>
           )}
           {run && !activeRun && (
             <>
-              <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Run {run.id} — {run.run_type} — {run.status === 'running' && run.endable === true ? 'Marked as running — nothing is executing it' : statusLabel(run.status)}</strong></p>
+              <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Haul {run.id} — {run.run_type} — {run.status === 'running' && run.endable === true ? 'Marked as running — nothing is executing it' : statusLabel(run.status)}</strong></p>
               {unavailableSummary(run.videos_unavailable) && <p style={{ margin: '8px 0 0' }}>{unavailableSummary(run.videos_unavailable)}</p>}
-              <p style={{ margin: '8px 0' }}><Link to={`/runs/${run.id}`}>View run</Link></p>
+              <p style={{ margin: '8px 0' }}><Link to={`/runs/${run.id}`}>View haul</Link></p>
             </>
           )}
         </section>
@@ -624,7 +624,7 @@ function DeparturesBoard({ overview, extras, outfit, now, motion }: {
         }
       >
         {!run && (
-          <BoardRow cells={['No runs yet.', '', '']} />
+          <BoardRow cells={['No hauls yet.', '', '']} />
         )}
         {routes.map((r) => {
           const num = r.is_enabled ? routeNumber(enabledIndex++) : '–'

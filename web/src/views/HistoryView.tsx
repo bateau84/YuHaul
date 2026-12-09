@@ -13,7 +13,7 @@ function formatDate(iso: string): string {
 function RecordedDuplicateExplanation() {
   return (
     <p className="duplicate-handling-explanation">
-      This is a recorded configuration value, not a current handling choice. Current evaluation continues after duplicate matches regardless of this value, including replay and backtest. It does not establish what actions occurred in earlier runs; inspect their recorded outcomes and actions.
+      This is a recorded configuration value, not a current handling choice. Current evaluation continues after duplicate matches regardless of this value, including replay and backtest. It does not establish what actions occurred in earlier hauls; inspect their recorded outcomes and actions.
     </p>
   )
 }
@@ -30,7 +30,7 @@ function RouteSnapshot({ route }: { route: Route }) {
           {route.name} <span className="route-short-id">({shortRouteId(route.id)})</span>
         </strong>
         <div style={{ display: 'flex', gap: 8 }}>
-          {route.is_final && <span className="badge badge--info">Final</span>}
+          {route.is_final && <span className="badge badge--info">Last stop</span>}
           {!route.is_enabled && <span className="badge badge--muted">Disabled</span>}
         </div>
       </div>

@@ -44,7 +44,7 @@ describe('proposal route identity (ADR-012 / ARS-004)', () => {
     routeFixture({ id: PROPOSAL_ONLY_UUID, name: 'New Genre Route', evaluation_order: 2 }),
   ]
 
-  it('sends public UUID route ids in the dry-run draft configuration', async () => {
+  it('sends public UUID route ids in the test drive draft configuration', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(jsonResponse({ run_id: 77, run_type: 'dry_run', status: 'running' }))

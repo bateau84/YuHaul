@@ -21,7 +21,7 @@ export const RUN_POLL_INTERVAL_MS = 5000
 const runTypeLabels: Record<RunType, string> = {
   scheduled: 'Scheduled',
   manual: 'Manual',
-  dry_run: 'Dry Run',
+  dry_run: 'Test drive',
   replay: 'Replay',
   backtest: 'Backtest',
 }
@@ -77,7 +77,7 @@ function StatusCell({ run }: { run: Run }) {
       <>
         {runStatusLabels.failed}
         <br />
-        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>Ended by user (legacy run)</span>
+        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>Ended by user (legacy haul)</span>
       </>
     )
   }
@@ -254,7 +254,7 @@ export function RunsView() {
     })
   }, [runs, filters])
 
-  if (loading) return <YuLoading>Loading runs...</YuLoading>
+  if (loading) return <YuLoading>Loading hauls...</YuLoading>
 
   // The filter region stays visible during a fetch failure, with its controls
   // disabled until a retry succeeds (amendment: View: Run List, fetch-error).
@@ -289,7 +289,7 @@ export function RunsView() {
         </div>
         <div>
           <label className="form-label" htmlFor="runs-filter-type">
-            Run type
+            Haul type
           </label>
           <select
             id="runs-filter-type"
@@ -298,7 +298,7 @@ export function RunsView() {
             disabled={fetchError}
             onChange={(e) => updateFilter('runType', e.target.value as RunFilters['runType'])}
           >
-            <option value="">All run types</option>
+            <option value="">All haul types</option>
             {(Object.keys(runTypeLabels) as RunType[]).map((t) => (
               <option key={t} value={t}>
                 {runTypeLabels[t]}
@@ -340,7 +340,7 @@ export function RunsView() {
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}
     >
       <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-status-failed)' }}>
-        Could not refresh run status. The list below may be out of date.
+        Could not refresh haul status. The list below may be out of date.
       </p>
       <button
         type="button"
@@ -357,13 +357,13 @@ export function RunsView() {
     <>
       <YuStage prop="parcels" bubbles={fetchError ? [] : haulsListBubbles(runs)} />
       <div className="page-header">
-        <h1 className="page-title">Runs</h1>
+        <h1 className="page-title">Hauls</h1>
       </div>
       {filterRegion}
       {fetchError ? (
         <FetchErrorRegion
           ref={retryButtonRef}
-          message="Failed to load runs. Check your connection and try again."
+          message="Failed to load hauls. Check your connection and try again."
           onRetry={handleRetry}
           retrying={retrying}
         />
@@ -376,8 +376,8 @@ export function RunsView() {
           {visibleRuns.length === 0 ? (
             <div className="card empty-state">
               {filtersActive
-                ? 'No runs match the current filters.'
-                : 'No runs yet. Start a processing run to see results here.'}
+                ? 'No hauls match the current filters.'
+                : 'No hauls yet. Start a processing haul to see results here.'}
             </div>
           ) : (
             <div className="card hauls-list">
@@ -391,7 +391,7 @@ export function RunsView() {
                     <th scope="col">Delivered</th>
                     <th scope="col">Selected</th>
                     <th scope="col">Evaluated</th>
-                    <th scope="col">Discovered</th>
+                    <th scope="col">Picked up</th>
                     <th scope="col">Quota</th>
                     <th scope="col">Actions</th>
                   </tr>
@@ -411,7 +411,7 @@ export function RunsView() {
                       <td data-label="Delivered">{simulationMode(r.run_type) ? '—' : `delivered ${r.videos_accepted}`}</td>
                       <td data-label="Selected">{selectedCountLabel(r)}</td>
                       <td data-label="Evaluated">{r.videos_evaluated ?? '—'}</td>
-                      <td data-label="Discovered">{r.videos_discovered}</td>
+                      <td data-label="Picked up">{r.videos_discovered}</td>
                       <td data-label="Quota">{r.quota_cost}</td>
                       {/* Below 768px rows stack full width, so the 44px Stop
                           button wraps inside the row at 320px with no clipping. */}

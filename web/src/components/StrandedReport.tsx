@@ -19,7 +19,7 @@ const blockCopy: Record<StrandedBlockReason, { name: string; detail: string }> =
   uncertain_addition: { name: 'Uncertain playlist addition', detail: 'A playlist addition was sent and its outcome is not known.' },
   ambiguous_legacy_evidence: {
     name: 'Unclear history from an older version of YuHaul',
-    detail: 'An older run may have sent an addition and left no clear result.',
+    detail: 'An older haul may have sent an addition and left no clear result.',
   },
 }
 
@@ -57,9 +57,9 @@ function HeldRuns({ runs }: { runs: Report['not_ended']['runs'] }) {
       <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
         {shown.map((r, i) => (
           <li key={r.run_id} ref={i === RUNS_SHOWN ? firstRevealed : undefined} tabIndex={i === RUNS_SHOWN ? -1 : undefined}>
-            Run {r.run_id}: {videosText(r.videos)}. Run {r.run_id} has not ended. Open it to see whether it is still running, can be
+            Haul {r.run_id}: {videosText(r.videos)}. Haul {r.run_id} has not ended. Open it to see whether it is still running, can be
             resumed, or can be marked as ended.{' '}
-            <Link to={`/runs/${r.run_id}`}>Open run {r.run_id}</Link>
+            <Link to={`/runs/${r.run_id}`}>Open haul {r.run_id}</Link>
           </li>
         ))}
       </ul>
@@ -73,7 +73,7 @@ function HeldRuns({ runs }: { runs: Report['not_ended']['runs'] }) {
             setAll(true)
           }}
         >
-          Show {fmt(hidden)} more {hidden === 1 ? 'run' : 'runs'}
+          Show {fmt(hidden)} more {hidden === 1 ? 'haul' : 'hauls'}
         </button>
       )}
     </>
@@ -98,8 +98,8 @@ export function StrandedCounts({ report, caption, firstRow }: { report: Report; 
     },
     {
       key: 'held',
-      label: `Held by a run that has not ended: ${fmt(report.not_ended.videos)}`,
-      helper: 'These videos belong to a run that has not ended. Re-queue them after it ends.',
+      label: `Held by a haul that has not ended: ${fmt(report.not_ended.videos)}`,
+      helper: 'These videos belong to a haul that has not ended. Re-queue them after it ends.',
       extra: report.not_ended.runs.length > 0 ? <HeldRuns runs={report.not_ended.runs} /> : undefined,
     },
     {
@@ -146,9 +146,9 @@ export function StrandedCounts({ report, caption, firstRow }: { report: Report; 
 
 function Evidence({ runId }: { runId: number | undefined }) {
   return Number.isInteger(runId) && (runId as number) > 0 ? (
-    <Link to={`/runs/${runId}`}>Evidence from run {runId}</Link>
+    <Link to={`/runs/${runId}`}>Evidence from haul {runId}</Link>
   ) : (
-    <span>Run unavailable</span>
+    <span>Haul unavailable</span>
   )
 }
 

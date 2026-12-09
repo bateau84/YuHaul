@@ -103,7 +103,7 @@ const BY_CODE: Record<string, string> = {
   authorization_unavailable: 'No usable YouTube access was available.',
   authorization_changed: 'YouTube access changed while this was in progress.',
   credential_persistence_failed: 'YuHaul could not save renewed YouTube access.',
-  action_authority_invalid: "YuHaul could not confirm that this run's saved routes allow this playlist change.",
+  action_authority_invalid: "YuHaul could not confirm that this haul's saved routes allow this playlist change.",
   mutation_application_uncertain:
     'YuHaul could not confirm whether this playlist action was applied. Repeating it could add the video again, so it remains blocked.',
   no_source_scanned: 'No channels were scanned successfully.',
@@ -112,7 +112,7 @@ const BY_CODE: Record<string, string> = {
   // reason describes: see runReasonSentence. Neither says that anything was or
   // was not sent: the code does not establish it.
   stop_settlement_blocked:
-    "YuHaul could not safely finish stopping this run, so the stop is not settled. This run will not be resumed. Nothing on this page settles it; check YuHaul's logs.",
+    "YuHaul could not safely finish stopping this haul, so the stop is not settled. This haul will not be resumed. Nothing on this page settles it; check YuHaul's logs.",
   video_unavailable: 'YouTube did not return this video when YuHaul asked for its details.',
   timeout: 'YuHaul stopped waiting because a step took too long.',
   transport_error: 'A network connection failed.',
@@ -148,16 +148,16 @@ export function reasonRunLink(message: string | null | undefined, run: ReasonRun
 function runReasonSentence(code: string, run: ReasonRun): string {
   const id = knownRunId(run)
   if (code === 'retry_claim_unverifiable') {
-    const subject = run.kind === 'own' ? 'this run' : id !== null ? `run ${id}` : 'a retry run'
+    const subject = run.kind === 'own' ? 'this haul' : id !== null ? `haul ${id}` : 'a retry haul'
     const base = `YuHaul could not verify which queue items ${subject} had claimed, so it stopped instead of continuing that work.`
     if (run.kind === 'own') return `${base} The videos below show what was recorded.`
-    return id !== null ? `${base} Open the run to see what was recorded.` : base
+    return id !== null ? `${base} Open the haul to see what was recorded.` : base
   }
   if (run.kind === 'own') {
     return 'This retry stopped because the item it was working on was removed by you. The videos below show what was recorded.'
   }
   if (id !== null) {
-    return `Run ${id}, a retry, stopped because the item it was working on was removed by you. Open the run to see what was recorded.`
+    return `Haul ${id}, a retry, stopped because the item it was working on was removed by you. Open the haul to see what was recorded.`
   }
   return 'A retry stopped because the item it was working on was removed by you.'
 }

@@ -61,7 +61,7 @@ describe('Deferred tab paging (G4)', () => {
   it('loads one page of 50, shows the total in the tab and the count line', async () => {
     const spy = vi.spyOn(globalThis, 'fetch')
     await openDeferred()
-    expect(screen.getByRole('tab', { name: 'Deferred (120)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Holding bay (deferred) (120)' })).toBeInTheDocument()
     expect(screen.getByText('Showing 1–50 of 120 items.')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Dismiss deferred item/ })).toHaveLength(50)
     const deferredCalls = spy.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('/api/deferred'))
@@ -121,7 +121,7 @@ describe('Deferred tab paging (G4)', () => {
     // 117 re-queued items: page 2 is positions 51–100.
     expect(await screen.findByText('Showing 51–100 of 117 items with this reason. 120 items in the deferred queue.')).toBeInTheDocument()
     expect(screen.getByLabelText('Reason')).toHaveValue('requeued_by_user')
-    expect(screen.getByRole('tab', { name: 'Deferred (120)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Holding bay (deferred) (120)' })).toBeInTheDocument()
   })
 })
 
@@ -156,7 +156,7 @@ describe('Deferred reason filter (G4)', () => {
     expect(where()).toBe('?tab=deferred&reason=quota_exhausted')
     // The server filtered: the request carried the reason and no page was filtered in the browser.
     expect(spy.mock.calls.map((c) => String(c[0]))).toContain('/api/deferred?reason=quota_exhausted&limit=50')
-    expect(screen.getByRole('tab', { name: 'Deferred (120)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Holding bay (deferred) (120)' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Dismiss deferred item/ })).toHaveLength(3)
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }))
@@ -198,14 +198,14 @@ describe('Deferred rows and Dismiss (G4)', () => {
     const row = (title: string) => screen.getByText(title).closest('tr')!
 
     expect(within(row('Video 1')).getByText('Re-queued by user')).toBeInTheDocument()
-    expect(within(row('Video 1')).getByText('Eligible for the next run')).toBeInTheDocument()
+    expect(within(row('Video 1')).getByText('Eligible for the next haul')).toBeInTheDocument()
     expect(within(row('Video 1')).queryByText(/Not eligible yet/)).not.toBeInTheDocument()
 
     expect(within(row('Video 2')).getByText('Re-queued by user Not eligible yet.')).toBeInTheDocument()
-    expect(within(row('Video 2')).queryByText('Eligible for the next run')).not.toBeInTheDocument()
+    expect(within(row('Video 2')).queryByText('Eligible for the next haul')).not.toBeInTheDocument()
 
     expect(within(row('Video 3')).getByText('Rate limited by YouTube')).toBeInTheDocument()
-    expect(within(row('Video 4')).getByText('Waiting for the next run.')).toBeInTheDocument()
+    expect(within(row('Video 4')).getByText('Waiting for the next haul.')).toBeInTheDocument()
     expect(screen.queryByText(/some_future_reason/)).not.toBeInTheDocument()
     // Only a re-queued row carries the extra "Not eligible yet."
     expect(within(row('Video 5')).getByText('Quota exhausted')).toBeInTheDocument()
@@ -225,7 +225,7 @@ describe('Deferred rows and Dismiss (G4)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss deferred item: Video 52' }))
     await screen.findByText('Showing 51–100 of 119 items.')
     expect(screen.queryByText('Video 52')).not.toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Deferred (119)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Holding bay (deferred) (119)' })).toBeInTheDocument()
     expect(where()).toBe('?tab=deferred&after_id=50')
     const reload = spy.mock.calls.map((c) => String(c[0])).filter((u) => u === '/api/deferred?limit=50&after_id=50')
     expect(reload).toHaveLength(2)
@@ -240,7 +240,7 @@ describe('Deferred rows and Dismiss (G4)', () => {
     await screen.findByText('Showing 1–50 of 50 items.')
     expect(where()).toBe('?tab=deferred&page=last')
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Deferred queue' })).toHaveFocus())
-    expect(screen.getByRole('tab', { name: 'Deferred (50)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Holding bay (deferred) (50)' })).toBeInTheDocument()
   })
 })
 
@@ -249,7 +249,7 @@ describe('Deferred states (G4)', () => {
     mock.resetMockDeferred([])
     renderAt('?tab=deferred')
     expect(await screen.findByText('No deferred work. All pending items have been processed.')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Deferred (0)' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Holding bay (deferred) (0)' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation', { name: 'Deferred queue pages' })).not.toBeInTheDocument()
   })
 

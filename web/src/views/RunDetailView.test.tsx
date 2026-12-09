@@ -142,13 +142,13 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     vi.useRealTimers()
   })
 
-  it.each([undefined, 'future_mode'])('gates results when run type is %s and retries context', async (runType) => {
+  it.each([undefined, 'future_mode'])('gates results when haul type is %s and retries context', async (runType) => {
     mockGetRun.mockResolvedValueOnce({ ...runFixture, run_type: runType })
       .mockResolvedValueOnce({ ...runFixture, run_type: 'backtest' })
     renderView()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Run context unavailable. Results cannot be interpreted safely.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Haul context unavailable. Results cannot be interpreted safely.')
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
-    expect(screen.queryByText('Run completed')).not.toBeInTheDocument()
+    expect(screen.queryByText('Haul completed')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Hypothetical video outcomes')).toBeInTheDocument()
     expect(screen.getByText(/Simulation only/)).toBeInTheDocument()
@@ -172,7 +172,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Details for route Second (r2)' }))
     expect(screen.getByText('Route: Second (current/local name; ID: r2)')).toBeInTheDocument()
     expect(screen.getByText('Route exclusion recorded; rule unavailable. This explanation is incomplete.')).toBeInTheDocument()
-    expect(within(screen.getByRole('table')).getByText('Rejected')).toBeInTheDocument()
+    expect(within(screen.getByRole('table')).getByText('Turned away')).toBeInTheDocument()
   })
 
   it('explains the compact route lines once, and only when a row has them', async () => {
@@ -202,11 +202,11 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     const options = within(group).getAllByRole('radio').map((o) => o.closest('label')!.textContent)
     expect(options).toEqual([
       'All outcomes',
-      'Accepted',
-      'Rejected',
-      'Excluded',
-      'Deferred',
-      'Failed',
+      'Delivered',
+      'Turned away',
+      'No entry',
+      'Holding bay',
+      'Returned',
       'Unavailable on YouTube',
       'Not evaluated',
     ])
@@ -221,8 +221,8 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
     await screen.findByText('Playlist outcome unknown')
     expect(screen.getByText('Waiting for YouTube access')).toBeInTheDocument()
-    expect(screen.getAllByText('Failed').length).toBeGreaterThan(1)
-    expect(screen.getAllByText('Deferred').length).toBeGreaterThan(1)
+    expect(screen.getAllByText('Returned').length).toBeGreaterThan(1)
+    expect(screen.getAllByText('Holding bay').length).toBeGreaterThan(1)
   })
 
   it.each(['backtest', 'replay', 'dry_run'] as const)('shows hypothetical requested-run results for %s', async (run_type) => {
@@ -232,16 +232,16 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
       videoFixture(2, 'simulation-rejected', 'completed', 'rejected'),
     ])
     renderView()
-    await screen.findByText('Hypothetical accepted')
-    const title = run_type === 'dry_run' ? 'Dry-run 7' : `${run_type === 'backtest' ? 'Backtest' : 'Replay'} run 7`
+    await screen.findByText('Hypothetical delivered')
+    const title = run_type === 'dry_run' ? 'Test drive 7 (dry run)' : `${run_type === 'backtest' ? 'Backtest' : 'Replay'} haul 7`
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: title })).toHaveFocus())
-    expect(screen.getByText('Hypothetical rejected')).toBeInTheDocument()
-    expect(screen.getByText('Simulation only. Results are hypothetical; no playlist actions were executed by this run.')).toBeInTheDocument()
+    expect(screen.getByText('Hypothetical turned away')).toBeInTheDocument()
+    expect(screen.getByText('Simulation only. Results are hypothetical; no playlist actions were executed by this haul.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Hypothetical results' })).toBeInTheDocument()
     expect(screen.getByText('Evaluated videos')).toBeInTheDocument()
     chooseOutcome('Hypothetical outcome', 'rejected')
-    await waitFor(() => expect(screen.queryByText('Hypothetical accepted')).not.toBeInTheDocument())
-    expect(screen.getByText('Hypothetical rejected')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Hypothetical delivered')).not.toBeInTheDocument())
+    expect(screen.getByText('Hypothetical turned away')).toBeInTheDocument()
   })
 
   it('explains deferred and failed simulation evaluations rather than production lifecycle', async () => {
@@ -253,10 +253,10 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
     await screen.findByText('Simulation evaluation was deferred.')
     expect(screen.getByText('Simulation evaluation failed.')).toBeInTheDocument()
-    expect(within(screen.getByRole('table')).queryByText('Accepted')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('table')).queryByText('Delivered')).not.toBeInTheDocument()
   })
 
-  it('loads the run videos with the page-size cap and no filter initially', async () => {
+  it('loads the haul videos with the page-size cap and no filter initially', async () => {
     renderView()
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
@@ -264,7 +264,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(allVideos.length + 1)
   })
 
-  it('filters the run videos by the selected outcome category', async () => {
+  it('filters the haul videos by the selected outcome category', async () => {
     renderView()
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
@@ -276,7 +276,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     const table = screen.getByRole('table')
     expect(within(table).getByText('Title v-excluded')).toBeInTheDocument()
     // Excluded is a category distinct from rejected and not-yet-evaluated.
-    expect(within(table).getByText('Excluded')).toBeInTheDocument()
+    expect(within(table).getByText('No entry')).toBeInTheDocument()
     expect(within(table).queryByText('Title v-rejected')).not.toBeInTheDocument()
     expect(within(table).queryByText('Title v-pending')).not.toBeInTheDocument()
     expect(within(table).queryByText('Not evaluated')).not.toBeInTheDocument()
@@ -338,7 +338,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 
-  it('keeps the unfiltered empty state when the run itself has no videos', async () => {
+  it('keeps the unfiltered empty state when the haul itself has no videos', async () => {
     serveVideos([])
     renderView()
 
@@ -350,20 +350,20 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     afterEach(() => vi.restoreAllMocks())
     const COPY = 'Discovery stopped early because the daily YouTube quota was used up. It continues after the quota resets.'
 
-    it('shows the sentence for a completed run whose scan was cut short', async () => {
+    it('shows the sentence for a completed haul whose scan was cut short', async () => {
       vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue({ items: [], next_before_id: null })
       mockGetRun.mockResolvedValue({ ...runFixture, status: 'completed', discovery_scan: 'cut_short' })
       serveVideos([])
       renderView()
 
       expect(await screen.findByText(COPY)).toBeInTheDocument()
-      expect(screen.getByText('Run completed')).toBeInTheDocument()
+      expect(screen.getByText('Haul completed')).toBeInTheDocument()
     })
 
     it.each([
-      ['a completed run with a finished scan', 'Run completed', { status: 'completed' as const, discovery_scan: 'completed' as const }],
-      ['a completed run with no recorded scan outcome', 'Run completed', { status: 'completed' as const, discovery_scan: null }],
-      ['a failed run with a cut-short scan', 'Run failed', { status: 'failed' as const, discovery_scan: 'cut_short' as const, interrupt_reason: 'diag:v1 phase=discovery operation=discover code=unknown_error' }],
+      ['a completed haul with a finished scan', 'Haul completed', { status: 'completed' as const, discovery_scan: 'completed' as const }],
+      ['a completed haul with no recorded scan outcome', 'Haul completed', { status: 'completed' as const, discovery_scan: null }],
+      ['a failed haul with a cut-short scan', 'Haul failed', { status: 'failed' as const, discovery_scan: 'cut_short' as const, interrupt_reason: 'diag:v1 phase=discovery operation=discover code=unknown_error' }],
     ])('does not show the sentence for %s', async (_name, statusLine, overrides) => {
       vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue({ items: [], next_before_id: null })
       mockGetRun.mockResolvedValue({ ...runFixture, ...overrides })
@@ -383,7 +383,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
       category: 'permanent' as const, operation: 'playlist_items_list' as const, http_status: 404, reason: 'playlistNotFound',
     }
 
-    it('lists the failed channel on a completed run, beside the unchanged "Run completed" status', async () => {
+    it('lists the failed channel on a completed haul, beside the unchanged "Haul completed" status', async () => {
       vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue({ items: [row], next_before_id: null })
       mockGetRun.mockResolvedValue({ ...runFixture, discovery_scan: 'completed' })
       serveVideos([])
@@ -391,28 +391,28 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
 
       expect(await screen.findByRole('heading', { name: 'Some channels could not be scanned. Results are incomplete.' })).toBeInTheDocument()
       expect(screen.getByText('Channel B')).toBeInTheDocument()
-      expect(screen.getByText('Run completed')).toBeInTheDocument()
-      expect(screen.queryByText('Run failed')).not.toBeInTheDocument()
+      expect(screen.getByText('Haul completed')).toBeInTheDocument()
+      expect(screen.queryByText('Haul failed')).not.toBeInTheDocument()
     })
 
-    it('says nothing about channels for a run with no recorded failure', async () => {
+    it('says nothing about channels for a haul with no recorded failure', async () => {
       const spy = vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue({ items: [], next_before_id: null })
       mockGetRun.mockResolvedValue(runFixture)
       serveVideos([])
       renderView()
 
-      await screen.findByText('Run completed')
+      await screen.findByText('Haul completed')
       await waitFor(() => expect(spy).toHaveBeenCalledWith(7, { beforeId: undefined }))
       expect(screen.queryByText(/channels/i)).not.toBeInTheDocument()
     })
 
-    it('does not read channel scans for a dry run', async () => {
+    it('does not read channel scans for a test drive', async () => {
       const spy = vi.spyOn(sourceApi, 'getRunSourceFailures')
       mockGetRun.mockResolvedValue({ ...runFixture, run_type: 'dry_run', videos_selected: 1, videos_evaluated: 1 })
       serveVideos([])
       renderView()
 
-      await screen.findByText('Run completed')
+      await screen.findByText('Haul completed')
       expect(spy).not.toHaveBeenCalled()
     })
 
@@ -422,7 +422,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
       serveVideos([])
       renderView()
 
-      expect(await screen.findByRole('heading', { name: 'Run failed. No channels were scanned successfully.' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'Haul failed. No channels were scanned successfully.' })).toBeInTheDocument()
       expect(screen.getByText('No channels were scanned successfully.')).toBeInTheDocument()
       expect(screen.getByText('Channel B')).toBeInTheDocument()
     })
@@ -431,18 +431,18 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
   // Design, "Added codes": in the run's own Run Detail the two retry-run codes
   // say "this run", point at the videos below and offer no link to itself.
   it.each([
-    ['retry_claim_unverifiable', 'YuHaul could not verify which queue items this run had claimed, so it stopped instead of continuing that work. The videos below show what was recorded.'],
+    ['retry_claim_unverifiable', 'YuHaul could not verify which queue items this haul had claimed, so it stopped instead of continuing that work. The videos below show what was recorded.'],
     ['retry_work_removed', 'This retry stopped because the item it was working on was removed by you. The videos below show what was recorded.'],
-  ])("shows %s in the run's own Run Detail with no link", async (code, sentence) => {
+  ])("shows %s in the haul's own Haul Detail with no link", async (code, sentence) => {
     mockGetRun.mockResolvedValue({ ...runFixture, status: 'failed', interrupt_reason: `diag:v1 phase=unknown operation=retry code=${code}` })
     serveVideos([])
     renderView()
     expect(await screen.findByText(sentence)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /^View run/ })).toBeNull()
-    expect(screen.queryByText(/Open the run/)).toBeNull()
+    expect(screen.queryByRole('link', { name: /^View haul/ })).toBeNull()
+    expect(screen.queryByText(/Open the haul/)).toBeNull()
   })
 
-  it('explains a completed dry-run with a recorded empty selection', async () => {
+  it('explains a completed test drive with a recorded empty selection', async () => {
     mockGetRun.mockResolvedValue({
       ...runFixture,
       run_type: 'dry_run',
@@ -453,8 +453,8 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     serveVideos([])
     renderView()
 
-    await screen.findByText('No videos were selected for this dry run.')
-    expect(screen.getByText('Dry runs evaluate stored videos awaiting their first evaluation. They do not discover new videos or re-evaluate previously processed videos.')).toBeInTheDocument()
+    await screen.findByText('No videos were selected for this test drive.')
+    expect(screen.getByText('Test drives evaluate stored videos awaiting their first evaluation. They do not discover new videos or re-evaluate previously processed videos.')).toBeInTheDocument()
   })
 
   it('waits for the initial unfiltered outcomes response before claiming an empty selection', async () => {
@@ -470,10 +470,10 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
 
     expect(await screen.findByText('Loading hypothetical video outcomes…')).toBeInTheDocument()
-    expect(screen.queryByText('No videos were selected for this dry run.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No videos were selected for this test drive.')).not.toBeInTheDocument()
 
     resolveVideos({ videos: [], total: 0, totalPages: 1 })
-    await screen.findByText('No videos were selected for this dry run.')
+    await screen.findByText('No videos were selected for this test drive.')
   })
 
   it('shows a delayed initial outcomes failure instead of claiming an empty selection', async () => {
@@ -489,19 +489,19 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
 
     expect(await screen.findByText('Loading hypothetical video outcomes…')).toBeInTheDocument()
-    expect(screen.queryByText('No videos were selected for this dry run.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No videos were selected for this test drive.')).not.toBeInTheDocument()
 
     rejectVideos(new Error('network down'))
     expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load hypothetical video outcomes')
-    expect(screen.queryByText('No videos were selected for this dry run.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No videos were selected for this test drive.')).not.toBeInTheDocument()
   })
 
   it.each([
     ['running', null, null, 'No hypothetical video outcomes recorded yet.'],
-    ['completed', null, null, 'No hypothetical video outcomes were recorded for this run.'],
-    ['failed', 0, 0, 'No hypothetical video outcomes were recorded for this run.'],
-    ['interrupted', 0, 0, 'No hypothetical video outcomes were recorded for this run.'],
-  ] as const)('keeps empty dry-run copy neutral for %s with selection %s and evaluation %s', async (status, selected, evaluated, copy) => {
+    ['completed', null, null, 'No hypothetical video outcomes were recorded for this haul.'],
+    ['failed', 0, 0, 'No hypothetical video outcomes were recorded for this haul.'],
+    ['interrupted', 0, 0, 'No hypothetical video outcomes were recorded for this haul.'],
+  ] as const)('keeps empty test drive copy neutral for %s with selection %s and evaluation %s', async (status, selected, evaluated, copy) => {
     mockGetRun.mockResolvedValue({
       ...runFixture,
       run_type: 'dry_run',
@@ -513,7 +513,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
 
     await screen.findByText(copy)
-    expect(screen.queryByText('No videos were selected for this dry run.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No videos were selected for this test drive.')).not.toBeInTheDocument()
   })
 
   it('restores the full list when the filter is reset through the select', async () => {
@@ -602,7 +602,7 @@ describe('RunDetailView lifecycle', () => {
     vi.useRealTimers()
   })
 
-  it('keeps polling a running run until the stored status turns terminal, then stops', async () => {
+  it('keeps polling a running haul until the stored status turns terminal, then stops', async () => {
     vi.useFakeTimers()
     mockGetRun
       .mockResolvedValueOnce({ ...runFixture, status: 'running', current_phase: 'discovery', videos_selected: null, videos_discovered: 0 })
@@ -610,18 +610,18 @@ describe('RunDetailView lifecycle', () => {
 
     renderView()
     await flush()
-    expect(screen.getByText(/Run in progress/)).toBeInTheDocument()
-    expect(screen.getByText('Run in progress — Current phase: Discovering videos')).toBeInTheDocument()
+    expect(screen.getByText(/Haul in progress/)).toBeInTheDocument()
+    expect(screen.getByText('Haul in progress — Current phase: Discovering videos')).toBeInTheDocument()
     expect(screen.getByText(/there is no known completion total/)).toBeInTheDocument()
-    expect(screen.queryByText('Run failed')).not.toBeInTheDocument()
+    expect(screen.queryByText('Haul failed')).not.toBeInTheDocument()
 
     await advance(RUN_POLL_INTERVAL_MS)
 
     // Terminal display follows the stored state, with the safe run-level
     // failure reason — no success toast from the earlier "running" phase.
-    expect(screen.getByText('Run failed')).toBeInTheDocument()
+    expect(screen.getByText('Haul failed')).toBeInTheDocument()
     expect(screen.getByText('YuHaul stopped waiting because a step took too long.')).toBeInTheDocument()
-    expect(screen.queryByText(/Run in progress/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Haul in progress/)).not.toBeInTheDocument()
 
     const readsAfterTerminal = mockGetRun.mock.calls.length
     await advance(RUN_POLL_INTERVAL_MS * 2)
@@ -640,7 +640,7 @@ describe('RunDetailView lifecycle', () => {
 
     renderView()
     await flush()
-    expect(screen.getByText(/Run in progress/)).toBeInTheDocument()
+    expect(screen.getByText(/Haul in progress/)).toBeInTheDocument()
 
     await advance(RUN_POLL_INTERVAL_MS)
     expect(mockGetRun).toHaveBeenCalledTimes(2)
@@ -654,7 +654,7 @@ describe('RunDetailView lifecycle', () => {
       await Promise.resolve()
       await Promise.resolve()
     })
-    expect(screen.getByText('Run failed')).toBeInTheDocument()
+    expect(screen.getByText('Haul failed')).toBeInTheDocument()
     expect(screen.getByText('Last recorded phase: Discovering videos')).toBeInTheDocument()
   })
 
@@ -663,24 +663,24 @@ describe('RunDetailView lifecycle', () => {
 
     renderView()
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent("Failed to load run status. The run's current state is unknown")
-    expect(screen.queryByText(/Run in progress/)).not.toBeInTheDocument()
-    expect(screen.queryByText('Run completed')).not.toBeInTheDocument()
+    expect(alert).toHaveTextContent("Failed to load haul status. The haul's current state is unknown")
+    expect(screen.queryByText(/Haul in progress/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Haul completed')).not.toBeInTheDocument()
 
     // Retry recovers from the read failure.
     mockGetRun.mockResolvedValue(runFixture)
     fireEvent.click(within(alert).getByRole('button', { name: /^Retry$/ }))
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Run 7' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Haul 7' })).toBeInTheDocument())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('reports a missing run instead of loading forever', async () => {
+  it('reports a missing haul instead of loading forever', async () => {
     mockGetRun.mockResolvedValue(undefined)
 
     renderView()
-    expect(await screen.findByText('Run 7 was not found.')).toBeInTheDocument()
-    expect(screen.queryByText('Loading run...')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Back to runs' })).toBeInTheDocument()
+    expect(await screen.findByText('Haul 7 was not found.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading haul...')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Back to hauls' })).toBeInTheDocument()
   })
 
   it('keeps the last stored status visible with a retry when a background refresh fails', async () => {
@@ -692,25 +692,25 @@ describe('RunDetailView lifecycle', () => {
 
     renderView()
     await flush()
-    expect(screen.getByText('Run in progress — Current phase: Evaluating routes')).toBeInTheDocument()
+    expect(screen.getByText('Haul in progress — Current phase: Evaluating routes')).toBeInTheDocument()
 
     await advance(RUN_POLL_INTERVAL_MS)
 
     // The read failure does not become completion and does not clear the
     // last known status; it shows a visible retry instead.
     const alert = screen.getByRole('alert')
-    expect(alert).toHaveTextContent('Could not refresh status. This run may still be processing. Last known status: running.')
-    expect(screen.getByText('Run in progress — Last known phase: Evaluating routes')).toBeInTheDocument()
-    expect(screen.queryByText('Run completed')).not.toBeInTheDocument()
+    expect(alert).toHaveTextContent('Could not refresh status. This haul may still be processing. Last known status: running.')
+    expect(screen.getByText('Haul in progress — Last known phase: Evaluating routes')).toBeInTheDocument()
+    expect(screen.queryByText('Haul completed')).not.toBeInTheDocument()
 
     mockGetRun.mockResolvedValue({ ...runFixture, status: 'failed' })
     fireEvent.click(within(alert).getByRole('button', { name: /^Retry$/ }))
     await flush()
-    expect(screen.getByText('Run failed')).toBeInTheDocument()
+    expect(screen.getByText('Haul failed')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('shows interrupted with its safe reason on the run itself', async () => {
+  it('shows interrupted with its safe reason on the haul itself', async () => {
     mockGetRun.mockResolvedValue({
       ...runFixture,
       status: 'interrupted',
@@ -718,7 +718,7 @@ describe('RunDetailView lifecycle', () => {
     })
 
     renderView()
-    expect(await screen.findByText('Run interrupted')).toBeInTheDocument()
+    expect(await screen.findByText('Haul interrupted')).toBeInTheDocument()
     expect(screen.getByText('The work was cancelled before YuHaul got a result.')).toBeInTheDocument()
   })
 
@@ -731,7 +731,7 @@ describe('RunDetailView lifecycle', () => {
   it('does not expose an unrecognized raw phase string', async () => {
     mockGetRun.mockResolvedValue({ ...runFixture, status: 'running', current_phase: 'future_internal_phase' })
     renderView()
-    expect(await screen.findByText('Run in progress — Current phase unavailable.')).toBeInTheDocument()
+    expect(await screen.findByText('Haul in progress — Current phase unavailable.')).toBeInTheDocument()
     expect(screen.queryByText(/future_internal_phase/)).not.toBeInTheDocument()
   })
 
@@ -744,14 +744,14 @@ describe('RunDetailView lifecycle', () => {
     })
 
     renderView()
-    expect(await screen.findByText('Run failed')).toBeInTheDocument()
+    expect(await screen.findByText('Haul failed')).toBeInTheDocument()
     expect(
-      screen.getByText('A reason was recorded for this run, but it cannot be displayed safely.'),
+      screen.getByText('A reason was recorded for this haul, but it cannot be displayed safely.'),
     ).toBeInTheDocument()
     expect(screen.queryByText(/No failure reason was recorded/)).not.toBeInTheDocument()
   })
 
-  it('says no failure reason was recorded when a failed run has neither a reason nor a flag', async () => {
+  it('says no failure reason was recorded when a failed haul has neither a reason nor a flag', async () => {
     mockGetRun.mockResolvedValue({
       ...runFixture,
       status: 'failed',
@@ -759,8 +759,8 @@ describe('RunDetailView lifecycle', () => {
     })
 
     renderView()
-    expect(await screen.findByText('Run failed')).toBeInTheDocument()
-    expect(screen.getByText('No failure reason was recorded for this run.')).toBeInTheDocument()
+    expect(await screen.findByText('Haul failed')).toBeInTheDocument()
+    expect(screen.getByText('No failure reason was recorded for this haul.')).toBeInTheDocument()
   })
 })
 
@@ -789,7 +789,7 @@ describe('RunDetailView counts (BR-020 / ARD-010)', () => {
     // Evaluated is the decision-bearing count.
     expect(metricValue('Evaluated')).toBe('3')
     // Discovered remains its own production count.
-    expect(metricValue('Discovered')).toBe('6')
+    expect(metricValue('Picked up')).toBe('6')
   })
 
   it('shows a captured empty selection as 0', async () => {
@@ -815,12 +815,12 @@ describe('RunDetailView counts (BR-020 / ARD-010)', () => {
     // Simulation shows its own selected/evaluated inputs, not discovered.
     expect(metricValue('Selected')).toBe('14')
     expect(metricValue('Evaluated videos')).toBe('13')
-    expect(screen.queryByText('Discovered', { selector: '.ui-count-strip dt' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Picked up', { selector: '.ui-count-strip dt' })).not.toBeInTheDocument()
     // 42 (production discovered) is not shown anywhere in the summary.
     expect(screen.queryByText('42')).not.toBeInTheDocument()
   })
 
-  it('shows an em dash for a legacy run without an evaluated count instead of a number', async () => {
+  it('shows an em dash for a legacy haul without an evaluated count instead of a number', async () => {
     mockGetRun.mockResolvedValue({
       ...runFixture,
       videos_selected: undefined,
@@ -847,7 +847,7 @@ describe('RunDetailView pagination (ARS-001)', () => {
     )
   }
 
-  it('exposes every page of a run with more than 100 videos', async () => {
+  it('exposes every page of a haul with more than 100 videos', async () => {
     serveVideos(manyVideos(150))
     renderView()
 
@@ -924,16 +924,16 @@ describe('RunDetailView saved published-date range (BR-027 AC13)', () => {
     ['start only', { from: '2026-10-01', to: null }, 'from 2026-10-01 to none'],
     ['end only', { from: null, to: '2026-10-31' }, 'from none to 2026-10-31'],
     ['no filter', { from: null, to: null }, 'No date filter was applied'],
-  ])('shows the saved range for a backtest run: %s', async (_name, range, text) => {
+  ])('shows the saved range for a backtest haul: %s', async (_name, range, text) => {
     mockGetRun.mockResolvedValue({ ...runFixture, run_type: 'backtest', published_range: range })
     renderView()
     expect(await screen.findByTestId('published-range')).toHaveTextContent(text)
   })
 
-  it('shows no range line for a run that has none', async () => {
+  it('shows no range line for a haul that has none', async () => {
     mockGetRun.mockResolvedValue({ ...runFixture, published_range: null })
     renderView()
-    await screen.findByText('Run completed')
+    await screen.findByText('Haul completed')
     expect(screen.queryByTestId('published-range')).not.toBeInTheDocument()
   })
 })
@@ -947,7 +947,7 @@ describe('Haul detail layout (Depot Board §9.3)', () => {
     serveVideos([videoFixture(1, 'v1', 'evaluated', 'excluded')])
     renderView('/runs/7?outcome=excluded')
     await waitFor(() => expect(mockGetRunVideos).toHaveBeenCalledWith(7, { outcome: 'excluded', pageSize: 100, page: 1 }))
-    expect(within(screen.getByRole('group', { name: 'Outcome' })).getByRole('radio', { name: 'Excluded' })).toBeChecked()
+    expect(within(screen.getByRole('group', { name: 'Outcome' })).getByRole('radio', { name: 'No entry' })).toBeChecked()
   })
 
   it('ignores an outcome outside the closed set', async () => {

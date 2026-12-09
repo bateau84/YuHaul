@@ -57,13 +57,13 @@ function computeRangeParams(range: string, customFrom: string, customTo: string)
 }
 
 const RATE_NOTE =
-  'Acceptance rate is accepted ÷ discovered, counting only runs that finished discovery. Videos accepted by other runs are not part of this rate.'
+  'Acceptance rate is accepted ÷ discovered, counting only hauls that finished discovery. Videos accepted by other hauls are not part of this rate.'
 const OUTCOME_NOTE =
-  'Accepted, rejected, deferred, failed and the other outcomes count every production run that has ended. Discovered counts only runs that finished discovery, so outcomes can add up to more than Discovered. Dry runs, replays and backtests are never counted.'
+  'Accepted, rejected, deferred, failed and the other outcomes count every production haul that has ended. Discovered counts only hauls that finished discovery, so outcomes can add up to more than Discovered. Test drives, replays and backtests are never counted.'
 
 export function rateTooltipFormatter(value: unknown): [string, string] {
   return [
-    value === null || value === undefined ? 'No data (no run finished discovery)' : `${value}% (runs that finished discovery)`,
+    value === null || value === undefined ? 'No data (no haul finished discovery)' : `${value}% (hauls that finished discovery)`,
     'Acceptance rate',
   ]
 }
@@ -84,13 +84,13 @@ function overallRate(data: CombinedBucket[]): { accepted: number; discovered: nu
 function summarizeAcceptance(data: CombinedBucket[]): string {
   if (data.length === 0) return 'No trend data available.'
   const overall = overallRate(data)
-  if (!overall) return `${data.length} periods. No acceptance rate: no run finished discovery in this range.`
-  return `${data.length} periods. Overall acceptance rate ${overall.rate}%: ${overall.accepted} accepted of ${overall.discovered} discovered, counting only runs that finished discovery.`
+  if (!overall) return `${data.length} periods. No acceptance rate: no haul finished discovery in this range.`
+  return `${data.length} periods. Overall acceptance rate ${overall.rate}%: ${overall.accepted} accepted of ${overall.discovered} discovered, counting only hauls that finished discovery.`
 }
 
 function summarizeOutcomes(data: CombinedBucket[]): string {
   if (data.length === 0) return 'No trend data available.'
-  return `${data.length} periods. Across all ended production runs: ${sum(data, (b) => b.videos_accepted)} accepted, ${sum(data, (b) => b.videos_rejected)} rejected, ${sum(data, (b) => b.videos_deferred)} deferred, ${sum(data, (b) => b.videos_failed)} failed. ${sum(data, (b) => b.videos_discovered)} discovered in runs that finished discovery.`
+  return `${data.length} periods. Across all ended production hauls: ${sum(data, (b) => b.videos_accepted)} accepted, ${sum(data, (b) => b.videos_rejected)} rejected, ${sum(data, (b) => b.videos_deferred)} deferred, ${sum(data, (b) => b.videos_failed)} failed. ${sum(data, (b) => b.videos_discovered)} discovered in hauls that finished discovery.`
 }
 
 // Aggregates per-bucket rates by route UUID, not display name: two routes may
@@ -381,9 +381,9 @@ export function AnalyticsView() {
               <thead>
                 <tr>
                   <th scope="col">Date</th>
-                  <th scope="col">Discovered (runs that finished discovery)</th>
+                  <th scope="col">Discovered (hauls that finished discovery)</th>
                   <th scope="col">Accepted</th>
-                  <th scope="col">Acceptance rate (runs that finished discovery)</th>
+                  <th scope="col">Acceptance rate (hauls that finished discovery)</th>
                   <th scope="col">Rejected</th>
                   <th scope="col">Deferred</th>
                   <th scope="col">Failed</th>
@@ -395,9 +395,9 @@ export function AnalyticsView() {
                 {combined.map((b) => (
                   <tr key={b.bucket}>
                     <td data-label="Date">{formatDate(b.bucket)}</td>
-                    <td data-label="Discovered (runs that finished discovery)">{b.acceptance_rate === null ? 'No data' : b.videos_discovered}</td>
+                    <td data-label="Discovered (hauls that finished discovery)">{b.acceptance_rate === null ? 'No data' : b.videos_discovered}</td>
                     <td data-label="Accepted">{b.videos_accepted}</td>
-                    <td data-label="Acceptance rate (runs that finished discovery)">{b.acceptance_rate === null ? 'No data' : `${b.acceptance_rate}%`}</td>
+                    <td data-label="Acceptance rate (hauls that finished discovery)">{b.acceptance_rate === null ? 'No data' : `${b.acceptance_rate}%`}</td>
                     <td data-label="Rejected">{b.videos_rejected}</td>
                     <td data-label="Deferred">{b.videos_deferred}</td>
                     <td data-label="Failed">{b.videos_failed}</td>

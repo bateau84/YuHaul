@@ -55,11 +55,11 @@ export const ORIGINAL_DECISION_UNAVAILABLE = 'original_decision_unavailable'
 export const originalDecisionUnavailable = {
   type: 'Original decision unavailable',
   detail:
-    "This video already has a playlist addition that YuHaul sent in an earlier run. YuHaul cannot read that run's saved decision, so it cannot safely send the remaining additions. Nothing was sent now.",
+    "This video already has a playlist addition that YuHaul sent in an earlier haul. YuHaul cannot read that haul's saved decision, so it cannot safely send the remaining additions. Nothing was sent now.",
   noRetry: 'Retry is not offered: it would fail the same way.',
   dismissTitle: 'Dismiss this item from the error queue?',
   dismissBody:
     "YuHaul cannot finish this video's remaining playlist additions, so dismissing it means they will not be sent. The historical record will be preserved.",
   dismissedToast: 'Item dismissed from error queue',
-  videoReason: "Playlist additions not finished: the earlier run's decision could not be read.",
+  videoReason: "Playlist additions not finished: the earlier haul's decision could not be read.",
 } as const

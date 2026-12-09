@@ -158,15 +158,15 @@ function ContinuedGroup({ runId, videoId, actions }: { runId: string | undefined
   const { text, plural } = decisionRunList(actions)
   return (
     <section aria-labelledby="continued-heading" style={{ marginTop: 12 }}>
-      <h3 id="continued-heading" className="section-title">Continued from an earlier run</h3>
+      <h3 id="continued-heading" className="section-title">Continued from an earlier haul</h3>
       <p>
         {plural
-          ? `Run ${runId} did not evaluate this video again. These playlist additions finish decisions made by runs ${text}.`
-          : `Run ${runId} did not evaluate this video again. These playlist additions finish a decision made by run ${text}.`}
+          ? `Haul ${runId} did not evaluate this video again. These playlist additions finish decisions made by hauls ${text}.`
+          : `Haul ${runId} did not evaluate this video again. These playlist additions finish a decision made by haul ${text}.`}
       </p>
       <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
         {actions.map((a, i) => {
-          const label = `Continues run ${a.decision_run_id}'s decision`
+          const label = `Continues haul ${a.decision_run_id}'s decision`
           return (
             <li key={i} style={{ marginBottom: 8 }}>
               <div role="group" aria-label={`${a.target_playlist_id} — ${label}`} style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -175,7 +175,7 @@ function ContinuedGroup({ runId, videoId, actions }: { runId: string | undefined
                 <ActionOutcomeEvidence action={a} simulation={false} />
                 <strong>{label}</strong>
                 <span>{a.route_name ? `Route: ${a.route_name}` : 'Route name unavailable'}</span>
-                <Link to={`/runs/${a.decision_run_id}/video/${videoId}`}>See run {a.decision_run_id}'s decision</Link>
+                <Link to={`/runs/${a.decision_run_id}/video/${videoId}`}>See haul {a.decision_run_id}'s decision</Link>
               </div>
             </li>
           )
@@ -319,25 +319,25 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
   if (!run) return (
     <>
       <div className="page-header">
-        <h1 className="page-title" tabIndex={-1}>Decision Detail</h1>
-        <Link to={`/runs/${id}`} className="button">Back to run</Link>
+        <h1 className="page-title" tabIndex={-1}>Journey</h1>
+        <Link to={`/runs/${id}`} className="button">Back to haul</Link>
       </div>
-      <p>Run {id}</p>
+      <p>Haul {id}</p>
       {contextError ? <>
-        <p role="alert">Run context unavailable. Results cannot be interpreted safely.</p>
+        <p role="alert">Haul context unavailable. Results cannot be interpreted safely.</p>
         <button className="button" onClick={() => { setContextError(false); setAttempt((n) => n + 1) }}>Retry</button>
-      </> : <p role="status">Loading run context…</p>}
+      </> : <p role="status">Loading haul context…</p>}
     </>
   )
   if (currentDetailState !== 'loaded' || !detail) return (
     <>
       <div className="page-header">
-        <h1 className="page-title">Decision Detail</h1>
-        <Link to={`/runs/${id}`} className="button">Back to run</Link>
+        <h1 className="page-title">Journey</h1>
+        <Link to={`/runs/${id}`} className="button">Back to haul</Link>
       </div>
-      <p>Run {id}</p>
-      {currentDetailState === 'loading' ? <p role="status">Loading decision detail…</p> : <>
-        <p role="alert">{currentDetailState === 'not-found' ? 'Decision detail not found. No routing result can be shown.' : 'Could not load decision detail. No routing result can be shown.'}</p>
+      <p>Haul {id}</p>
+      {currentDetailState === 'loading' ? <p role="status">Loading journey…</p> : <>
+        <p role="alert">{currentDetailState === 'not-found' ? 'Journey not found. No routing result can be shown.' : 'Could not load the journey. No routing result can be shown.'}</p>
         {currentDetailState === 'error' && <button className="button" onClick={() => { setDetailState('loading'); setDetailAttempt((n) => n + 1) }}>Retry</button>}
       </>}
     </>
@@ -370,12 +370,12 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
     <>
       <YuStage bubbles={journeyBubbles(detail, { simulation: !!mode, title })} />
       <div className="page-header">
-        <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode} decision detail` : 'Decision Detail'}</h1>
+        <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode} journey of ${title ?? 'this video'}` : `Journey of ${title ?? 'this video'}`}</h1>
         <Link to={`/runs/${id}`} className="button">
-          Back to run
+          Back to haul
         </Link>
       </div>
-      {mode && <><p>Run {id}</p><p role="status">{simulationExplanation}</p></>}
+      {mode && <><p>Haul {id}</p><p role="status">{simulationExplanation}</p></>}
 
       <Panel as="div" className="journey-header">
         {video.thumbnail_url ? (
@@ -395,7 +395,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
             ? `Source channel: ${local.channel_name}`
             : currentLocalUnavailableLabel('channel_name', local?.channel_name_availability)}
         </p>
-        <p className="journey-muted journey-small">Current/local information — not necessarily the information evaluated by this run.</p>
+        <p className="journey-muted journey-small">Current/local information — not necessarily the information evaluated by this haul.</p>
         {(local?.title_availability === 'current_local' || local?.channel_name_availability === 'current_local' || local?.duration_availability === 'current_local') && observedAt && (
           <p className="journey-muted journey-small">{observedAt}</p>
         )}
@@ -453,7 +453,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
         <p className="journey-muted">{unavailableNoRoutesDetail}</p>
       ) : noOwnRoutes && continued.length > 0 ? (
         <p className="journey-muted">
-          No routes were evaluated for this video in this run. Its routes were decided in {decisionRunList(continued).plural ? 'runs' : 'run'} {decisionRunList(continued).text}.
+          No routes were evaluated for this video in this haul. Its routes were decided in {decisionRunList(continued).plural ? 'hauls' : 'haul'} {decisionRunList(continued).text}.
         </p>
       ) : (
         <p className="journey-muted">Routes evaluated in order. Numbers show evaluation sequence.</p>

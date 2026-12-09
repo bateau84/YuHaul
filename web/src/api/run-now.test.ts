@@ -10,7 +10,7 @@ function jsonResponse(body: unknown, status: number): Response {
 describe('startRun', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it.each(['started', 'resumed'] as const)('returns the run to follow and how it was admitted (%s)', async (admission) => {
+  it.each(['started', 'resumed'] as const)('returns the haul to follow and how it was admitted (%s)', async (admission) => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ run_id: 30, status: 'running', admission }, 202))
 
     const res = await startRun()
@@ -19,9 +19,9 @@ describe('startRun', () => {
     expect(fetchSpy).toHaveBeenCalledWith('/api/runs', expect.objectContaining({ method: 'POST' }))
   })
 
-  it('exposes code, run id and reason of an unusable resume candidate', async () => {
+  it('exposes code, haul id and reason of an unusable resume candidate', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-      jsonResponse({ error: 'run 30 stopped at its time limit but cannot be resumed safely; no new run was started', code: 'resume_unavailable', run_id: 30, reason: 'snapshot_unavailable' }, 409),
+      jsonResponse({ error: 'haul 30 stopped at its time limit but cannot be resumed safely; no new haul was started', code: 'resume_unavailable', run_id: 30, reason: 'snapshot_unavailable' }, 409),
     )
 
     const err = await startRun().then(() => undefined, (e: unknown) => e)
@@ -35,8 +35,8 @@ describe('startRun', () => {
     expect(api.message).toContain('cannot be resumed safely')
   })
 
-  it('exposes the code of a refusal while another run is active', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ error: 'a production run is already active', code: 'production_run_active' }, 409))
+  it('exposes the code of a refusal while another haul is active', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ error: 'a production haul is already active', code: 'production_run_active' }, 409))
 
     const err = (await startRun().then(() => undefined, (e: unknown) => e)) as ApiError
 
@@ -47,7 +47,7 @@ describe('startRun', () => {
   })
 
   it('keeps plain errors free of refusal fields', async () => {
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ error: 'failed to start run' }, 500))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ error: 'failed to start haul' }, 500))
 
     const err = (await startRun().then(() => undefined, (e: unknown) => e)) as ApiError
 

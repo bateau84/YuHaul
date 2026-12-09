@@ -30,10 +30,10 @@ function variantFor(run: Run): Variant {
 }
 
 const HEADING: Record<Exclude<Variant, 'list_only'>, string> = {
-  none_scanned: 'Run failed. No channels were scanned successfully.',
+  none_scanned: 'Haul failed. No channels were scanned successfully.',
   cut_short: 'Channel scanning stopped before it finished. Results are incomplete.',
   partial: 'Some channels could not be scanned. Results are incomplete.',
-  not_established: 'This run did not complete normally, so results are incomplete. See the run status.',
+  not_established: 'This haul did not complete normally, so results are incomplete. See the haul status.',
 }
 
 export function ChannelCoverage({ run }: { run: Run }) {
@@ -68,7 +68,7 @@ export function ChannelCoverage({ run }: { run: Run }) {
             {variant !== 'list_only' && (
               <h2 id="channel-coverage-heading" className="section-title">{HEADING[variant]}</h2>
             )}
-            {variant === 'cut_short' && <p style={{ margin: '0 0 8px' }}>See the run status for the cause.</p>}
+            {variant === 'cut_short' && <p style={{ margin: '0 0 8px' }}>See the haul status for the cause.</p>}
             <p style={{ margin: '0 0 8px' }}>
               {variant === 'cut_short' || variant === 'not_established' || variant === 'list_only'
                 ? 'Channels recorded as not scanned:'
@@ -90,7 +90,7 @@ export function ChannelCoverage({ run }: { run: Run }) {
             )}
             {variant === 'cut_short' && run.status === 'completed' && (
               <p style={{ margin: '8px 0 0' }}>
-                Completed is the run&apos;s saved status; it does not mean every channel was scanned.
+                Completed is the haul&apos;s saved status; it does not mean every channel was scanned.
               </p>
             )}
             {list.hasMore && (

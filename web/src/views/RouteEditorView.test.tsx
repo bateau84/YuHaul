@@ -41,7 +41,7 @@ function renderAt(path: string) {
         <Route path="/routes" element={<div data-testid="routes-list">Routes list</div>} />
         <Route path="/routes/new" element={<RouteEditorView />} />
         <Route path="/routes/:id" element={<RouteEditorView />} />
-        <Route path="/runs/:id" element={<div data-testid="run-detail">Run detail</div>} />
+        <Route path="/runs/:id" element={<div data-testid="run-detail">Haul detail</div>} />
       </Routes>
     </MemoryRouter>
   )
@@ -73,7 +73,7 @@ describe('RouteEditorView', () => {
 
     await waitFor(() => expect(screen.queryByText('Loading route...')).not.toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'New Test Route' } })
+    fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'New Test Route' } })
 
     fireEvent.click(screen.getByRole('button', { name: /Add condition/i }))
     fireEvent.change(screen.getByLabelText(/Condition 1 value/i), { target: { value: 'test' } })
@@ -94,7 +94,7 @@ describe('RouteEditorView', () => {
     // The browser sends only the canonical public action type (ADR-007/ARS-001).
     expect(submitted.actions[0].action_type).toBe('add_to_playlist')
 
-    await waitFor(() => expect(screen.getByText('Edit Route · New Test Route (bbbbcccc)')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Delivery sheet · New Test Route (bbbbcccc)')).toBeInTheDocument())
   })
 
   it('shows an error toast when route creation fails', async () => {
@@ -105,7 +105,7 @@ describe('RouteEditorView', () => {
 
     await waitFor(() => expect(screen.queryByText('Loading route...')).not.toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Failing Route' } })
+    fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Failing Route' } })
     fireEvent.click(screen.getByRole('button', { name: /Add condition/i }))
     fireEvent.change(screen.getByLabelText(/Condition 1 value/i), { target: { value: 'x' } })
     fireEvent.click(screen.getByRole('button', { name: /Add playlist action/i }))
@@ -125,7 +125,7 @@ describe('RouteEditorView', () => {
 
     await waitFor(() => expect(screen.getByDisplayValue('Music Discovery')).toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Updated Music' } })
+    fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Updated Music' } })
     fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     await waitFor(() => expect(updateSpy).toHaveBeenCalled())
@@ -202,13 +202,13 @@ describe('RouteEditorView', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Start test drive', hidden: true }))
     }
 
-    it('sends the unsaved draft without saving, opens the new run, and keeps the edits on return', async () => {
+    it('sends the unsaved draft without saving, opens the new haul, and keeps the edits on return', async () => {
       const { createSpy, updateSpy } = setup()
       const dryRunSpy = vi.spyOn(mock, 'startDryRun').mockResolvedValue({ run_id: 77, status: 'running' })
 
       const first = renderAt(`/routes/${ROUTE_A}`)
       await waitFor(() => expect(screen.getByDisplayValue('Music Discovery')).toBeInTheDocument())
-      fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Music Draft' } })
+      fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Music Draft' } })
       fireEvent.change(screen.getByLabelText(/Condition 1 value/i), { target: { value: 'synth' } })
 
       await startTestDrive()
@@ -241,7 +241,7 @@ describe('RouteEditorView', () => {
 
       renderAt('/routes/new')
       await waitFor(() => expect(screen.queryByText('Loading route...')).not.toBeInTheDocument())
-      fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Brand New' } })
+      fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Brand New' } })
       fireEvent.click(screen.getByRole('button', { name: /Add condition/i }))
       fireEvent.change(screen.getByLabelText(/Condition 1 value/i), { target: { value: 'x' } })
       fireEvent.click(screen.getByRole('button', { name: /Add playlist action/i }))
@@ -258,15 +258,15 @@ describe('RouteEditorView', () => {
 
     it('shows an error and keeps the edits when the test drive cannot start', async () => {
       setup()
-      vi.spyOn(mock, 'startDryRun').mockRejectedValue(new Error('A run is already in progress.'))
+      vi.spyOn(mock, 'startDryRun').mockRejectedValue(new Error('A haul is already in progress.'))
 
       renderAt(`/routes/${ROUTE_A}`)
       await waitFor(() => expect(screen.getByDisplayValue('Music Discovery')).toBeInTheDocument())
-      fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Music Draft' } })
+      fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Music Draft' } })
 
       await startTestDrive()
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(/did not start: A run is already in progress\./)
+      expect(await screen.findByRole('alert')).toHaveTextContent(/did not start: A haul is already in progress\./)
       expect(screen.getByDisplayValue('Music Draft')).toBeInTheDocument()
       expect(screen.queryByTestId('run-detail')).not.toBeInTheDocument()
     })
@@ -277,10 +277,10 @@ describe('RouteEditorView', () => {
 
       renderAt(`/routes/${ROUTE_A}`)
       await waitFor(() => expect(screen.getByDisplayValue('Music Discovery')).toBeInTheDocument())
-      fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: '' } })
+      fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: '' } })
       fireEvent.click(screen.getByRole('button', { name: 'Test drive this sheet' }))
 
-      expect(await screen.findByText('Route name is required')).toBeInTheDocument()
+      expect(await screen.findByText('Truck name is required')).toBeInTheDocument()
       expect(dryRunSpy).not.toHaveBeenCalled()
     })
   })

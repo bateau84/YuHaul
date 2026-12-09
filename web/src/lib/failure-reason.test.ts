@@ -67,7 +67,7 @@ describe('failureSentence', () => {
     ['authorization_unavailable', 'No usable YouTube access was available.'],
     ['authorization_changed', 'YouTube access changed while this was in progress.'],
     ['credential_persistence_failed', 'YuHaul could not save renewed YouTube access.'],
-    ['action_authority_invalid', "YuHaul could not confirm that this run's saved routes allow this playlist change."],
+    ['action_authority_invalid', "YuHaul could not confirm that this haul's saved routes allow this playlist change."],
     ['mutation_application_uncertain', 'YuHaul could not confirm whether this playlist action was applied. Repeating it could add the video again, so it remains blocked.'],
     ['no_source_scanned', 'No channels were scanned successfully.'],
     ['video_unavailable', 'YouTube did not return this video when YuHaul asked for its details.'],
@@ -94,23 +94,23 @@ describe('failureSentence', () => {
   // codes"). The two retry-run codes take the run they describe.
   it('reads stop_settlement_blocked as designed', () => {
     expect(failureSentence(diag('stop_settlement_blocked'))).toBe(
-      "YuHaul could not safely finish stopping this run, so the stop is not settled. This run will not be resumed. Nothing on this page settles it; check YuHaul's logs.",
+      "YuHaul could not safely finish stopping this haul, so the stop is not settled. This haul will not be resumed. Nothing on this page settles it; check YuHaul's logs.",
     )
   })
 
   describe('retry-run codes by context', () => {
     const claim = (subject: string) => `YuHaul could not verify which queue items ${subject} had claimed, so it stopped instead of continuing that work.`
     it.each([
-      ['own run', { kind: 'own' } as const, `${claim('this run')} The videos below show what was recorded.`],
-      ['a run id', { kind: 'id', id: 41 } as const, `${claim('run 41')} Open the run to see what was recorded.`],
-      ['no run id', { kind: 'unknown' } as const, claim('a retry run')],
+      ['own haul', { kind: 'own' } as const, `${claim('this haul')} The videos below show what was recorded.`],
+      ['a haul id', { kind: 'id', id: 41 } as const, `${claim('haul 41')} Open the haul to see what was recorded.`],
+      ['no haul id', { kind: 'unknown' } as const, claim('a retry haul')],
     ])('retry_claim_unverifiable, %s', (_name, run, sentence) => {
       expect(failureSentence(diag('retry_claim_unverifiable'), run)).toBe(sentence)
     })
     it.each([
-      ['own run', { kind: 'own' } as const, 'This retry stopped because the item it was working on was removed by you. The videos below show what was recorded.'],
-      ['a run id', { kind: 'id', id: 41 } as const, 'Run 41, a retry, stopped because the item it was working on was removed by you. Open the run to see what was recorded.'],
-      ['no run id', { kind: 'unknown' } as const, 'A retry stopped because the item it was working on was removed by you.'],
+      ['own haul', { kind: 'own' } as const, 'This retry stopped because the item it was working on was removed by you. The videos below show what was recorded.'],
+      ['a haul id', { kind: 'id', id: 41 } as const, 'Haul 41, a retry, stopped because the item it was working on was removed by you. Open the haul to see what was recorded.'],
+      ['no haul id', { kind: 'unknown' } as const, 'A retry stopped because the item it was working on was removed by you.'],
     ])('retry_work_removed, %s', (_name, run, sentence) => {
       expect(failureSentence(diag('retry_work_removed'), run)).toBe(sentence)
     })
@@ -124,7 +124,7 @@ describe('failureSentence', () => {
         }
       }
     })
-    it('links only a retry-run code with a run id the API supplied', () => {
+    it('links only a retry-run code with a haul id the API supplied', () => {
       expect(reasonRunLink(diag('retry_claim_unverifiable'), { kind: 'id', id: 41 })).toBe(41)
       expect(reasonRunLink(diag('retry_work_removed'), { kind: 'id', id: 41 })).toBe(41)
       expect(reasonRunLink(diag('retry_work_removed'), { kind: 'own' })).toBeNull()

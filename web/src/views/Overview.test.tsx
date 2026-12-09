@@ -16,7 +16,7 @@ function renderWithToast(ui: React.ReactElement) {
 describe('Overview', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('shows a known running run, its phase, and disables duplicate Run Now', async () => {
+  it('shows a known running haul, its phase, and disables duplicate Haul Now', async () => {
     const base = await mock.getOverview()
     vi.spyOn(mock, 'getOverview').mockResolvedValueOnce({
       ...base,
@@ -24,14 +24,14 @@ describe('Overview', () => {
     })
 
     renderWithToast(<Overview />)
-    const latest = await screen.findByRole('region', { name: 'Latest run' })
-    expect(within(latest).getByRole('status')).toHaveTextContent('Run 1 — Running — Current phase: Discovering videos')
-    expect(within(latest).getByRole('link', { name: 'View run' })).toHaveAttribute('href', '/runs/1')
-    expect(screen.getByRole('button', { name: /Run Now/i })).toBeDisabled()
+    const latest = await screen.findByRole('region', { name: 'Latest haul' })
+    expect(within(latest).getByRole('status')).toHaveTextContent('Haul 1 — Running — Current phase: Discovering videos')
+    expect(within(latest).getByRole('link', { name: 'View haul' })).toHaveAttribute('href', '/runs/1')
+    expect(screen.getByRole('button', { name: /Haul Now/i })).toBeDisabled()
     expect(screen.getByText(/YouTube API quota used today—not run progress or playlist additions/)).toBeInTheDocument()
   })
 
-  it('does not retry Run Now when the server accepted a run but its response is lost', async () => {
+  it('does not retry Haul Now when the server accepted a haul but its response is lost', async () => {
     const baseFetch = globalThis.fetch
     const showModal = HTMLDialogElement.prototype.showModal
     const closeDialog = HTMLDialogElement.prototype.close
@@ -53,17 +53,17 @@ describe('Overview', () => {
       <MemoryRouter initialEntries={['/']}>
         <Routes>
           <Route path="/" element={<Overview />} />
-          <Route path="/runs" element={<p>Runs list</p>} />
+          <Route path="/runs" element={<p>Hauls list</p>} />
         </Routes>
       </MemoryRouter>,
       </ToastProvider>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: /Run Now/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /Haul Now/i }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
 
-    expect(await screen.findByText(/Could not confirm whether a run started or resumed/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'View runs' })).toHaveAttribute('href', '/runs')
-    expect(screen.getByRole('button', { name: /Run Now/i })).toBeDisabled()
+    expect(await screen.findByText(/Could not confirm whether a haul started or resumed/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'View hauls' })).toHaveAttribute('href', '/runs')
+    expect(screen.getByRole('button', { name: /Haul Now/i })).toBeDisabled()
     expect(startRequests).toBe(1)
     const started = await mock.getOverview()
     if (started.last_run) started.last_run.status = 'completed'
@@ -86,7 +86,7 @@ describe('Overview', () => {
     })
 
     renderWithToast(<Overview />)
-    await waitFor(() => expect(screen.getByText('No runs yet.')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('No hauls yet.')).toBeInTheDocument())
 
     // The departures board replaces the metric cards; its queue rows still show zero counts.
     const board = screen.getByRole('table', { name: 'Departures' })
@@ -107,11 +107,11 @@ describe('Overview', () => {
     await waitFor(() => expect(retry).toHaveFocus())
 
     // The toolbar stays visible but disabled until a retry succeeds.
-    expect(screen.getByRole('button', { name: /Run Now/i })).toBeDisabled()
-    expect(screen.getByRole('button', { name: /Dry Run/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Haul Now/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Test drive/i })).toBeDisabled()
 
     // A failed fetch never renders the dashboard empty state.
-    expect(screen.queryByText(/No runs yet/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/No hauls yet/)).not.toBeInTheDocument()
   })
 
   it('recovers to the dashboard after a successful retry', async () => {
@@ -124,7 +124,7 @@ describe('Overview', () => {
 
     await waitFor(() => expect(screen.getByText('Quota today')).toBeInTheDocument())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Run Now/i })).toBeEnabled()
+    expect(screen.getByRole('button', { name: /Haul Now/i })).toBeEnabled()
   })
 
   it('stays in the fetch-error state and re-enables retry when retry also fails', async () => {
@@ -140,6 +140,6 @@ describe('Overview', () => {
     await waitFor(() => expect(document.querySelector('.toast')).toHaveTextContent(/Retry failed. Please try again./i))
     expect(screen.getByText('Failed to load overview. Check your connection and try again.')).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: /^Retry$/ })).toBeEnabled())
-    expect(screen.queryByText(/No runs yet/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/No hauls yet/)).not.toBeInTheDocument()
   })
 })

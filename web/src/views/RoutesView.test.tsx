@@ -327,7 +327,7 @@ describe('RoutesView', () => {
     expect(within(first).queryByText('Parked')).not.toBeInTheDocument()
     expect(second).toHaveTextContent(/^02/)
     expect(within(second).getByRole('link', { name: 'Ambient (aaaabbbb)' })).toHaveAttribute('href', `/routes/${ROUTE_B}`)
-    expect(within(second).getByText('Parked')).toBeInTheDocument()
+    expect(within(second).getAllByText('Parked')).toHaveLength(2) // marker chip and switch state
     expect(within(second).queryByText('Last stop')).not.toBeInTheDocument()
     expect(within(second).getByRole('switch', { name: 'Enable route Ambient (aaaabbbb)' })).not.toBeChecked()
     // The first chip cannot move up and the last cannot move down.

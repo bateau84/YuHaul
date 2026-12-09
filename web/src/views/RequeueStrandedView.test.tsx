@@ -93,8 +93,8 @@ function renderAt(path = '/errors/deferred/requeue') {
         <Routes>
           <Route path="/errors" element={<ErrorsView />} />
           <Route path="/errors/deferred/requeue" element={<RequeueStrandedView />} />
-          <Route path="/runs" element={<h1>Runs list</h1>} />
-          <Route path="/runs/:id" element={<h1>Run detail</h1>} />
+          <Route path="/runs" element={<h1>Hauls list</h1>} />
+          <Route path="/runs/:id" element={<h1>Haul detail</h1>} />
         </Routes>
       </MemoryRouter>
     </ToastProvider>,
@@ -180,7 +180,7 @@ describe('Preview page', () => {
     expect(screen.getByText('69,000 videos will be re-queued.')).toBeInTheDocument()
     expect(
       screen.getByText(
-        "The next new run, from Run Now or the schedule, will use as much of each day's quota as these videos need. Newly uploaded videos may wait. This can take more than one day.",
+        "The next new haul, from Haul Now or the schedule, will use as much of each day's quota as these videos need. Newly uploaded videos may wait. This can take more than one day.",
       ),
     ).toBeInTheDocument()
     expect(screen.getByText(/Counts read at .+\. They are checked again when you confirm\./)).toBeInTheDocument()
@@ -194,7 +194,7 @@ describe('Preview page', () => {
       'Unresolved send guard: 4',
       'Uncertain playlist addition: 2',
       'Unclear history from an older version of YuHaul: 35',
-      'Held by a run that has not ended: 12',
+      'Held by a haul that has not ended: 12',
       'Removed by you: 3',
       'Already in a queue: 1,180',
       'In the deferred queue: 1,178',
@@ -203,7 +203,7 @@ describe('Preview page', () => {
     ])
     for (const helper of [
       'YuHaul will not re-queue these, because sending them again could add a video to a playlist twice.',
-      'These videos belong to a run that has not ended. Re-queue them after it ends.',
+      'These videos belong to a haul that has not ended. Re-queue them after it ends.',
       'You dismissed these from a queue. They stay out.',
       'Videos in the deferred queue are already waiting. Videos in the Errors queue stay there until you retry them.',
       'Counted only. These already have a deferred or failed result, and re-queue does not change them.',
@@ -211,23 +211,23 @@ describe('Preview page', () => {
       expect(table).toHaveTextContent(helper)
     }
     expect(table).toHaveTextContent(
-      'Run 52: 12 videos. Run 52 has not ended. Open it to see whether it is still running, can be resumed, or can be marked as ended.',
+      'Haul 52: 12 videos. Haul 52 has not ended. Open it to see whether it is still running, can be resumed, or can be marked as ended.',
     )
-    expect(within(table).getByRole('link', { name: 'Open run 52' })).toHaveAttribute('href', '/runs/52')
+    expect(within(table).getByRole('link', { name: 'Open haul 52' })).toHaveAttribute('href', '/runs/52')
   })
 
-  it('describes a held run neutrally: never says it can continue, and makes no per-run request', async () => {
+  it('describes a held haul neutrally: never says it can continue, and makes no per-run request', async () => {
     // Run 14 is an older-version run saved as running that nothing executes. The report
     // carries only its id and count (ARS-017 §8.1), so the line must not imply it can resume.
     onGet = () => ({ body: preview({ not_ended: { videos: 19615, runs: [{ run_id: 14, videos: 19615 }] } }) })
     renderAt()
     await ready()
-    const item = screen.getByRole('link', { name: 'Open run 14' }).closest('li') as HTMLElement
+    const item = screen.getByRole('link', { name: 'Open haul 14' }).closest('li') as HTMLElement
     expect(item).toHaveTextContent(
-      'Run 14: 19,615 videos. Run 14 has not ended. Open it to see whether it is still running, can be resumed, or can be marked as ended. Open run 14',
+      'Haul 14: 19,615 videos. Haul 14 has not ended. Open it to see whether it is still running, can be resumed, or can be marked as ended. Open haul 14',
     )
-    expect(item.textContent).not.toMatch(/can still continue|End run 14 first|stuck as/)
-    expect(screen.getByRole('link', { name: 'Open run 14' })).toHaveAttribute('href', '/runs/14')
+    expect(item.textContent).not.toMatch(/can still continue|End haul 14 first|stuck as/)
+    expect(screen.getByRole('link', { name: 'Open haul 14' })).toHaveAttribute('href', '/runs/14')
     const urls = vi.mocked(globalThis.fetch).mock.calls.map(([input]) => (typeof input === 'string' ? input : String(input)))
     expect(urls.filter((u) => u.startsWith('/api/runs'))).toEqual([])
     expect(gets()).toHaveLength(1)
@@ -249,7 +249,7 @@ describe('Preview page', () => {
     const headers = within(screen.getByRole('table', { name: 'Preview counts' })).getAllByRole('rowheader').map((h) => h.textContent)
     expect(headers).toContain('Blocked: 0')
     expect(headers).toContain('Unresolved send guard: 0')
-    expect(headers).toContain('Held by a run that has not ended: 0')
+    expect(headers).toContain('Held by a haul that has not ended: 0')
     expect(headers).toContain('Removed by you: 0')
     expect(headers).toContain('In the Errors queue: 0')
     expect(headers).toContain('Deferred or failed earlier, in no queue: 0')
@@ -263,23 +263,23 @@ describe('Preview page', () => {
     expect(screen.getByText('1 video will be re-queued.')).toBeInTheDocument()
     expect(screen.getByText('Preview ready: 1 video will be re-queued.')).toBeInTheDocument()
     const dialog = openDialog('1 video')
-    expect(within(dialog).getByText('YuHaul will add 1 video to the deferred queue. Each will be eligible for the next run at once.')).toBeInTheDocument()
+    expect(within(dialog).getByText('YuHaul will add 1 video to the deferred queue. Each will be eligible for the next haul at once.')).toBeInTheDocument()
   })
 
-  it('lists the first 10 held runs and reveals the rest on request', async () => {
+  it('lists the first 10 held hauls and reveals the rest on request', async () => {
     const runs = Array.from({ length: 12 }, (_, i) => ({ run_id: i + 1, videos: i + 1 }))
     onGet = () => ({ body: preview({ not_ended: { videos: 78, runs } }) })
     renderAt()
     await ready()
-    expect(screen.getAllByRole('link', { name: /^Open run / })).toHaveLength(10)
-    expect(screen.queryByRole('link', { name: 'Open run 11' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more runs' }))
-    expect(screen.getAllByRole('link', { name: /^Open run / })).toHaveLength(12)
-    expect(screen.getByText(/Run 12: 12 videos\./)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /more runs/ })).toBeNull()
+    expect(screen.getAllByRole('link', { name: /^Open haul / })).toHaveLength(10)
+    expect(screen.queryByRole('link', { name: 'Open haul 11' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show 2 more hauls' }))
+    expect(screen.getAllByRole('link', { name: /^Open haul / })).toHaveLength(12)
+    expect(screen.getByText(/Haul 12: 12 videos\./)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /more hauls/ })).toBeNull()
   })
 
-  it('names each blocked video with its reason, a safe sentence and its evidence run', async () => {
+  it('names each blocked video with its reason, a safe sentence and its evidence haul', async () => {
     renderAt()
     await ready()
     expect(screen.getByRole('heading', { level: 2, name: 'Blocked videos (41)' })).toBeInTheDocument()
@@ -291,15 +291,15 @@ describe('Preview page', () => {
     expect(first).toHaveTextContent('Video title unavailable')
     expect(within(first).getByRole('link', { name: 'dQw4w9WgXcQ' })).toHaveAttribute('href', '/videos/dQw4w9WgXcQ')
     expect(first).toHaveTextContent('Unclear history from an older version of YuHaul')
-    expect(first).toHaveTextContent('An older run may have sent an addition and left no clear result.')
-    expect(within(first).getByRole('link', { name: 'Evidence from run 14' })).toHaveAttribute('href', '/runs/14')
+    expect(first).toHaveTextContent('An older haul may have sent an addition and left no clear result.')
+    expect(within(first).getByRole('link', { name: 'Evidence from haul 14' })).toHaveAttribute('href', '/runs/14')
     expect(second).toHaveTextContent('Uncertain playlist addition')
     expect(second).toHaveTextContent('A playlist addition was sent and its outcome is not known.')
     expect(second).toHaveTextContent('Unresolved send guard')
     expect(second).toHaveTextContent('A playlist addition may already have been sent.')
-    expect(within(second).getByRole('link', { name: 'Evidence from run 52' })).toBeInTheDocument()
+    expect(within(second).getByRole('link', { name: 'Evidence from haul 52' })).toBeInTheDocument()
     // run_id 0: no evidence run is claimed.
-    expect(second).toHaveTextContent('Run unavailable')
+    expect(second).toHaveTextContent('Haul unavailable')
   })
 
   it('shows an unknown block reason as plain "Blocked", never the raw value', async () => {
@@ -375,11 +375,11 @@ describe('Preview page', () => {
   it.each([
     [
       'production_run_active',
-      'Re-queue did nothing. A production run is running, so no videos were re-queued. Nothing was changed. Wait for it to finish, then try again.',
+      'Re-queue did nothing. A production haul is running, so no videos were re-queued. Nothing was changed. Wait for it to finish, then try again.',
     ],
     [
       'startup_recovery_active',
-      'Re-queue did nothing. YuHaul is starting up and recovering runs, so no videos were re-queued. Nothing was changed. Try again in a minute.',
+      'Re-queue did nothing. YuHaul is starting up and recovering hauls, so no videos were re-queued. Nothing was changed. Try again in a minute.',
     ],
     [
       'shutting_down',
@@ -439,9 +439,9 @@ describe('Confirmation', () => {
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus()
     expect(dialog).toHaveAccessibleDescription(expect.stringContaining('YuHaul will add 69,000 videos to the deferred queue.'))
     for (const fact of [
-      "The next new run, from Run Now or the schedule, will process them as far as each day's quota allows. It may use the whole day's quota, so newly uploaded videos may wait, and this can take more than one day.",
-      'Nothing is sent to YouTube now, and no run is started.',
-      'Blocked videos, videos held by a run that has not ended, videos you removed, and videos already in a queue are not re-queued.',
+      "The next new haul, from Haul Now or the schedule, will process them as far as each day's quota allows. It may use the whole day's quota, so newly uploaded videos may wait, and this can take more than one day.",
+      'Nothing is sent to YouTube now, and no haul is started.',
+      'Blocked videos, videos held by a haul that has not ended, videos you removed, and videos already in a queue are not re-queued.',
       'The counts are checked again when you confirm. If they have changed, you will be told.',
       'There is no undo for the whole batch. Each item can be dismissed on its own from the Deferred tab.',
     ]) {
@@ -489,7 +489,7 @@ describe('Confirmation', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const panel = ackText.closest('[role="status"]') as HTMLElement
     expect(panel).toHaveTextContent(
-      'Re-queued 69,000 videos. Each is now in the deferred queue with the reason “Re-queued by user”, eligible for the next run. The next new run will process them as far as quota allows. Nothing was sent to YouTube and no run was started.',
+      'Re-queued 69,000 videos. Each is now in the deferred queue with the reason “Re-queued by user”, eligible for the next haul. The next new haul will process them as far as quota allows. Nothing was sent to YouTube and no haul was started.',
     )
     expect(panel).toHaveFocus()
     expect(within(panel).getByRole('link', { name: 'View deferred queue' })).toHaveAttribute('href', '/errors?tab=deferred')
@@ -509,7 +509,7 @@ describe('Confirmation', () => {
     fireEvent.click(within(openDialog()).getByRole('button', { name: 'Re-queue 69,000 videos' }))
     const text = await screen.findByText(/^Re-queued 68,998 videos\. The preview showed 69,000/)
     expect(text).toHaveTextContent(
-      'Re-queued 68,998 videos. The preview showed 69,000, because the videos changed between the preview and your confirmation. Each is now in the deferred queue with the reason “Re-queued by user”. Nothing was sent to YouTube and no run was started.',
+      'Re-queued 68,998 videos. The preview showed 69,000, because the videos changed between the preview and your confirmation. Each is now in the deferred queue with the reason “Re-queued by user”. Nothing was sent to YouTube and no haul was started.',
     )
   })
 
@@ -533,12 +533,12 @@ describe('Confirmation', () => {
     [
       409,
       'production_run_active',
-      'Re-queue did nothing. A production run is running, so no videos were re-queued. Nothing was changed. Wait for it to finish, then try again.',
+      'Re-queue did nothing. A production haul is running, so no videos were re-queued. Nothing was changed. Wait for it to finish, then try again.',
     ],
     [
       503,
       'startup_recovery_active',
-      'Re-queue did nothing. YuHaul is starting up and recovering runs, so no videos were re-queued. Nothing was changed. Try again in a minute.',
+      'Re-queue did nothing. YuHaul is starting up and recovering hauls, so no videos were re-queued. Nothing was changed. Try again in a minute.',
     ],
     [
       503,
@@ -570,7 +570,7 @@ describe('Confirmation', () => {
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     if (code === 'production_run_active') {
-      expect(within(alert).getByRole('link', { name: 'View runs' })).toHaveAttribute('href', '/runs')
+      expect(within(alert).getByRole('link', { name: 'View hauls' })).toHaveAttribute('href', '/runs')
     }
     expect(posts()).toHaveLength(1)
   })
@@ -580,7 +580,7 @@ describe('Confirmation', () => {
     ['invalid_body', 400, { error: 'x', code: 'invalid_body' }],
     ['a 500 with no code', 500, { error: 'x' }],
     ['a refusal code on the wrong status', 404, { error: 'x', code: 'production_run_active' }],
-    ['a 409 with another code', 409, { error: 'a production run is already active', code: 'something_else' }],
+    ['a 409 with another code', 409, { error: 'a production haul is already active', code: 'something_else' }],
   ])('%s closes the dialog, asks the person to check the queue, and never retries by itself', async (_name, status, body) => {
     onPost = () => ({ status, body })
     renderAt()
@@ -800,21 +800,21 @@ describe('Keyboard focus', () => {
     expect(posts()).toHaveLength(0)
   })
 
-  it('"Show k more runs" hands focus to the first run it reveals, and a later refresh does not take it back', async () => {
+  it('"Show k more hauls" hands focus to the first haul it reveals, and a later refresh does not take it back', async () => {
     const runs = Array.from({ length: 12 }, (_, i) => ({ run_id: i + 1, videos: i + 1 }))
     onGet = () => ({ body: preview({ not_ended: { videos: 78, runs } }) })
     renderAt()
     await ready()
-    const show = screen.getByRole('button', { name: 'Show 2 more runs' })
+    const show = screen.getByRole('button', { name: 'Show 2 more hauls' })
     show.focus()
     fireEvent.click(show)
     await settle()
-    expect(screen.queryByRole('button', { name: /more runs/ })).toBeNull()
-    const revealed = screen.getByRole('link', { name: 'Open run 11' }).closest('li') as HTMLElement
-    expect(revealed).toHaveTextContent('Run 11: 11 videos.')
+    expect(screen.queryByRole('button', { name: /more hauls/ })).toBeNull()
+    const revealed = screen.getByRole('link', { name: 'Open haul 11' }).closest('li') as HTMLElement
+    expect(revealed).toHaveTextContent('Haul 11: 11 videos.')
     expect(revealed).toHaveFocus()
     // Tab continues from there: into the revealed line's own link, not back to the top of the page.
-    expect(pressTab()).toBe(screen.getByRole('link', { name: 'Open run 11' }))
+    expect(pressTab()).toBe(screen.getByRole('link', { name: 'Open haul 11' }))
 
     const refresh = screen.getByRole('button', { name: 'Refresh counts' })
     refresh.focus()

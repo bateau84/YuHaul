@@ -29,7 +29,7 @@ export function FailureReason({ message, subject, run = { kind: 'unknown' } }: F
       {runId !== null && (
         <>
           {' '}
-          <Link to={`/runs/${runId}`}>View run {runId}</Link>
+          <Link to={`/runs/${runId}`}>View haul {runId}</Link>
         </>
       )}
       {supported && (

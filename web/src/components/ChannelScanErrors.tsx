@@ -45,7 +45,7 @@ export function ChannelScanErrors() {
       )}
 
       {list.load === 'ready' && list.items.length === 0 && (
-        <p>No channel scan errors are recorded. Runs from before YuHaul kept these records show none.</p>
+        <p>No channel scan errors are recorded. Hauls from before YuHaul kept these records show none.</p>
       )}
 
       {list.items.length > 0 && (
@@ -64,15 +64,15 @@ export function ChannelScanErrors() {
                 <div>{sourceChannelLabel(f)}</div>
                 {showSourceChannelId(f) && <div>Channel ID: {f.channel_id}</div>}
                 <div>
-                  Failed in run {f.run_id}
+                  Failed in haul {f.run_id}
                   {time ? ` on ${time}` : ''}{' '}
-                  <Link to={`/runs/${f.run_id}`}>View run {f.run_id}</Link>
+                  <Link to={`/runs/${f.run_id}`}>View haul {f.run_id}</Link>
                 </div>
                 <div>
                   {UPLOADS_NOT_SCANNED} {sourceReasonSentence(f)}
                 </div>
                 <div style={{ color: 'var(--color-text-muted)' }}>
-                  This entry records what happened in run {f.run_id}. It does not show whether this channel scans
+                  This entry records what happened in haul {f.run_id}. It does not show whether this channel scans
                   successfully now.
                 </div>
               </li>

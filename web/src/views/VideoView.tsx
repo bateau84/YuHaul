@@ -10,13 +10,13 @@ const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
 const RUNS_SHOWN = 10
 
 const simulationLabels: Partial<Record<RunType, string>> = {
-  dry_run: 'Dry run (simulation)',
+  dry_run: 'Test drive (simulation)',
   replay: 'Replay (simulation)',
   backtest: 'Backtest (simulation)',
 }
 
 const initiatorLabels = {
-  run_now: 'Run Now',
+  run_now: 'Haul Now',
   schedule: 'Scheduled',
   queue_retry: 'Queue retry',
 } as const
@@ -25,7 +25,7 @@ const initiatorLabels = {
 // (runs before migration 024) is never guessed from run_type.
 function modeLabel(run: VideoRunEntry): string {
   if (run.mode === 'simulation') return simulationLabels[run.run_type] ?? run.run_type
-  return (run.initiated_by && initiatorLabels[run.initiated_by]) || 'Production run'
+  return (run.initiated_by && initiatorLabels[run.initiated_by]) || 'Production haul'
 }
 
 type Load =
@@ -55,9 +55,9 @@ function LatestOutcome({ outcome }: { outcome: VideoLatestOutcome }) {
     case 'imported_reference':
       return <p>Imported duplicate reference. YuHaul has never processed this video.</p>
     case 'simulation_only':
-      return <p>Simulation only. No production run has decided this video, so there is no production outcome.</p>
+      return <p>Simulation only. No production haul has decided this video, so there is no production outcome.</p>
     default:
-      return <p>Not yet evaluated. No production run has committed an outcome for this video.</p>
+      return <p>Not yet evaluated. No production haul has committed an outcome for this video.</p>
   }
 }
 
@@ -72,8 +72,8 @@ function QueueState({ state }: { state: VideoQueueState }) {
     case 'deferred_claimed':
       return (
         <p>
-          In the deferred queue — claimed by run {state.claiming_run_id ?? 'unknown'}. Reason: {reasonLabel(state.reason)}.{' '}
-          {state.claiming_run_id !== null && <Link to={`/runs/${state.claiming_run_id}`}>View run {state.claiming_run_id}</Link>}
+          In the deferred queue — claimed by haul {state.claiming_run_id ?? 'unknown'}. Reason: {reasonLabel(state.reason)}.{' '}
+          {state.claiming_run_id !== null && <Link to={`/runs/${state.claiming_run_id}`}>View haul {state.claiming_run_id}</Link>}
         </p>
       )
     case 'errors_active':
@@ -85,8 +85,8 @@ function QueueState({ state }: { state: VideoQueueState }) {
     case 'errors_claimed':
       return (
         <p>
-          In the Errors queue — claimed by run {state.claiming_run_id ?? 'unknown'}.{' '}
-          {state.claiming_run_id !== null && <Link to={`/runs/${state.claiming_run_id}`}>View run {state.claiming_run_id}</Link>}
+          In the Errors queue — claimed by haul {state.claiming_run_id ?? 'unknown'}.{' '}
+          {state.claiming_run_id !== null && <Link to={`/runs/${state.claiming_run_id}`}>View haul {state.claiming_run_id}</Link>}
         </p>
       )
     case 'removed_by_user':
@@ -98,7 +98,7 @@ function QueueState({ state }: { state: VideoQueueState }) {
 
 // Designer decision 1 (b7e4a75): a continuation-only run row shows this text in
 // place of the outcome badge, because the run made no decision of its own.
-export const CONTINUED_LABEL = "Continued an earlier run's decision"
+export const CONTINUED_LABEL = "Continued an earlier haul's decision"
 
 function RunItem({ run }: { run: VideoRunEntry }) {
   const simulation = run.mode === 'simulation'
@@ -117,7 +117,7 @@ function RunItem({ run }: { run: VideoRunEntry }) {
         {when && <> · {when}</>}
       </span>
       <Link to={run.decision_detail_path} style={{ display: 'inline-block', minHeight: 24 }}>
-        Open decision detail for {runLabel(run.run_id).toLowerCase()}
+        Open the journey for {runLabel(run.run_id).toLowerCase()}
       </Link>
     </li>
   )
@@ -237,7 +237,7 @@ export function VideoView() {
 
       <section className="card" style={{ marginBottom: 16 }}>
         {title ? (
-          <p style={{ margin: 0 }}>Current/local information — not necessarily the information evaluated by any run.</p>
+          <p style={{ margin: 0 }}>Current/local information — not necessarily the information evaluated by any haul.</p>
         ) : (
           <p style={{ margin: 0 }}>{titleUnavailableLabel(video.title.availability)}</p>
         )}
@@ -263,13 +263,13 @@ export function VideoView() {
 
       <section aria-labelledby="video-runs">
         <h2 id="video-runs" className="section-title">
-          Runs that decided this video
+          Hauls that decided this video
         </h2>
         {runs.length === 0 ? (
-          <p>No run has recorded a decision for this video.</p>
+          <p>No haul has recorded a decision for this video.</p>
         ) : (
           <>
-            {hasSimulation && <p>Simulation runs are what-if results. They never change the latest outcome or the queue state.</p>}
+            {hasSimulation && <p>Simulation hauls are what-if results. They never change the latest outcome or the queue state.</p>}
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {visible.map((r) => (
                 <RunItem key={r.run_id} run={r} />
@@ -277,7 +277,7 @@ export function VideoView() {
             </ul>
             {hidden > 0 && (
               <button type="button" className="button" style={{ minHeight: 44 }} onClick={() => setShowAll(true)}>
-                Show {hidden} more runs
+                Show {hidden} more hauls
               </button>
             )}
           </>

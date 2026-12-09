@@ -17,7 +17,7 @@ export function RemovalAlert({ target, runId }: { target?: string; runId?: numbe
       {runId !== undefined && (
         <>
           {' '}
-          <Link to={`/runs/${runId}`}>View run {runId}</Link>
+          <Link to={`/runs/${runId}`}>View haul {runId}</Link>
         </>
       )}
     </div>

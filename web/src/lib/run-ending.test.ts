@@ -13,13 +13,13 @@ describe('runEnding', () => {
     expect(runEnding({ status: 'failed' })).toBeNull()
   })
 
-  it('never reports an ending for a run that is not failed', () => {
+  it('never reports an ending for a haul that is not failed', () => {
     for (const status of ['running', 'interrupted', 'completed', 'stopped'] as const) {
       expect(runEnding({ status, interrupt_reason: END })).toBeNull()
     }
   })
 
   it('does not trust message text', () => {
-    expect(runEnding({ status: 'failed', interrupt_reason: 'ended by user (legacy run)' })).toBeNull()
+    expect(runEnding({ status: 'failed', interrupt_reason: 'ended by user (legacy haul)' })).toBeNull()
   })
 })
