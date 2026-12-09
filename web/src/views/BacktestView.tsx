@@ -80,7 +80,7 @@ function ScenarioDiff({ current, proposed }: { current: Route[]; proposed: Route
     .filter((r) => r.status !== 'unchanged')
 
   if (rows.length === 0) {
-    return <p style={{ color: 'var(--color-text-muted)' }}>Proposed configuration matches the current active configuration.</p>
+    return <p style={{ color: 'var(--ink-faint)' }}>Proposed configuration matches the current active configuration.</p>
   }
 
   return (
@@ -91,7 +91,7 @@ function ScenarioDiff({ current, proposed }: { current: Route[]; proposed: Route
           style={{
             padding: 12,
             borderRadius: 8,
-            border: '1px solid var(--color-border-default)',
+            border: '1px solid var(--line)',
             background:
               row.status === 'added'
                 ? 'rgba(34, 197, 94, 0.08)'
@@ -434,7 +434,7 @@ export function BacktestView() {
         ) : (
           <div className="card" style={{ marginBottom: 16 }}>
             <h2 className="section-title">Proposed configuration</h2>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+            <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
               Edit routes below or upload a configuration file. Changes are not saved until applied.
             </p>
             <div style={{ display: 'flex', gap: 8, marginTop: 12, marginBottom: 12 }} role="tablist" aria-label="Configuration input method">
@@ -466,8 +466,8 @@ export function BacktestView() {
                   onChange={handleFileUpload}
                   style={{ marginBottom: 8 }}
                 />
-                {uploadError && <p style={{ color: 'var(--color-danger)' }}>{uploadError}</p>}
-                <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+                {uploadError && <p style={{ color: 'var(--danger-text)' }}>{uploadError}</p>}
+                <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                   Upload a JSON file containing routes. Supported shapes: an array of route objects or {'{ routes: [...] }'}.
                 </p>
               </div>
@@ -477,7 +477,7 @@ export function BacktestView() {
               draft.map((r, i) => (
                 <div
                   key={r.id}
-                  style={{ marginTop: 16, border: '1px solid var(--color-border-default)', borderRadius: 8, padding: 12 }}
+                  style={{ marginTop: 16, border: '1px solid var(--line)', borderRadius: 8, padding: 12 }}
                 >
                   <strong>{r.name}</strong>
                   <RouteEditor
@@ -545,13 +545,13 @@ export function BacktestView() {
             <input id="to-date" type="date" className="form-input" aria-describedby="date-range-notice" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
         </div>
-        <p id="date-range-notice" style={{ margin: '8px 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+        <p id="date-range-notice" style={{ margin: '8px 0 0', color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
           Days are UTC days and both days are included. The filter only covers videos whose details YuHaul still holds
           locally, which is roughly the last 30 days. Videos whose details have expired are left out, and nothing is
           requested from YouTube. With no days chosen, nothing is filtered.
         </p>
         {rangeError && (
-          <p role="alert" style={{ margin: '8px 0 0', color: 'var(--color-status-failed)' }}>
+          <p role="alert" style={{ margin: '8px 0 0', color: 'var(--bad-chip-fg)' }}>
             {rangeError}. No haul was started.
           </p>
         )}
@@ -583,7 +583,7 @@ export function BacktestView() {
               aria-live="assertive"
               style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}
             >
-              <p style={{ margin: 0, color: 'var(--color-status-failed)' }}>
+              <p style={{ margin: 0, color: 'var(--bad-chip-fg)' }}>
                 Could not refresh haul #{requested.runId}'s persisted status. The status shown may be out of date.
               </p>
               <button type="button" className="button" onClick={handleStatusRetry} disabled={statusRetrying}>
@@ -601,11 +601,11 @@ export function BacktestView() {
                   : 'Start accepted; reading persisted status…'}
             </span>
           </p>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', margin: '0 0 12px' }}>
+          <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem', margin: '0 0 12px' }}>
             {simulationExplanation}
           </p>
           {runDetail && (runDetail.status === 'failed' || runDetail.status === 'interrupted') && (
-            <p style={{ color: 'var(--color-status-failed)', fontSize: '0.875rem', margin: '0 0 12px' }}>
+            <p style={{ color: 'var(--bad-chip-fg)', fontSize: '0.875rem', margin: '0 0 12px' }}>
               Open the haul detail for the recorded reason and per-video evidence.
             </p>
           )}

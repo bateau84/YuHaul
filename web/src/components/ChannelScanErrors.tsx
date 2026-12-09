@@ -35,7 +35,7 @@ export function ChannelScanErrors() {
       {list.load === 'loading' && list.items.length === 0 && <p role="status">Loading channel scan errors…</p>}
 
       {list.load === 'failed' && (
-        <div role="alert" style={{ color: 'var(--color-status-failed)' }}>
+        <div role="alert" style={{ color: 'var(--bad-chip-fg)' }}>
           <p style={{ margin: 0 }}>Could not load channel scan errors. Nothing was changed.</p>
           {list.stale && <p style={{ margin: '4px 0 0' }}>The list below may be out of date.</p>}
           <button type="button" className="button" onClick={list.reload} style={{ marginTop: 8 }}>
@@ -58,9 +58,9 @@ export function ChannelScanErrors() {
                 key={f.id}
                 ref={isFirstAdded ? firstAdded : undefined}
                 tabIndex={-1}
-                style={{ borderTop: '1px solid var(--color-border-default)', paddingTop: 12, overflowWrap: 'anywhere' }}
+                style={{ borderTop: '1px solid var(--line)', paddingTop: 12, overflowWrap: 'anywhere' }}
               >
-                <strong style={{ color: 'var(--color-status-failed)' }}>Channel scan error</strong>
+                <strong style={{ color: 'var(--bad-chip-fg)' }}>Channel scan error</strong>
                 <div>{sourceChannelLabel(f)}</div>
                 {showSourceChannelId(f) && <div>Channel ID: {f.channel_id}</div>}
                 <div>
@@ -71,7 +71,7 @@ export function ChannelScanErrors() {
                 <div>
                   {UPLOADS_NOT_SCANNED} {sourceReasonSentence(f)}
                 </div>
-                <div style={{ color: 'var(--color-text-muted)' }}>
+                <div style={{ color: 'var(--ink-faint)' }}>
                   This entry records what happened in haul {f.run_id}. It does not show whether this channel scans
                   successfully now.
                 </div>

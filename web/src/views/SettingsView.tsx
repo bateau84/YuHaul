@@ -41,11 +41,11 @@ const CORPUS_ERROR_REASON_LABELS: Record<string, string> = {
   fingerprint_insert_failed: 'fingerprint insert failed',
 }
 
-const MUTED_STYLE: React.CSSProperties = { color: 'var(--color-text-muted)', fontSize: '0.875rem' }
+const MUTED_STYLE: React.CSSProperties = { color: 'var(--ink-faint)', fontSize: '0.875rem' }
 
 const CORPUS_NOTICE_STYLE: React.CSSProperties = {
-  border: '1px solid var(--color-border-default)',
-  borderLeft: '4px solid var(--color-status-in-progress)',
+  border: '1px solid var(--line)',
+  borderLeft: '4px solid var(--info-chip-fg)',
   borderRadius: 4,
   padding: '8px 12px',
   margin: '0 0 12px',
@@ -54,7 +54,7 @@ const CORPUS_NOTICE_STYLE: React.CSSProperties = {
 
 const CORPUS_ERROR_STYLE: React.CSSProperties = {
   ...CORPUS_NOTICE_STYLE,
-  borderLeftColor: 'var(--color-status-failed)',
+  borderLeftColor: 'var(--bad-chip-fg)',
 }
 
 // Initial upload lookback card (BR-002 AC12; Settings design). The wording of a
@@ -681,7 +681,7 @@ export function SettingsView() {
             addToast('Threshold updated', 'success')
           }}
         />
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+        <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
           Only different videos in the historical corpus can be duplicate matches. Exact title matches do not depend on this threshold; fuzzy title matches use it. A video never matches itself by video ID.
         </p>
         <p className="duplicate-handling-explanation">
@@ -695,7 +695,7 @@ export function SettingsView() {
           <>
             <p>{settings.account_email ? `Connected as ${settings.account_email}` : 'Connected'}</p>
             {settings.authorization_state === 'renewal_unavailable' && (
-              <p role="status" style={{ color: 'var(--color-text-muted)' }}>
+              <p role="status" style={{ color: 'var(--ink-faint)' }}>
                 Access renewal is temporarily failing; it will be retried automatically.
               </p>
             )}
@@ -717,7 +717,7 @@ export function SettingsView() {
         <h2 className="section-title">Retention playlists</h2>
         <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px' }}>
           {playlists.map((p) => (
-            <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--color-border-default)' }}>
+            <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
               <span>{p.playlist_name} ({p.playlist_id})</span>
               <button className="button" onClick={() => removePlaylist(p.id)}>Remove</button>
             </li>

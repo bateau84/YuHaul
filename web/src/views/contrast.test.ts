@@ -20,29 +20,29 @@ const v = (block: string, name: string) => block.match(new RegExp(`${name}:\\s*(
 
 describe('colour contrast (WCAG 1.4.3, 4.5:1)', () => {
   it('.form-error uses the error text colour, not the status colour', () => {
-    expect(css).toMatch(/\.form-error\s*\{\s*color:\s*var\(--color-text-error\)/)
+    expect(css).toMatch(/\.form-error\s*\{\s*color:\s*var\(--danger-text\)/)
   })
   it('error text reaches 4.5:1 on the card in light and dark', () => {
-    expect(ratio(v(light, '--color-text-error'), v(light, '--color-surface-card'))).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(v(dark, '--color-text-error'), v(dark, '--color-surface-card'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(v(light, '--danger-text'), v(light, '--panel'))).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(v(dark, '--danger-text'), v(dark, '--panel'))).toBeGreaterThanOrEqual(4.5)
   })
   it('the mobile More button uses the bar surface and the app text colour, not the browser face', () => {
     const rule = css.match(/\nbutton\.bottom-nav-link\s*\{([^}]*)\}/)![1]
-    expect(rule).toMatch(/background:\s*var\(--color-surface-elevated\)/)
-    expect(rule).toMatch(/color:\s*var\(--color-text-primary\)/)
-    // The bar itself is painted with --color-surface-elevated.
-    expect(css).toMatch(/\.bottom-nav\s*\{[^}]*background:\s*var\(--color-surface-elevated\)/)
+    expect(rule).toMatch(/background:\s*var\(--nav-surface\)/)
+    expect(rule).toMatch(/color:\s*var\(--ink\)/)
+    // The bar itself is painted with --nav-surface.
+    expect(css).toMatch(/\.bottom-nav\s*\{[^}]*background:\s*var\(--nav-surface\)/)
     for (const block of [light, dark]) {
-      expect(ratio(v(block, '--color-text-primary'), v(block, '--color-surface-elevated'))).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(v(block, '--ink'), v(block, '--nav-surface'))).toBeGreaterThanOrEqual(4.5)
     }
   })
   it('the More button shows a visible focus ring', () => {
-    expect(css).toMatch(/button\.bottom-nav-link:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--color-focus-ring\)/)
-    expect(ratio(v(light, '--color-focus-ring'), v(light, '--color-surface-elevated'))).toBeGreaterThanOrEqual(3)
+    expect(css).toMatch(/button\.bottom-nav-link:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--ink\)/)
+    expect(ratio(v(light, '--ink'), v(light, '--nav-surface'))).toBeGreaterThanOrEqual(3)
   })
   it('dialogs take the app text colour instead of the browser black', () => {
-    expect(css).toMatch(/dialog\.card\s*\{\s*color:\s*var\(--color-text-primary\)/)
-    expect(ratio(v(dark, '--color-text-primary'), v(dark, '--color-surface-card'))).toBeGreaterThanOrEqual(4.5)
+    expect(css).toMatch(/dialog\.card\s*\{\s*color:\s*var\(--ink\)/)
+    expect(ratio(v(dark, '--ink'), v(dark, '--panel'))).toBeGreaterThanOrEqual(4.5)
   })
 })
 
@@ -104,6 +104,11 @@ describe('Depot Board token contrast (§10.2)', () => {
     ['ink-faint', 'panel', 3],
   ])('dark: %s on %s ≥ %s:1', (fg, bg, min) => {
     expect(ratio(T(fg, dark), T(bg, dark))).toBeGreaterThanOrEqual(min)
+  })
+
+  it('the in-progress chip (info) reaches 4.5:1 in light mode', () => {
+    expect(ratio(T('info-chip-fg'), T('info-chip-bg'))).toBeGreaterThanOrEqual(AA)
+    expect(ratio(T('orange-text-hover'), T('paper'))).toBeGreaterThanOrEqual(AA)
   })
 
   it('dark mode: segmented selection (paper on ink) and the skip link stay readable', () => {

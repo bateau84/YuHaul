@@ -269,7 +269,7 @@ export function AnalyticsView() {
             Format: YYYY-MM-DD
           </p>
           {rangeParams.error && (
-            <p role="alert" style={{ color: 'var(--color-status-rejected)' }}>
+            <p role="alert" style={{ color: 'var(--neutral-chip-fg)' }}>
               {rangeParams.error}
             </p>
           )}
@@ -298,7 +298,7 @@ export function AnalyticsView() {
               <Line
                 type="monotone"
                 dataKey="acceptance_rate"
-                stroke="var(--color-status-accepted)"
+                stroke="var(--ok-chip-fg)"
                 name="Acceptance rate"
                 strokeWidth={2}
                 dot={{ r: 4 }}
@@ -326,12 +326,12 @@ export function AnalyticsView() {
               <YAxis />
               <Tooltip />
               <Legend />
-              <Bar dataKey="videos_accepted" name="Accepted" stackId="a" fill="var(--color-status-accepted)" />
-              <Bar dataKey="videos_rejected" name="Rejected" stackId="a" fill="var(--color-status-rejected)" />
-              <Bar dataKey="videos_deferred" name="Deferred" stackId="a" fill="var(--color-status-deferred)" />
-              <Bar dataKey="videos_failed" name="Failed" stackId="a" fill="var(--color-status-failed)" />
-              <Bar dataKey="videos_unavailable" name="Unavailable on YouTube" stackId="a" fill="var(--color-status-excluded)" />
-              <Bar dataKey="videos_not_yet_evaluated" name="Not yet evaluated" stackId="a" fill="var(--color-status-not-evaluated)" />
+              <Bar dataKey="videos_accepted" name="Accepted" stackId="a" fill="var(--ok-chip-fg)" />
+              <Bar dataKey="videos_rejected" name="Rejected" stackId="a" fill="var(--neutral-chip-fg)" />
+              <Bar dataKey="videos_deferred" name="Deferred" stackId="a" fill="var(--warn-chip-fg)" />
+              <Bar dataKey="videos_failed" name="Failed" stackId="a" fill="var(--bad-chip-fg)" />
+              <Bar dataKey="videos_unavailable" name="Unavailable on YouTube" stackId="a" fill="var(--bad-chip-fg)" />
+              <Bar dataKey="videos_not_yet_evaluated" name="Not yet evaluated" stackId="a" fill="var(--neutral-chip-fg)" />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -353,7 +353,7 @@ export function AnalyticsView() {
               <Tooltip formatter={(value) => [`${value}%`, 'Match rate']} />
               <Legend />
               {routeSeries.map(({ route_id, label }, i) => {
-                const colors = ['var(--color-status-accepted)', 'var(--color-status-in-progress)', 'var(--color-status-deferred)']
+                const colors = ['var(--ok-chip-fg)', 'var(--info-chip-fg)', 'var(--warn-chip-fg)']
                 return (
                   <Line
                     key={route_id}

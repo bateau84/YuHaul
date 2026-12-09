@@ -2,14 +2,14 @@
    ui-journey classes; this file holds only page layout and Yu's drive-in. */
 .journey-header { margin-bottom: 16px; }
 .journey-outcome { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 8px; }
-.journey-muted { color: var(--color-text-muted); margin: 4px 0; }
+.journey-muted { color: var(--ink-faint); margin: 4px 0; }
 .journey-small { font-size: 0.875rem; }
 .journey-plain { margin: 0; }
 .journey-meta { margin-top: 12px; }
 .journey-block { margin-top: 12px; }
-.journey-label { font-size: 0.875rem; color: var(--color-text-secondary); }
+.journey-label { font-size: 0.875rem; color: var(--ink-muted); }
 .journey-list { list-style: none; padding: 0; margin: 8px 0 0; }
-.journey-error { margin-top: 8px; color: var(--color-status-rejected); }
+.journey-error { margin-top: 8px; color: var(--neutral-chip-fg); }
 
 .journey-road { position: relative; margin-top: 12px; }
 

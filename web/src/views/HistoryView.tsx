@@ -24,7 +24,7 @@ function RecordedDuplicateValue({ value }: { value: string | undefined }) {
 
 function RouteSnapshot({ route }: { route: Route }) {
   return (
-    <div style={{ marginBottom: 12, padding: 12, border: '1px solid var(--color-border-default)', borderRadius: 8 }}>
+    <div style={{ marginBottom: 12, padding: 12, border: '1px solid var(--line)', borderRadius: 8 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <strong>
           {route.name} <span className="route-short-id">({shortRouteId(route.id)})</span>
@@ -34,7 +34,7 @@ function RouteSnapshot({ route }: { route: Route }) {
           {!route.is_enabled && <span className="badge badge--muted">Disabled</span>}
         </div>
       </div>
-      <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', margin: '4px 0' }}>{route.description}</p>
+      <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem', margin: '4px 0' }}>{route.description}</p>
       <p style={{ fontSize: '0.875rem' }}>Order: {route.evaluation_order} · Composition: {route.condition_composition}</p>
       {(route.conditions ?? []).length > 0 && (
         <div style={{ marginTop: 8 }}>
@@ -82,7 +82,7 @@ function DiffPanel({ diff }: { diff: ConfigDiffResult }) {
 
   return (
     <div>
-      <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+      <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
         Comparing version {diff.from_id} → version {diff.to_id}
       </p>
       {!hasChanges && <p>No changes between these versions.</p>}
@@ -100,8 +100,8 @@ function DiffPanel({ diff }: { diff: ConfigDiffResult }) {
                 </li>
               ) : (
                 <li key={key}>
-                  {key}: <span style={{ color: 'var(--color-danger)' }}>{change.old}</span> →{' '}
-                  <span style={{ color: 'var(--color-success)' }}>{change.new}</span>
+                  {key}: <span style={{ color: 'var(--danger-text)' }}>{change.old}</span> →{' '}
+                  <span style={{ color: 'var(--ok-chip-fg)' }}>{change.new}</span>
                 </li>
               )
             ))}
@@ -143,8 +143,8 @@ function DiffPanel({ diff }: { diff: ConfigDiffResult }) {
               <ul style={{ marginTop: 4 }}>
                 {(rc.changes ?? []).map((c, idx) => (
                   <li key={idx}>
-                    {c.field}: <span style={{ color: 'var(--color-danger)' }}>{c.old}</span> →{' '}
-                    <span style={{ color: 'var(--color-success)' }}>{c.new}</span>
+                    {c.field}: <span style={{ color: 'var(--danger-text)' }}>{c.old}</span> →{' '}
+                    <span style={{ color: 'var(--ok-chip-fg)' }}>{c.new}</span>
                   </li>
                 ))}
               </ul>
@@ -193,7 +193,7 @@ function VersionDetail({ version }: { version: ConfigVersion }) {
       </div>
       <div className="card" style={{ marginBottom: 16 }}>
         <h2 className="section-title">Summary</h2>
-        <p style={{ color: 'var(--color-text-muted)' }}>{version.change_description ?? 'No description'}</p>
+        <p style={{ color: 'var(--ink-faint)' }}>{version.change_description ?? 'No description'}</p>
         <p>Created: {formatDate(version.created_at)}</p>
         <p>Routes: {version.snapshot.routes.length}</p>
         <p>Duplicate threshold: {version.snapshot.duplicate_threshold}</p>

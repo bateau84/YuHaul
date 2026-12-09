@@ -301,7 +301,7 @@ export function ErrorsView() {
                           <tr ref={i === 0 ? firstRowRef : undefined} tabIndex={-1} data-error-row>
                             <td data-label="Video" className="cell-video">
                               {e.video_title ?? e.external_video_id ?? e.video_id}
-                              {suffix && <div style={{ color: 'var(--color-text-muted)' }}>Video ID: {idText}</div>}
+                              {suffix && <div style={{ color: 'var(--ink-faint)' }}>Video ID: {idText}</div>}
                             </td>
                             <td data-label="Category">{unreadable ? originalDecisionUnavailable.type : categoryLabel(e.error_category)}</td>
                             <td data-label="Reason">

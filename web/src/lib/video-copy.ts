@@ -8,7 +8,7 @@ export function formatWhen(iso: string | null | undefined): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleString()
 }
 
-export const mutedStyle = { color: 'var(--color-text-secondary)', fontSize: '0.875rem' } as const
+export const mutedStyle = { color: 'var(--ink-muted)', fontSize: '0.875rem' } as const
 
 // Echoed user text is cut to 60 characters (design: input messages).
 export function echo(text: string): string {

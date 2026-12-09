@@ -50,14 +50,14 @@ function ConditionAuditRow({ audit }: { audit: ConditionAudit }) {
   return (
     <li style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '6px 0' }}>
       {audit.matched ? (
-        <Check size={18} color="var(--color-status-accepted)" aria-hidden="true" />
+        <Check size={18} color="var(--ok-chip-fg)" aria-hidden="true" />
       ) : (
-        <X size={18} color="var(--color-status-rejected)" aria-hidden="true" />
+        <X size={18} color="var(--neutral-chip-fg)" aria-hidden="true" />
       )}
       <span>
         <strong>{audit.field}</strong> {audit.operator} <code>{audit.expected_value}</code>
         {audit.actual_value !== undefined && (
-          <span style={{ color: 'var(--color-text-muted)' }}> — actual: {audit.actual_value}</span>
+          <span style={{ color: 'var(--ink-faint)' }}> — actual: {audit.actual_value}</span>
         )}
         <span className="sr-only">{audit.matched ? ' matched' : ' did not match'}</span>
       </span>
@@ -90,7 +90,7 @@ function currentField(value: string | number | null | undefined, availability: s
 // rows render only their reason: no attempt timestamp or provider error may
 // appear as execution evidence for a hypothetical action.
 function ActionOutcomeEvidence({ action, simulation }: { action: ActionOutcome; simulation: boolean }) {
-  const detail = { color: 'var(--color-text-muted)', fontSize: '0.875rem' }
+  const detail = { color: 'var(--ink-faint)', fontSize: '0.875rem' }
   if (simulation) {
     return action.outcome_reason ? <span style={detail}>{actionOutcomeReasonLabel(action.outcome_reason)}</span> : null
   }
@@ -103,7 +103,7 @@ function ActionOutcomeEvidence({ action, simulation }: { action: ActionOutcome; 
         <span style={detail}>Action explanation unavailable.</span>
       )}
       {action.error_message ? (
-        <span style={{ color: 'var(--color-status-rejected)', fontSize: '0.875rem' }}>
+        <span style={{ color: 'var(--neutral-chip-fg)', fontSize: '0.875rem' }}>
           <FailureReason message={action.error_message} subject={action.target_playlist_id ? `the action on playlist ${action.target_playlist_id}` : 'this action'} run={{ kind: 'own' }} />
         </span>
       ) : action.error_message_unavailable ? (

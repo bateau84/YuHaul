@@ -70,7 +70,7 @@ function AdvisoryCard({ advisory, onChange }: { advisory: Advisory; onChange: ()
     <div className="card" style={{ marginBottom: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
         <AdvisoryBadge advisory={advisory} />
-        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+        <span style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
           Generated {new Date(advisory.generated_at).toLocaleDateString()}
         </span>
       </div>
@@ -89,7 +89,7 @@ function AdvisoryCard({ advisory, onChange }: { advisory: Advisory; onChange: ()
         </button>
       </div>
       {advisory.ignored_until && (
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 8 }}>
+        <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem', marginTop: 8 }}>
           Ignored until {new Date(advisory.ignored_until).toLocaleDateString()}
         </p>
       )}
@@ -141,7 +141,7 @@ function outcomeLabel(outcome?: string | null): string | null {
 function VideoProvenanceRow({ video, provenance }: { video: { video_id: string; title?: string; final_outcome?: string | null }; provenance?: VideoProvenance }) {
   const label = outcomeLabel(video.final_outcome)
   return (
-    <li style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--color-border-default)' }}>
+    <li style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
       <span>{video.title ?? video.video_id}</span>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {label && <span className={`badge badge--${video.final_outcome === 'accepted' ? 'accepted' : video.final_outcome === 'failed' ? 'failed' : 'deferred'}`}>{label}</span>}
@@ -189,7 +189,7 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h2 className="section-title">{channel.channel_name}</h2>
-        <p style={{ color: 'var(--color-text-muted)' }}>
+        <p style={{ color: 'var(--ink-faint)' }}>
           Retained: {channel.total_retained} ({ret.user_driven} user-driven, {ret.yuhaul_routed} YuHaul-routed — not counted as retention)
         </p>
         <div className="card-grid" style={{ marginTop: 16, marginBottom: 0 }}>
@@ -218,14 +218,14 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
           <div className="card">
             <div className="metric-value">{dup.discovery_credit}</div>
             <div className="metric-label">Discovery credit ({percentage(dup.discovery_credit, totalDuplicates)})</div>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
+            <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem', marginTop: 4 }}>
               This channel was the first source to publish the content.
             </p>
           </div>
           <div className="card">
             <div className="metric-value">{dup.relevance_credit}</div>
             <div className="metric-label">Relevance credit ({percentage(dup.relevance_credit, totalDuplicates)})</div>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
+            <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem', marginTop: 4 }}>
               This channel confirmed relevance of content already discovered elsewhere.
             </p>
           </div>
@@ -238,14 +238,14 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
           <div className="card">
             <div className="metric-value">{ret.user_driven}</div>
             <div className="metric-label">User-driven retention ({percentage(ret.user_driven, totalRetention)})</div>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
+            <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem', marginTop: 4 }}>
               Added to a designated retention playlist by you or an external process.
             </p>
           </div>
           <div className="card">
             <div className="metric-value">{ret.yuhaul_routed}</div>
             <div className="metric-label">YuHaul-routed membership ({percentage(ret.yuhaul_routed, totalRetention)})</div>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
+            <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem', marginTop: 4 }}>
               Added by YuHaul routing. Not counted as a retention signal.
             </p>
           </div>
@@ -261,7 +261,7 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
                 // Keyed by route UUID: same-named routes stay distinct rows.
                 <li key={r.route_id} style={{ padding: '6px 0' }}>
                   {r.name} <span className="route-short-id">({shortRouteId(r.route_id)})</span>
-                  <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+                  <span style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                     {' '}
                     — {r.match_count} match{r.match_count === 1 ? '' : 'es'}
                   </span>

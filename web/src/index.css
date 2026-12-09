@@ -1,6 +1,5 @@
 /* Depot Board tokens (design docs/design/depot-board-redesign §10.2).
-   New components use the short names; the --color-* names keep the views not
-   yet rebuilt on the same palette. Pairs are checked in views/contrast.test.ts. */
+   Pairs are checked in views/contrast.test.ts. */
 :root {
   --paper: #fffaf2;
   --panel: #ffffff;
@@ -37,36 +36,9 @@
   --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Compatibility names for views not yet rebuilt. */
-  --color-status-accepted: #14532d;
-  --color-status-accepted-bg: #e3f6ea;
-  --color-status-rejected: #5b4a33;
-  --color-status-rejected-bg: #f3efe8;
-  --color-status-excluded: #9b1c1c;
-  --color-status-excluded-bg: #fdecea;
-  --color-status-deferred: #7a4b00;
-  --color-status-deferred-bg: #fff4d6;
-  --color-status-failed: #9b1c1c;
-  --color-status-failed-bg: #fdecea;
-  --color-status-not-evaluated: #5b4a33;
-  --color-status-not-evaluated-bg: #f3efe8;
-  --color-status-in-progress: #1d4e89;
-  --color-status-in-progress-bg: #e6f0fb;
-
-  --color-surface-primary: #fffaf2;
-  --color-surface-elevated: #fff4e6;
-  --color-surface-card: #ffffff;
-  --color-text-primary: #2b1a05;
-  --color-text-secondary: #7a5523;
-  --color-text-muted: #8a6d45;
-  --color-text-error: #b42318;
-  --color-interactive-primary: #b8430a;
-  --color-interactive-primary-hover: #9a3707;
-  --color-interactive-destructive: #b42318;
-  --color-border-default: #ead9bf;
-  --color-border-focus: #2b1a05;
-
-  --color-focus-ring: #2b1a05;
+  --info-chip-fg: #1d4e89;
+  --info-chip-bg: #e6f0fb;
+  --orange-text-hover: #9a3707;
 
   --space-unit: 4px;
   --radius: 10px;
@@ -86,19 +58,8 @@
     --shelf: #3a2e20;
     --line: #3d3226;
     --nav-surface: #221c15;
+    --orange-text-hover: #ffb27f;
 
-    --color-surface-primary: #17130e;
-    --color-surface-elevated: #221c15;
-    --color-surface-card: #221c15;
-    --color-text-primary: #fff3e0;
-    --color-text-secondary: #d8bf98;
-    --color-text-muted: #b39b78;
-    --color-text-error: #ff8a7a;
-    --color-interactive-primary: #ff9a5c;
-    --color-interactive-primary-hover: #ffb27f;
-    --color-border-default: #3d3226;
-    --color-border-focus: #fff3e0;
-    --color-focus-ring: #fff3e0;
     --shadow: 0 2px 0 #3a2e20;
   }
 }
@@ -113,8 +74,8 @@ body {
   padding: 0;
   height: 100%;
   overflow-x: clip;
-  background-color: var(--color-surface-primary);
-  color: var(--color-text-primary);
+  background-color: var(--paper);
+  color: var(--ink);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 16px;
   line-height: 1.5;
@@ -125,11 +86,11 @@ body {
 }
 
 a {
-  color: var(--color-interactive-primary);
+  color: var(--orange-text);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -194,7 +155,7 @@ a {
   gap: 16px;
   padding: 0 16px;
   min-height: 56px;
-  background: var(--color-surface-elevated);
+  background: var(--nav-surface);
   border-bottom: 1px solid var(--line);
 }
 
@@ -289,7 +250,7 @@ a {
   justify-content: space-between;
   padding: 8px 16px;
   min-height: 48px;
-  background: var(--color-surface-elevated);
+  background: var(--nav-surface);
   border-bottom: 1px solid var(--line);
 }
 
@@ -306,8 +267,8 @@ a {
   left: 0;
   right: 0;
   height: 64px;
-  background: var(--color-surface-elevated);
-  border-top: 1px solid var(--color-border-default);
+  background: var(--nav-surface);
+  border-top: 1px solid var(--line);
   z-index: 50;
 }
 
@@ -351,7 +312,7 @@ a {
 
 .more-sheet__link[aria-current='page'] {
   font-weight: 800;
-  background: var(--color-surface-elevated);
+  background: var(--nav-surface);
 }
 
 .page-header {
@@ -375,7 +336,7 @@ a {
 
 /* A <dialog> does not inherit body text colour: the browser default is black. */
 dialog.card {
-  color: var(--color-text-primary);
+  color: var(--ink);
 }
 
 /* Modal/dialog surface (design: "Modal/dialog surface"). Every confirmation
@@ -388,8 +349,8 @@ dialog.card {
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   margin: auto;
-  background: var(--color-surface-primary);
-  border: 1px solid var(--color-border-default);
+  background: var(--paper);
+  border: 1px solid var(--line);
 }
 
 dialog.card::backdrop {
@@ -397,8 +358,8 @@ dialog.card::backdrop {
 }
 
 .card {
-  background: var(--color-surface-card);
-  border: 1px solid var(--color-border-default);
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   padding: 16px;
   box-shadow: var(--shadow);
@@ -417,7 +378,7 @@ dialog.card::backdrop {
 }
 
 .metric-label {
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   font-size: 0.875rem;
 }
 
@@ -430,12 +391,12 @@ dialog.card::backdrop {
 .table td {
   text-align: left;
   padding: 12px;
-  border-bottom: 1px solid var(--color-border-default);
+  border-bottom: 1px solid var(--line);
 }
 
 .table th {
   font-weight: 600;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   font-size: 0.875rem;
 }
 
@@ -449,14 +410,14 @@ dialog.card::backdrop {
   font-weight: 600;
 }
 
-.badge--accepted { background: var(--color-status-accepted-bg); color: var(--color-status-accepted); }
-.badge--rejected { background: var(--color-status-rejected-bg); color: var(--color-status-rejected); }
-.badge--excluded { background: var(--color-status-excluded-bg); color: var(--color-status-excluded); }
-.badge--deferred { background: var(--color-status-deferred-bg); color: var(--color-status-deferred); }
-.badge--failed { background: var(--color-status-failed-bg); color: var(--color-status-failed); }
-.badge--not-evaluated { background: var(--color-status-not-evaluated-bg); color: var(--color-status-not-evaluated); }
-.badge--unavailable { background: var(--color-status-not-evaluated-bg); color: var(--color-status-not-evaluated); }
-.badge--in-progress { background: var(--color-status-in-progress-bg); color: var(--color-status-in-progress); }
+.badge--accepted { background: var(--ok-chip-bg); color: var(--ok-chip-fg); }
+.badge--rejected { background: var(--neutral-chip-bg); color: var(--neutral-chip-fg); }
+.badge--excluded { background: var(--bad-chip-bg); color: var(--bad-chip-fg); }
+.badge--deferred { background: var(--warn-chip-bg); color: var(--warn-chip-fg); }
+.badge--failed { background: var(--bad-chip-bg); color: var(--bad-chip-fg); }
+.badge--not-evaluated { background: var(--neutral-chip-bg); color: var(--neutral-chip-fg); }
+.badge--unavailable { background: var(--neutral-chip-bg); color: var(--neutral-chip-fg); }
+.badge--in-progress { background: var(--info-chip-bg); color: var(--info-chip-fg); }
 
 .button {
   display: inline-flex;
@@ -466,8 +427,8 @@ dialog.card::backdrop {
   padding: 8px 16px;
   border: 1px solid transparent;
   border-radius: var(--radius);
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  background: var(--nav-surface);
+  color: var(--ink);
   font: inherit;
   font-weight: 500;
   cursor: pointer;
@@ -502,9 +463,9 @@ dialog.card::backdrop {
   width: 44px;
   height: 44px;
   border-radius: var(--radius);
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--line);
   background: transparent;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   cursor: pointer;
 }
 
@@ -513,29 +474,29 @@ dialog.card::backdrop {
   margin-bottom: 4px;
   font-size: 0.875rem;
   font-weight: 500;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 .form-input,
 .form-select {
   width: 100%;
   padding: 8px 12px;
-  border: 1px solid var(--color-border-default);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--color-surface-primary);
-  color: var(--color-text-primary);
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
   min-height: 44px;
 }
 
 .form-input[aria-invalid='true'],
 .form-select[aria-invalid='true'] {
-  border-color: var(--color-status-rejected);
+  border-color: var(--neutral-chip-fg);
 }
 
 /* Error text: 6.5:1 on white (#b91c1c), 7.5:1 on the dark card (#fca5a5). */
 .form-error {
-  color: var(--color-text-error);
+  color: var(--danger-text);
   font-size: 0.875rem;
   margin-top: 4px;
 }
@@ -581,7 +542,7 @@ dialog.card::backdrop {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   transition: transform 150ms ease;
 }
 
@@ -598,13 +559,13 @@ dialog.card::backdrop {
 .empty-state {
   text-align: center;
   padding: 48px 16px;
-  color: var(--color-text-muted);
+  color: var(--ink-faint);
 }
 
 .small-warning {
   padding: 8px 12px;
-  background: var(--color-status-deferred-bg);
-  color: var(--color-status-deferred);
+  background: var(--warn-chip-bg);
+  color: var(--warn-chip-fg);
   font-size: 0.875rem;
   text-align: center;
 }
@@ -625,22 +586,22 @@ dialog.card::backdrop {
   gap: 12px;
   padding: 12px 16px;
   border-radius: var(--radius);
-  background: var(--color-surface-card);
-  border: 1px solid var(--color-border-default);
+  background: var(--panel);
+  border: 1px solid var(--line);
   box-shadow: var(--shadow);
   min-width: 240px;
 }
 
 .toast--error {
-  border-left: 4px solid var(--color-status-rejected);
+  border-left: 4px solid var(--neutral-chip-fg);
 }
 
 .toast--success {
-  border-left: 4px solid var(--color-status-accepted);
+  border-left: 4px solid var(--ok-chip-fg);
 }
 
 .toast--info {
-  border-left: 4px solid var(--color-status-in-progress);
+  border-left: 4px solid var(--info-chip-fg);
 }
 
 .bottom-nav-list {
@@ -661,7 +622,7 @@ dialog.card::backdrop {
   gap: 2px;
   min-width: 56px;
   min-height: 44px;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   text-decoration: none;
   font-size: 0.6875rem;
   border-bottom: 3px solid transparent;
@@ -676,8 +637,8 @@ dialog.card::backdrop {
 /* The "More" control is a <button>: without this it keeps the browser's grey
    button face under the light text (about 1.3:1). Same surface and text as the bar. */
 button.bottom-nav-link {
-  background: var(--color-surface-elevated);
-  color: var(--color-text-primary);
+  background: var(--nav-surface);
+  color: var(--ink);
   border: 0;
   border-bottom: 3px solid transparent;
   padding: 0;
@@ -691,7 +652,7 @@ button.bottom-nav-link[data-current='true'] {
 }
 
 button.bottom-nav-link:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--ink);
   outline-offset: -2px;
 }
 
@@ -759,7 +720,7 @@ button.bottom-nav-link:focus-visible {
 
   .table tr {
     margin-bottom: 12px;
-    border: 1px solid var(--color-border-default);
+    border: 1px solid var(--line);
     border-radius: var(--radius);
     padding: 12px;
   }
@@ -773,7 +734,7 @@ button.bottom-nav-link:focus-visible {
     content: attr(data-label);
     display: block;
     font-weight: 600;
-    color: var(--color-text-secondary);
+    color: var(--ink-muted);
     font-size: 0.75rem;
     text-transform: uppercase;
   }
@@ -797,7 +758,7 @@ button.bottom-nav-link:focus-visible {
 
 .metadata-list dt {
   font-size: 0.75rem;
-  color: var(--color-text-muted);
+  color: var(--ink-faint);
   text-transform: uppercase;
   font-weight: 600;
 }
@@ -820,8 +781,8 @@ button.bottom-nav-link:focus-visible {
 }
 
 .modal {
-  background: var(--color-surface-primary);
-  border: 1px solid var(--color-border-default);
+  background: var(--paper);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
   max-width: 36rem;
@@ -845,7 +806,7 @@ button.bottom-nav-link:focus-visible {
 
 .char-count {
   font-size: 0.75rem;
-  color: var(--color-text-muted);
+  color: var(--ink-faint);
   margin-top: 4px;
 }
 
@@ -853,7 +814,7 @@ button.bottom-nav-link:focus-visible {
 .route-short-id {
   font-family: monospace;
   font-size: 0.8125rem;
-  color: var(--color-text-muted);
+  color: var(--ink-faint);
 }
 
 @keyframes spin {
@@ -866,27 +827,17 @@ button.bottom-nav-link:focus-visible {
   animation: spin 1s linear infinite;
 }
 
-/* Route list drag-to-reorder (ADR-008): the grip starts the drag, the dragged
-   row fades back, and the hovered row shows the prospective drop position. */
+/* Route drag-to-reorder (ADR-008): the grip starts the drag. */
 .drag-handle {
   cursor: grab;
 }
 
-.route-row--dragging td {
-  opacity: 0.45;
-}
-
-.drag-handle:active,
-.route-row--dragging .drag-handle {
+.drag-handle:active {
   cursor: grabbing;
 }
 
-.route-row--drop-target td {
-  box-shadow: inset 0 2px 0 0 var(--color-interactive-primary);
-}
-
 .duplicate-handling-explanation {
-  color: var(--color-text-primary);
+  color: var(--ink);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
@@ -910,7 +861,7 @@ button.bottom-nav-link:focus-visible {
 
 .technical-details summary {
   cursor: pointer;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 .technical-details__body {
@@ -919,7 +870,7 @@ button.bottom-nav-link:focus-visible {
 
 .technical-details__label {
   display: block;
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
 }
 
 .technical-details__code {
@@ -939,13 +890,13 @@ button.bottom-nav-link:focus-visible {
 }
 
 .requeue-counts th[scope='row'] {
-  color: var(--color-text-primary);
+  color: var(--ink);
   font-size: 1rem;
   vertical-align: top;
 }
 
 .requeue-counts td {
-  color: var(--color-text-secondary);
+  color: var(--ink-muted);
   font-size: 0.875rem;
 }
 
@@ -1149,7 +1100,7 @@ button.bottom-nav-link:focus-visible {
 }
 
 .ui-segmented__option:has(input:focus-visible) {
-  outline: 2px solid var(--color-focus-ring);
+  outline: 2px solid var(--ink);
   outline-offset: -4px;
 }
 

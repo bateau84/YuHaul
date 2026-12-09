@@ -18,7 +18,7 @@
   color: inherit;
 }
 .route-order-strip__chip:focus-visible {
-  outline: 2px solid var(--color-border-focus);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 .route-order-strip__chip--current .ui-chip {
@@ -43,7 +43,7 @@
   color: var(--ink);
 }
 .route-chip:focus-visible {
-  outline: 2px solid var(--color-border-focus);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 .route-chip--parked {
@@ -78,7 +78,7 @@
 }
 .route-chip__desc,
 .route-chip__summary--empty {
-  color: var(--color-text-muted);
+  color: var(--ink-faint);
 }
 .route-chip__controls {
   display: flex;
@@ -96,10 +96,10 @@
   font-weight: 500;
 }
 .route-chip__state--on {
-  color: var(--color-status-accepted);
+  color: var(--ok-chip-fg);
 }
 .route-chip__state--off {
-  color: var(--color-status-rejected);
+  color: var(--neutral-chip-fg);
 }
 .route-chip__actions {
   display: inline-flex;
@@ -129,7 +129,7 @@
 .route-sheet__meta {
   margin-top: calc(var(--space-unit) * 4);
   padding-top: calc(var(--space-unit) * 4);
-  border-top: 1px solid var(--color-border-default);
+  border-top: 1px solid var(--line);
 }
 .route-sheet__row {
   display: flex;
@@ -151,11 +151,11 @@
   min-height: 1.25rem;
 }
 .route-sheet__ok {
-  color: var(--color-status-accepted);
+  color: var(--ok-chip-fg);
 }
 .route-sheet__muted {
   margin: var(--space-unit) 0 0;
-  color: var(--color-text-muted);
+  color: var(--ink-faint);
   font-size: 0.875rem;
 }
 .route-sheet__restored {
@@ -217,7 +217,7 @@
   cursor: pointer;
 }
 .route-sheet__chip-remove:focus-visible {
-  outline: 2px solid var(--color-border-focus);
+  outline: 2px solid var(--ink);
 }
 .route-sheet__durations {
   margin-top: calc(var(--space-unit) * 4);

@@ -524,11 +524,11 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
                         {d.video_title ? (
                           <>
                             {d.video_title}
-                            {suffix && <div style={{ color: 'var(--color-text-muted)' }}>Video ID: {idText}</div>}
+                            {suffix && <div style={{ color: 'var(--ink-faint)' }}>Video ID: {idText}</div>}
                           </>
                         ) : (
                           <>
-                            Video title unavailable <span style={{ color: 'var(--color-text-muted)' }}>Video ID: {d.external_video_id ?? d.video_id}</span>
+                            Video title unavailable <span style={{ color: 'var(--ink-faint)' }}>Video ID: {d.external_video_id ?? d.video_id}</span>
                           </>
                         )}
                       </td>

@@ -536,7 +536,7 @@ function RunDetailContent({ id }: { id?: string }) {
           aria-live="assertive"
           style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}
         >
-          <p style={{ margin: 0, color: 'var(--color-status-failed)' }}>
+          <p style={{ margin: 0, color: 'var(--bad-chip-fg)' }}>
             Could not refresh status. This haul may still be processing. Last known status: {statusText(run)}.
           </p>
           <button type="button" className="button" onClick={handleRunRetry} disabled={runRetrying}>
@@ -604,7 +604,7 @@ function RunDetailContent({ id }: { id?: string }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <strong>{stopped ? terminalStatusLine('stopped') : timeLimited ? 'Haul interrupted — time limit reached.' : failedStatusLine}</strong>
             {run.completed_at && (
-              <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <span style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 {new Date(run.completed_at).toLocaleString()}
               </span>
             )}
@@ -633,12 +633,12 @@ function RunDetailContent({ id }: { id?: string }) {
           )}
           {/* A discarded run has its own accepted copy; its stored cause is a run-level code. */}
           {isTerminal && !endedByUser && ending === 'discarded_by_user' && (
-            <p style={{ margin: '8px 0 0', color: 'var(--color-status-failed)' }}>
+            <p style={{ margin: '8px 0 0', color: 'var(--bad-chip-fg)' }}>
               Reason: {discardReasonSentence(parseDiag(run.interrupt_reason)?.code)}
             </p>
           )}
           {isTerminal && !endedByUser && ending !== 'discarded_by_user' && (
-            <div style={{ margin: '8px 0 0', color: 'var(--color-status-failed)' }}>{failureExplanation(run)}</div>
+            <div style={{ margin: '8px 0 0', color: 'var(--bad-chip-fg)' }}>{failureExplanation(run)}</div>
           )}
           {ending === 'discarded_by_user' && (
             <p style={{ margin: '8px 0 0' }}>
@@ -704,7 +704,7 @@ function RunDetailContent({ id }: { id?: string }) {
       )}
       {/* ARD-010: qualify the evaluated count as decision-bearing evidence,
           not proof that every selected video finished evaluation. */}
-      <p style={{ margin: '8px 0 16px', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+      <p style={{ margin: '8px 0 16px', color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
         Evaluated counts videos with route decisions recorded for this haul. Selected shows Unknown when the haul's
         input set was never captured; it is not zero.
       </p>
@@ -729,7 +729,7 @@ function RunDetailContent({ id }: { id?: string }) {
         {videosLoading ? (
           <div className="empty-state" role="status">Loading {mode ? 'hypothetical video outcomes' : 'video outcomes'}…</div>
         ) : videosError ? (
-          <div role="alert" style={{ color: 'var(--color-status-failed)' }}>
+          <div role="alert" style={{ color: 'var(--bad-chip-fg)' }}>
             <p style={{ margin: '0 0 8px' }}>
               Failed to load {mode ? 'hypothetical video outcomes' : 'video outcomes'}. Check your connection and try
               again.
@@ -766,11 +766,11 @@ function RunDetailContent({ id }: { id?: string }) {
           )
         ) : (
           <>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+            <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
               Video information is current/local display context, not necessarily the information evaluated by this haul.
             </p>
             {videos.some((v) => v.route_decisions?.length) && (
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 Route results show the recorded rule, not the video value that was compared. Use Details for the full record.
               </p>
             )}
@@ -833,7 +833,7 @@ function RunDetailContent({ id }: { id?: string }) {
               </tbody>
             </table>
             {videos.some((v) => v.metadata_context_status) && (
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 {videos.some((v) => v.metadata_context_status === 'context_read_failed') && (
                   <> Could not load local video information for some videos. <button type="button" className="button" onClick={() => loadVideos()}>Retry local information</button></>
                 )}
@@ -852,7 +852,7 @@ function RunDetailContent({ id }: { id?: string }) {
                 >
                   Previous page
                 </button>
-                <span aria-live="polite" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+                <span aria-live="polite" style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                   Page {page} of {videoPageCount}
                 </span>
                 <button
@@ -866,7 +866,7 @@ function RunDetailContent({ id }: { id?: string }) {
               </nav>
             )}
             {videoTotal > videos.length && (
-              <p style={{ margin: '8px 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <p style={{ margin: '8px 0 0', color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 {videoPageCount > 1
                   ? `Showing ${(page - 1) * VIDEO_PAGE_SIZE + 1}–${(page - 1) * VIDEO_PAGE_SIZE + videos.length} of ${videoTotal} videos.`
                   : `Showing ${videos.length} of ${videoTotal} videos.`}

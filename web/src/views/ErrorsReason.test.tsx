@@ -365,8 +365,8 @@ describe('Modal/dialog surface CSS', () => {
   it('uses a solid surface with a 1px edge', () => {
     for (const selector of ['dialog.card', '.modal']) {
       const b = block(selector)
-      expect(b, selector).toMatch(/background:\s*var\(--color-surface-primary\)/)
-      expect(b, selector).toMatch(/border:\s*1px solid var\(--color-border-default\)/)
+      expect(b, selector).toMatch(/background:\s*var\(--paper\)/)
+      expect(b, selector).toMatch(/border:\s*1px solid var\(--line\)/)
     }
   })
 

@@ -77,7 +77,7 @@ function StatusCell({ run }: { run: Run }) {
       <>
         {runStatusLabels.failed}
         <br />
-        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>Ended by user (legacy haul)</span>
+        <span style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>Ended by user (legacy haul)</span>
       </>
     )
   }
@@ -326,7 +326,7 @@ export function RunsView() {
           </select>
         </div>
       </div>
-      <p style={{ margin: '8px 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+      <p style={{ margin: '8px 0 0', color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
         Format: YYYY-MM-DD
       </p>
     </div>
@@ -339,7 +339,7 @@ export function RunsView() {
       aria-live="assertive"
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}
     >
-      <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-status-failed)' }}>
+      <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--bad-chip-fg)' }}>
         Could not refresh haul status. The list below may be out of date.
       </p>
       <button
