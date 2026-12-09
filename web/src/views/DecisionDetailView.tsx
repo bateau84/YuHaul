@@ -11,6 +11,7 @@ import { currentLocalObservedAt, currentLocalUnavailableLabel } from '../lib/cur
 import { diagCode, ORIGINAL_DECISION_UNAVAILABLE, originalDecisionUnavailable } from '../lib/final-outcome'
 import { FailureReason } from '../components/FailureReason'
 import type { Run, DecisionDetail, RouteDecision, ConditionAudit, ActionOutcome, ContinuedAction } from '../types'
+import { YuStage } from '../components/ui'
 
 const actionIcons = {
   accepted: Check,
@@ -369,6 +370,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
 
   return (
     <>
+      <YuStage />
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode} decision detail` : 'Decision Detail'}</h1>
         <Link to={`/runs/${id}`} className="button">

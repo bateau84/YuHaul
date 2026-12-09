@@ -6,6 +6,7 @@ import { FetchErrorRegion } from '../components/FetchErrorRegion'
 import { useToast } from '../hooks/useToast'
 import { shortRouteId } from '../lib/route'
 import type { ChannelStats, ChannelDetail, Advisory, VideoProvenance } from '../types'
+import { YuStage } from '../components/ui'
 
 const advisoryLabels: Record<Advisory['advisory_type'], string> = {
   low_usefulness: 'Low usefulness',
@@ -364,6 +365,7 @@ export function ChannelsView() {
 
   return (
     <>
+      <YuStage prop="binoculars" />
       <div className="page-header">
         <h1 className="page-title">Channel Analysis</h1>
       </div>

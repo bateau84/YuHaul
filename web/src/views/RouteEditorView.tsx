@@ -5,6 +5,7 @@ import { RouteEditor } from '../components/RouteEditor'
 import { useToast } from '../hooks/useToast'
 import { blankRoute, routeLabel } from '../lib/route'
 import type { Route } from '../types'
+import { YuStage } from '../components/ui'
 
 export function RouteEditorView() {
   const { id } = useParams<{ id: string }>()
@@ -110,8 +111,19 @@ export function RouteEditorView() {
     )
   }
 
+  const matchCount = route?.match_count
   return (
     <>
+      <YuStage
+        prop="clipboard-pencil"
+        bubbles={
+          isNew
+            ? [{ text: 'Tell me what to look for and where to take it.' }]
+            : matchCount !== undefined
+              ? [{ text: `This route has added ${matchCount} ${matchCount === 1 ? 'video' : 'videos'} so far.` }]
+              : []
+        }
+      />
       <div className="page-header">
         <h1 className="page-title">
           {isNew

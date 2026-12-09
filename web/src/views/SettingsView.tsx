@@ -3,6 +3,9 @@ import { AlertCircle, Loader2 } from 'lucide-react'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
 import { useToast } from '../hooks/useToast'
+import { Link } from 'react-router-dom'
+import { Panel, YuStage } from '../components/ui'
+import { YuLooksSettings } from '../yu/YuLooksSettings'
 import type {
   Settings,
   RetentionPlaylist,
@@ -558,11 +561,17 @@ export function SettingsView() {
   const lookbackValue = lookbackDraft ?? lookbackSavedText
   const lookbackError = lookbackMessage?.kind === 'error' ? lookbackMessage.text : null
 
+  // An account that is not usable makes Yu ask for help (design §6.2).
+  const accountNeedsReconnect = !settings.account_connected
+
   return (
     <>
+      <YuStage prop="mirror" mood={accountNeedsReconnect ? 'needs-you' : undefined} bubbles={[{ text: 'This is how I look today.' }]} />
       <div className="page-header">
         <h1 className="page-title">Settings</h1>
       </div>
+
+      <YuLooksSettings />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h2 className="section-title">Schedule</h2>
@@ -680,7 +689,7 @@ export function SettingsView() {
         </p>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card" style={{ marginBottom: 16 }} id="youtube-account">
         <h2 className="section-title">Account</h2>
         {settings.account_connected ? (
           <>
@@ -900,6 +909,16 @@ export function SettingsView() {
           </>
         )}
       </div>
+
+      <Panel title="Test drives & backtest" style={{ marginTop: 16 }}>
+        <p style={{ marginTop: 0 }}>Try a configuration against past videos without changing any playlist.</p>
+        <Link to="/backtest">Open test drives &amp; backtest</Link>
+      </Panel>
+
+      <Panel title="Change history">
+        <p style={{ marginTop: 0 }}>Every saved configuration, with differences and restore.</p>
+        <Link to="/history">Open change history</Link>
+      </Panel>
     </>
   )
 }

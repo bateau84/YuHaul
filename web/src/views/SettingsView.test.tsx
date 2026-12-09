@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react'
 import { SettingsView } from './SettingsView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
@@ -53,7 +54,12 @@ const COMPLETED_STATUS: CorpusImportStatus = {
 }
 
 function renderWithToast(ui: React.ReactElement) {
-  return render(<ToastProvider>{ui}</ToastProvider>)
+  // Settings links to Backtest and History, so it needs a router.
+  return render(
+    <MemoryRouter>
+      <ToastProvider>{ui}</ToastProvider>
+    </MemoryRouter>,
+  )
 }
 
 async function renderSettingsWithPicker() {
@@ -259,7 +265,9 @@ describe('SettingsView historical corpus import', () => {
     expect(screen.queryByText(/date range/i)).toBeNull()
     expect(screen.queryByRole('button', { name: /export/i })).toBeNull()
     expect(screen.queryByText(/csv|json/i)).toBeNull()
-    expect(screen.queryByRole('radio')).toBeNull()
+    // Scoped to the Data section: "Yu & looks" has its own radio groups.
+    const dataSection = screen.getByRole('heading', { name: 'Data' }).closest('.card') as HTMLElement
+    expect(within(dataSection).queryByRole('radio')).toBeNull()
     expect(screen.getByRole('button', { name: 'Start import' })).toBeInTheDocument()
   })
 

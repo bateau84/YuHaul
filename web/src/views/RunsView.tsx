@@ -8,6 +8,7 @@ import { canOfferStop, isStopping } from '../types'
 import { runEnding } from '../lib/run-ending'
 import { unavailableSummary } from '../lib/outcome'
 import type { Run, RunStatus, RunType } from '../types'
+import { YuStage } from '../components/ui'
 
 // Persisted-state polling interval (ARD-010: while a listed run is stored as
 // running, the client re-reads stored run state; start acknowledgement is
@@ -344,6 +345,7 @@ export function RunsView() {
 
   return (
     <>
+      <YuStage prop="parcels" />
       <div className="page-header">
         <h1 className="page-title">Runs</h1>
       </div>

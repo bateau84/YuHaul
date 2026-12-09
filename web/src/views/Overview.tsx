@@ -11,6 +11,10 @@ import { StopRunControl, StopRunMessage, type StopOutcome } from '../components/
 import { DiscardRunControl } from '../components/DiscardRunControl'
 import { canOfferStop, isStopping } from '../types'
 import { unavailableSummary } from '../lib/outcome'
+import { YuStage } from '../components/ui'
+import { moodInputFromOverview, selectMood, type Mood } from '../yu/mood'
+import { boardBubbles } from '../yu/speech'
+import { useProud } from '../yu/useProud'
 
 const RUN_POLL_INTERVAL_MS = 5000
 
@@ -82,8 +86,36 @@ function statusLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1)
 }
 
+// The Board's Yu stage: mood and §6.3 bubbles from this page's own data.
+function BoardYuStage({ overview, mood, resumeRunId, onRetry }: {
+  overview: OverviewData | null
+  mood: Mood
+  resumeRunId?: number
+  onRetry: () => void
+}) {
+  const resetAt = overview?.quota.reset_at ? new Date(overview.quota.reset_at) : null
+  return (
+    <YuStage
+      mood={mood}
+      bubbles={boardBubbles(mood, {
+        runId: mood === 'stuck' && resumeRunId !== undefined ? resumeRunId : overview?.last_run?.id,
+        deliveredCount: overview?.last_run?.videos_accepted,
+        phaseLabel: phaseLabel(overview?.last_run?.current_phase),
+        deferredCount: overview?.deferred_count,
+        quotaResetTime:
+          resetAt && !Number.isNaN(resetAt.getTime())
+            ? resetAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            : undefined,
+        errorCount: overview?.error_count,
+        onRetry,
+      })}
+    />
+  )
+}
+
 export function Overview() {
   const [overview, setOverview] = useState<OverviewData | null>(null)
+  const proud = useProud(overview?.last_run)
   const [loading, setLoading] = useState(true)
   const [fetchError, setFetchError] = useState(false)
   const [retrying, setRetrying] = useState(false)
@@ -253,6 +285,16 @@ export function Overview() {
 
   if (loading) return <div className="empty-state">Loading overview...</div>
 
+  // Yu's mood and bubbles from this page's own data (design §6.2, §6.3).
+  const resumeNotice = notice?.kind === 'resume_unavailable' && !noticeDiscarded ? notice : null
+  const yuMood = selectMood({
+    offline: fetchError,
+    ...(overview ? moodInputFromOverview(overview) : {}),
+    resumeUnavailable: resumeNotice !== null,
+    proudEligible: proud,
+  })
+  const yuStage = <BoardYuStage overview={overview} mood={yuMood} resumeRunId={resumeNotice?.runId} onRetry={handleRetry} />
+
   const header = (
     <div className="page-header">
       <h1 className="page-title" ref={headingRef} tabIndex={-1}>
@@ -274,6 +316,7 @@ export function Overview() {
   if (fetchError) {
     return (
       <>
+        {yuStage}
         {header}
         <FetchErrorRegion
           ref={retryButtonRef}
@@ -292,6 +335,7 @@ export function Overview() {
   const statusWord = activeRun && isStopping(activeRun) ? 'Stopping' : 'Running'
   return (
     <>
+      {yuStage}
       {header}
       {notice && (
         <div className="card" role="alert" style={{ marginBottom: 16 }}>

@@ -16,6 +16,7 @@ import { parseDiag } from '../lib/failure-reason'
 import { simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
 import { currentLocalObservedAt, currentLocalUnavailableLabel } from '../lib/current-local-metadata'
 import { canOfferStop, isStopping, type PublishedRange, type Run, type RunStatus, type VideoFinalOutcome, type VideoOutcome } from '../types'
+import { YuStage } from '../components/ui'
 
 // The run videos endpoint caps page_size at 100 (internal/server/run_handlers.go).
 // Request the maximum so one page holds as much of the run as possible; later
@@ -460,8 +461,24 @@ function RunDetailContent({ id }: { id?: string }) {
       ? 'Run failed — discarded by user.'
       : terminalStatusLine(run.status)
 
+  // While this haul is executing, the Hauling mood overrides (design §7).
+  const executingNow = run.status === 'running' && run.executing === true
+  const livePhase = phaseLabel(run.current_phase)
   return (
     <>
+      <YuStage
+        prop="parcels"
+        mood={executingNow ? 'hauling' : undefined}
+        bubbles={[
+          {
+            text: executingNow
+              ? livePhase
+                ? `Haul ${run.id} is on the road: ${livePhase}.`
+                : `Haul ${run.id} is on the road.`
+              : `Haul ${run.id}: ${run.videos_discovered} picked up, ${run.videos_accepted} delivered.`,
+          },
+        ]}
+      />
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode}${mode === 'Dry-run' ? '' : ' run'}` : 'Run'} {run.id}</h1>
         <button className="button" onClick={() => navigate('/runs')}>

@@ -6,6 +6,7 @@ import { ApiError } from '../api/core'
 import { OutcomeBadge, QueueShort, RunLink } from '../components/VideoParts'
 import { channelLabel, echo, formatWhen, mutedStyle, titleUnavailableLabel } from '../lib/video-copy'
 import type { VideoSearchPage, VideoSearchResponse, VideoSummary } from '../types'
+import { YuStage } from '../components/ui'
 
 // Copy comes verbatim from the design section "Videos — Find a Video by Title
 // or ID". The permanent notice is static text: no request, no dismissal.
@@ -256,6 +257,7 @@ export function VideosView() {
 
   return (
     <div>
+      <YuStage prop="magnifier" bubbles={[{ text: 'Search by title, video ID or YouTube link.' }]} />
       <h1 className="page-title" tabIndex={-1}>
         Videos
       </h1>

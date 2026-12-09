@@ -24,10 +24,21 @@ import {
 import { RETRY_WORK_REMOVED, retryRunOf, usableRemovedEntry } from '../lib/retry-removed'
 import type { RemovalNoticeData } from '../lib/retry-removed'
 import type { ErrorEntry } from '../types'
+import { YuStage } from '../components/ui'
+import { useDepot } from '../yu/depot'
+import type { Overview } from '../api/overview'
+
+// Yu's Errors bubble: "needs you" or "all clear" from the depot counts (design §7).
+function errorsBubbles(depot: Overview | null) {
+  if (!depot) return []
+  const n = depot.error_count
+  return [{ text: n > 0 ? `${n} ${n === 1 ? 'thing went' : 'things went'} wrong and ${n === 1 ? 'is' : 'are'} waiting here.` : 'All clear. Nothing is waiting in Errors.' }]
+}
 
 const isUnreadableDecision = (e: ErrorEntry) => diagCode(e.error_message) === ORIGINAL_DECISION_UNAVAILABLE
 
 export function ErrorsView() {
+  const depot = useDepot()
   // "View deferred queue" links open the Deferred tab with ?tab=deferred.
   // The tab, the Deferred page position and its reason filter live in the URL
   // (design: "The paged Deferred tab"), so reload, Back and shared links restore them.
@@ -212,6 +223,7 @@ export function ErrorsView() {
 
   return (
     <>
+      <YuStage bubbles={errorsBubbles(depot)} />
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>Errors & Deferred</h1>
       </div>
