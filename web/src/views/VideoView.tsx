@@ -5,6 +5,7 @@ import { ApiError } from '../api/core'
 import { OutcomeBadge, RunLink } from '../components/VideoParts'
 import { channelLabel, echo, formatWhen, mutedStyle, reasonLabel, runLabel, titleUnavailableLabel } from '../lib/video-copy'
 import type { RunType, VideoLatestOutcome, VideoQueueState, VideoRunEntry, VideoView as VideoViewData } from '../types'
+import { YuStage } from '../components/ui'
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/
 const RUNS_SHOWN = 10
@@ -104,7 +105,7 @@ function RunItem({ run }: { run: VideoRunEntry }) {
   const simulation = run.mode === 'simulation'
   const when = formatWhen(run.started_at)
   return (
-    <li className="card" style={{ marginBottom: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+    <li className="card u-mb-8 u-flex u-wrap u-center u-gap-8">
       <span>
         <RunLink id={run.run_id} /> · {modeLabel(run)} ·{' '}
         {run.continued_only ? (
@@ -116,7 +117,7 @@ function RunItem({ run }: { run: VideoRunEntry }) {
         )}
         {when && <> · {when}</>}
       </span>
-      <Link to={run.decision_detail_path} style={{ display: 'inline-block', minHeight: 24 }}>
+      <Link to={run.decision_detail_path} className="page-target">
         Open the journey for {runLabel(run.run_id).toLowerCase()}
       </Link>
     </li>
@@ -170,6 +171,7 @@ export function VideoView() {
   if (!valid) {
     return (
       <div>
+        <YuStage prop="magnifier" />
         {back}
         <h1 className="page-title" tabIndex={-1}>
           Video
@@ -183,6 +185,7 @@ export function VideoView() {
   if (load.phase === 'loading') {
     return (
       <div>
+        <YuStage prop="magnifier" />
         {back}
         <h1 className="page-title" tabIndex={-1}>
           Video {videoId}
@@ -194,12 +197,13 @@ export function VideoView() {
   if (load.phase === 'failed') {
     return (
       <div>
+        <YuStage prop="magnifier" />
         {back}
         <h1 className="page-title" tabIndex={-1}>
           Video {videoId}
         </h1>
-        <div className="card" role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12 }}>
-          <p style={{ margin: 0 }}>Could not load this video. Nothing was changed.</p>
+        <div className="card u-flex u-col u-start u-gap-12" role="alert">
+          <p className="u-m-0">Could not load this video. Nothing was changed.</p>
           <button type="button" className="button" onClick={retry}>
             Retry
           </button>
@@ -210,6 +214,7 @@ export function VideoView() {
   if (load.phase === 'unknown') {
     return (
       <div>
+        <YuStage prop="magnifier" />
         <h1 className="page-title" tabIndex={-1}>
           Video {videoId}
         </h1>
@@ -228,6 +233,7 @@ export function VideoView() {
 
   return (
     <div>
+      <YuStage prop="magnifier" />
       {back}
       <h1 className="page-title" tabIndex={-1} ref={headingRef}>
         {title ?? `Video ${video.video_id}`}
@@ -235,13 +241,13 @@ export function VideoView() {
       <p style={mutedStyle}>Video ID: {video.video_id}</p>
       <p style={mutedStyle}>Shown from YuHaul's own records. YouTube was not asked.</p>
 
-      <section className="card" style={{ marginBottom: 16 }}>
+      <section className="card u-mb-16">
         {title ? (
-          <p style={{ margin: 0 }}>Current/local information — not necessarily the information evaluated by any haul.</p>
+          <p className="u-m-0">Current/local information — not necessarily the information evaluated by any haul.</p>
         ) : (
-          <p style={{ margin: 0 }}>{titleUnavailableLabel(video.title.availability)}</p>
+          <p className="u-m-0">{titleUnavailableLabel(video.title.availability)}</p>
         )}
-        <p style={{ margin: '8px 0 0' }}>
+        <p className="u-m-0 u-mt-8">
           {channelLabel(video.channel)}
           {video.channel.name && <span style={mutedStyle}> Current/local information</span>}
         </p>
@@ -270,13 +276,13 @@ export function VideoView() {
         ) : (
           <>
             {hasSimulation && <p>Simulation hauls are what-if results. They never change the latest outcome or the queue state.</p>}
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            <ul className="page-list">
               {visible.map((r) => (
                 <RunItem key={r.run_id} run={r} />
               ))}
             </ul>
             {hidden > 0 && (
-              <button type="button" className="button" style={{ minHeight: 44 }} onClick={() => setShowAll(true)}>
+              <button type="button" className="button page-tall" onClick={() => setShowAll(true)}>
                 Show {hidden} more hauls
               </button>
             )}

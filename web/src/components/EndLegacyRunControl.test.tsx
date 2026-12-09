@@ -39,7 +39,7 @@ describe('EndLegacyRunControl', () => {
     const dialog = screen.getByRole('dialog', { name: 'Mark haul 14 as ended?' })
     expect(dialog).toHaveTextContent('Haul 14 was created by an older version of YuHaul. Its saved status is interrupted, but nothing is executing it and it cannot be resumed.')
     expect(dialog).toHaveTextContent('Haul 14 will be marked failed. It will never be resumed.')
-    expect(dialog).toHaveTextContent('Its unfinished videos will not be processed. Unlike stopping or discarding a haul, this does not add them to the deferred queue or the Error Queue. You can re-queue them afterwards from the Deferred tab.')
+    expect(dialog).toHaveTextContent('Its unfinished videos will not be processed. Unlike stopping or discarding a haul, this does not add them to the deferred queue or the Error Queue. You can re-queue them afterwards from the Holding bay (deferred) tab.')
     // Text only: the modal dialog carries no link; the acknowledgement does.
     expect(within(dialog).queryByRole('link')).toBeNull()
     expect(dialog).toHaveTextContent('This does not start or resume any haul. The schedule is not affected.')
@@ -76,13 +76,13 @@ describe('EndLegacyRunControl', () => {
 
     resolve(jsonResponse(endOk, 200))
     const ack = await screen.findByRole('status')
-    expect(ack).toHaveTextContent('Marked as ended: haul 14 is now marked failed. You ended it as a legacy haul, and it will not be resumed. Its unfinished videos were not processed and were not added to any queue. Nothing was sent to YouTube. Their videos can be re-queued later from the Deferred tab.')
+    expect(ack).toHaveTextContent('Marked as ended: haul 14 is now marked failed. You ended it as a legacy haul, and it will not be resumed. Its unfinished videos were not processed and were not added to any queue. Nothing was sent to YouTube. Their videos can be re-queued later from the Holding bay (deferred) tab.')
     expect(ack).toHaveFocus()
     expect(screen.queryByRole('button', { name: 'Mark haul 14 as ended' })).toBeNull()
     expect(onSettled).toHaveBeenCalledWith(endOk)
     expect(within(ack).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
       ['View hauls', '/runs'],
-      ['Go to the Deferred tab', '/errors?tab=deferred'],
+      ['Go to the Holding bay (deferred) tab', '/errors?tab=deferred'],
     ])
   })
 

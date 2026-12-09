@@ -1302,3 +1302,30 @@ button.bottom-nav-link:focus-visible {
   color: var(--paper);
 }
 .ui-tabs__tab:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* Atomic layout utilities (spacing, flex, text tone) used where a view needs
+   one-off arrangement; colours come only from §10.2 tokens. */
+.u-m-0 { margin: 0; }
+.u-mt-0 { margin-top: 0; } .u-mt-4 { margin-top: 4px; } .u-mt-6 { margin-top: 6px; } .u-mt-8 { margin-top: 8px; } .u-mt-12 { margin-top: 12px; } .u-mt-16 { margin-top: 16px; }
+.u-mb-0 { margin-bottom: 0; } .u-mb-4 { margin-bottom: 4px; } .u-mb-8 { margin-bottom: 8px; } .u-mb-12 { margin-bottom: 12px; } .u-mb-16 { margin-bottom: 16px; }
+.u-flex { display: flex; } .u-block { display: block; } .u-col { flex-direction: column; } .u-wrap { flex-wrap: wrap; }
+.u-center { align-items: center; } .u-end { align-items: end; } .u-start { align-items: flex-start; } .u-between { justify-content: space-between; }
+.u-gap-4 { gap: 4px; } .u-gap-6 { gap: 6px; } .u-gap-8 { gap: 8px; } .u-gap-12 { gap: 12px; }
+.u-small { font-size: 0.875rem; } .u-large { font-size: 1.125rem; } .u-bold { font-weight: 600; } .u-no-underline { text-decoration: none; }
+.u-c-ink-faint { color: var(--ink-faint); } .u-c-danger-text { color: var(--danger-text); } .u-c-ok-chip-fg { color: var(--ok-chip-fg); }
+.u-c-bad-chip-fg { color: var(--bad-chip-fg); } .u-c-neutral-chip-fg { color: var(--neutral-chip-fg); }
+.u-grid { display: grid; }
+.u-two-col { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+@media (max-width: 480px) { .u-two-col { grid-template-columns: 1fr; } }
+.u-scroll-x { overflow-x: auto; }
+.u-rule { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.u-py-6 { padding: 6px 0; }
+.u-indent { padding-left: 20px; }
+
+/* Recorded configuration diffs (History, Backtest): chip tokens, never colour alone. */
+.history-route { margin-bottom: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.history-diff { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); }
+.history-diff--added { background: var(--ok-chip-bg); color: var(--ok-chip-fg); }
+.history-diff--removed { background: var(--bad-chip-bg); color: var(--bad-chip-fg); }
+.history-diff--changed { background: var(--warn-chip-bg); color: var(--warn-chip-fg); }
+.ui-tabs__tab:disabled { opacity: 0.6; cursor: not-allowed; }

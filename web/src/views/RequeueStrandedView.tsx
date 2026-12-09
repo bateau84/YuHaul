@@ -9,6 +9,7 @@ import { BlockedVideos, StrandedCounts } from '../components/StrandedReport'
 import { focusOnAttachWithoutScroll } from '../lib/focus'
 import { fmt, normalizeReport, videosText } from '../lib/stranded'
 import type { RequeueResult, StrandedPreview } from '../types'
+import { YuStage } from '../components/ui'
 
 // "Re-queue Stranded Videos" (admin UI design, BR-037; ARS-017 §8 and §9). A
 // page, not a dialog: it holds a table and a list. Opening it, counting and
@@ -239,8 +240,8 @@ export function RequeueStrandedView() {
     body = (
       <>
         <div ref={focusOnAttachWithoutScroll} role="status" tabIndex={-1} className="card">
-          <p style={{ marginTop: 0 }}>{acknowledgement(result, previewed)}</p>
-          <p style={{ marginBottom: 0, display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <p className="u-mt-0">{acknowledgement(result, previewed)}</p>
+          <p className="u-mb-0 u-flex u-gap-12 u-center u-wrap">
             <Link to={DEFERRED_URL}>View deferred queue</Link>
             <button type="button" className="button" onClick={previewAgain}>
               Preview again
@@ -267,10 +268,10 @@ export function RequeueStrandedView() {
           </div>
         )}
         {n === 0 ? (
-          <p style={{ fontWeight: 600 }}>Nothing to re-queue. There are no stranded videos right now. Nothing was changed.</p>
+          <p className="u-bold">Nothing to re-queue. There are no stranded videos right now. Nothing was changed.</p>
         ) : (
           <>
-            <p style={{ fontSize: '1.125rem', fontWeight: 600 }}>
+            <p className="u-large u-bold">
               {n === 1 ? '1 video will be re-queued.' : `${fmt(n)} videos will be re-queued.`}
             </p>
             {!available && <p id={unavailableId}>{unavailableBody(preview.unavailable_reason)}</p>}
@@ -280,7 +281,7 @@ export function RequeueStrandedView() {
             </p>
           </>
         )}
-        <p style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+        <p className="u-flex u-gap-12 u-center u-wrap">
           <span>Counts read at {readAt?.toLocaleTimeString()}. They are checked again when you confirm.</span>
           {/* aria-disabled, not disabled: a disabled button drops keyboard focus to <body>. */}
           <button
@@ -348,7 +349,7 @@ export function RequeueStrandedView() {
                     re-queued.
                   </li>
                   <li>The counts are checked again when you confirm. If they have changed, you will be told.</li>
-                  <li>There is no undo for the whole batch. Each item can be dismissed on its own from the Deferred tab.</li>
+                  <li>There is no undo for the whole batch. Each item can be dismissed on its own from the Holding bay (deferred) tab.</li>
                 </ul>
               </div>
               {dialogFailure && (
@@ -373,8 +374,9 @@ export function RequeueStrandedView() {
 
   return (
     <>
+      <YuStage />
       <p>
-        <Link to={DEFERRED_URL}>Back to Deferred</Link>
+        <Link to={DEFERRED_URL}>Back to Holding bay (deferred)</Link>
       </p>
       <div className="page-header">
         <h1 className="page-title" ref={h1Ref} tabIndex={-1}>

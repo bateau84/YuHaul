@@ -54,7 +54,7 @@ function HeldRuns({ runs }: { runs: Report['not_ended']['runs'] }) {
   }, [all])
   return (
     <>
-      <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+      <ul className="u-m-0 u-mt-8 u-indent">
         {shown.map((r, i) => (
           <li key={r.run_id} ref={i === RUNS_SHOWN ? firstRevealed : undefined} tabIndex={i === RUNS_SHOWN ? -1 : undefined}>
             Haul {r.run_id}: {videosText(r.videos)}. Haul {r.run_id} has not ended. Open it to see whether it is still running, can be
@@ -66,8 +66,7 @@ function HeldRuns({ runs }: { runs: Report['not_ended']['runs'] }) {
       {hidden > 0 && (
         <button
           type="button"
-          className="button"
-          style={{ marginTop: 8 }}
+          className="button u-mt-8"
           onClick={() => {
             revealing.current = true
             setAll(true)
@@ -241,7 +240,7 @@ export function BlockedVideos({ blocked }: { blocked: Report['blocked'] }) {
         </table>
       )}
       {pages > 1 && (
-        <nav aria-label="Blocked videos pages" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 }}>
+        <nav aria-label="Blocked videos pages" className="u-flex u-gap-8 u-center u-wrap u-mt-12">
           {current > 1 && (
             <button type="button" className="button" onClick={() => go(current - 1)}>
               Previous page

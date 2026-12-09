@@ -151,7 +151,10 @@ describe('VideosView (design: Videos — Find a Video by Title or ID)', () => {
     fetchMock.mockResolvedValue(json({ kind: 'results', results: pageOf() }))
     renderAt('/videos?q=title')
     const link = await screen.findByRole('link', { name: 'Haul 58' })
-    expect(link).toHaveStyle({ display: 'inline-block', minHeight: '24px' })
+    // jsdom applies no stylesheet: check the class and its rule in index.css.
+    expect(link).toHaveClass('page-target')
+    const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8')
+    expect(css).toMatch(/\.page-target\s*\{[^}]*display:\s*inline-block;[^}]*min-height:\s*24px/)
   })
 
   // jsdom applies no stylesheet, so read index.css (as contrast.test.ts does).

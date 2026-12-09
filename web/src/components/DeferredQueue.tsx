@@ -368,7 +368,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
   if (status === 'badpage') {
     return (
       <div className="card">
-        <h2 ref={headingRef} tabIndex={-1} style={{ marginTop: 0, fontSize: '1.1rem' }}>
+        <h2 ref={headingRef} tabIndex={-1} className="u-mt-0 u-large">
           Deferred queue
         </h2>
         <p role="alert" className="form-error">
@@ -413,7 +413,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
 
   return (
     <div className="card">
-      <h2 ref={headingRef} tabIndex={-1} style={{ marginTop: 0, fontSize: '1.1rem' }}>
+      <h2 ref={headingRef} tabIndex={-1} className="u-mt-0 u-large">
         Deferred queue
       </h2>
       <div role="status" aria-live="polite" className="sr-only">
@@ -427,16 +427,16 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
           Deferred Tab"). The control opens the preview page; opening it changes
           nothing and calls nothing. It shows for an empty queue too, because a
           stranded video is by definition in no queue. */}
-      <div style={{ display: 'flex', gap: 8, alignItems: 'end', justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 12 }}>
+      <div className="u-flex u-gap-8 u-end u-between u-wrap u-mb-12">
         <form
           onSubmit={(e) => {
             e.preventDefault()
             applyFilter()
           }}
-          style={{ display: 'flex', gap: 8, alignItems: 'end', flexWrap: 'wrap' }}
+          className="u-flex u-gap-8 u-end u-wrap"
         >
           <div>
-            <label htmlFor="deferred-reason" style={{ display: 'block' }}>
+            <label htmlFor="deferred-reason" className="u-block">
               Reason
             </label>
             <select
@@ -460,7 +460,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
             Clear filter
           </button>
         </form>
-        <Link to="/errors/deferred/requeue" className="button" style={{ textDecoration: 'none' }}>
+        <Link to="/errors/deferred/requeue" className="button u-no-underline">
           Re-queue stranded videos
         </Link>
       </div>
@@ -524,11 +524,11 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
                         {d.video_title ? (
                           <>
                             {d.video_title}
-                            {suffix && <div style={{ color: 'var(--ink-faint)' }}>Video ID: {idText}</div>}
+                            {suffix && <div className="u-c-ink-faint">Video ID: {idText}</div>}
                           </>
                         ) : (
                           <>
-                            Video title unavailable <span style={{ color: 'var(--ink-faint)' }}>Video ID: {d.external_video_id ?? d.video_id}</span>
+                            Video title unavailable <span className="u-c-ink-faint">Video ID: {d.external_video_id ?? d.video_id}</span>
                           </>
                         )}
                       </td>
@@ -540,7 +540,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
                         ) : removedRow ? (
                           <RemovedNotice videoId={d.external_video_id} target={target} linkRef={linkFocus.refFor(row.id)} />
                         ) : (
-                          <div style={{ display: 'flex', gap: 8 }}>
+                          <div className="u-flex u-gap-8">
                             <button
                               className="button"
                               aria-label={pending ? `Retrying ${target}` : `Retry now: ${target}`}
@@ -569,7 +569,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
       )}
 
       {showNav && !queueEmpty && (
-        <nav aria-label="Deferred queue pages" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 12 }}>
+        <nav aria-label="Deferred queue pages" className="u-flex u-gap-8 u-center u-wrap u-mt-12">
           {showFirst && (
             <button type="button" className="button" onClick={() => go((p) => p.set('page', '1'))}>
               First page
@@ -600,7 +600,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
             </button>
           )}
           {activePages > 1 && (
-            <form onSubmit={submitJump} noValidate style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <form onSubmit={submitJump} noValidate className="u-flex u-gap-8 u-center">
               <label htmlFor="deferred-go-to-page">Go to page</label>
               <input
                 id="deferred-go-to-page"
@@ -642,7 +642,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
         }}
         onCancel={() => setConfirmDismiss(null)}
       >
-        {confirmDismiss !== null && retryingIds.has(confirmDismiss.item.id) && <p style={{ marginTop: 0 }}>{pendingRetryDismissLine}</p>}
+        {confirmDismiss !== null && retryingIds.has(confirmDismiss.item.id) && <p className="u-mt-0">{pendingRetryDismissLine}</p>}
         It will not be retried, but the historical record will be preserved.
       </ConfirmDialog>
     </div>

@@ -43,9 +43,9 @@ function parsePage(raw: string | null): number | undefined {
 function ResultItem({ video, from }: { video: VideoSummary; from: string }) {
   const outcome = video.latest_outcome
   return (
-    <li className="card" style={{ marginBottom: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
+    <li className="card u-mb-12 u-flex u-col u-gap-4">
       <div>
-        <Link to={`/videos/${video.video_id}`} state={{ from }} style={{ fontWeight: 600, display: 'inline-block', minHeight: 24 }}>
+        <Link to={`/videos/${video.video_id}`} state={{ from }} className="page-target u-bold">
           {video.title.text ?? titleUnavailableLabel(video.title.availability)}
         </Link>{' '}
         <span style={mutedStyle}>Current/local information</span>
@@ -261,14 +261,14 @@ export function VideosView() {
       <h1 className="page-title" tabIndex={-1}>
         Videos
       </h1>
-      <form role="search" onSubmit={submit} style={{ marginBottom: 12 }} noValidate>
+      <form role="search" onSubmit={submit} className="u-mb-12" noValidate>
         <label className="form-label" htmlFor={inputId}>
           Search by video title, video ID or YouTube link
         </label>
         <p id={hintId} style={{ ...mutedStyle, margin: '0 0 4px' }}>
           {VIDEOS_HINT}
         </p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div className="u-flex u-wrap u-gap-8">
           <input
             id={inputId}
             type="search"
@@ -283,19 +283,19 @@ export function VideosView() {
             aria-invalid={message?.error ? true : undefined}
             aria-describedby={[hintId, noticeId, message ? messageId : null].filter(Boolean).join(' ')}
           />
-          <button type="submit" className="button" disabled={pending} style={{ minHeight: 44 }}>
+          <button type="submit" className="button page-tall" disabled={pending}>
             {pending ? 'Searching…' : 'Search'}
           </button>
         </div>
       </form>
 
-      <p id={noticeId} style={{ margin: '0 0 16px' }}>
+      <p id={noticeId} className="u-m-0 u-mb-16">
         {VIDEOS_NOTICE}
       </p>
 
       <div id={messageId}>
         {message && (
-          <p role={message.role} className={message.error ? 'form-error' : undefined} style={{ margin: '0 0 12px' }}>
+          <p role={message.role} className={message.error ? 'form-error u-m-0 u-mb-12' : 'u-m-0 u-mb-12'}>
             {message.text}
           </p>
         )}
@@ -333,23 +333,23 @@ export function VideosView() {
           <h2 id={`${inputId}-results`} className="section-title" tabIndex={-1} ref={headingRef}>
             Videos whose titles contain “{echo(trimmedQ)}”
           </h2>
-          <p style={{ margin: '0 0 12px' }}>
+          <p className="u-m-0 u-mb-12">
             Showing {page.first_position}–{page.last_position} of {page.total}. Newest discovery first.
           </p>
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          <ul className="page-list">
             {page.items.map((v) => (
               <ResultItem key={v.video_id} video={v} from={from} />
             ))}
           </ul>
           <nav aria-label="Search result pages" className="videos-pager">
             {page.number > 1 && (
-              <button type="button" className="button" style={{ minHeight: 44 }} onClick={() => goToPage(page.number - 1, page.prev_cursor)}>
+              <button type="button" className="button page-tall" onClick={() => goToPage(page.number - 1, page.prev_cursor)}>
                 Previous page
               </button>
             )}
             <span>Page {page.number}</span>
             {page.next_cursor && (
-              <button type="button" className="button" style={{ minHeight: 44 }} onClick={() => goToPage(page.number + 1, page.next_cursor)}>
+              <button type="button" className="button page-tall" onClick={() => goToPage(page.number + 1, page.next_cursor)}>
                 Next page
               </button>
             )}

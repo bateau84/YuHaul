@@ -167,7 +167,7 @@ describe('Preview page', () => {
     onGet = () => new Promise<Reply>((r) => (release = r))
     renderAt()
     expect(screen.getByRole('heading', { level: 1, name: 'Re-queue stranded videos' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Back to Deferred' })).toHaveAttribute('href', '/errors?tab=deferred')
+    expect(screen.getByRole('link', { name: 'Back to Holding bay (deferred)' })).toHaveAttribute('href', '/errors?tab=deferred')
     expect(screen.getByText('Counting videos…')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Re-queue \d/ })).toBeNull()
     release({ body: preview() })
@@ -443,7 +443,7 @@ describe('Confirmation', () => {
       'Nothing is sent to YouTube now, and no haul is started.',
       'Blocked videos, videos held by a haul that has not ended, videos you removed, and videos already in a queue are not re-queued.',
       'The counts are checked again when you confirm. If they have changed, you will be told.',
-      'There is no undo for the whole batch. Each item can be dismissed on its own from the Deferred tab.',
+      'There is no undo for the whole batch. Each item can be dismissed on its own from the Holding bay (deferred) tab.',
     ]) {
       expect(within(dialog).getByText(fact)).toBeInTheDocument()
     }

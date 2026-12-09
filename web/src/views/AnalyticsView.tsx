@@ -240,9 +240,9 @@ export function AnalyticsView() {
       <InsightsTabs />
 
       {range === 'custom' && (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card u-mb-16">
           <h2 className="section-title">Custom date range</h2>
-          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: '1fr 1fr' }}>
+          <div className="u-two-col">
             <div>
               <label className="form-label" htmlFor="analytics-from-date">
                 From date
@@ -268,18 +268,18 @@ export function AnalyticsView() {
               />
             </div>
           </div>
-          <p className="form-label" style={{ marginBottom: 0 }}>
+          <p className="form-label u-mb-0">
             Format: YYYY-MM-DD
           </p>
           {rangeParams.error && (
-            <p role="alert" style={{ color: 'var(--neutral-chip-fg)' }}>
+            <p role="alert" className="u-c-neutral-chip-fg">
               {rangeParams.error}
             </p>
           )}
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card u-mb-16">
         <h2 className="section-title" id={trendsId}>Acceptance rate</h2>
         <p id={rateNoteId}>{RATE_NOTE}</p>
         <p className="sr-only" id={`${trendsId}-summary`}>{summarizeAcceptance(combined)}</p>
@@ -312,7 +312,7 @@ export function AnalyticsView() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card u-mb-16">
         <h2 className="section-title" id={volumesId}>Volume & outcome breakdown</h2>
         <p id={outcomeNoteId}>{OUTCOME_NOTE}</p>
         <p className="sr-only" id={`${volumesId}-summary`}>{summarizeOutcomes(combined)}</p>
@@ -340,7 +340,7 @@ export function AnalyticsView() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card u-mb-16">
         <h2 className="section-title" id={routesId}>Route match rates</h2>
         <p className="sr-only" id={`${routesId}-summary`}>{summarizeRouteMatchRates(routeRates)}</p>
         <div
@@ -379,7 +379,7 @@ export function AnalyticsView() {
         <div className="card">
           <h2 className="section-title">Data table</h2>
           <p id={tableNoteId}>{OUTCOME_NOTE}</p>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="u-scroll-x">
             <table className="table" aria-describedby={tableNoteId}>
               <thead>
                 <tr>

@@ -121,9 +121,9 @@ describe('Haul Detail — mark a legacy haul as ended', () => {
     expect(screen.getByText(/Marked as ended:/)).toBeInTheDocument()
     // The acknowledgement names re-queue as the next step and links to the Deferred tab;
     // the persistent Run Detail display carries no re-queue sentence (design ~1124).
-    expect(screen.getByRole('link', { name: 'Go to the Deferred tab' })).toHaveAttribute('href', '/errors?tab=deferred')
+    expect(screen.getByRole('link', { name: 'Go to the Holding bay (deferred) tab' })).toHaveAttribute('href', '/errors?tab=deferred')
     expect(screen.getAllByText(/re-queue/i)).toHaveLength(1)
-    expect(ack.closest('[role="status"]')).toHaveTextContent('Their videos can be re-queued later from the Deferred tab.')
+    expect(ack.closest('[role="status"]')).toHaveTextContent('Their videos can be re-queued later from the Holding bay (deferred) tab.')
   })
 
   it('re-reads the haul after a refusal and withdraws the button when the haul is no longer endable', async () => {
