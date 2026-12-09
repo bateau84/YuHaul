@@ -6,7 +6,7 @@ tags: [architecture, decision, runs, stop, discard, deferred-queue, recovery, se
 timestamp: 2026-11-10T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of [BR-035](../../../requirements/yuhaul/br-035-stop-active-run.md), [BR-017](../../../requirements/yuhaul/br-017-manual-run-initiation.md) AC11 (startup rule), AC17 (amended) and AC22, and [BR-011](../../../requirements/yuhaul/br-011-processing-state-persistence.md) AC7. Implemented, review pending (2026-11-10; deviations in [ARS-003 §9](../specifications/ars-003-stop-run-and-deferred-handoff.md#9-implementation-record-and-deviations)). The exact contract is [ARS-003](../specifications/ars-003-stop-run-and-deferred-handoff.md). Discard ([ADR-003](adr-003-discard-unusable-time-limit-run.md), [ARS-002](../specifications/ars-002-discard-unusable-time-limit-run.md)) is amended to use the handoff defined here. Independent review of the implementation is pending.
+**Status:** accepted — technical realization of [BR-035](../../../requirements/yuhaul/requirements/br-035-stop-active-run.md), [BR-017](../../../requirements/yuhaul/requirements/br-017-manual-run-initiation.md) AC11 (startup rule), AC17 (amended) and AC22, and [BR-011](../../../requirements/yuhaul/requirements/br-011-processing-state-persistence.md) AC7. Implemented, review pending (2026-11-10; deviations in [ARS-003 §9](../spec/ars-003-stop-run-and-deferred-handoff.md#9-implementation-record-and-deviations)). The exact contract is [ARS-003](../spec/ars-003-stop-run-and-deferred-handoff.md). Discard ([ADR-003](adr-003-discard-unusable-time-limit-run.md), [ARS-002](../spec/ars-002-discard-unusable-time-limit-run.md)) is amended to use the handoff defined here. Independent review of the implementation is pending.
 
 ## Summary
 

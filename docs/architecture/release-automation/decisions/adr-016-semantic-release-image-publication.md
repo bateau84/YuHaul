@@ -55,7 +55,7 @@ Keep release creation and image publication in one workflow run. GitHub suppress
 
 - The 2026-10-25 delegated request: establish minimal safe realization for semantic-release / Conventional Commits and image build-on-release, choose routine CI defaults, inspect refs/permissions, and do not commit/push/deploy during this work.
 - Existing [system architecture](../../yuhaul-system-architecture.md): single-container self-hosted deployment. This decision changes artifact production, not runtime behavior or deployment authority.
-- Evidence read: `Dockerfile`, `web/package.json`, `README.md`, `k8s/deployment.yaml`, Git refs, GitHub repository/Actions/PR/release APIs, and the [requirements index](../../../requirements/yuhaul/index.md).
+- Evidence read: `Dockerfile`, `web/package.json`, `README.md`, `k8s/deployment.yaml`, Git refs, GitHub repository/Actions/PR/release APIs, and the requirements index (`docs/requirements/yuhaul/index.md`).
 
 ## Satisfies
 

@@ -18,15 +18,15 @@ The correction reuses ConfigVersion, explicit-route evaluation, per-run decision
 
 ## Derived from
 
-- [BR-003](../../../requirements/yuhaul/br-003-multiple-ordered-route-definition.md), especially AC11: edits take effect on the next evaluation run.
-- [BR-004](../../../requirements/yuhaul/br-004-route-conditions-and-playlist-actions.md), [BR-005](../../../requirements/yuhaul/br-005-multi-route-video-matching.md), [BR-006](../../../requirements/yuhaul/br-006-final-route-termination.md), and [BR-007](../../../requirements/yuhaul/br-007-exclusion-behaviors.md).
-- [BR-008](../../../requirements/yuhaul/br-008-exact-and-fuzzy-duplicate-detection.md), AC7 and AC9–AC11.
-- [BR-011](../../../requirements/yuhaul/br-011-processing-state-persistence.md), [BR-012](../../../requirements/yuhaul/br-012-idempotent-playlist-actions.md), [BR-013](../../../requirements/yuhaul/br-013-quota-limited-work-deferral.md), [BR-014](../../../requirements/yuhaul/br-014-failed-work-retention-and-retry.md), [BR-015](../../../requirements/yuhaul/br-015-explainable-route-decisions.md), and [BR-030](../../../requirements/yuhaul/br-030-temporary-failure-work-preservation.md).
-- [BR-025](../../../requirements/yuhaul/br-025-configuration-history-for-statistics-interpretation.md), [BR-026](../../../requirements/yuhaul/br-026-dry-run-evaluation.md), and [BR-027](../../../requirements/yuhaul/br-027-historical-backtesting.md).
-- [OC-001](../../../requirements/yuhaul/oc-001-youtube-api-quota-and-failure-semantics.md), [OC-002](../../../requirements/yuhaul/oc-002-route-evaluation-outcome-semantics.md), and [OC-003](../../../requirements/yuhaul/oc-003-configuration-snapshot-for-historical-interpretation.md).
+- [BR-003](../../../requirements/yuhaul/requirements/br-003-multiple-ordered-route-definition.md), especially AC11: edits take effect on the next evaluation run.
+- [BR-004](../../../requirements/yuhaul/requirements/br-004-route-conditions-and-playlist-actions.md), [BR-005](../../../requirements/yuhaul/requirements/br-005-multi-route-video-matching.md), [BR-006](../../../requirements/yuhaul/requirements/br-006-final-route-termination.md), and [BR-007](../../../requirements/yuhaul/requirements/br-007-exclusion-behaviors.md).
+- [BR-008](../../../requirements/yuhaul/requirements/br-008-exact-and-fuzzy-duplicate-detection.md), AC7 and AC9–AC11.
+- [BR-011](../../../requirements/yuhaul/requirements/br-011-processing-state-persistence.md), [BR-012](../../../requirements/yuhaul/requirements/br-012-idempotent-playlist-actions.md), [BR-013](../../../requirements/yuhaul/requirements/br-013-quota-limited-work-deferral.md), [BR-014](../../../requirements/yuhaul/requirements/br-014-failed-work-retention-and-retry.md), [BR-015](../../../requirements/yuhaul/requirements/br-015-explainable-route-decisions.md), and [BR-030](../../../requirements/yuhaul/requirements/br-030-temporary-failure-work-preservation.md).
+- [BR-025](../../../requirements/yuhaul/requirements/br-025-configuration-history-for-statistics-interpretation.md), [BR-026](../../../requirements/yuhaul/requirements/br-026-dry-run-evaluation.md), and [BR-027](../../../requirements/yuhaul/requirements/br-027-historical-backtesting.md).
+- [OC-001](../../../requirements/yuhaul/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md), [OC-002](../../../requirements/yuhaul/obligation-contracts/oc-002-route-evaluation-outcome-semantics.md), and [OC-003](../../../requirements/yuhaul/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md).
 - [System architecture](../../yuhaul-system-architecture.md), especially Deferred Work Recovery's accepted current-at-next-run semantics.
-- [ADR-012](../../adr-012-proposal-route-identity-anchors.md), exact saved-configuration capture and inactive proposal identities.
-- [ADR-017](../decisions/adr-017-fixed-duplicate-continuation.md) and [ARS-005](../specifications/ars-005-duplicate-continuation-compatibility-results.md).
+- [ADR-012](../../decisions/adr-012-proposal-route-identity-anchors.md), exact saved-configuration capture and inactive proposal identities.
+- [ADR-017](../decisions/adr-017-fixed-duplicate-continuation.md) and [ARS-005](../spec/ars-005-duplicate-continuation-compatibility-results.md).
 
 ## Satisfies
 

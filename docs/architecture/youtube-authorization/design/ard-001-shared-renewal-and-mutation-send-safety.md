@@ -16,14 +16,14 @@ The design supports one application process and one SQLite writer, not overlappi
 
 ## Derived from
 
-- [BR-034 — Automatic YouTube Token Refresh](../../../requirements/yuhaul/br-034-automatic-youtube-token-refresh.md).
-- [OC-006 — Refresh Authorization and Call Safety](../../../requirements/yuhaul/oc-006-refresh-authorization-and-call-safety.md).
-- [BR-001 — Secure YouTube Account Connection](../../../requirements/yuhaul/br-001-secure-youtube-account-connection.md) and [Account Connection Security](../../../requirements/yuhaul/account-connection-security.md).
-- [BR-012 — Idempotent Playlist Actions](../../../requirements/yuhaul/br-012-idempotent-playlist-actions.md) and [OC-001 — API Quota and Failure Semantics](../../../requirements/yuhaul/oc-001-youtube-api-quota-and-failure-semantics.md).
+- [BR-034 — Automatic YouTube Token Refresh](../../../requirements/yuhaul/requirements/br-034-automatic-youtube-token-refresh.md).
+- [OC-006 — Refresh Authorization and Call Safety](../../../requirements/yuhaul/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md).
+- [BR-001 — Secure YouTube Account Connection](../../../requirements/yuhaul/requirements/br-001-secure-youtube-account-connection.md) and [Account Connection Security](../../../requirements/yuhaul/legacy/account-connection-security.md).
+- [BR-012 — Idempotent Playlist Actions](../../../requirements/yuhaul/requirements/br-012-idempotent-playlist-actions.md) and [OC-001 — API Quota and Failure Semantics](../../../requirements/yuhaul/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md).
 - [System Architecture](../../yuhaul-system-architecture.md), single-process deployment and run failure/recovery.
-- [Run-Owned Production Action Authority](../../duplicate-continuation/design/ard-001-run-owned-production-action-authority.md) and [ARS-006 — Run-Attributed Production Outcomes](../../duplicate-continuation/specifications/ars-006-run-attributed-production-outcomes.md).
-- [Safe Diagnostic Contract](../../run-outcome-diagnostics/specifications/ars-001-safe-diagnostic-contract.md).
-- [Admin Interface Design](../../../design/yuhaul-admin-ui-design.md), SC-007 and Account Access — Automatic Renewal and Safe Recovery.
+- [Run-Owned Production Action Authority](../../duplicate-continuation/design/ard-001-run-owned-production-action-authority.md) and [ARS-006 — Run-Attributed Production Outcomes](../../duplicate-continuation/spec/ars-006-run-attributed-production-outcomes.md).
+- [Safe Diagnostic Contract](../../run-outcome-diagnostics/spec/ars-001-safe-diagnostic-contract.md).
+- [Admin Interface Design](../../../design/design-spec/yuhaul-admin-ui-design.md), SC-007 and Account Access — Automatic Renewal and Safe Recovery.
 
 ## Satisfies
 
@@ -38,7 +38,7 @@ The design supports one application process and one SQLite writer, not overlappi
 | BR-012; OC-001 | Preserved: existing successful-action veto, run-owned targets, quota deferral, pending-work retention and accounting contracts remain binding. This artifact closes the newly relevant blind-replay path, not all legacy provider accounting or historical uncertainty gaps. |
 | Simulation isolation, date meaning, failed-run recovery | Satisfied elsewhere by existing contracts; unchanged. No refresh or API call is added to local simulation/inspection. Date selection remains owner-blocked; accepted failed runs remain terminal. |
 
-No upstream product decision blocks this bounded realization. The exact schema/status/call contract is [ARS-001](../specifications/ars-001-authorization-state-dispatch-and-send-guard.md).
+No upstream product decision blocks this bounded realization. The exact schema/status/call contract is [ARS-001](../spec/ars-001-authorization-state-dispatch-and-send-guard.md).
 
 The focused [ADR-001 — Guarded Mutation Dispatch Receipts](../decisions/adr-001-guarded-mutation-dispatch-receipts.md) closes an implementation seam: the executor may read the binding's non-secret connection identity for guard storage, and the adapter returns explicit admission/application facts rather than an error alone. Token resolution is not sending admission. Guard ownership remains in executor/state; success cannot disappear behind a later quota-recording error. Its separate bounded critique approved the correction after clarifying that a missing admission receipt cannot fabricate an attempted failure; details and independence limits are in the ADR. No implementation proof is implied.
 

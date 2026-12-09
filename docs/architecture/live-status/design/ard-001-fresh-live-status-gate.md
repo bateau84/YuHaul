@@ -27,12 +27,12 @@ If run 61 is interrupted after routing and resumed five weeks later, its rows st
 **Important limits.**
 - YouTube does not document what premieres report, what ended streams report, or the duration while a video is live. The classification fails closed, so an undocumented shape causes a skip, never a route. If YouTube ever omits `actualEndTime` for a finished broadcast, that video is skipped on every run until the user dismisses it. Under AC7's default, nothing ends that automatically.
 - Simulations make no new provider call. They use the most recent production live status.
-- The claimed-work paths require [run-initiation ARS-005](../../run-initiation/specifications/ars-005-requeue-stranded-videos.md) §6.1–6.2, which is **not built** (see *Prerequisites*).
+- The claimed-work paths require [run-initiation ARS-005](../../run-initiation/spec/ars-005-requeue-stranded-videos.md) §6.1–6.2, which is **not built** (see *Prerequisites*).
 - Earlier adds are never undone (AC12).
 
 ## Derived from
 
-- [BR-042](../../../requirements/yuhaul/br-042-skip-live-and-upcoming-videos-until-ended.md) and the 2026-11-19 live case in [OC-002](../../../requirements/yuhaul/oc-002-route-evaluation-outcome-semantics.md) Guarantee 5.
+- [BR-042](../../../requirements/yuhaul/requirements/br-042-skip-live-and-upcoming-videos-until-ended.md) and the 2026-11-19 live case in [OC-002](../../../requirements/yuhaul/obligation-contracts/oc-002-route-evaluation-outcome-semantics.md) Guarantee 5.
 - Researcher findings, session `ses_e0cb38c9effeuoJ0R85AY1zKbq`, relayed in the assignment:
   - `snippet.liveBroadcastContent` is in the `snippet` part already requested;
   - `liveStreamingDetails` adds no quota cost;
@@ -92,7 +92,7 @@ BR-042 needs a status that comes from the routing run itself. It must be obtaine
   - The ARS-005 §6.2 claimed-batch precondition (`deferRetryForInputsTx`, the receipt dispositions, the dispatch-stop handling) does not exist in code.
 
   The live gate is an **addition to** that precondition, not a reuse of something built. BR-042 must not be released on claimed paths before §6.2 ships. That also pulls in its migration prerequisites: the receipt-provenance migration and the §6.1.1 clearing. A claimed path without §6.2 has no AC3 disposition, and its backstops would release the same item on every run without ever processing it.
-- **P2. New discoveries do not wait for Discovery ARS-001.** The main-loop gate defines its own native retention (ARS-001 §5.2). It uses exactly the reasons and pairing that [Discovery ARS-001](../../discovery-source-isolation/specifications/ars-001-durable-discovery-page-handoff.md) defines, so the two converge on one writer when Discovery readiness lands. In this case the main-loop gate requests **`Live` only**. Ordinary routing inputs and their `NULL` behavior (ARS-005 §6.1.1) do not change before Discovery lands.
+- **P2. New discoveries do not wait for Discovery ARS-001.** The main-loop gate defines its own native retention (ARS-001 §5.2). It uses exactly the reasons and pairing that [Discovery ARS-001](../../discovery-source-isolation/spec/ars-001-durable-discovery-page-handoff.md) defines, so the two converge on one writer when Discovery readiness lands. In this case the main-loop gate requests **`Live` only**. Ordinary routing inputs and their `NULL` behavior (ARS-005 §6.1.1) do not change before Discovery lands.
 - **P3. Capacity.** If capacity (ARD-001) ships first or together with this, its count-GET and admission steps call the gate and the clearance check as described here. If it ships later, it must include them.
 
 ## Constraints and forces

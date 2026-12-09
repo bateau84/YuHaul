@@ -16,9 +16,9 @@ This decision changes neither ARS-002 nor product behavior. It addresses how to 
 
 ## Derived from
 
-- [ARS-002 — Causal Exclusion Capture and Inspection](../specifications/ars-002-causal-exclusion-capture-and-inspection.md), especially Recording preflight and its focused proof.
-- [OC-003 — Configuration Snapshot](../../../requirements/yuhaul/oc-003-configuration-snapshot-for-historical-interpretation.md).
-- [OC-005 — Decision Evidence Attribution](../../../requirements/yuhaul/oc-005-decision-evidence-attribution-and-availability.md), Guarantees 4–5 and 9, verification cases 6–10.
+- [ARS-002 — Causal Exclusion Capture and Inspection](../spec/ars-002-causal-exclusion-capture-and-inspection.md), especially Recording preflight and its focused proof.
+- [OC-003 — Configuration Snapshot](../../../requirements/yuhaul/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md).
+- [OC-005 — Decision Evidence Attribution](../../../requirements/yuhaul/obligation-contracts/oc-005-decision-evidence-attribution-and-availability.md), Guarantees 4–5 and 9, verification cases 6–10.
 - Parent's focused request: resolve recording-test import cycles without weakening fail-closed validation or undertaking unrelated migration.
 
 ## Satisfies

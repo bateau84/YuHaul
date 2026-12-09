@@ -37,7 +37,7 @@ YuHaul upgrades its SQLite database automatically when a new image starts. Some 
 
 Anything recorded after that copy was taken, including runs, decisions, playlist actions and channel scan errors, is not in the restored database. Do not edit the migration table by hand to make an older image start.
 
-Technical contract: [Discovery ARS-002](../architecture/discovery-source-isolation/specifications/ars-002-durable-source-failure-record.md#release-notes).
+Technical contract: [Discovery ARS-002](../architecture/discovery-source-isolation/spec/ars-002-durable-source-failure-record.md#release-notes).
 
 ## Database version 31: exact retry claims
 
@@ -145,7 +145,7 @@ UNION ALL SELECT 'D.memberships.all', (SELECT COUNT(*) FROM run_video_outcome);
 SQL
 ```
 
-Every line labelled `[BLOCKS]` must print `0`. A non-zero `[BLOCKS]` line is unfinished retry work that an older version claimed and that version 31 would leave without a stored claim: it would not be dispatched, handed off or settled, so do not deploy until you understand the count. Lines without `[BLOCKS]` are for context: ordinary queue rows, native unfinished work (`native_proven`), closed history and anomalies. The definitions are in [run-initiation ARS-005 section 5.1.1](../architecture/run-initiation/specifications/ars-005-requeue-stranded-videos.md#511-durable-retry-claim-provenance).
+Every line labelled `[BLOCKS]` must print `0`. A non-zero `[BLOCKS]` line is unfinished retry work that an older version claimed and that version 31 would leave without a stored claim: it would not be dispatched, handed off or settled, so do not deploy until you understand the count. Lines without `[BLOCKS]` are for context: ordinary queue rows, native unfinished work (`native_proven`), closed history and anomalies. The definitions are in [run-initiation ARS-005 section 5.1.1](../architecture/run-initiation/spec/ars-005-requeue-stranded-videos.md#511-durable-retry-claim-provenance).
 
 **Deploying.**
 
@@ -167,7 +167,7 @@ Anything recorded after the backup was taken, including runs, decisions, playlis
 - **Clearing the old empty values is one-way.** Migration `031` has no down step. A real empty description or a real zero duration stored before the migration also becomes empty, and only the backup brings the old values back. Values stored after the migration are kept.
 - **Never edit `schema_migrations` by hand** to make an older image start or to skip a migration. The database would then claim a version whose changes are missing or present, and neither image would be safe.
 
-Technical contract: [run-initiation ARS-005 section 5.1.1](../architecture/run-initiation/specifications/ars-005-requeue-stranded-videos.md#511-durable-retry-claim-provenance) and [section 6.1.1](../architecture/run-initiation/specifications/ars-005-requeue-stranded-videos.md).
+Technical contract: [run-initiation ARS-005 section 5.1.1](../architecture/run-initiation/spec/ars-005-requeue-stranded-videos.md#511-durable-retry-claim-provenance) and [section 6.1.1](../architecture/run-initiation/spec/ars-005-requeue-stranded-videos.md).
 
 ## Database version 32: run dispatch stop, and re-queue of stranded videos (release candidate)
 
@@ -188,7 +188,7 @@ This section was written for the re-queue release candidate (2026-11-24). **That
 
 **Warnings.**
 
-- **A run that was stopped for authorization on a version 31 build and then resumed on version 32 has no stored stop.** It meets the authorization check again and the normal rules decide again ([ARS-005 section 6.1.3](../architecture/run-initiation/specifications/ars-005-requeue-stranded-videos.md)).
+- **A run that was stopped for authorization on a version 31 build and then resumed on version 32 has no stored stop.** It meets the authorization check again and the normal rules decide again ([ARS-005 section 6.1.3](../architecture/run-initiation/spec/ars-005-requeue-stranded-videos.md)).
 - **A video that YouTube no longer returns can end as `unavailable on YouTube`.** That outcome and everything that reads it shipped with migration `026` in PR #4, so images from `967df28` on know it. The earlier note in ARS-005 section 1.2 ("do not run an older binary once a row holds it") applies to images built before PR #4. The rehearsal's 031 to 032 and restore run kept such rows intact (their identifiers and values were compared before and after). What it did not test is an image from before PR #4, so keep treating those older images as excluded.
 
 **Before using Re-queue for the first time.** A run that has not ended holds its unfinished videos, and the preview lists them as held ("Run {id} has not ended"). Run 14 is such a run: it is a version 0 run still saved as `running`. End it first with **Mark run 14 as ended** on its Run Detail page, or its videos stay held. Re-queue only adds items to the Deferred queue. It sends nothing to YouTube and starts no run; the next new run processes the items, as far as each day's quota allows. It is refused while a production run is active or startup recovery is in progress.
@@ -206,7 +206,7 @@ This section was written for the re-queue release candidate (2026-11-24). **That
 - The full release check, hosted CI on the pull request, and the user's approval to merge and deploy have not been recorded as complete.
 - Before any production upgrade, you still need to stop YuHaul, take the backup in step 2 above, and start only from a clean version 31 database. The operator's `31|0` and zero-retry report is not a substitute for the backup. If a later count of future-dated pending retries is not zero, the claim order must be revisited before release (ADR-006 decision 5).
 
-Technical contract: [run-initiation ARS-005](../architecture/run-initiation/specifications/ars-005-requeue-stranded-videos.md) sections 4, 6.1.3, 11.9 and 12.
+Technical contract: [run-initiation ARS-005](../architecture/run-initiation/spec/ars-005-requeue-stranded-videos.md) sections 4, 6.1.3, 11.9 and 12.
 
 ## Initial upload lookback: no database change (release candidate)
 
@@ -218,7 +218,7 @@ This section describes the lookback-only release candidate. It is not shipped. R
 
 - A channel YuHaul has scanned before and that has a saved scan point is not affected. It keeps its old rule (the playlist-insertion time since its last scan), whatever the lookback says. No saved scan point is reset or expired, and nothing is re-imported or re-queued.
 - A channel with no saved scan point imports only uploads published at or after the run's start minus the lookback, by the date YouTube says each video was published. Before this release it imported every upload in its playlist. The lookback limits what is imported, not how many pages YouTube is asked for, so each such channel's uploads are still read to the end at one quota unit per 50 uploads.
-- **The window moves.** The window is not saved. A first scan that stops (for example on the daily quota), is resumed later, meets an upload it cannot date, or finishes with nothing to import saves no scan point, so the next run counts back again from its own start, using the lookback saved at that time. When the new start is later than the earlier one, an upload published from the earlier start (included) up to the new start (excluded) and not yet imported can be missed; uploads already imported are unaffected, and nothing leaves the window when the new start is not later. The size of that stretch is about the time between the attempts, but it is not limited by it: calendar-year arithmetic can make it larger or smaller (with the 1 year default, attempts one second apart in non-leap 2025, at 2025-02-28T23:59:59Z and 2025-03-01T00:00:00Z, have window starts in leap-year 2024, 2024-02-28T23:59:59Z and 2024-03-01T00:00:00Z, which are 24 hours and 1 second apart), and saving a shorter lookback before the retry moves the start later by the difference. The user accepted a moving window on 2026-12-01 ([BR-002](../requirements/yuhaul/br-002-subscription-discovery-without-live-monitoring.md) release status), not a bound on it. A channel that never stores one of its own uploads stays first-use and is read to the end on every run.
+- **The window moves.** The window is not saved. A first scan that stops (for example on the daily quota), is resumed later, meets an upload it cannot date, or finishes with nothing to import saves no scan point, so the next run counts back again from its own start, using the lookback saved at that time. When the new start is later than the earlier one, an upload published from the earlier start (included) up to the new start (excluded) and not yet imported can be missed; uploads already imported are unaffected, and nothing leaves the window when the new start is not later. The size of that stretch is about the time between the attempts, but it is not limited by it: calendar-year arithmetic can make it larger or smaller (with the 1 year default, attempts one second apart in non-leap 2025, at 2025-02-28T23:59:59Z and 2025-03-01T00:00:00Z, have window starts in leap-year 2024, 2024-02-28T23:59:59Z and 2024-03-01T00:00:00Z, which are 24 hours and 1 second apart), and saving a shorter lookback before the retry moves the start later by the difference. The user accepted a moving window on 2026-12-01 ([BR-002](../requirements/yuhaul/requirements/br-002-subscription-discovery-without-live-monitoring.md) release status), not a bound on it. A channel that never stores one of its own uploads stays first-use and is read to the end on every run.
 - An upload returned without a usable publication date is not imported, and its channel's scan point is not saved until the upload is stored or dated, so a later run can still import it. A run that meets one writes one warning with a count and no video or channel ID.
 - If the stored lookback value is ever damaged, a run that has a channel needing a first scan fails in discovery before any uploads request, with a generic error, and Settings shows "Saved lookback: unreadable". The same happens to a value that reads correctly but is too large to count back from today (for example `999999 years`). The default is never used instead. Save a valid value to repair it. A run whose channels all have a saved scan point does not read the setting and is not affected.
 - Saving the lookback does not start a run, does not create a configuration version and does not change any saved scan point.

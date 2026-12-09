@@ -6,7 +6,7 @@ tags: [architecture, decision, runs, manual, recovery, time-limit, concurrency]
 timestamp: 2026-11-10T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of BR-017 AC7–12. Implemented 2026-11-10 in commit `2476375`; independent review pending. Realization deviations (validator order, migration split, quota test stub) are in [ARS-001 §10](../specifications/ars-001-run-initiation-schema-and-api.md#10-implementation-record-and-deviations). The exact schema, API and test contract is [ARS-001](../specifications/ars-001-run-initiation-schema-and-api.md).
+**Status:** accepted — technical realization of BR-017 AC7–12. Implemented 2026-11-10 in commit `2476375`; independent review pending. Realization deviations (validator order, migration split, quota test stub) are in [ARS-001 §10](../spec/ars-001-run-initiation-schema-and-api.md#10-implementation-record-and-deviations). The exact schema, API and test contract is [ARS-001](../spec/ars-001-run-initiation-schema-and-api.md).
 
 **Extended 2026-11-10 by [ADR-003](adr-003-discard-unusable-time-limit-run.md) (not implemented):** the user can discard the candidate this admission refuses as `resume_unavailable`. `AdmitRunNow` takes a short `initiationMu` before `TryLock` so it serializes with a discard; its refusals and acknowledgements are otherwise unchanged.
 
@@ -20,13 +20,13 @@ Example: run 30 (Run Now) stops after 30 minutes in `action_execution`. Failure 
 
 | Requirement | How |
 |---|---|
-| [BR-017](../../../requirements/yuhaul/br-017-manual-run-initiation.md) AC7–8 | Selection of the oldest eligible run (`started_at`, then `id`) under the lock. One resumed run per accepted press. A new run is created only when no candidate exists. |
-| BR-017 AC9 | Same run ID, snapshot and checkpoint. Execution goes through the existing `Execute` body, so idempotency, send guards and authority checks are unchanged ([BR-012](../../../requirements/yuhaul/br-012-idempotent-playlist-actions.md), [OC-006](../../../requirements/yuhaul/oc-006-refresh-authorization-and-call-safety.md)). A new time-limit stop sets the cause again. |
+| [BR-017](../../../requirements/yuhaul/requirements/br-017-manual-run-initiation.md) AC7–8 | Selection of the oldest eligible run (`started_at`, then `id`) under the lock. One resumed run per accepted press. A new run is created only when no candidate exists. |
+| BR-017 AC9 | Same run ID, snapshot and checkpoint. Execution goes through the existing `Execute` body, so idempotency, send guards and authority checks are unchanged ([BR-012](../../../requirements/yuhaul/requirements/br-012-idempotent-playlist-actions.md), [OC-006](../../../requirements/yuhaul/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md)). A new time-limit stop sets the cause again. |
 | BR-017 AC10 | The eligibility predicate requires `run_type='manual'`, `initiated_by='run_now'`, `interrupt_cause='time_limit'` and guarded version 1. This excludes legacy, shutdown, process-loss, scheduled, queue-retry, terminal and simulation runs. Startup classification is unchanged. |
 | BR-017 AC11 | The same per-row checks as startup classification. A failed check refuses the press with the run ID and a closed reason. It writes nothing and makes no provider call. |
 | BR-017 AC12 | The acknowledgement carries `admission: "resumed"` and the resumed `run_id`. The refusal order is: shutdown, startup recovery, active production, then the candidate check. The schedule is untouched. |
 | BR-017 AC5–6 | The scheduler path is unchanged. Concurrent production is *prevented* by refusing the press (AC6 allows prevention or queuing). |
-| [BR-033](../../../requirements/yuhaul/br-033-honest-manual-run-progress.md) | The acknowledged run is already `running` with its saved phase, so existing polling of `GET /api/runs/{id}` follows it truthfully. |
+| [BR-033](../../../requirements/yuhaul/requirements/br-033-honest-manual-run-progress.md) | The acknowledged run is already `running` with its saved phase, so existing polling of `GET /api/runs/{id}` follows it truthfully. |
 
 Satisfied elsewhere: startup recovery and shutdown interruption ([authorization ADR-005](../../youtube-authorization/decisions/adr-005-startup-recovery-for-guarded-production-runs.md), [ADR-007](../../youtube-authorization/decisions/adr-007-asynchronous-startup-resume-and-shutdown-interruption.md)); per-video failure isolation ([ADR-006](../../youtube-authorization/decisions/adr-006-per-video-action-failure-isolation-and-stranded-work-retention.md)). The resume acknowledgement copy, refusal copy and Run Now control presentation belong to the Designer.
 

@@ -1,44 +1,57 @@
-**Status:** superseded by [yuhaul-system-architecture-v2.md](../yuhaul-system-architecture-v2.md)
+---
+type: design
+title: YuHaul System Architecture v1 (superseded)
+description: Original YuHaul system architecture, superseded by the current system architecture, which adds the YouTube API compliance two-store data model. Kept for history only.
+tags: [architecture, design, yuhaul, superseded]
+status: superseded
+timestamp: 2026-12-09T00:00:00Z
+---
+
+**Status:** superseded by [yuhaul-system-architecture.md](../yuhaul-system-architecture.md)
+
+## Superseded by
+
+- [YuHaul System Architecture](../yuhaul-system-architecture.md)
 
 > This document has been superseded. The v2 architecture incorporates YouTube API compliance analysis (two-store data model) that was not addressed in this version.
 
 ## Satisfies
 
-All 31 behavioral requirements across 13 domains (see [requirement index](../requirements/yuhaul/index.md)).
+All 31 behavioral requirements across 13 domains (see the requirement index, `docs/requirements/yuhaul/index.md`).
 
-- [Account Connection](../requirements/yuhaul/account-connection.md)
-- [Account Connection Security](../requirements/yuhaul/account-connection-security.md)
-- [Subscription Discovery](../requirements/yuhaul/subscription-discovery.md)
-- [Route Definition](../requirements/yuhaul/route-definition.md)
-- [Route Conditions and Actions](../requirements/yuhaul/route-conditions-actions.md)
-- [Multi-Route Matching](../requirements/yuhaul/multi-route-matching.md)
-- [Final Route](../requirements/yuhaul/final-route.md)
-- [Exclusion Behaviors](../requirements/yuhaul/exclusion-behaviors.md)
-- [Duplicate Detection](../requirements/yuhaul/duplicate-detection.md)
-- [Historical Title Persistence](../requirements/yuhaul/historical-title-persistence.md)
-- [Duplicate Provenance](../requirements/yuhaul/duplicate-provenance.md)
-- [Processing State Persistence](../requirements/yuhaul/processing-state-persistence.md)
-- [Idempotent Execution](../requirements/yuhaul/idempotent-execution.md)
-- [Quota Deferral](../requirements/yuhaul/quota-deferral.md)
-- [Quota Accounting](../requirements/yuhaul/quota-accounting.md)
-- [Quota-Aware Processing](../requirements/yuhaul/quota-aware-processing.md)
-- [Decision Evidence](../requirements/yuhaul/decision-evidence.md)
-- [Scheduled Runs](../requirements/yuhaul/scheduled-runs.md)
-- [Manual Runs](../requirements/yuhaul/manual-runs.md)
-- [Error Queue](../requirements/yuhaul/error-queue.md)
-- [Failure Retention](../requirements/yuhaul/failure-retention.md)
-- [Run-Level and Route-Level Statistics](../requirements/yuhaul/run-route-statistics.md)
-- [Source/Channel Statistics](../requirements/yuhaul/source-channel-statistics.md)
-- [Retention/Value Signals](../requirements/yuhaul/retention-signals.md)
-- [Temporal Statistics](../requirements/yuhaul/temporal-statistics.md)
-- [Trend Visualization](../requirements/yuhaul/trend-visualization.md)
-- [Configuration History](../requirements/yuhaul/configuration-history.md)
-- [Dry-Run Evaluation](../requirements/yuhaul/dry-run.md)
-- [Historical Backtesting](../requirements/yuhaul/backtesting.md)
-- [Run Inspection](../requirements/yuhaul/run-inspection.md)
-- [Responsive Administration](../requirements/yuhaul/responsive-administration.md)
-- [User Authority](../requirements/yuhaul/user-authority.md)
-- [Outcome Distinction](../requirements/yuhaul/outcome-distinction.md)
+- [Account Connection](../../requirements/yuhaul/legacy/account-connection.md)
+- [Account Connection Security](../../requirements/yuhaul/legacy/account-connection-security.md)
+- [Subscription Discovery](../../requirements/yuhaul/legacy/subscription-discovery.md)
+- [Route Definition](../../requirements/yuhaul/legacy/route-definition.md)
+- [Route Conditions and Actions](../../requirements/yuhaul/legacy/route-conditions-actions.md)
+- [Multi-Route Matching](../../requirements/yuhaul/legacy/multi-route-matching.md)
+- [Final Route](../../requirements/yuhaul/legacy/final-route.md)
+- [Exclusion Behaviors](../../requirements/yuhaul/legacy/exclusion-behaviors.md)
+- [Duplicate Detection](../../requirements/yuhaul/legacy/duplicate-detection.md)
+- [Historical Title Persistence](../../requirements/yuhaul/legacy/historical-title-persistence.md)
+- [Duplicate Provenance](../../requirements/yuhaul/legacy/duplicate-provenance.md)
+- [Processing State Persistence](../../requirements/yuhaul/legacy/processing-state-persistence.md)
+- [Idempotent Execution](../../requirements/yuhaul/legacy/idempotent-execution.md)
+- [Quota Deferral](../../requirements/yuhaul/legacy/quota-deferral.md)
+- [Quota Accounting](../../requirements/yuhaul/legacy/quota-accounting.md)
+- [Quota-Aware Processing](../../requirements/yuhaul/legacy/quota-aware-processing.md)
+- [Decision Evidence](../../requirements/yuhaul/legacy/decision-evidence.md)
+- [Scheduled Runs](../../requirements/yuhaul/legacy/scheduled-runs.md)
+- [Manual Runs](../../requirements/yuhaul/legacy/manual-runs.md)
+- [Error Queue](../../requirements/yuhaul/legacy/error-queue.md)
+- [Failure Retention](../../requirements/yuhaul/legacy/failure-retention.md)
+- [Run-Level and Route-Level Statistics](../../requirements/yuhaul/legacy/run-route-statistics.md)
+- [Source/Channel Statistics](../../requirements/yuhaul/legacy/source-channel-statistics.md)
+- [Retention/Value Signals](../../requirements/yuhaul/legacy/retention-signals.md)
+- [Temporal Statistics](../../requirements/yuhaul/legacy/temporal-statistics.md)
+- [Trend Visualization](../../requirements/yuhaul/legacy/trend-visualization.md)
+- [Configuration History](../../requirements/yuhaul/legacy/configuration-history.md)
+- [Dry-Run Evaluation](../../requirements/yuhaul/legacy/dry-run.md)
+- [Historical Backtesting](../../requirements/yuhaul/legacy/backtesting.md)
+- [Run Inspection](../../requirements/yuhaul/legacy/run-inspection.md)
+- [Responsive Administration](../../requirements/yuhaul/legacy/responsive-administration.md)
+- [User Authority](../../requirements/yuhaul/legacy/user-authority.md)
+- [Outcome Distinction](../../requirements/yuhaul/legacy/outcome-distinction.md)
 
 ## Traceability
 

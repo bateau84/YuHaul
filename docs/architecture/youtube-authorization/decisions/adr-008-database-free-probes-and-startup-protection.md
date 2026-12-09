@@ -16,7 +16,7 @@ For example, a release changes the title key version, so the next start rebuilds
 
 - [ADR-007](adr-007-asynchronous-startup-resume-and-shutdown-interruption.md) §1 (classification before listen, background resume) and §6 (grace period, `Recreate`).
 - [ADR-005](adr-005-startup-recovery-for-guarded-production-runs.md): one owner process; the container restart terminates the old process first.
-- [Video-search ARS-001](../../video-search/specifications/ars-001-video-search-api-and-queries.md) §10.4: the title search index is complete before any worker or listener starts.
+- [Video-search ARS-001](../../video-search/spec/ars-001-video-search-api-and-queries.md) §10.4: the title search index is complete before any worker or listener starts.
 - Loom Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`: incident diagnosis `e5c35130-2405-4f90-8e34-e18e76ff23ad` and architecture decision `9c6d4810-2683-46fd-a352-0eb4f17a1ea7`.
 
 ## Decision

@@ -12,9 +12,9 @@ Keep the durable guard in the executor and make the request adapter return what 
 
 ## Derived from
 
-- [Authorization ARD-001](../design/ard-001-shared-renewal-and-mutation-send-safety.md) and [ARS-001](../specifications/ars-001-authorization-state-dispatch-and-send-guard.md).
-- [BR-034](../../../requirements/yuhaul/br-034-automatic-youtube-token-refresh.md), [OC-006](../../../requirements/yuhaul/oc-006-refresh-authorization-and-call-safety.md), [BR-012](../../../requirements/yuhaul/br-012-idempotent-playlist-actions.md) and [OC-001](../../../requirements/yuhaul/oc-001-youtube-api-quota-and-failure-semantics.md).
-- [ARS-006](../../duplicate-continuation/specifications/ars-006-run-attributed-production-outcomes.md), run ownership and terminal immutability.
+- [Authorization ARD-001](../design/ard-001-shared-renewal-and-mutation-send-safety.md) and [ARS-001](../spec/ars-001-authorization-state-dispatch-and-send-guard.md).
+- [BR-034](../../../requirements/yuhaul/requirements/br-034-automatic-youtube-token-refresh.md), [OC-006](../../../requirements/yuhaul/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md), [BR-012](../../../requirements/yuhaul/requirements/br-012-idempotent-playlist-actions.md) and [OC-001](../../../requirements/yuhaul/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md).
+- [ARS-006](../../duplicate-continuation/spec/ars-006-run-attributed-production-outcomes.md), run ownership and terminal immutability.
 
 ## Satisfies
 
@@ -58,7 +58,7 @@ The chosen option preserves existing component ownership and requires no new tab
 ## Decision
 
 1. Add a read-only internal accessor for `AuthorizationBinding`'s stable `authorization_id`. It is correlation data, never a permission, Google account identifier, public API field or credential. Keep all credential/revision validation in auth.
-2. Replace the production error-only mutation seam with the guarded insertion request/result defined in [ARS-001](../specifications/ars-001-authorization-state-dispatch-and-send-guard.md), §Guard-facing adapter contract. All production executor entries use it; no error-only or static-token fallback is permitted for guarded production.
+2. Replace the production error-only mutation seam with the guarded insertion request/result defined in [ARS-001](../spec/ars-001-authorization-state-dispatch-and-send-guard.md), §Guard-facing adapter contract. All production executor entries use it; no error-only or static-token fallback is permitted for guarded production.
 3. Auth owns synchronous `Dispatch`: resolve outside transactions, then under the Disconnect/replacement fence accept one concrete request for immediate transport and capture its actual identity/revision/time. Release the mutex before network I/O. No permit escapes for later use. The adapter returns `not_issued` only on positive knowledge of no admission; an admitted failure defaults to `uncertain`.
 4. Keep the committed claim and owned transaction operations in executor/state. Claim precedes any possible POST. The same immutable target/identity descriptor must be used in claim, insertion and resolution. A live claim receipt is available only to the winner of that insertion, never recreated by reading an existing guard.
 5. Separate application result from accounting/renewal/recording failures. Definitive provider success stays success evidence even if quota recording fails. If its local success-and-delete transaction cannot commit, retain the guard and report unresolved local confirmation; never resend. Only conclusive owned resolution commits release a guard.

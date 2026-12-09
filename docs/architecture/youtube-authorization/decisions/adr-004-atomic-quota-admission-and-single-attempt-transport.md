@@ -14,7 +14,7 @@ For example, metadata waits for renewal while another request spends the last un
 
 ## Derived from
 
-- [Authorization ARS-001](../specifications/ars-001-authorization-state-dispatch-and-send-guard.md), immediate authority admission and no network transaction lock.
+- [Authorization ARS-001](../spec/ars-001-authorization-state-dispatch-and-send-guard.md), immediate authority admission and no network transaction lock.
 - [ADR-003](adr-003-read-adapter-owns-actual-call-accounting.md), sole read accounting owner and one entry per actual attempt.
 - Reviewer assessment `b293924b-0735-4c4b-8a05-dda22137c71b`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`: controlled stale-budget and HTTP/2 REFUSED_STREAM reproductions. These reports were read, not independently rerun here.
 
@@ -22,9 +22,9 @@ For example, metadata waits for renewal while another request spends the last un
 
 | Authority | Treatment |
 |---|---|
-| [OC-001](../../../requirements/yuhaul/oc-001-youtube-api-quota-and-failure-semantics.md) G6–7/invariants | Shared arbitration prevents knowingly exceeding budget; holds are not fabricated consumption. |
-| [BR-018](../../../requirements/yuhaul/br-018-api-consumption-accounting-and-visibility.md) AC1/6 | Existing ledger remains sole durable actual-call store; accounting failure limits remain ADR-003's. AC2–5 remain existing views/window logic. |
-| [BR-034](../../../requirements/yuhaul/br-034-automatic-youtube-token-refresh.md) AC1–4/7; [OC-006](../../../requirements/yuhaul/oc-006-refresh-authorization-and-call-safety.md) G2–5 | Renewal precedes final admission; authority fence and mutation replay veto remain unchanged. Remaining renewal/status/security behavior stays ARD/ARS-001's responsibility. |
+| [OC-001](../../../requirements/yuhaul/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md) G6–7/invariants | Shared arbitration prevents knowingly exceeding budget; holds are not fabricated consumption. |
+| [BR-018](../../../requirements/yuhaul/requirements/br-018-api-consumption-accounting-and-visibility.md) AC1/6 | Existing ledger remains sole durable actual-call store; accounting failure limits remain ADR-003's. AC2–5 remain existing views/window logic. |
+| [BR-034](../../../requirements/yuhaul/requirements/br-034-automatic-youtube-token-refresh.md) AC1–4/7; [OC-006](../../../requirements/yuhaul/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md) G2–5 | Renewal precedes final admission; authority fence and mutation replay veto remain unchanged. Remaining renewal/status/security behavior stays ARD/ARS-001's responsibility. |
 
 No accepted requirement is intentionally deferred here. Crash-complete accounting remains unresolved under ADR-003; local holds do not solve it.
 
@@ -67,7 +67,7 @@ Extend the existing ledger instance with one process-local admission mutex and o
 
 **Lock order:** auth authority fence → quota admission mutex → bounded local database work. Quota never calls auth or enters action/queue ownership. Finalization takes quota/database locks only, releasing them before rejection observation or any auth call. No reverse quota → auth nesting or action/queue transaction while entering Dispatch. No auth/quota mutex or SQLite transaction spans OAuth/Data API waits or body reads. Local database operations remain request-context bounded. The injected admission callback is local only, never generic network-capable work. Auth does not import quota policy; composition maps concrete operation and receipt/hold facts.
 
-**Guarded POST clarification (2026-11-18):** [Authorization ARS-001, “Authority at guard preparation and POST admission”](../specifications/ars-001-authorization-state-dispatch-and-send-guard.md) requires composition to hold the bounded local SQLite writer through the provisional-to-admitted transition, in the same lock order. Quota does not own or interpret action/queue policy. Keep explicit writer lifetime through acceptance even if the request is cancelled; bound acquisition and statements and release the writer before transport. This is not an I/O extension to `Hold.AdmitIf`'s validator. The rules for read admission and actual-call finalization do not change.
+**Guarded POST clarification (2026-11-18):** [Authorization ARS-001, “Authority at guard preparation and POST admission”](../spec/ars-001-authorization-state-dispatch-and-send-guard.md) requires composition to hold the bounded local SQLite writer through the provisional-to-admitted transition, in the same lock order. Quota does not own or interpret action/queue policy. Keep explicit writer lifetime through acceptance even if the request is cancelled; bound acquisition and statements and release the writer before transport. This is not an I/O extension to `Hold.AdmitIf`'s validator. The rules for read admission and actual-call finalization do not change.
 
 ### Supported single-attempt transport
 

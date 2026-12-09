@@ -14,13 +14,13 @@ Retiring the setting uses the existing configuration and pipeline boundaries. It
 
 ## Derived from
 
-- [BR-008](../../../requirements/yuhaul/br-008-exact-and-fuzzy-duplicate-detection.md), AC9–AC11, including the user's explicit 2026-10-25 “Continue, yes”.
-- [OC-002](../../../requirements/yuhaul/oc-002-route-evaluation-outcome-semantics.md), Guarantee 11.
-- [OC-003](../../../requirements/yuhaul/oc-003-configuration-snapshot-for-historical-interpretation.md), immutable configuration history.
-- [OC-004](../../../requirements/yuhaul/oc-004-imported-history-as-duplicate-reference.md), Guarantee 5.
+- [BR-008](../../../requirements/yuhaul/requirements/br-008-exact-and-fuzzy-duplicate-detection.md), AC9–AC11, including the user's explicit 2026-10-25 “Continue, yes”.
+- [OC-002](../../../requirements/yuhaul/obligation-contracts/oc-002-route-evaluation-outcome-semantics.md), Guarantee 11.
+- [OC-003](../../../requirements/yuhaul/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md), immutable configuration history.
+- [OC-004](../../../requirements/yuhaul/obligation-contracts/oc-004-imported-history-as-duplicate-reference.md), Guarantee 5.
 - [System architecture](../../yuhaul-system-architecture.md), processing order and INV-8 isolation.
-- [ADR-012](../../adr-012-proposal-route-identity-anchors.md), proposal isolation and effective saved-configuration selection.
-- [ADR-014](../../adr-014-discovery-credit-requires-native-earliest-evidence.md), unchanged pairwise credit.
+- [ADR-012](../../decisions/adr-012-proposal-route-identity-anchors.md), proposal isolation and effective saved-configuration selection.
+- [ADR-014](../../decisions/adr-014-discovery-credit-requires-native-earliest-evidence.md), unchanged pairwise credit.
 
 ## Satisfies
 
@@ -76,7 +76,7 @@ Removal/rejection breaks otherwise valid legacy traffic (AC10). Honoring `skip` 
 
 ## Comparison and decision
 
-Choose A. Retire policy semantics, not serialized compatibility. A new database migration, versioned policy protocol, `effective_*` field family, or durable simulation-match store does not earn its cost here. Retaining the existing response field with the truthful fixed value is sufficient. The exact source, API, copy, and counting rules are in [ARS-005](../specifications/ars-005-duplicate-continuation-compatibility-results.md).
+Choose A. Retire policy semantics, not serialized compatibility. A new database migration, versioned policy protocol, `effective_*` field family, or durable simulation-match store does not earn its cost here. Retaining the existing response field with the truthful fixed value is sufficient. The exact source, API, copy, and counting rules are in [ARS-005](../spec/ars-005-duplicate-continuation-compatibility-results.md).
 
 The compatibility setter is an acknowledged no-op, not a save of the supplied value and not a configuration change. It creates no behavior-only snapshot. Existing low-level history creation/read/diff/copy must remain non-normalizing. Normal saved/proposal producers canonicalize before persistence; old immutable readers do not.
 

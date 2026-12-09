@@ -9,7 +9,7 @@ interface FetchErrorRegionProps {
 
 /**
  * Inline fetch-error region shared by list views, per
- * docs/design/amendment-list-fetch-error-handling.md: announces the failure
+ * docs/design/design-spec/amendment-list-fetch-error-handling.md: announces the failure
  * with role="alert"/aria-live="assertive" and offers Retry as the recovery
  * action. While `retrying` the button shows "Retrying…" and stays disabled;
  * a failed retry re-enables it (the view stays in the fetch-error state).

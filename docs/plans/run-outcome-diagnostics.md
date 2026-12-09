@@ -20,9 +20,9 @@ Keep guarded **new production mutations**, shared quota, automatic renewal, safe
 Authority read for this correction:
 
 - Existing Action goal, Plan 14's complete 37-node list and progress ledger; critic assessment `0a5cc37b-ae23-45fd-ad49-e87be9860b07` read in full. Its source findings are agent-reported, not independently revalidated code facts here.
-- [BR-034](../requirements/yuhaul/br-034-automatic-youtube-token-refresh.md): accepted mandatory automatic renewal, safe status and mutation replay limits.
-- [Authorization ARS-001](../architecture/youtube-authorization/specifications/ars-001-authorization-state-dispatch-and-send-guard.md) and [ADR-004](../architecture/youtube-authorization/decisions/adr-004-atomic-quota-admission-and-single-attempt-transport.md): decided realization; implementation/composition remain to be proved.
-- [Decision-evidence ARS-002](../architecture/decision-evidence/specifications/ars-002-causal-exclusion-capture-and-inspection.md): accepted new causal capture and list/detail contract; positive configured-value release still needs eligibility authority.
+- [BR-034](../requirements/yuhaul/requirements/br-034-automatic-youtube-token-refresh.md): accepted mandatory automatic renewal, safe status and mutation replay limits.
+- [Authorization ARS-001](../architecture/youtube-authorization/spec/ars-001-authorization-state-dispatch-and-send-guard.md) and [ADR-004](../architecture/youtube-authorization/decisions/adr-004-atomic-quota-admission-and-single-attempt-transport.md): decided realization; implementation/composition remain to be proved.
+- [Decision-evidence ARS-002](../architecture/decision-evidence/spec/ars-002-causal-exclusion-capture-and-inspection.md): accepted new causal capture and list/detail contract; positive configured-value release still needs eligibility authority.
 - [Evidence lifecycle ARD-001](../architecture/decision-evidence/design/ard-001-run-attributed-evidence-and-metadata-lifecycles.md): full historical reproduction/retention remains blocked; old generic-only “rule unavailable” is accepted only within its stated boundary.
 - This assignment authorizes dependency correction, preserves user-owned decisions and excludes code changes/live operations. No product or architecture decision is made here.
 
@@ -114,7 +114,7 @@ Target/change surface: `internal/pipeline/{executor,pipeline,retry}.go`, `intern
 
 Type: Backend. Nature: Enhancement. Applicable skills: software-engineering, golang-how-to, golang-database, golang-testing.
 
-Implements: [Authorization ARS-001](../architecture/youtube-authorization/specifications/ars-001-authorization-state-dispatch-and-send-guard.md) and [ADR-004](../architecture/youtube-authorization/decisions/adr-004-atomic-quota-admission-and-single-attempt-transport.md).
+Implements: [Authorization ARS-001](../architecture/youtube-authorization/spec/ars-001-authorization-state-dispatch-and-send-guard.md) and [ADR-004](../architecture/youtube-authorization/decisions/adr-004-atomic-quota-admission-and-single-attempt-transport.md).
 
 Outcome: Corrected new production/retry runs can actually mutate through the shared final admission path, while old uncertainty remains protected.
 
@@ -291,19 +291,19 @@ Reconcile accepted status authority → persist and safely expose run/action evi
 | User delivery instruction in this continuation | After implementation, required verification, and documentation are complete, commit only scoped changes, push the current branch, and create a PR. Do not deliver during this plan update. |
 | Independent reviewer concern `984e5ea6-23ba-4f0f-a28a-a58a88060612` | Reviewer-reported composition gap: existing pipeline tests read state directly and API tests seed rows; no test was found that runs the real pipeline and then reads its output through registered HTTP. The report is retained as reported evidence; Task 1.5 constructs and Task 1.6 independently verifies the missing seam. |
 | [ARD-001 — Durable Run Diagnostics and Simulation Input Visibility](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) | Chosen structural realization: reuse Run/evidence; selected/evaluated counts; action outcome/reason; safe diagnostics; persisted-status reads; pagination; no fabricated comparison; real SPA build mode. **Repository mismatch:** file currently says `Status: proposed` and retains the run-status question, while caller says this realization is accepted. Task 0.1 reconciles the record without changing the accepted design. |
-| [ADR-002 — Failed-Phase Runs Terminate as `failed`, Not `completed`](../architecture/adr-002-run-status-failed-terminal-state.md) | Body specifies the agreed terminal-vs-resumable distinction, but file says `Status: proposed`. Supplied follow-up confirms behavior; Task 0.1 records its accepted status. |
-| [BR-026 — Dry-Run Evaluation](../requirements/yuhaul/br-026-dry-run-evaluation.md) | Accepted MUST: evaluate and record hypothetical actions without YouTube mutations or production idempotency changes. |
-| [BR-027 — Historical Backtesting](../requirements/yuhaul/br-027-historical-backtesting.md) | Accepted MUST: evaluate retained observations without YouTube calls or production-state/statistics mutation. AC5 is deferred from first-use. Date selection is required, but its meaning is unresolved. |
-| [BR-028 — Historical Run Inspection](../requirements/yuhaul/br-028-historical-run-inspection.md) | Accepted MUST: inspect requested-run persisted evidence; run diagnostics and pagination are in scope. AC7/8 are explicitly unchanged in ARD-001 and out of this plan. |
-| [BR-032 — Processing Outcome Distinction](../requirements/yuhaul/br-032-processing-outcome-distinction.md) and [OC-002 — Route Evaluation Outcome Semantics](../requirements/yuhaul/oc-002-route-evaluation-outcome-semantics.md) | Accepted shared vocabulary: absence of processing is not rejection; run status is not a video-outcome category; no local outcome variant is added. |
-| [BR-011](../requirements/yuhaul/br-011-processing-state-persistence.md), [BR-013](../requirements/yuhaul/br-013-quota-limited-work-deferral.md), [BR-017](../requirements/yuhaul/br-017-manual-run-initiation.md), [BR-025](../requirements/yuhaul/br-025-configuration-history-for-statistics-interpretation.md), [BR-030](../requirements/yuhaul/br-030-temporary-failure-work-preservation.md), [Error Queue](../requirements/yuhaul/error-queue.md), and [OC-001](../requirements/yuhaul/oc-001-youtube-api-quota-and-failure-semantics.md) | Accepted MUST contracts: durable recovery and manual initiation remain intact; quota deferral and per-video failure remain in existing queues; diagnostic scope does not claim complete OC-001 API-call category accounting. |
-| [BR-012](../requirements/yuhaul/br-012-idempotent-playlist-actions.md), [BR-014](../requirements/yuhaul/br-014-failed-work-retention-and-retry.md), [BR-015](../requirements/yuhaul/br-015-explainable-route-decisions.md), [BR-020](../requirements/yuhaul/br-020-run-level-and-route-level-statistics.md), [Run-Route Statistics](../requirements/yuhaul/run-route-statistics.md), [OC-003](../requirements/yuhaul/oc-003-configuration-snapshot-for-historical-interpretation.md) | Accepted preservation obligations: no fabricated current-run success; existing video-error queue ownership; durable route evidence and immutable run configuration; truthful summaries. |
-| [ARS-001 — Route, Playlist, and Run-Outcome API Contracts](../architecture/ars-001-route-and-playlist-api-contracts.md) | Accepted API contract: run-scoped filtering/totals and existing `page`/`page_size` pagination. Endpoint caps at 100 videos; the UI must expose later pages. |
+| [ADR-002 — Failed-Phase Runs Terminate as `failed`, Not `completed`](../architecture/decisions/adr-002-run-status-failed-terminal-state.md) | Body specifies the agreed terminal-vs-resumable distinction, but file says `Status: proposed`. Supplied follow-up confirms behavior; Task 0.1 records its accepted status. |
+| [BR-026 — Dry-Run Evaluation](../requirements/yuhaul/requirements/br-026-dry-run-evaluation.md) | Accepted MUST: evaluate and record hypothetical actions without YouTube mutations or production idempotency changes. |
+| [BR-027 — Historical Backtesting](../requirements/yuhaul/requirements/br-027-historical-backtesting.md) | Accepted MUST: evaluate retained observations without YouTube calls or production-state/statistics mutation. AC5 is deferred from first-use. Date selection is required, but its meaning is unresolved. |
+| [BR-028 — Historical Run Inspection](../requirements/yuhaul/requirements/br-028-historical-run-inspection.md) | Accepted MUST: inspect requested-run persisted evidence; run diagnostics and pagination are in scope. AC7/8 are explicitly unchanged in ARD-001 and out of this plan. |
+| [BR-032 — Processing Outcome Distinction](../requirements/yuhaul/requirements/br-032-processing-outcome-distinction.md) and [OC-002 — Route Evaluation Outcome Semantics](../requirements/yuhaul/obligation-contracts/oc-002-route-evaluation-outcome-semantics.md) | Accepted shared vocabulary: absence of processing is not rejection; run status is not a video-outcome category; no local outcome variant is added. |
+| [BR-011](../requirements/yuhaul/requirements/br-011-processing-state-persistence.md), [BR-013](../requirements/yuhaul/requirements/br-013-quota-limited-work-deferral.md), [BR-017](../requirements/yuhaul/requirements/br-017-manual-run-initiation.md), [BR-025](../requirements/yuhaul/requirements/br-025-configuration-history-for-statistics-interpretation.md), [BR-030](../requirements/yuhaul/requirements/br-030-temporary-failure-work-preservation.md), [Error Queue](../requirements/yuhaul/legacy/error-queue.md), and [OC-001](../requirements/yuhaul/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md) | Accepted MUST contracts: durable recovery and manual initiation remain intact; quota deferral and per-video failure remain in existing queues; diagnostic scope does not claim complete OC-001 API-call category accounting. |
+| [BR-012](../requirements/yuhaul/requirements/br-012-idempotent-playlist-actions.md), [BR-014](../requirements/yuhaul/requirements/br-014-failed-work-retention-and-retry.md), [BR-015](../requirements/yuhaul/requirements/br-015-explainable-route-decisions.md), [BR-020](../requirements/yuhaul/requirements/br-020-run-level-and-route-level-statistics.md), [Run-Route Statistics](../requirements/yuhaul/legacy/run-route-statistics.md), [OC-003](../requirements/yuhaul/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md) | Accepted preservation obligations: no fabricated current-run success; existing video-error queue ownership; durable route evidence and immutable run configuration; truthful summaries. |
+| [ARS-001 — Route, Playlist, and Run-Outcome API Contracts](../architecture/spec/ars-001-route-and-playlist-api-contracts.md) | Accepted API contract: run-scoped filtering/totals and existing `page`/`page_size` pagination. Endpoint caps at 100 videos; the UI must expose later pages. |
 | [YuHaul System Architecture](../architecture/yuhaul-system-architecture.md) | Accepted architecture, including §Run Recovery (`failed` terminal; `interrupted` resumable), the three-tier outcome model, INV-8 simulation isolation, and deferred-work constraints. This accepted status rule resolves the proposed marker conflict in ADR-002/ARD-001. |
 | [ARD-001 — Run-Owned Production Action Authority](../architecture/duplicate-continuation/design/ard-001-run-owned-production-action-authority.md) | Accepted production-action authority: only a production run's own snapshot-admissible matches authorize its actions; simulation evidence cannot authorize production; provider-success/local-record crash reconciliation remains unproven. |
-| [ARS-005 — Duplicate Continuation Compatibility and Results Contract](../architecture/duplicate-continuation/specifications/ars-005-duplicate-continuation-compatibility-results.md) | Accepted implementation contract for run-owned actions, simulation isolation, run-scoped inspection, no general selected-input ledger, and explicit first-use deferral of same-app comparison. |
-| [ARS-006 — Run-Attributed Production Outcomes](../architecture/duplicate-continuation/specifications/ars-006-run-attributed-production-outcomes.md) | Accepted bounded run-local outcome capture and null legacy projection. This plan adds selected/evaluated counts and action evidence without duplicating its `run_video_outcome` relation or inferring legacy outcomes. |
-| [YuHaul Admin Interface Design Specification](../design/yuhaul-admin-ui-design.md) | Accepted human-facing constraints: Run Detail, mode-qualified simulation evidence, actual vs simulated action wording, and no inferred production outcome from hypothetical results. Comparison design is future-target/deferred. |
+| [ARS-005 — Duplicate Continuation Compatibility and Results Contract](../architecture/duplicate-continuation/spec/ars-005-duplicate-continuation-compatibility-results.md) | Accepted implementation contract for run-owned actions, simulation isolation, run-scoped inspection, no general selected-input ledger, and explicit first-use deferral of same-app comparison. |
+| [ARS-006 — Run-Attributed Production Outcomes](../architecture/duplicate-continuation/spec/ars-006-run-attributed-production-outcomes.md) | Accepted bounded run-local outcome capture and null legacy projection. This plan adds selected/evaluated counts and action evidence without duplicating its `run_video_outcome` relation or inferring legacy outcomes. |
+| [YuHaul Admin Interface Design Specification](../design/design-spec/yuhaul-admin-ui-design.md) | Accepted human-facing constraints: Run Detail, mode-qualified simulation evidence, actual vs simulated action wording, and no inferred production outcome from hypothetical results. Comparison design is future-target/deferred. |
 | Repository `AGENTS.md` | OKF documentation/index/log updates are required when authoritative docs change; existing shared edits must be reread before editing. |
 | Direct source inspection in this session | Grounded implementation surfaces: `internal/pipeline/{pipeline,dryrun,replay,executor}.go`, `internal/state/{models,store}.go`, `internal/server/{server,run_handlers}.go`, `web/src/views/{RunsView,RunDetailView,DecisionDetailView,BacktestView}.tsx`, `web/src/api/runs.ts`, `web/src/types.ts`, `Dockerfile`, and `web/package.json`. These observations are not acceptance authority or test results. |
 
@@ -450,7 +450,7 @@ Type: Frontend
 Nature: Bug  
 Execution fit: One view state and retry boundary; no API/evidence contract change is implied.
 Applicable skill: `typescript-async`, `typescript-testing`, `design-implementation`
-Implements: [Accepted UI design](../design/yuhaul-admin-ui-design.md)
+Implements: [Accepted UI design](../design/design-spec/yuhaul-admin-ui-design.md)
 Acceptance criteria:
 - [ ] Failed and missing detail reads leave Loading and present a comprehensible recovery/navigation state.
 - [ ] Tests cover initial failure and recovery without changing accepted design meaning.
@@ -462,7 +462,7 @@ Type: Frontend
 Nature: Enhancement  
 Execution fit: One narrow copy/state distinction; preserve the distinction between completed-empty, unknown, and loading.
 Applicable skill: `typescript-testing`, `design-implementation`
-Implements: [Accepted UI design](../design/yuhaul-admin-ui-design.md)
+Implements: [Accepted UI design](../design/design-spec/yuhaul-admin-ui-design.md)
 Acceptance criteria:
 - [ ] A completed run with zero selected inputs is not presented as ongoing or as an unexplained missing-evidence state.
 - [ ] Tests distinguish completed-empty from unknown/loading; no new outcome meaning is introduced.
@@ -550,7 +550,7 @@ F1–F5 and F8 can proceed independently of date semantics, subject to their sha
 
 #### Task 0.1: Align the accepted run-failure authority documents [S] → owner: Architecture documentation owner
 
-Target/change surface: `docs/architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md`, `docs/architecture/adr-002-run-status-failed-terminal-state.md`, `docs/architecture/index.md`, `docs/architecture/log.md` (latter two already edited; reread and preserve).
+Target/change surface: `docs/architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md`, `docs/architecture/decisions/adr-002-run-status-failed-terminal-state.md`, `docs/architecture/index.md`, `docs/architecture/log.md` (latter two already edited; reread and preserve).
 Type: Documentation
 Nature: Documentation
 Read surfaces: ARD-001, ADR-002, [System Architecture §Run Recovery](../architecture/yuhaul-system-architecture.md), the supplied specifier follow-up, and current architecture index/log.
@@ -558,7 +558,7 @@ Write surfaces: The two status-bearing records and required index/log entries on
 Depends on: None; accepted status meaning is supplied upstream and is not a task decision.
 Execution fit: One bounded doc loop over two contradictory status markers and navigation records. It records accepted meaning, not architecture discovery; date meaning is independent/open.
 Applicable skill: `okf-authoring`, `documentation`
-Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [ADR-002](../architecture/adr-002-run-status-failed-terminal-state.md)
+Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [ADR-002](../architecture/decisions/adr-002-run-status-failed-terminal-state.md)
 Acceptance criteria:
 
 - [ ] ARD-001 and ADR-002 record accepted status consistently: unrecoverable processing-phase failure is terminal `failed`, resumable interruption is `interrupted`, and normal completion is `completed`.
@@ -598,7 +598,7 @@ Write surfaces: Pipeline selection/failure handling and targeted tests.
 Depends on: Tasks 0.1 and 1.1.
 Execution fit: One pipeline reasoning horizon: capture each existing selector's actual set and prevent failure from flowing into completion. Mode-local tests prove boundaries without changing routing/UI.
 Applicable skill: `software-engineering`, `golang-how-to`, `golang-context`, `golang-testing`, `test-driven-development`
-Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [ADR-002](../architecture/adr-002-run-status-failed-terminal-state.md)
+Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [ADR-002](../architecture/decisions/adr-002-run-status-failed-terminal-state.md)
 Acceptance criteria:
 
 - [ ] Count is set once when each real selector establishes its inputs: production run-owned work (including retries/discoveries), pending dry-run inputs, and retained replay/backtest inputs. Backtest/Replay use all retained observations until date meaning is settled.
@@ -612,7 +612,7 @@ Acceptance criteria:
 Target/change surface: `internal/pipeline/executor.go`, action portion of `internal/pipeline/pipeline.go`, `internal/state/store.go` action writes, `internal/stats/store.go` route-stat projection, and executor/pipeline/state tests plus `internal/stats/stats_test.go`. Reread Task 1.2 changes before editing shared pipeline code.
 Type: Backend
 Nature: Feature
-Read surfaces: ARD-001 action rules; BR-012/014/020; [Run-Route Statistics](../requirements/yuhaul/run-route-statistics.md); current `executed_action` writes/reads, `ActionsExecuted` projection, and Error Queue ownership.
+Read surfaces: ARD-001 action rules; BR-012/014/020; [Run-Route Statistics](../requirements/yuhaul/legacy/run-route-statistics.md); current `executed_action` writes/reads, `ActionsExecuted` projection, and Error Queue ownership.
 Write surfaces: Action-result persistence, route-stat attempt projection, and focused action/stats tests; no queue lifecycle redesign.
 Depends on: Tasks 1.1 and 1.2. Sequential after 1.2 also prevents competing pipeline edits.
 Execution fit: One action-outcome boundary from executor response through durable requested-run evidence and its existing route-stat consumer. The stats correction is tightly coupled: writing deferred/not-attempted rows must not redefine actual `ActionsExecuted` attempts.
@@ -696,7 +696,7 @@ Write surfaces: Run list/detail types, refresh/pagination behavior, and view tes
 Depends on: Task 1.6.
 Execution fit: One run-inspection screen family owns lifecycle, run summary, and requested-run video-list completeness through the same Run response/read boundary. Decision Detail presentation is separate.
 Applicable skill: `software-engineering`, `typescript-common-practice`, `typescript-async`, `typescript-testing`, `accessibility-implementation`, `design-implementation`
-Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [ARS-001](../architecture/ars-001-route-and-playlist-api-contracts.md)
+Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [ARS-001](../architecture/spec/ars-001-route-and-playlist-api-contracts.md)
 Acceptance criteria:
 
 - [ ] Start acknowledgement is not completion. While stored status is running, UI refreshes requested-run state; terminal presentation follows stored `completed`/`failed`/`interrupted`. Failed status read leaves completion unknown and gives a visible retry state.
@@ -716,7 +716,7 @@ Write surfaces: Action detail types and view/tests only; reread Task 2.1's share
 Depends on: Tasks 2.1 and 1.6.
 Execution fit: One video-detail outcome layer displays durable requested-run action evidence. Separate from run lifecycle/pagination because it proves action interpretation, including hypothetical labels.
 Applicable skill: `software-engineering`, `typescript-common-practice`, `typescript-type-safety`, `typescript-testing`, `accessibility-implementation`, `design-implementation`
-Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [YuHaul Admin Interface Design](../design/yuhaul-admin-ui-design.md)
+Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [YuHaul Admin Interface Design](../design/design-spec/yuhaul-admin-ui-design.md)
 Acceptance criteria:
 
 - [ ] Production rows show requested-run succeeded/failed/deferred/not-attempted and safe reason; `already_completed` means not attempted in this run, never current-run success.
@@ -734,7 +734,7 @@ Write surfaces: Backtest/Replay start/result flow and view tests; existing date 
 Depends on: Tasks 2.1 and 1.6.
 Execution fit: One distinct user path with two modes sharing a start/results surface. It removes unsupported comparison and false start-completion; detailed lifecycle/evidence stay owned by Run Detail.
 Applicable skill: `software-engineering`, `typescript-common-practice`, `typescript-async`, `typescript-testing`, `accessibility-implementation`, `design-implementation`
-Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [BR-027](../requirements/yuhaul/br-027-historical-backtesting.md)
+Implements: [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md) and [BR-027](../requirements/yuhaul/requirements/br-027-historical-backtesting.md)
 Acceptance criteria:
 
 - [ ] `202`/start is not presented as completion; requested persisted status determines terminal result, and the run ID remains available for inspection.
@@ -769,12 +769,12 @@ Acceptance criteria:
 Target/change surface: Implemented UI under inspection: `web/src/views/RunsView.tsx`, `web/src/views/RunDetailView.tsx`, `web/src/views/DecisionDetailView.tsx`, `web/src/views/BacktestView.tsx`; design-validation findings/evidence records only.
 Type: Design validation
 Nature: Maintenance
-Read surfaces: Accepted [YuHaul Admin Interface Design](../design/yuhaul-admin-ui-design.md) (especially Run Detail and Simulation Inspection); [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md); the real implemented Task 2.1–2.4 UI and its observed build/environment and viewport/input conditions.
+Read surfaces: Accepted [YuHaul Admin Interface Design](../design/design-spec/yuhaul-admin-ui-design.md) (especially Run Detail and Simulation Inspection); [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md); the real implemented Task 2.1–2.4 UI and its observed build/environment and viewport/input conditions.
 Write surfaces: Evidence-backed design-validation findings only; no product source, design, or requirement edits. Clear implementation drift is returned to the owning Task 2.x.
 Depends on: Tasks 2.1, 2.2, 2.3, and 2.4 so the implemented surface is final. Date-range controls and their semantics stay outside this review.
 Execution fit: One designer-owned validation loop over the four implemented run-diagnostics views against the accepted design, before assembled-product acceptance in Task 3.1. Validation only: no redesign, no product edit, and no new accepted requirement from heuristic findings; it is separate from Task 3.1's real assembled-product proof.
 Applicable skill: `design-validation`, `accessibility-implementation`
-Implements: [YuHaul Admin Interface Design](../design/yuhaul-admin-ui-design.md) and [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md)
+Implements: [YuHaul Admin Interface Design](../design/design-spec/yuhaul-admin-ui-design.md) and [ARD-001](../architecture/run-outcome-diagnostics/design/ard-001-durable-run-diagnostics-and-input-visibility.md)
 Acceptance criteria:
 
 - [ ] Observe the actual implemented UI (not a prototype/mock substitute) for Run List/Detail, Decision Detail, and Backtest/Replay; compare each load-bearing state against the accepted design and ARD-001, recording the observed build/environment and relevant viewport/input conditions.

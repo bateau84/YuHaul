@@ -6,7 +6,7 @@ tags: [architecture, decision, videos, search, retention, sqlite, fts5, performa
 timestamp: 2026-11-19T00:00:00Z
 ---
 
-**Status:** accepted 2026-11-12 — option C replaces option B. The decision realizes [BR-038](../../../requirements/yuhaul/br-038-video-search-by-title-or-id.md) AC6, AC7, AC11 and AC14–AC18, and [QS-001](../../../requirements/yuhaul/qs-001-video-search-response-time.md). Option C is not implemented yet. The exact contract is [ARS-001](../specifications/ars-001-video-search-api-and-queries.md) §10. The file path is unchanged so that existing links still work.
+**Status:** accepted 2026-11-12 — option C replaces option B. The decision realizes [BR-038](../../../requirements/yuhaul/requirements/br-038-video-search-by-title-or-id.md) AC6, AC7, AC11 and AC14–AC18, and [QS-001](../../../requirements/yuhaul/quality-scenarios/qs-001-video-search-response-time.md). Option C is not implemented yet. The exact contract is [ARS-001](../spec/ars-001-video-search-api-and-queries.md) §10. The file path is unchanged so that existing links still work.
 
 History:
 
@@ -58,7 +58,7 @@ The result is `total: 3` and those 3 rows, newest discovery first, the same answ
 
 ## Derived from
 
-- [BR-038](../../../requirements/yuhaul/br-038-video-search-by-title-or-id.md) and [QS-001](../../../requirements/yuhaul/qs-001-video-search-response-time.md).
+- [BR-038](../../../requirements/yuhaul/requirements/br-038-video-search-by-title-or-id.md) and [QS-001](../../../requirements/yuhaul/quality-scenarios/qs-001-video-search-response-time.md).
 - [Compliance analysis](../../yuhaul-youtube-compliance.md) and [system architecture](../../yuhaul-system-architecture.md): raw titles live only in transient metadata and are cleared on expiry.
 - **Gate evidence (option B).** The P1–P4 harness was added in commit `e4cc1f7` (`cmd/server/video_search_perf_integration_test.go`, gated by `YUHAUL_PERF=1`). It seeds 150,000 held titles, 100,000 expired rows and 150,000 imported references, and drives the real server over HTTP. The user reported these results on 2026-11-12, on a 4-core Intel i7-10510U:
   - P2 name search: p95 of about 2.8–3.0 s against a limit of 2 s. **Fail.** The candidate scan alone took about 1.5 s.

@@ -6,7 +6,7 @@ tags: [architecture, decision, runs, legacy, run-14, end-run, concurrency, start
 timestamp: 2026-11-11T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of [BR-036](../../../requirements/yuhaul/br-036-mark-legacy-run-as-ended.md) AC1–AC12. Implemented 2026-11-11, review pending ([ARS-004 §9](../specifications/ars-004-mark-legacy-run-as-ended.md#9-implementation-record-and-deviations)). The exact contract is [ARS-004](../specifications/ars-004-mark-legacy-run-as-ended.md). It reuses the Discard pattern ([ADR-003](adr-003-discard-unusable-time-limit-run.md)) for locking and commit uncertainty, and the Stop run control ([ADR-004](adr-004-stop-active-run-and-deferred-handoff.md)) for "executing now". Independent review is recommended before implementation.
+**Status:** accepted — technical realization of [BR-036](../../../requirements/yuhaul/requirements/br-036-mark-legacy-run-as-ended.md) AC1–AC12. Implemented 2026-11-11, review pending ([ARS-004 §9](../spec/ars-004-mark-legacy-run-as-ended.md#9-implementation-record-and-deviations)). The exact contract is [ARS-004](../spec/ars-004-mark-legacy-run-as-ended.md). It reuses the Discard pattern ([ADR-003](adr-003-discard-unusable-time-limit-run.md)) for locking and commit uncertainty, and the Stop run control ([ADR-004](adr-004-stop-active-run-and-deferred-handoff.md)) for "executing now". Independent review is recommended before implementation.
 
 ## Summary
 
@@ -22,7 +22,7 @@ Limits: the action does not process, queue or release run 14's unfinished videos
 |---|---|
 | BR-036 AC1 | Only the `POST /api/runs/{id}/end` handler calls `EndLegacyRun`. It is registered next to Run Now, so it has the same access. No scheduler, startup, shutdown, time-limit or retry path calls it, and only `EndLegacyRunTx` writes `operation=end_legacy_run` (Decision 4). |
 | AC2 | Every endable condition is rechecked inside the write transaction, under both locks. The guarded `UPDATE` repeats the row conditions in its `WHERE`. |
-| AC3 | Server side: the path names one run, and the server acts on nothing else. Confirmation copy is the Designer's ([design §Mark a Legacy Run as Ended](../../../design/yuhaul-admin-ui-design.md)). |
+| AC3 | Server side: the path names one run, and the server acts on nothing else. Confirmation copy is the Designer's ([design §Mark a Legacy Run as Ended](../../../design/design-spec/yuhaul-admin-ui-design.md)). |
 | AC4 | Status and reason are one `UPDATE`, in one transaction, so they are saved together or not at all. Rollback → `500 end_failed` with the unchanged earlier status. Commit uncertainty is resolved by re-reading the row, as Discard does. |
 | AC5 | The write changes only `status`, `interrupt_reason`, and `interrupt_cause` (set to NULL, which it already is on every version-0 row; Decision 1). No handoff, no counter recompute, and no queue, guard, action, decision, outcome or video write. |
 | AC6 | No provider client, auth binding, scheduler call, `Execute`, `ResumeRun` or `StartRun` on this path. |
@@ -33,7 +33,7 @@ Limits: the action does not process, queue or release run 14's unfinished videos
 | AC11 | `initiationMu` → `productionMu` serializes the action against Run Now, Discard, scheduled starts and queue retries. The startup gate and `trackRun` order it against recovery and shutdown (Decision 3). |
 | AC12 | `endable` on every run read, computed in the same server view as `discardable`, from the same SQL predicate and in-process state (Decision 5). |
 
-Satisfied elsewhere: confirmation, acknowledgement and refusal copy (Designer); access control (same as Run Now, [BR-017](../../../requirements/yuhaul/br-017-manual-run-initiation.md)); guard semantics ([BR-012](../../../requirements/yuhaul/br-012-idempotent-playlist-actions.md), [OC-006](../../../requirements/yuhaul/oc-006-refresh-authorization-and-call-safety.md)), which this action does not touch.
+Satisfied elsewhere: confirmation, acknowledgement and refusal copy (Designer); access control (same as Run Now, [BR-017](../../../requirements/yuhaul/requirements/br-017-manual-run-initiation.md)); guard semantics ([BR-012](../../../requirements/yuhaul/requirements/br-012-idempotent-playlist-actions.md), [OC-006](../../../requirements/yuhaul/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md)), which this action does not touch.
 
 ## Current source (read 2026-11-11)
 

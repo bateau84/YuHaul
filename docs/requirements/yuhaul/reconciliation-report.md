@@ -1,6 +1,6 @@
 ---
 type: reconciliation-report
-title: YuHaul — Reconciliation: Clean Obligation Baseline vs Designer Output
+title: "YuHaul — Reconciliation: Clean Obligation Baseline vs Designer Output"
 description: Comparison of the 32 ACs + obligation baseline against the Designer output to identify gaps, conflicts, additions, and alignment
 tags: [reconciliation, yuhaul, design, requirements]
 status: proposed
@@ -8,7 +8,7 @@ status: proposed
 
 **Date:** 2026-09-15
 **Baseline:** `docs/requirements/yuhaul/` (32 BRs + 3 OCs)
-**Designer output:** `docs/design/yuhaul-admin-ui-design.md`
+**Designer output:** `docs/design/design-spec/yuhaul-admin-ui-design.md`
 **Anchor:** `docs/anchors/youtube-discovery-routing.md` (32 ACs)
 
 ---

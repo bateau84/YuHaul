@@ -10,7 +10,7 @@ timestamp: 2026-11-18T00:00:00Z
 
 ## 2026-11-19
 
-**Live-status amendment (BR-042).** [ARD-001](/docs/architecture/playlist-capacity/design/ard-001-exact-target-capacity-and-waiting-work.md) now runs the live gate before the count GET and checks clearance at POST admission. Its video-scoped uniqueness ignores capacity rows ([Live ARS-001 §10](/docs/architecture/live-status/specifications/ars-001-live-status-read-classification-and-deferral.md)).
+**Live-status amendment (BR-042).** [ARD-001](/docs/architecture/playlist-capacity/design/ard-001-exact-target-capacity-and-waiting-work.md) now runs the live gate before the count GET and checks clearance at POST admission. Its video-scoped uniqueness ignores capacity rows ([Live ARS-001 §10](/docs/architecture/live-status/spec/ars-001-live-status-read-classification-and-deferral.md)).
 
 ## 2026-11-18
 

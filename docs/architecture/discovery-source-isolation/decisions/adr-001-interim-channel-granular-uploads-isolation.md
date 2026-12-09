@@ -6,7 +6,7 @@ tags: [architecture, decision, discovery, interim, recovery, diagnostics]
 timestamp: 2026-11-20T00:00:00Z
 ---
 
-**Status:** accepted as an interim (architecture). User answers on 2026-11-20 (relayed by the dispatcher): G2 and G3 accepted; G1 declined ("there is no rush, implement the proper fix"). G1 is therefore closed by [ARS-002](../specifications/ars-002-durable-source-failure-record.md), which ships with this interim and adds migration `030`. That supersedes Option 1's "no migration" premise and withdraws D6. D1–D5 and D7 stand. It does not supersede [ARD-001](../design/ard-001-isolate-uploads-source-failures.md) or [ARS-001](../specifications/ars-001-durable-discovery-page-handoff.md). **Implementation:** D1–D5 and D7 are implemented in `5f849ea`. ARS-002 §1–§4.4 are implemented in `1a0bf19` (local candidate on `interim-uploads-isolation`); evidence: review record `833a06fb` ("with fixes", session `ses_e09c5a500ffepaBHsFYpJCNTXG`), not rerun by the architect. The explicit `isolateSources` flag and [ARS-002 §4.5](../specifications/ars-002-durable-source-failure-record.md#45-per-run-channel-scan-outcome-added-2026-11-20-review-833a06fb-major-1) are implemented in `f88ada9`; evidence coder-run on `f88ada9`: `go test -race` on store, state, discovery, pipeline, server, stats and diag, `go test ./...`, and the web suite (865 tests) all pass; see below.
+**Status:** accepted as an interim (architecture). User answers on 2026-11-20 (relayed by the dispatcher): G2 and G3 accepted; G1 declined ("there is no rush, implement the proper fix"). G1 is therefore closed by [ARS-002](../spec/ars-002-durable-source-failure-record.md), which ships with this interim and adds migration `030`. That supersedes Option 1's "no migration" premise and withdraws D6. D1–D5 and D7 stand. It does not supersede [ARD-001](../design/ard-001-isolate-uploads-source-failures.md) or [ARS-001](../spec/ars-001-durable-discovery-page-handoff.md). **Implementation:** D1–D5 and D7 are implemented in `5f849ea`. ARS-002 §1–§4.4 are implemented in `1a0bf19` (local candidate on `interim-uploads-isolation`); evidence: review record `833a06fb` ("with fixes", session `ses_e09c5a500ffepaBHsFYpJCNTXG`), not rerun by the architect. The explicit `isolateSources` flag and [ARS-002 §4.5](../spec/ars-002-durable-source-failure-record.md#45-per-run-channel-scan-outcome-added-2026-11-20-review-833a06fb-major-1) are implemented in `f88ada9`; evidence coder-run on `f88ada9`: `go test -race` on store, state, discovery, pipeline, server, stats and diag, `go test ./...`, and the web suite (865 tests) all pass; see below.
 
 Assembled evidence: reviewer recheck `0a9116c4` (PASS, real binary at `fa26c33`) proved:
 - every scan-outcome variant, including budget stop, quota, AC8, Stop and crash-resume;
@@ -19,12 +19,12 @@ Release check `6d65f7ef` (PASS, PR #4 at `2930a2d` over a `debad57` database) pr
 - the full Go, race, integration and web suites, and CI run `44648517615`.
 Still not run: screen-reader and 200% zoom checks. The designer still owes the `in_progress` copy.
 
-Production builds up to `debad57` fail every run when one subscribed channel's uploads list returns `404 playlistNotFound`. Runs 52 and 53 each failed after about 13 minutes of reads. This interim keeps the run alive. If channels A and C list successfully and B returns `404 playlistNotFound`, the run saves and routes A's and C's new videos and advances only their floors. It keeps none of B's pages and does not move B's floor. It records B's failure durably ([ARS-002](../specifications/ars-002-durable-source-failure-record.md)), ends **Completed** with an explicit incomplete-discovery note, and the next fresh run polls B again. If every attempted channel fails this way and no run-wide stop happened, the run ends **Failed** with "No channels were scanned successfully." This decision was first written to need no schema migration. After the user declined G1 on 2026-11-20, it ships with [ARS-002](../specifications/ars-002-durable-source-failure-record.md), which adds migration `030`. The decision rules below (D1–D5, D7) need no schema of their own.
+Production builds up to `debad57` fail every run when one subscribed channel's uploads list returns `404 playlistNotFound`. Runs 52 and 53 each failed after about 13 minutes of reads. This interim keeps the run alive. If channels A and C list successfully and B returns `404 playlistNotFound`, the run saves and routes A's and C's new videos and advances only their floors. It keeps none of B's pages and does not move B's floor. It records B's failure durably ([ARS-002](../spec/ars-002-durable-source-failure-record.md)), ends **Completed** with an explicit incomplete-discovery note, and the next fresh run polls B again. If every attempted channel fails this way and no run-wide stop happened, the run ends **Failed** with "No channels were scanned successfully." This decision was first written to need no schema migration. After the user declined G1 on 2026-11-20, it ships with [ARS-002](../spec/ars-002-durable-source-failure-record.md), which adds migration `030`. The decision rules below (D1–D5, D7) need no schema of their own.
 
 ## Derived from
 
-- [BR-002](../../../requirements/yuhaul/br-002-subscription-discovery-without-live-monitoring.md) AC6–10 and [OC-001](../../../requirements/yuhaul/oc-001-youtube-api-quota-and-failure-semantics.md) “Permanent uploads-source error”.
-- [ARD-001](../design/ard-001-isolate-uploads-source-failures.md) read-disposition table and the [safe diagnostic contract](../../run-outcome-diagnostics/specifications/ars-001-safe-diagnostic-contract.md).
+- [BR-002](../../../requirements/yuhaul/requirements/br-002-subscription-discovery-without-live-monitoring.md) AC6–10 and [OC-001](../../../requirements/yuhaul/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md) “Permanent uploads-source error”.
+- [ARD-001](../design/ard-001-isolate-uploads-source-failures.md) read-disposition table and the [safe diagnostic contract](../../run-outcome-diagnostics/spec/ars-001-safe-diagnostic-contract.md).
 - The dispatcher's 2026-11-20 brief: Run 53 failed at discovery with `provider_error status=404 reason=playlistNotFound`, the same as Run 52, on deployed `debad57`. Plan nodes `run52-schema`, `run52-page-store`, `run52-handoff` and `run52-runner` are blocked on the receipt/receiving work and on migration ordering. This document did not independently query deployed evidence.
 - Source read at `debad57`:
   - `internal/discovery/engine.go:300–369`: one run-wide buffer. The first non-refusal `ListPlaylistItems` error returns from discovery before metadata or persistence.
@@ -46,10 +46,10 @@ Production builds up to `debad57` fail every run when one subscribed channel's u
 | BR-002 AC8 | **Satisfied.** The run ends terminal `failed` with an explicit no-successful-scan reason. That condition is defined below. |
 | BR-002 AC9 | **Gap G2, accepted by the user on 2026-11-20.** A failed channel's earlier pages are dropped, not routed. They remain discoverable because B's floor does not move. |
 | BR-002 AC10 | **Not applicable.** No page is saved before its channel completes. |
-| OC-001 permanent uploads-source error | **Satisfied by [ARS-002](../specifications/ars-002-durable-source-failure-record.md),** which ships with this interim. G1 was declined on 2026-11-20. Consumption accounting still classifies the attempt as `permanent`. |
+| OC-001 permanent uploads-source error | **Satisfied by [ARS-002](../spec/ars-002-durable-source-failure-record.md),** which ships with this interim. G1 was declined on 2026-11-20. Consumption accounting still classifies the attempt as `permanent`. |
 | OC-001 quota, transient and authorization semantics | **Unchanged.** These stay run-wide, exactly as today. |
 | OC-002, BR-032, BR-039 | **Preserved.** No video or action outcome is invented. Final outcomes are untouched. |
-| Live-status ([Live ARS-001](../../live-status/specifications/ars-001-live-status-read-classification-and-deferral.md) §4) | **Compatible.** The prefetch sees only merged videos from completed channels, so a skipped channel's videos get no `live_status`. |
+| Live-status ([Live ARS-001](../../live-status/spec/ars-001-live-status-read-classification-and-deferral.md) §4) | **Compatible.** The prefetch sees only merged videos from completed channels, so a skipped channel's videos get no `live_status`. |
 
 ## Decision question
 
@@ -58,7 +58,7 @@ What is the smallest sound change, implementable now and originally constrained 
 ## Drivers and constraints
 
 - Every production run fails today. Delivery time dominates.
-- ~~No new migration.~~ *Superseded 2026-11-20:* the user declined G1, so [ARS-002](../specifications/ars-002-durable-source-failure-record.md) adds migration `030` under the central allocation in its §6. This driver no longer applies; it explains why Option 2 was deferred at first.
+- ~~No new migration.~~ *Superseded 2026-11-20:* the user declined G1, so [ARS-002](../spec/ars-002-durable-source-failure-record.md) adds migration `030` under the central allocation in its §6. This driver no longer applies; it explains why Option 2 was deferred at first.
 - The safe diagnostic contract: no provider IDs or prose in diagnostics or logs; only closed vocabularies.
 - Floor safety: never advance a channel's floor past observations that were not durably saved.
 - Don't fabricate videos or error entries. Don't change quota, authorization, accounting or cancellation dispositions.
@@ -73,7 +73,7 @@ What is the smallest sound change, implementable now and originally constrained 
 2. **Option 1 plus a small additive `discovery_source_failure` table.** One row per isolated failure, keyed by run and channel, projected read-only in Errors.
    - Benefits: closes G1 and gives durable identity on Run Detail.
    - Costs: a migration number, an Errors projection and API, and contract alignment with ARD-001's run/source record. That record also holds completion and floor cutoffs, so an early partial table either duplicates it or pre-empts its shape.
-   - At first blocked on migration ordering. *Realized 2026-11-20 as [ARS-002](../specifications/ars-002-durable-source-failure-record.md) (migration `030`), which ships with Option 1.*
+   - At first blocked on migration ordering. *Realized 2026-11-20 as [ARS-002](../spec/ars-002-durable-source-failure-record.md) (migration `030`), which ships with Option 1.*
 3. **Store the note in `run.interrupt_reason` on a completed run.**
    - Rejected. `run_now.go:253` clears the column on resume, so the note is lost if a run is interrupted after discovery. It also overloads a recovery column for completed runs.
 4. **Reuse `error_entry`, `advisory` or `settings`.**
@@ -86,7 +86,7 @@ What is the smallest sound change, implementable now and originally constrained 
 
 ## Comparison
 
-Only options 1 and 2 preserve every accepted guarantee except the named gaps. Option 1 can ship now. Option 2 needs a schema slot nobody can allocate today. Option 1 leaves nothing that the full design must migrate: no new rows, columns or codes beyond one closed diagnostic code. So it is the least complex complete interim, as long as the user accepts G1 and G2. *(2026-11-20: G2 accepted, G1 declined. Option 1 now ships together with Option 2, realized as [ARS-002](../specifications/ars-002-durable-source-failure-record.md).)*
+Only options 1 and 2 preserve every accepted guarantee except the named gaps. Option 1 can ship now. Option 2 needs a schema slot nobody can allocate today. Option 1 leaves nothing that the full design must migrate: no new rows, columns or codes beyond one closed diagnostic code. So it is the least complex complete interim, as long as the user accepts G1 and G2. *(2026-11-20: G2 accepted, G1 declined. Option 1 now ships together with Option 2, realized as [ARS-002](../spec/ars-002-durable-source-failure-record.md).)*
 
 ## Decision
 
@@ -162,7 +162,7 @@ After discovery, the pipeline decides as follows:
 
 ### D6. Inspection without new storage (withdrawn 2026-11-20)
 
-**Withdrawn.** Don't implement this section. [ARS-002 §4](../specifications/ars-002-durable-source-failure-record.md#4-authorized-readers-and-api) replaces the ledger-derived `discovery_incomplete` flag with the durable source-failure rows, which are exact, contain the channel, and don't over-report on resume. The original text is kept below for history.
+**Withdrawn.** Don't implement this section. [ARS-002 §4](../spec/ars-002-durable-source-failure-record.md#4-authorized-readers-and-api) replaces the ledger-derived `discovery_incomplete` flag with the durable source-failure rows, which are exact, contain the channel, and don't over-report on resume. The original text is kept below for history.
 
 
 - The Run read projection adds `discovery_incomplete` (boolean). It is true for a production run (`scheduled`/`manual`) when `quota_ledger` has a row with that `run_id`, `operation_type='playlist_items_list'`, `outcome_category='permanent'` and `http_status=404`.
@@ -213,15 +213,15 @@ Explicitly unchanged:
 
 ## Consequences
 
-- **Positive:** One unavailable channel no longer fails every run. Successful channels' discoveries and floors are kept. AC8 becomes explicit. The durable [ARS-002](../specifications/ars-002-durable-source-failure-record.md) record names the skipped channel in Errors and Run Detail, survives restart and resume, and is reused by the full design. *(The earlier ledger-derived note is withdrawn with D6.)*
+- **Positive:** One unavailable channel no longer fails every run. Successful channels' discoveries and floors are kept. AC8 becomes explicit. The durable [ARS-002](../spec/ars-002-durable-source-failure-record.md) record names the skipped channel in Errors and Run Detail, survives restart and resume, and is reused by the full design. *(The earlier ledger-derived note is withdrawn with D6.)*
 - **Negative:**
   - G1: no Errors entry.
   - G2: a later-page failure re-fetches the channel's earlier pages next run. A video removed upstream in between is missed; in practice `playlistNotFound` occurs on page 1.
   - G3: identity comes only from logs, which are not durable product evidence.
   - A permanently missing playlist costs one unit per run until the user unsubscribes. This matches the accepted "retain ordinary polling".
-- **Neutral:** Runs 52 and 53 are not recovered or reinterpreted. The full ARD-001 design replaces D2–D6. Runs from this build do have source-failure records ([ARS-002](../specifications/ars-002-durable-source-failure-record.md)), and the full design keeps reading them. Only runs from builds without migration `030` lack them, and the readers show that evidence as unavailable.
+- **Neutral:** Runs 52 and 53 are not recovered or reinterpreted. The full ARD-001 design replaces D2–D6. Runs from this build do have source-failure records ([ARS-002](../spec/ars-002-durable-source-failure-record.md)), and the full design keeps reading them. Only runs from builds without migration `030` lack them, and the readers show that evidence as unavailable.
 - **Concurrent work:**
-  - `debad57` has no live-status recording in discovery: `prefetchMetadata` still discards `VideoIDs`. If [Live ARS-001](../../live-status/specifications/ars-001-live-status-read-classification-and-deferral.md) §4 lands in the same file, it must attach `Live` only to merged items, and `RecordLiveStatusTx` stays in the per-video persist transaction. A skipped channel produces no `run_video_outcome` row, so no `live_status` and no gate input.
+  - `debad57` has no live-status recording in discovery: `prefetchMetadata` still discards `VideoIDs`. If [Live ARS-001](../../live-status/spec/ars-001-live-status-read-classification-and-deferral.md) §4 lands in the same file, it must attach `Live` only to merged items, and `RecordLiveStatusTx` stays in the per-video persist transaction. A skipped channel produces no `run_video_outcome` row, so no `live_status` and no gate input.
   - The capacity and retry-receipt work in the uncommitted `internal/pipeline` files is disjoint, except for `pipeline.go`. Merge carefully there.
 
 ## Confirmation and reconsideration
@@ -271,13 +271,13 @@ These are required tests. They are not executed.
 Reconsider the interim when any of these happens:
 
 - Production shows a source-local error other than `404 playlistNotFound` repeatedly failing runs. That would widen D1, with evidence.
-- ~~A migration slot is assigned.~~ *Done 2026-11-20:* `030` is assigned and [ARS-002](../specifications/ars-002-durable-source-failure-record.md) replaces D6.
+- ~~A migration slot is assigned.~~ *Done 2026-11-20:* `030` is assigned and [ARS-002](../spec/ars-002-durable-source-failure-record.md) replaces D6.
 - The user declines G1 or G2.
 
 ## Open questions
 
 Answered by the user on 2026-11-20 (relayed by the dispatcher). Nothing user-owned remains open.
 
-- **G1 (OC-001): declined.** "there is no rush, implement the proper fix." The durable read-only Errors entry ships with this interim, through [ARS-002](../specifications/ars-002-durable-source-failure-record.md) and migration `030`.
+- **G1 (OC-001): declined.** "there is no rush, implement the proper fix." The durable read-only Errors entry ships with this interim, through [ARS-002](../spec/ars-002-durable-source-failure-record.md) and migration `030`.
 - **G2 (BR-002 AC9): accepted.** Until the full design, a channel that fails after earlier pages contributes none of its videos to that run. They are re-polled next run from the unchanged floor.
 - **G3 (diagnostic log contract): accepted.** The validated channel ID is included as `source_channel_id` in the single D7 warning line. This is a bounded exception to the diagnostic log rule for that one record only.

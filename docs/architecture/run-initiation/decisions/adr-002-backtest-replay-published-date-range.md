@@ -6,7 +6,7 @@ tags: [architecture, decision, backtest, replay, date-range, metadata, retention
 timestamp: 2026-11-22T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of BR-027 AC8–13. Implemented 2026-11-10 (date-range commit on PR #4, merged to main as `eed90f1`). Reviewed independently in assessment `c3cc2449` (2026-11-10, at `f1313bf`), with no date-filter defect found. That review ran a real binary against temporary SQLite with zero YouTube calls, and headless Chromium in `Pacific/Kiritimati` (UTC+14) on a real-client SPA. It covered the boundaries, single bounds, `S=E`, invalid ranges, saved-range display and a real process restart. One gap remains: the undated case was made by deleting the metadata row, not by a corpus import or the manager sweep. Two realization findings are recorded below and in [ARS-001 §10](../specifications/ars-001-run-initiation-schema-and-api.md#10-implementation-record-and-deviations). The exact contract is [ARS-001](../specifications/ars-001-run-initiation-schema-and-api.md).
+**Status:** accepted — technical realization of BR-027 AC8–13. Implemented 2026-11-10 (date-range commit on PR #4, merged to main as `eed90f1`). Reviewed independently in assessment `c3cc2449` (2026-11-10, at `f1313bf`), with no date-filter defect found. That review ran a real binary against temporary SQLite with zero YouTube calls, and headless Chromium in `Pacific/Kiritimati` (UTC+14) on a real-client SPA. It covered the boundaries, single bounds, `S=E`, invalid ranges, saved-range display and a real process restart. One gap remains: the undated case was made by deleting the metadata row, not by a corpus import or the manager sweep. Two realization findings are recorded below and in [ARS-001 §10](../spec/ars-001-run-initiation-schema-and-api.md#10-implementation-record-and-deviations). The exact contract is [ARS-001](../spec/ars-001-run-initiation-schema-and-api.md).
 
 ## Summary
 
@@ -18,14 +18,14 @@ Example: range `2026-10-01`..`2026-10-31`. A video published `2026-10-31T23:59:5
 
 | Requirement | How |
 |---|---|
-| [BR-027](../../../requirements/yuhaul/br-027-historical-backtesting.md) AC8 | Half-open UTC interval computed from calendar days; comparison of decoded instants, not text. |
+| [BR-027](../../../requirements/yuhaul/requirements/br-027-historical-backtesting.md) AC8 | Half-open UTC interval computed from calendar days; comparison of decoded instants, not text. |
 | AC9 | Each absent bound means unbounded on that side. Both absent means the filter is skipped entirely, including undated videos. |
 | AC10 | With any bound set, a video without an eligible local published date is dropped before evaluation. Selection is one local SQL read with no metadata manager, refresh or provider call. No other timestamp substitutes. |
 | AC11 | Validation in the handler before proposal ingest or config resolution, and again in the pipeline before `ingestProposalRun`/`CreateRun`. A SQLite trigger rejects an invalid stored range as a last guard. |
 | AC12 | `captureSelectedCount(len(filtered))`. Only filtered videos are evaluated, so decision-derived counts, outcomes and filters cover only them. An empty selection completes with `0`. |
 | AC13 | Two columns written in the run's `INSERT`; an update trigger rejects any change; the range is projected on every run read. |
-| BR-027 AC4/AC7, [BR-026](../../../requirements/yuhaul/br-026-dry-run-evaluation.md) isolation | Unchanged: selection is a read-only local query; no provider seam is reachable from it. |
-| [BR-015 AC7](../../../requirements/yuhaul/br-015-explainable-route-decisions.md) | The published date is used only as current/local information. No historical provider snapshot is created. |
+| BR-027 AC4/AC7, [BR-026](../../../requirements/yuhaul/requirements/br-026-dry-run-evaluation.md) isolation | Unchanged: selection is a read-only local query; no provider seam is reachable from it. |
+| [BR-015 AC7](../../../requirements/yuhaul/requirements/br-015-explainable-route-decisions.md) | The published date is used only as current/local information. No historical provider snapshot is created. |
 
 Satisfied elsewhere: date-control layout, copy, the invalid-range message presentation and saved-range display (Designer). Dry-run (`POST /api/runs/dry-run`) has no date controls and is out of scope.
 
@@ -36,7 +36,7 @@ Satisfied elsewhere: date-control layout, copy, the invalid-range message presen
 - Migration 011 records that the SQLite driver stores a bound `time.Time` in Go's `String()` form, which does not compare correctly as text against RFC3339.
 - `internal/server/server.go:678–780`: Replay reads `config_version_id` from the query or the body. Backtest reads `proposed_configuration` from the body. Neither reads a date.
 - `web/src/views/BacktestView.tsx:162–163, 519–531`: `dateFrom`/`dateTo` state and inputs exist, but are not sent.
-- [Decision-evidence ARD-001](../../decision-evidence/design/ard-001-run-attributed-evidence-and-metadata-lifecycles.md) §Local reader: "Do not resurrect retained duration/publication values from an inactive/expired row." [ARS-001](../../decision-evidence/specifications/ars-001-current-local-run-video-metadata.md) fixes that release rule.
+- [Decision-evidence ARD-001](../../decision-evidence/design/ard-001-run-attributed-evidence-and-metadata-lifecycles.md) §Local reader: "Do not resurrect retained duration/publication values from an inactive/expired row." [ARS-001](../../decision-evidence/spec/ars-001-current-local-run-video-metadata.md) fixes that release rule.
 
 ## Decision 1 — which published date is "available locally"
 

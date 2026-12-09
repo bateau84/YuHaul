@@ -6,12 +6,12 @@ tags: [architecture, decision, outcomes, lifecycle, retry, deferred-queue, error
 timestamp: 2026-11-12T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of [BR-039](../../../requirements/yuhaul/br-039-final-outcomes-are-never-reprocessed.md) AC1–AC12. Revised 2026-11-12 after critic review `ses_e2e6c22cfffeEhvwlTXJINOyx1` (CHANGES REQUIRED; F1–F4 and M1–M5 addressed, simplifications adopted: see "Revisions"). Not implemented. The exact contract is [ARS-006](../specifications/ars-006-final-outcomes-are-never-reprocessed.md). It amends:
+**Status:** accepted — technical realization of [BR-039](../../../requirements/yuhaul/requirements/br-039-final-outcomes-are-never-reprocessed.md) AC1–AC12. Revised 2026-11-12 after critic review `ses_e2e6c22cfffeEhvwlTXJINOyx1` (CHANGES REQUIRED; F1–F4 and M1–M5 addressed, simplifications adopted: see "Revisions"). Not implemented. The exact contract is [ARS-006](../spec/ars-006-final-outcomes-are-never-reprocessed.md). It amends:
 
-- the claim path of [ARS-003](../specifications/ars-003-stop-run-and-deferred-handoff.md) §2.1 and its unfinished set (§2);
-- the processing of retried videos in [ADR-006](adr-006-requeue-stranded-videos.md)/[ARS-005](../specifications/ars-005-requeue-stranded-videos.md) (Decision 10, §15);
+- the claim path of [ARS-003](../spec/ars-003-stop-run-and-deferred-handoff.md) §2.1 and its unfinished set (§2);
+- the processing of retried videos in [ADR-006](adr-006-requeue-stranded-videos.md)/[ARS-005](../spec/ars-005-requeue-stranded-videos.md) (Decision 10, §15);
 - run video inspection and per-run route statistics;
-- the authority check of `ClaimPlaylistSend` ([authorization ARS-001](../../youtube-authorization/specifications/ars-001-authorization-state-dispatch-and-send-guard.md)), by one optional field.
+- the authority check of `ClaimPlaylistSend` ([authorization ARS-001](../../youtube-authorization/spec/ars-001-authorization-state-dispatch-and-send-guard.md)), by one optional field.
 
 The send-guard owner reviews ARS-006 §7.3 before continuation is built.
 

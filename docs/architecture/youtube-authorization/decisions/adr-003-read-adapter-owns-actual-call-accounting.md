@@ -16,17 +16,17 @@ The YouTube read adapter owns accounting for each actual request. The metadata m
 
 ## Derived from
 
-- [Authorization ARS-001](../specifications/ars-001-authorization-state-dispatch-and-send-guard.md), request admission, read recovery and actual-call evidence.
+- [Authorization ARS-001](../spec/ars-001-authorization-state-dispatch-and-send-guard.md), request admission, read recovery and actual-call evidence.
 - Focused auth-dispatch finding `fe6e092a-7da8-476a-8be6-0028a7d154fc`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`; source reads below independently confirm the accounting defect.
 
 ## Satisfies
 
 | Authority | Treatment in this decision |
 |---|---|
-| [BR-018](../../../requirements/yuhaul/br-018-api-consumption-accounting-and-visibility.md) AC1, AC6 | Actual operation, cost and attempt timestamp go to the existing durable ledger once per request. Recording failure is reported, never silent success. |
+| [BR-018](../../../requirements/yuhaul/requirements/br-018-api-consumption-accounting-and-visibility.md) AC1, AC6 | Actual operation, cost and attempt timestamp go to the existing durable ledger once per request. Recording failure is reported, never silent success. |
 | BR-018 AC2–5 | Existing quota views/window logic remain responsible; this decision adds no new UI or provider quota estimate. |
-| [OC-001](../../../requirements/yuhaul/oc-001-youtube-api-quota-and-failure-semantics.md) G6–7 and accounting invariant | Each admitted call has a safe outcome category; budget refusal has no call. Existing response dispositions and retention remain unchanged. |
-| [BR-034](../../../requirements/yuhaul/br-034-automatic-youtube-token-refresh.md) AC2, AC7–8; [OC-006](../../../requirements/yuhaul/oc-006-refresh-authorization-and-call-safety.md) G4–6 | Original read failure, renewal failure and accounting failure stay distinct. Renewal is not consumption or first-call success. Existing authorization ARD/ARS owns the rest of renewal and mutation safety. |
+| [OC-001](../../../requirements/yuhaul/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md) G6–7 and accounting invariant | Each admitted call has a safe outcome category; budget refusal has no call. Existing response dispositions and retention remain unchanged. |
+| [BR-034](../../../requirements/yuhaul/requirements/br-034-automatic-youtube-token-refresh.md) AC2, AC7–8; [OC-006](../../../requirements/yuhaul/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md) G4–6 | Original read failure, renewal failure and accounting failure stay distinct. Renewal is not consumption or first-call success. Existing authorization ARD/ARS owns the rest of renewal and mutation safety. |
 
 No requirement is intentionally deferred by this decision. Missing category storage and failure-path wiring are implementation gaps, not exemptions.
 

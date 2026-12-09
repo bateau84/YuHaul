@@ -1,6 +1,6 @@
 # Design
 
-- [Admin interface design](yuhaul-admin-ui-design.md) — includes automatic account access renewal and safe recovery (US-001/SC-007; expiry alone is not reconnect-required), current/local run-video recognition and explicit unavailable context (not historical input; generic exclusions remain incomplete), Run Now recorded progress/closure (unknown discovery counts, saved phase/status, stale recovery, quota distinction), fixed duplicate-continuation Settings copy, recorded-history labeling, mode-aware simulation inspection labels/badge interpretation, and state-aware empty simulation copy (completed dry-run zero selection versus unknown, loading, running and failed states); US-011/US-012 earlier same-YuHaul production-outcome comparison remains accepted future-target design deferred from first-use launch.
+- [Admin interface design](design-spec/yuhaul-admin-ui-design.md) — includes automatic account access renewal and safe recovery (US-001/SC-007; expiry alone is not reconnect-required), current/local run-video recognition and explicit unavailable context (not historical input; generic exclusions remain incomplete), Run Now recorded progress/closure (unknown discovery counts, saved phase/status, stale recovery, quota distinction), fixed duplicate-continuation Settings copy, recorded-history labeling, mode-aware simulation inspection labels/badge interpretation, and state-aware empty simulation copy (completed dry-run zero selection versus unknown, loading, running and failed states); US-011/US-012 earlier same-YuHaul production-outcome comparison remains accepted future-target design deferred from first-use launch.
 - The admin interface design defines playlist-capacity run evidence, exact-target waiting work and read-only eviction history under BR-040/041 and OC-007. Design only; realization and browser/accessibility verification remain open.
 - The admin interface design defines partial channel scans, all-attempted-source failure and read-only permanent source errors for Run 52 correction. Design only; realization and browser/accessibility verification remain open.
 - The admin interface design also defines the Errors list Category and Reason wording by diagnostic code with a `Technical details` support code, and the shared confirmation-dialog backdrop and size. Design only; implementation and browser verification remain open.
@@ -15,8 +15,8 @@
 - The admin interface design also defines compact one-line route results on the Run Detail video list (outcome plus short reason, with a Details disclosure for the full record) and the short comparison vocabulary used by them. Design only; not implemented.
 - The admin interface design also defines marking a stuck legacy run as ended (BR-036): the “Mark run {id} as ended” control on Run Detail when `run.endable` is true, its confirmation, acknowledgement, refusals and final display, kept distinct from Stop and Discard. Implemented, review pending; browser and accessibility verification pending.
 - The admin interface design also defines stopping an active run (BR-035): the “Stop run {id}” control for any active run including simulations, its confirmation, acknowledgement, “Stopping” state, “Stopped by user” final status and refusals. Design only; not implemented.
-- [Corpus import SQLite reconciliation](amendment-corpus-import-sqlite-reconciliation.md)
-- [Settings corpus import recency display](amendment-settings-corpus-import-recency-display.md)
-- [List fetch error handling](amendment-list-fetch-error-handling.md)
-- [Route UUID identity and duplicate names](amendment-route-uuid-identity-duplicate-names.md)
+- [Corpus import SQLite reconciliation](design-spec/amendment-corpus-import-sqlite-reconciliation.md)
+- [Settings corpus import recency display](design-spec/amendment-settings-corpus-import-recency-display.md)
+- [List fetch error handling](design-spec/amendment-list-fetch-error-handling.md)
+- [Route UUID identity and duplicate names](design-spec/amendment-route-uuid-identity-duplicate-names.md)
 - [Design documentation log](log.md)

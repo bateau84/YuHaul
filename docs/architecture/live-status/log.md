@@ -3,14 +3,18 @@ type: Log
 title: Live Status Change Log
 description: Changes to the live-status architecture bundle.
 tags: [changelog, architecture, live, upcoming]
-timestamp: 2026-11-19T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
 # Live Status Change Log
 
+## 2026-12-09
+
+- **OKF cleanup.** Renamed this bundle's `specifications/` folder to `spec/` to match the documented layout; links were updated across the repository and the [index](/docs/architecture/live-status/index.md). No content changed meaning. See the [architecture log](/docs/architecture/log.md).
+
 ## 2026-11-19
 
-**Architecture proposed:** [ARD-001](/docs/architecture/live-status/design/ard-001-fresh-live-status-gate.md) and [ARS-001](/docs/architecture/live-status/specifications/ars-001-live-status-read-classification-and-deferral.md) realize BR-042. The gate is on the reused `FetchForEvaluation` read, with a same-run Store A stamp and a fail-closed classifier. Queue items carry a `live_hold` overlay. Backstops guard evaluation and the send guard. The migration follows the receipt and Discovery migrations, with no number. AC7 is designed for its default of no limit, with a single cap seam. No implementation and no critique yet.
+**Architecture proposed:** [ARD-001](/docs/architecture/live-status/design/ard-001-fresh-live-status-gate.md) and [ARS-001](/docs/architecture/live-status/spec/ars-001-live-status-read-classification-and-deferral.md) realize BR-042. The gate is on the reused `FetchForEvaluation` read, with a same-run Store A stamp and a fail-closed classifier. Queue items carry a `live_hold` overlay. Backstops guard evaluation and the send guard. The migration follows the receipt and Discovery migrations, with no number. AC7 is designed for its default of no limit, with a single cap seam. No implementation and no critique yet.
 
 **Revised after critic `ses_e0ca5c4cdffeU13eZuktRfYwvH` (CHANGES REQUIRED).**
 - The clearance moved from a Store A stamp to `run_video_outcome.live_status`, so expiry can no longer lose it.
@@ -32,10 +36,10 @@ timestamp: 2026-11-19T00:00:00Z
 The §10 cross-document amendments are not yet applied.
 
 **§10 amendments applied (Plan r29 `b42-amend`).**
-- [ARS-005](/docs/architecture/run-initiation/specifications/ars-005-requeue-stranded-videos.md) §6.1.2 and §6.2 *Live gate*.
-- [ARS-006](/docs/architecture/run-initiation/specifications/ars-006-final-outcomes-are-never-reprocessed.md) §7.2 *Live-status gate before continuation*.
-- [Authorization ARS-001](/docs/architecture/youtube-authorization/specifications/ars-001-authorization-state-dispatch-and-send-guard.md) *Live-status clearance at the send*.
-- [Safe-diagnostic ARS-001](/docs/architecture/run-outcome-diagnostics/specifications/ars-001-safe-diagnostic-contract.md) live-status registrations.
+- [ARS-005](/docs/architecture/run-initiation/spec/ars-005-requeue-stranded-videos.md) §6.1.2 and §6.2 *Live gate*.
+- [ARS-006](/docs/architecture/run-initiation/spec/ars-006-final-outcomes-are-never-reprocessed.md) §7.2 *Live-status gate before continuation*.
+- [Authorization ARS-001](/docs/architecture/youtube-authorization/spec/ars-001-authorization-state-dispatch-and-send-guard.md) *Live-status clearance at the send*.
+- [Safe-diagnostic ARS-001](/docs/architecture/run-outcome-diagnostics/spec/ars-001-safe-diagnostic-contract.md) live-status registrations.
 - Capacity ARD-001 and Discovery ARS-001 working-tree copies, uncommitted because those documents are still untracked.
 
 No new decision. No conflict with a target contract was found.

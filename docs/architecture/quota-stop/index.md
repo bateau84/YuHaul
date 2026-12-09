@@ -9,5 +9,5 @@
 
 Contents:
 
-- [ARS-001 — Run Quota Stop, Refused-Call Charging, Pacific Reset and Pre-Scan Quota Outcome](specifications/ars-001-provider-quota-stop-pacific-reset.md) — the exact contract, log lines, write boundary and tests Q1–Q13, and the implementation record.
+- [ARS-001 — Run Quota Stop, Refused-Call Charging, Pacific Reset and Pre-Scan Quota Outcome](spec/ars-001-provider-quota-stop-pacific-reset.md) — the exact contract, log lines, write boundary and tests Q1–Q13, and the implementation record.
 - [Change log](log.md)

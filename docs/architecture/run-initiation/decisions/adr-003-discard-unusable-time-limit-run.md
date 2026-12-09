@@ -6,7 +6,7 @@ tags: [architecture, decision, runs, manual, recovery, discard, time-limit, conc
 timestamp: 2026-11-10T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of BR-017 AC13–21. Implemented, review pending (2026-11-10; deviations in [ARS-003 §9](../specifications/ars-003-stop-run-and-deferred-handoff.md#9-implementation-record-and-deviations)). The exact endpoint, interfaces and test list are [ARS-002](../specifications/ars-002-discard-unusable-time-limit-run.md). Independent review of the implementation is pending.
+**Status:** accepted — technical realization of BR-017 AC13–21. Implemented, review pending (2026-11-10; deviations in [ARS-003 §9](../spec/ars-003-stop-run-and-deferred-handoff.md#9-implementation-record-and-deviations)). The exact endpoint, interfaces and test list are [ARS-002](../spec/ars-002-discard-unusable-time-limit-run.md). Independent review of the implementation is pending.
 
 **Amended 2026-11-10 by [ADR-004](adr-004-stop-active-run-and-deferred-handoff.md) (amended BR-017 AC17, the AC11 startup rule and AC22):**
 
@@ -26,7 +26,7 @@ Example: run 30 stopped at its time limit and its snapshot row is gone. `POST /a
 
 | Requirement | How |
 |---|---|
-| [BR-017](../../../requirements/yuhaul/br-017-manual-run-initiation.md) AC13 | Eligibility = "the candidate `selectRunNowCandidateTx` returns has this ID, and `validateResumableRow` rejects it". Both are the functions `AdmitRunNow` uses, so the discardable run is exactly the run a press would refuse. The check runs inside the discard's own transaction under the production lock. Only the HTTP handler calls `DiscardRun`; no scheduler, startup, shutdown or retry path does. |
+| [BR-017](../../../requirements/yuhaul/requirements/br-017-manual-run-initiation.md) AC13 | Eligibility = "the candidate `selectRunNowCandidateTx` returns has this ID, and `validateResumableRow` rejects it". Both are the functions `AdmitRunNow` uses, so the discardable run is exactly the run a press would refuse. The check runs inside the discard's own transaction under the production lock. Only the HTTP handler calls `DiscardRun`; no scheduler, startup, shutdown or retry path does. |
 | BR-017 AC14 | Server side: the request names one run in the path and acts on nothing else. Confirmation dialog and copy are the Designer's; the server's recheck makes a stale confirmation safe. |
 | BR-017 AC15 | Sweep, failed transition, reason and counter recompute are one `WithRetryTx` transaction. A rollback leaves every row unchanged and returns `500 discard_failed`. A commit error is resolved by re-reading the row under the still-held lock (Decision 2). |
 | BR-017 AC16 | Stored reason `diag:v1 phase=unknown operation=discard_run code=<cause>`, a closed vocabulary admitted by `diag.AdmitStored`, so run history and inspection show it through the existing projection. `operation=discard_run` is written by no other path, so a discarded run is distinguishable from a self-failed one. |
@@ -36,7 +36,7 @@ Example: run 30 stopped at its time limit and its snapshot row is gone. `POST /a
 | BR-017 AC20 | Closed refusal codes with the run ID (ARS-002 §3). Checks run before any write; every refusal rolls back. Repeats are refused as `run_ended`. |
 | BR-017 AC21 | The failed row is outside every resume selector (Run Now, startup, `ResumeRun` all require `running`/`interrupted`). The discard starts nothing and does not touch the scheduler. Serial equivalence with run starts comes from Decision 3. |
 
-Satisfied elsewhere: retention semantics (ADR-006 §3); Run Now admission (ADR-001); Error Queue retry and removal ([BR-014](../../../requirements/yuhaul/br-014-failed-work-retention-and-retry.md)); confirmation, acknowledgement and refusal copy (Designer).
+Satisfied elsewhere: retention semantics (ADR-006 §3); Run Now admission (ADR-001); Error Queue retry and removal ([BR-014](../../../requirements/yuhaul/requirements/br-014-failed-work-retention-and-retry.md)); confirmation, acknowledgement and refusal copy (Designer).
 
 ## Current source (read 2026-11-10)
 
