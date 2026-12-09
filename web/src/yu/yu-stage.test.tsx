@@ -7,6 +7,8 @@ import { YuStage } from '../components/ui'
 import { Yu } from './Yu'
 import { YuLooksSettings } from './YuLooksSettings'
 import { setYuPrefs } from './prefs'
+import { DepotContext, type DepotState } from './depot'
+import type { Overview } from '../api/overview'
 
 function mockReducedMotion(reduce: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -223,5 +225,46 @@ describe('Settings → Yu & looks (design §9.5)', () => {
     expect(preview.querySelector('svg.yu')).toHaveAttribute('data-outfit', 'midsummer')
     expect(preview.querySelector('.yu-scene')).toHaveAttribute('data-sky', 'dusk')
     expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
+  })
+})
+
+// On pages without their own mood, the depot decides the mood and Yu's first
+// bubble says why (§6.2, §6.3, §7): the bubble always matches the mood.
+describe('YuStage depot mood on other pages', () => {
+  const depot = (over: Partial<Overview> = {}): Overview => ({
+    last_run: null, runs_today: 0, error_count: 0, deferred_count: 0,
+    quota: { daily_limit: 100, consumed_today: 10, remaining: 90 }, ...over,
+  })
+  const withDepot = (state: DepotState, ui: React.ReactElement) =>
+    render(<MemoryRouter><DepotContext.Provider value={state}>{ui}</DepotContext.Provider></MemoryRouter>)
+  const bubbles = () => [...stage().querySelectorAll('.ui-bubble__text')].map((b) => b.textContent)
+
+  it('needs you for errors: leads with the errors sentence and an Open errors button', () => {
+    withDepot({ overview: depot({ error_count: 2 }), account: null }, <YuStage prop="clipboard" greet={false} bubbles={[{ text: 'You have 3 routes.' }]} />)
+    expect(within(stage()).getByText('Yu · needs you')).toBeInTheDocument()
+    expect(bubbles()).toEqual(['2 things went wrong and are waiting in Errors.', 'You have 3 routes.'])
+    expect(within(stage()).getByRole('link', { name: 'Open errors' })).toHaveAttribute('href', '/errors')
+  })
+
+  it('asks to connect an account that was never connected, and to reconnect one that needs it', () => {
+    const first = withDepot({ overview: depot(), account: 'connect' }, <YuStage greet={false} />)
+    expect(bubbles()).toEqual(["I'm not connected to YouTube yet. Can you connect me?"])
+    expect(within(stage()).getByRole('link', { name: 'Connect' })).toHaveAttribute('href', '/settings#youtube-account')
+    first.unmount()
+    withDepot({ overview: depot(), account: 'reconnect' }, <YuStage greet={false} />)
+    expect(within(stage()).getByRole('link', { name: 'Reconnect' })).toBeInTheDocument()
+  })
+
+  it('leads with the hauling sentence while a production haul is on the road', () => {
+    const run = { id: 9, started_at: '', run_type: 'scheduled', status: 'running', videos_discovered: 0, videos_accepted: 0,
+      videos_rejected: 0, videos_excluded: 0, videos_deferred: 0, videos_failed: 0, videos_not_yet_evaluated: 0, quota_cost: 0 } as Overview['last_run']
+    withDepot({ overview: depot({ last_run: run }), account: null }, <YuStage greet={false} bubbles={[{ text: 'Page fact.' }]} />)
+    expect(within(stage()).getByText('Yu · hauling')).toBeInTheDocument()
+    expect(bubbles()[0]).toBe('Haul 9 is on the road.')
+  })
+
+  it('a calm depot adds nothing: the page bubble stays first', () => {
+    withDepot({ overview: depot(), account: null }, <YuStage greet={false} bubbles={[{ text: 'Page fact.' }]} />)
+    expect(bubbles()).toEqual(['Page fact.'])
   })
 })

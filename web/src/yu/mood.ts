@@ -17,8 +17,8 @@ export const moodLabels: Record<Mood, string> = {
 export interface MoodInput {
   // The page's main data request failed.
   offline?: boolean
-  // Authorization state is known and not usable.
-  accountNeedsReconnect?: boolean
+  // The YouTube account needs connecting or reconnecting.
+  accountNeedsYou?: boolean
   errorCount?: number
   // The latest haul is saved as running but is endable (nothing executes it).
   latestRunEndable?: boolean
@@ -34,7 +34,7 @@ export interface MoodInput {
 
 export function selectMood(input: MoodInput): Mood {
   if (input.offline) return 'offline'
-  if (input.accountNeedsReconnect || (input.errorCount ?? 0) > 0) return 'needs-you'
+  if (input.accountNeedsYou || (input.errorCount ?? 0) > 0) return 'needs-you'
   if (input.latestRunEndable || input.resumeUnavailable) return 'stuck'
   if (input.productionRunExecuting) return 'hauling'
   if (input.quotaRemaining === 0) return 'out-of-fuel'

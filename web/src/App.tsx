@@ -5,7 +5,7 @@ import { BottomNav, PhoneHeader } from './components/BottomNav'
 import { getOverview, type Overview as OverviewData } from './api/overview'
 import { DepotContext } from './yu/depot'
 import { getAccountStatus } from './api/account'
-import { accountNeedsReconnect } from './yu/board'
+import { accountNeed, type AccountNeed } from './yu/board'
 import { Overview } from './views/Overview'
 import { RoutesView } from './views/RoutesView'
 import { RouteEditorView } from './views/RouteEditorView'
@@ -42,7 +42,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   // The account state lets every Yu stage show "needs you" for the account
   // (§6.2), not only the Board's.
   const [depot, setDepot] = useState<OverviewData | null>(null)
-  const [accountNeeds, setAccountNeeds] = useState(false)
+  const [account, setAccount] = useState<AccountNeed | null>(null)
   useEffect(() => {
     let cancelled = false
     const load = () => {
@@ -51,7 +51,7 @@ function Layout({ children }: { children: React.ReactNode }) {
         () => {},
       )
       getAccountStatus().then(
-        (a) => { if (!cancelled) setAccountNeeds(accountNeedsReconnect(a)) },
+        (a) => { if (!cancelled) setAccount(accountNeed(a)) },
         () => {},
       )
     }
@@ -69,7 +69,7 @@ function Layout({ children }: { children: React.ReactNode }) {
   }, [location.pathname])
 
   return (
-    <DepotContext.Provider value={{ overview: depot, accountNeedsReconnect: accountNeeds }}>
+    <DepotContext.Provider value={{ overview: depot, account }}>
     <div className="layout">
       <a href="#main-content" className="skip-link">
         Skip to main content

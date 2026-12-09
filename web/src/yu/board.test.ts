@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  accountNeedsReconnect,
+  accountNeed,
   boardRouteOrder,
   deliveredByRoute,
   lastMatchDays,
@@ -94,11 +94,19 @@ describe('phaseStates', () => {
   })
 })
 
-describe('accountNeedsReconnect', () => {
-  it('is true for a disconnected or reconnect-required account only', () => {
-    expect(accountNeedsReconnect({ connected: false })).toBe(true)
-    expect(accountNeedsReconnect({ connected: true, authorization_state: 'reconnect_required' })).toBe(true)
-    expect(accountNeedsReconnect({ connected: true, authorization_state: 'renewal_unavailable' })).toBe(false)
-    expect(accountNeedsReconnect(null)).toBe(false)
+describe('accountNeed', () => {
+  it('asks to reconnect only an account that was connected and needs authorizing again', () => {
+    expect(accountNeed({ connected: false, authorization_state: 'reconnect_required' })).toBe('reconnect')
+    expect(accountNeed({ connected: true, authorization_state: 'reconnect_required' })).toBe('reconnect')
+  })
+  it('asks to connect an account that is not configured or not connected', () => {
+    expect(accountNeed({ connected: false, authorization_state: 'not_configured' })).toBe('connect')
+    expect(accountNeed({ connected: false, authorization_state: 'disconnected' })).toBe('connect')
+    expect(accountNeed({ connected: false })).toBe('connect')
+  })
+  it('asks nothing of a usable account or an unknown status', () => {
+    expect(accountNeed({ connected: true, authorization_state: 'renewal_unavailable' })).toBeNull()
+    expect(accountNeed({ connected: true, authorization_state: 'usable' })).toBeNull()
+    expect(accountNeed(null)).toBeNull()
   })
 })

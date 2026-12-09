@@ -4,7 +4,7 @@ import { markProudShown, moodInputFromOverview, moodLabels, proudNotYetShown, se
 describe('selectMood (design §6.2 priority)', () => {
   const all: MoodInput = {
     offline: true,
-    accountNeedsReconnect: true,
+    accountNeedsYou: true,
     errorCount: 2,
     latestRunEndable: true,
     resumeUnavailable: true,
@@ -15,8 +15,8 @@ describe('selectMood (design §6.2 priority)', () => {
   it('takes the highest-priority true condition', () => {
     expect(selectMood(all)).toBe('offline')
     expect(selectMood({ ...all, offline: false })).toBe('needs-you')
-    expect(selectMood({ ...all, offline: false, accountNeedsReconnect: false })).toBe('needs-you')
-    const calm = { ...all, offline: false, accountNeedsReconnect: false, errorCount: 0 }
+    expect(selectMood({ ...all, offline: false, accountNeedsYou: false })).toBe('needs-you')
+    const calm = { ...all, offline: false, accountNeedsYou: false, errorCount: 0 }
     expect(selectMood(calm)).toBe('stuck')
     expect(selectMood({ ...calm, latestRunEndable: false })).toBe('stuck')
     const moving = { ...calm, latestRunEndable: false, resumeUnavailable: false }
@@ -29,7 +29,7 @@ describe('selectMood (design §6.2 priority)', () => {
   it('needs you only for a usable-account problem or errors > 0', () => {
     expect(selectMood({ errorCount: 0 })).toBe('ready')
     expect(selectMood({ errorCount: 1 })).toBe('needs-you')
-    expect(selectMood({ accountNeedsReconnect: true })).toBe('needs-you')
+    expect(selectMood({ accountNeedsYou: true })).toBe('needs-you')
   })
 
   it('night never means asleep: mood has no time input and only quota 0 closes the eyes', () => {

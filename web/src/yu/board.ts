@@ -126,11 +126,17 @@ export function quietRoute(
   return undefined
 }
 
-// The account cannot be used and must be reconnected (design §6.2). Matches
-// the Settings page rule: a disconnected account is not usable.
-export function accountNeedsReconnect(status: { connected: boolean; authorization_state?: string } | null | undefined): boolean {
-  if (!status) return false
-  return !status.connected || status.authorization_state === 'reconnect_required'
+// What the YouTube account needs from the person (design §6.2), or null when
+// it is usable or its status is unknown. Only an account that must authorize
+// again is reconnected; one that is not configured or not connected is
+// connected for the first time.
+export type AccountNeed = 'connect' | 'reconnect'
+
+export function accountNeed(status: { connected: boolean; authorization_state?: string } | null | undefined): AccountNeed | null {
+  if (!status) return null
+  if (status.authorization_state === 'reconnect_required') return 'reconnect'
+  if (!status.connected) return 'connect'
+  return null
 }
 
 // Phase list for the active-haul region (§9.1), in its fixed order.

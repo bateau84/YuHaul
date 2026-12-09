@@ -5,6 +5,8 @@ import { ApiError } from '../api/core'
 import { useToast } from '../hooks/useToast'
 import { Link } from 'react-router-dom'
 import { Panel, YuStage } from '../components/ui'
+import { accountNeed } from '../yu/board'
+import { accountBubble } from '../yu/speech'
 import { YuLooksSettings } from '../yu/YuLooksSettings'
 import type {
   Settings,
@@ -567,15 +569,20 @@ export function SettingsView() {
   const lookbackValue = lookbackDraft ?? lookbackSavedText
   const lookbackError = lookbackMessage?.kind === 'error' ? lookbackMessage.text : null
 
-  // An account that is not usable makes Yu ask for help (design §6.2).
-  const accountNeedsReconnect = !settings.account_connected
+  // An account that is not usable makes Yu ask for help (design §6.2), and the
+  // bubble says so first.
+  const need = accountNeed({ connected: settings.account_connected, authorization_state: settings.authorization_state })
 
   return (
     <>
       <div className="page-header">
         <h1 className="page-title">Settings</h1>
       </div>
-      <YuStage prop="mirror" mood={accountNeedsReconnect ? 'needs-you' : undefined} bubbles={[{ text: 'This is how I look today.' }]} />
+      <YuStage
+        prop="mirror"
+        mood={need ? 'needs-you' : undefined}
+        bubbles={[...(need ? [accountBubble(need)] : []), { text: 'This is how I look today.' }]}
+      />
 
       <YuLooksSettings />
 

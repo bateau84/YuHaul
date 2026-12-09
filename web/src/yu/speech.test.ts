@@ -30,9 +30,13 @@ describe('boardBubbles (design §6.3)', () => {
   })
 
   it('Needs you: account first, then errors, each with one real destination', () => {
-    const account = boardBubbles('needs-you', { accountNeedsReconnect: true, errorCount: 3 })
+    const account = boardBubbles('needs-you', { account: 'reconnect', errorCount: 3 })
     expect(account).toHaveLength(1)
+    expect(account[0].text).toBe("YouTube isn't accepting my access. Can you reconnect me?")
     expect(account[0].actions?.[0]).toEqual({ label: 'Reconnect', to: '/settings#youtube-account' })
+    const connect = boardBubbles('needs-you', { account: 'connect' })[0]
+    expect(connect.text).toBe("I'm not connected to YouTube yet. Can you connect me?")
+    expect(connect.actions).toEqual([{ label: 'Connect', to: '/settings#youtube-account' }])
     const errors = boardBubbles('needs-you', { errorCount: 3 })[0]
     expect(errors.text).toBe('3 things went wrong and are waiting in Errors.')
     expect(errors.actions).toEqual([{ label: 'Open errors', to: '/errors' }])

@@ -8,7 +8,7 @@ import { YuLoading } from '../components/ui/YuLoading'
 import { daysToChristmasEve, outfitForDate, type Outfit } from '../yu/calendar'
 import { useEffectiveMotion, useNow, useYuPrefs, type MotionLevel } from '../yu/prefs'
 import {
-  accountNeedsReconnect,
+  accountNeed,
   boardRouteOrder,
   deliveredByRoute,
   haulPhases,
@@ -19,6 +19,7 @@ import {
   quietRoute,
   routeNumber,
   routeRowStatus,
+  type AccountNeed,
 } from '../yu/board'
 import './board.css'
 import { useToast } from '../hooks/useToast'
@@ -32,7 +33,7 @@ import { canOfferStop, isStopping } from '../types'
 import { unavailableSummary } from '../lib/outcome'
 import { YuStage } from '../components/ui'
 import { moodInputFromOverview, selectMood, type Mood } from '../yu/mood'
-import { boardBubbles } from '../yu/speech'
+import { boardBubbles, clockTime as clock } from '../yu/speech'
 import { useProud } from '../yu/useProud'
 
 const RUN_POLL_INTERVAL_MS = 5000
@@ -113,10 +114,10 @@ interface BoardExtras {
   matchDays: Map<string, number> | undefined
   // The latest haul's delivered videos; null when they could not be read.
   delivered: VideoOutcome[] | null
-  accountNeedsReconnect: boolean
+  account: AccountNeed | null
 }
 
-const noExtras: BoardExtras = { routes: null, matchDays: undefined, delivered: null, accountNeedsReconnect: false }
+const noExtras: BoardExtras = { routes: null, matchDays: undefined, delivered: null, account: null }
 
 // A call that may be missing or throw synchronously still becomes a rejection.
 function attempt<T>(f: () => Promise<T>): Promise<T> {
@@ -155,7 +156,7 @@ function useBoardExtras(runId: number | undefined, ready: boolean, refreshKey: s
         routes: routes.status === 'fulfilled' && Array.isArray(routes.value) ? routes.value : null,
         matchDays: rates.status === 'fulfilled' && Array.isArray(rates.value?.routes) ? lastMatchDays(rates.value.routes, now) : undefined,
         delivered: delivered.status === 'fulfilled' ? delivered.value : null,
-        accountNeedsReconnect: account.status === 'fulfilled' && accountNeedsReconnect(account.value),
+        account: account.status === 'fulfilled' ? accountNeed(account.value) : null,
       })
     })
     return () => {
@@ -193,18 +194,13 @@ function useBoardHaul(lastRun: Run | null | undefined, ready: boolean): BoardHau
   return { run: undefined, failed: false }
 }
 
-function clock(iso?: string): string | undefined {
-  if (!iso) return undefined
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? undefined : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-}
 
 // The Board's Yu stage: mood and §6.3 bubbles from this page's own data.
 function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, account }: {
   overview: OverviewData | null
   // The latest finished production haul; the only haul Yu is proud of.
   boardRun: Run | null | undefined
-  account: boolean
+  account: AccountNeed | null
   mood: Mood
   resumeRunId?: number
   onRetry: () => void
@@ -220,7 +216,7 @@ function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, a
         deferredCount: overview?.deferred_count,
         quotaResetTime: clock(overview?.quota.reset_at),
         errorCount: overview?.error_count,
-        accountNeedsReconnect: account,
+        account,
         onRetry,
         quietRoute: quiet,
       })}
@@ -416,7 +412,7 @@ export function Overview() {
   const yuMood = selectMood({
     offline: fetchError,
     ...(overview ? moodInputFromOverview(overview) : {}),
-    accountNeedsReconnect: extras.accountNeedsReconnect,
+    accountNeedsYou: extras.account !== null,
     resumeUnavailable: resumeNotice !== null,
     proudEligible: proud,
   })
@@ -428,7 +424,7 @@ export function Overview() {
       mood={yuMood}
       resumeRunId={resumeNotice?.runId}
       onRetry={handleRetry}
-      account={extras.accountNeedsReconnect}
+      account={extras.account}
       quiet={calmMood && extras.routes ? quietRoute(extras.routes, extras.matchDays) : undefined}
     />
   )

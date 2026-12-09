@@ -226,7 +226,7 @@ export function ErrorsView() {
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>Errors</h1>
       </div>
-      <YuStage offline={fetchError} onRetry={handleRetry} bubbles={errorsBubbles(depot)} />
+      <YuStage offline={fetchError} onRetry={handleRetry} speaksForErrors bubbles={errorsBubbles(depot)} />
       {/* Tab controls stay visible but disabled while the fetch has failed. */}
       <div className="ui-tabs" role="tablist" aria-label="Errors sections">
         <button

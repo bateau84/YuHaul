@@ -1,6 +1,7 @@
 // Yu's speech (Depot Board design §6.3 and §7). Templates are filled with
 // real data only: a template whose data is missing is not used.
 import type { Outfit } from './calendar'
+import type { AccountNeed } from './board'
 import type { Mood } from './mood'
 import type { Sky } from './sky'
 
@@ -27,7 +28,7 @@ export interface BoardSpeechData {
   deferredCount?: number
   quotaResetTime?: string
   errorCount?: number
-  accountNeedsReconnect?: boolean
+  account?: AccountNeed | null
   onRetry?: () => void
   // Second bubble: a route whose last match is older than 14 days.
   quietRoute?: { number: string; name: string; days: number }
@@ -37,6 +38,21 @@ function readyBubble(d: BoardSpeechData): BubbleData {
   if (d.nextScheduledTime === null) return { text: 'All quiet. No haul is scheduled.' }
   if (d.nextScheduledTime === undefined) return { text: 'All quiet.' }
   return { text: `All quiet. Next haul at ${d.nextScheduledTime}.` }
+}
+
+// Needs you (account), §6.3: reconnect an account YouTube stopped accepting;
+// connect one that was never connected.
+export function accountBubble(need: AccountNeed): BubbleData {
+  return need === 'reconnect'
+    ? { text: "YouTube isn't accepting my access. Can you reconnect me?", actions: [{ label: 'Reconnect', to: '/settings#youtube-account' }] }
+    : { text: "I'm not connected to YouTube yet. Can you connect me?", actions: [{ label: 'Connect', to: '/settings#youtube-account' }] }
+}
+
+// A local clock time ("09:00"), or undefined when the time is missing or invalid.
+export function clockTime(iso?: string): string | undefined {
+  if (!iso) return undefined
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? undefined : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
 // Offline (§6.3): the only thing Yu says when the page's data is missing.
@@ -51,11 +67,8 @@ export function boardBubbles(mood: Mood, d: BoardSpeechData): BubbleData[] {
       out.push(offlineBubble(d.onRetry))
       return out
     case 'needs-you':
-      if (d.accountNeedsReconnect) {
-        out.push({
-          text: "YouTube isn't accepting my access. Can you reconnect me?",
-          actions: [{ label: 'Reconnect', to: '/settings#youtube-account' }],
-        })
+      if (d.account) {
+        out.push(accountBubble(d.account))
       } else if ((d.errorCount ?? 0) > 0) {
         out.push({
           text: `${plural(d.errorCount!, 'thing', 'things')} went wrong and ${d.errorCount === 1 ? 'is' : 'are'} waiting in Errors.`,

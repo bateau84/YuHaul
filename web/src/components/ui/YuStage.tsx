@@ -2,7 +2,7 @@
 // The page h1 is a sibling of the stage, never inside it. The stage's only
 // focusable elements are bubble reply buttons and Pause animation.
 import { isWinterSolstice, outfitForDate, type Outfit } from '../../yu/calendar'
-import { useDepot, useDepotAccountNeedsReconnect } from '../../yu/depot'
+import { useDepot, useDepotAccountNeed } from '../../yu/depot'
 import { moodInputFromOverview, moodLabels, selectMood, type Mood } from '../../yu/mood'
 import {
   effectiveMotion,
@@ -13,10 +13,12 @@ import {
   useYuPrefs,
 } from '../../yu/prefs'
 import { skyForTime, type SkyState } from '../../yu/sky'
-import { greeting, offlineBubble, withGreeting, type BubbleData } from '../../yu/speech'
+import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, withGreeting, type BubbleData } from '../../yu/speech'
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
 import { Bubble } from './Bubble'
+import type { Overview } from '../../api/overview'
+import type { AccountNeed } from '../../yu/board'
 
 export interface YuStageProps {
   // The page's own mood. Without it the stage uses the depot state from the
@@ -39,9 +41,12 @@ export interface YuStageProps {
   // page cannot back them. `onRetry` is the page's existing retry action.
   offline?: boolean
   onRetry?: () => void
+  // The page's own bubbles already state the error count (the Errors page), so
+  // a "needs you" for errors adds no lead bubble.
+  speaksForErrors?: boolean
 }
 
-export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry }: YuStageProps) {
+export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false }: YuStageProps) {
   const prefs = useYuPrefs()
   const reduced = usePrefersReducedMotion()
   const paused = useAnimationPaused()
@@ -49,18 +54,16 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
   const now = useNow()
   const depot = useDepot()
 
-  const accountNeeds = useDepotAccountNeedsReconnect()
+  const account = useDepotAccountNeed()
   // Without a page mood, the depot decides, including the account (§6.2).
   const depotMood: Mood | null = depot
-    ? selectMood({ ...moodInputFromOverview(depot), accountNeedsReconnect: accountNeeds })
-    : accountNeeds ? 'needs-you' : null
+    ? selectMood({ ...moodInputFromOverview(depot), accountNeedsYou: account !== null })
+    : account ? 'needs-you' : null
   const resolvedMood: Mood | null = offline ? 'offline' : mood ?? depotMood
-  // When the account is why Yu needs you, say so first with its one action.
-  const accountBubble: BubbleData[] =
-    !offline && mood === undefined && accountNeeds
-      ? [{ text: "YouTube isn't accepting my access. Can you reconnect me?", actions: [{ label: 'Reconnect', to: '/settings#youtube-account' }] }]
-      : []
-  const allBubbles = offline ? [offlineBubble(onRetry)] : [...accountBubble, ...bubbles]
+  // A depot mood that is not calm leads with its Board sentence (§6.3), so the
+  // first bubble always says why Yu looks the way it does.
+  const lead: BubbleData[] = offline || mood !== undefined ? [] : depotLead(depotMood, depot, account, speaksForErrors)
+  const allBubbles = offline ? [offlineBubble(onRetry)] : [...lead, ...bubbles]
   const outfit = previewOutfit !== undefined ? previewOutfit : prefs.seasonalOutfits ? outfitForDate(now) : null
   const sky: SkyState = previewSky ?? (prefs.timeOfDaySky ? skyForTime(now) : { sky: 'day', lightNight: false })
   const solstice = outfit !== null && isWinterSolstice(now)
@@ -107,4 +110,17 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
       </div>
     </section>
   )
+}
+
+function depotLead(mood: Mood | null, depot: Overview | null, account: AccountNeed | null, speaksForErrors: boolean): BubbleData[] {
+  if (mood === 'needs-you') {
+    if (account) return [accountBubble(account)]
+    return speaksForErrors ? [] : boardBubbles('needs-you', { errorCount: depot?.error_count })
+  }
+  if (!depot || (mood !== 'stuck' && mood !== 'hauling' && mood !== 'out-of-fuel')) return []
+  return boardBubbles(mood, {
+    runId: depot.last_run?.id,
+    deferredCount: depot.deferred_count,
+    quotaResetTime: clockTime(depot.quota.reset_at),
+  })
 }
