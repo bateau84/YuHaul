@@ -3,6 +3,7 @@
 import type { DecisionDetail, RouteDecision, VideoFinalOutcome, ConditionAudit } from '../types'
 import type { BubbleData } from '../yu/speech'
 import type { JourneyStopKind } from '../components/ui'
+import { routeLabel } from './route'
 
 export type JourneyStopModel =
   | { kind: 'picked-up'; key: string }
@@ -47,41 +48,41 @@ const simulationEndSentences: Partial<Record<VideoFinalOutcome, string>> = {
   excluded: 'Would have had no entry. This was a simulation; no playlist was changed.',
 }
 
-// Playlists this haul's matched routes actually added the video to, in order.
-export function addedPlaylists(detail: DecisionDetail): string[] {
-  const ids = (detail.route_decisions ?? [])
-    .filter((d) => d.decision === 'matched')
-    .flatMap((d) => d.actions ?? [])
-    .filter((a) => a.outcome === 'succeeded')
-    .map((a) => a.target_playlist_id)
-  return [...new Set(ids)]
-}
-
 const joinWords = (words: string[]) =>
   words.length <= 1 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
 
-// `playlistNames` maps playlist IDs to their names when they could be read.
-export function endSentence(detail: DecisionDetail, opts: JourneyOptions, playlistNames?: ReadonlyMap<string, string>): string {
+const roadOrder = (detail: DecisionDetail) =>
+  [...(detail.route_decisions ?? [])].sort((a, b) => a.evaluation_order - b.evaluation_order)
+
+// "the playlist of route 01 · New Discoveries (11111111)" for each matched
+// route that added the video in this haul, numbered as on the road. Playlist
+// names are not used: reading them would spend YouTube quota (§9.4).
+function addedByRoutes(detail: DecisionDetail): string[] {
+  return roadOrder(detail).flatMap((d, i) => {
+    if (d.decision !== 'matched') return []
+    const n = new Set((d.actions ?? []).filter((a) => a.outcome === 'succeeded').map((a) => a.target_playlist_id)).size
+    if (n === 0) return []
+    return [`the ${n === 1 ? 'playlist' : 'playlists'} of route ${String(i + 1).padStart(2, '0')} · ${routeLabel(d.route_name, d.route_id)}`]
+  })
+}
+
+export function endSentence(detail: DecisionDetail, opts: JourneyOptions): string {
   const outcome = detail.final_outcome
   if (!opts.simulation && (detail.processing_state === 'discovered' || detail.processing_state === 'evaluating')) return 'Still on the road.'
   if (!outcome) return 'The outcome is unavailable.'
   if (opts.simulation) return simulationEndSentences[outcome] ?? endSentences[outcome]
   if (outcome === 'accepted') {
-    const added = addedPlaylists(detail)
-    if (added.length > 0) {
-      const named = added.map((id) => playlistNames?.get(id))
-      if (named.every((n): n is string => !!n)) return `Added to ${joinWords(named)}.`
-      return `Added to ${added.length === 1 ? 'playlist' : 'playlists'} ${joinWords(added.map((id, i) => named[i] ?? id))}.`
-    }
+    const added = addedByRoutes(detail)
+    if (added.length > 0) return `Added to ${joinWords(added)}.`
   }
   return endSentences[outcome]
 }
 
-export function deriveJourney(detail: DecisionDetail, opts: JourneyOptions, playlistNames?: ReadonlyMap<string, string>): JourneyStopModel[] {
+export function deriveJourney(detail: DecisionDetail, opts: JourneyOptions): JourneyStopModel[] {
   const unavailable = !opts.simulation && detail.final_outcome === 'unavailable_on_youtube'
   const stops: JourneyStopModel[] = [{ kind: 'picked-up', key: 'picked-up' }]
   if (!unavailable) {
-    const ordered = [...(detail.route_decisions ?? [])].sort((a, b) => a.evaluation_order - b.evaluation_order)
+    const ordered = roadOrder(detail)
     ordered.forEach((decision, i) => {
       const { kind, phrase } = routeStop(decision)
       stops.push({ kind, key: `route-${decision.id}`, number: i + 1, phrase, decision })
@@ -90,7 +91,7 @@ export function deriveJourney(detail: DecisionDetail, opts: JourneyOptions, play
   if (!opts.simulation && detail.video.deferred_reason) stops.push({ kind: 'waiting', key: 'video-deferred', videoDeferred: true })
   const continued = opts.simulation || unavailable ? [] : (detail.continued_actions ?? [])
   if (continued.length > 0) stops.push({ kind: 'continued', key: 'continued', runIds: [...new Set(continued.map((a) => a.decision_run_id))] })
-  stops.push({ kind: 'end', key: 'end', sentence: endSentence(detail, opts, playlistNames) })
+  stops.push({ kind: 'end', key: 'end', sentence: endSentence(detail, opts) })
   return stops
 }
 

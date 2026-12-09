@@ -14,7 +14,7 @@ import type { Run, DecisionDetail, RouteDecision, ConditionAudit, ActionOutcome,
 import { Journey, JourneyStop, Panel, YuStage } from '../components/ui'
 import { Yu } from '../yu/Yu'
 import { useEffectiveMotion } from '../yu/prefs'
-import { addedPlaylists, continuedHeading, deriveJourney, evidenceRow, journeyBubbles } from '../lib/journey'
+import { continuedHeading, deriveJourney, evidenceRow, journeyBubbles } from '../lib/journey'
 import './journey.css'
 
 const actionIcons = {
@@ -267,22 +267,6 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
     if (loaded && attempt === 0) headingRef.current?.focus()
   }, [loaded, attempt])
 
-  // Playlist names for the end of the road ("Added to {playlist}."), read only
-  // when a production haul actually added the video somewhere. If they cannot
-  // be read, the sentence names the playlist IDs instead.
-  const production = run !== null && !simulationMode(run.run_type)
-  const needNames = production && detail !== null && detail.final_outcome === 'accepted' && addedPlaylists(detail).length > 0
-  const [playlistNames, setPlaylistNames] = useState<Map<string, string> | undefined>(undefined)
-  useEffect(() => {
-    if (!needNames) return
-    let active = true
-    api.listPlaylists().then(
-      (list) => { if (active) setPlaylistNames(new Map(list.map((p) => [p.playlist_id, p.playlist_name]))) },
-      () => {},
-    )
-    return () => { active = false }
-  }, [needNames])
-
   useEffect(() => {
     let active = true
     api.getRun(Number(id)).then((result) => {
@@ -359,7 +343,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
     ? 'Could not load local video information.'
     : undefined
 
-  const stops = deriveJourney(detail, { simulation: !!mode }, playlistNames)
+  const stops = deriveJourney(detail, { simulation: !!mode })
   const hasOwnActions = (detail.route_decisions ?? []).some((d) => (d.actions ?? []).length > 0)
   const title = local?.title_availability === 'current_local' && local.title ? local.title : null
 

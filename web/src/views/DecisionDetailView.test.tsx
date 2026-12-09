@@ -86,7 +86,9 @@ describe('DecisionDetailView', () => {
     expect(within(road).getByText('Duration longer than 3 min → yes (3:04)')).toBeInTheDocument()
     expect(within(road).getByText('Title contains "music" → yes ("Late Night Jazz Mix")')).toBeInTheDocument()
     expect(road.textContent).not.toMatch(/duration_seconds|\bgt\b/)
-    expect(await within(road).findByText('Added to Music.')).toBeInTheDocument()
+    expect(await within(road).findByText('Added to the playlist of route 01 · Music Discovery (3a554e96).')).toBeInTheDocument()
+    // Viewing a journey never spends YouTube quota on playlist names.
+    expect(mockListPlaylists).not.toHaveBeenCalled()
   })
 
   it('renders the outcome, the road of route stops and the action outcomes for an accepted video', async () => {

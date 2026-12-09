@@ -160,22 +160,35 @@ describe('evidenceRow (§9.4)', () => {
   })
 })
 
+// SC-101 step 4 (decision by General): the end of the road names the route
+// whose playlist the video was added to, from the recorded decision. No page
+// view may spend YouTube quota to fetch playlist names.
 describe('end of the road for a delivered video (SC-101 step 4)', () => {
+  const ID1 = '11111111-aaaa-4aaa-8aaa-111111111111'
+  const ID3 = '33333333-cccc-4ccc-8ccc-333333333333'
   const added = (id: number, playlist: string, outcome: 'succeeded' | 'deferred' = 'succeeded') =>
     ({ id, action_type: 'add_to_playlist' as const, target_playlist_id: playlist, outcome })
-  const delivered = (actions: ReturnType<typeof added>[]) =>
-    detail({ final_outcome: 'accepted', route_decisions: [route(1, { decision: 'matched', actions })] })
 
-  it('names the playlists the video was added to', () => {
-    const names = new Map([['PLnew', 'New Discoveries'], ['PLjazz', 'Jazz']])
-    expect(endSentence(delivered([added(1, 'PLnew')]), { simulation: false }, names)).toBe('Added to New Discoveries.')
-    expect(endSentence(delivered([added(1, 'PLnew'), added(2, 'PLjazz')]), { simulation: false }, names)).toBe('Added to New Discoveries and Jazz.')
+  it('names the route by its number on the road, its name and short ID', () => {
+    const d = detail({ final_outcome: 'accepted', route_decisions: [
+      route(1, { route_id: ID1, route_name: 'New Discoveries', decision: 'matched', actions: [added(1, 'PLnew')] }),
+    ] })
+    expect(endSentence(d, { simulation: false })).toBe('Added to the playlist of route 01 · New Discoveries (11111111).')
   })
-  it('falls back to the playlist ID when its name is not known', () => {
-    expect(endSentence(delivered([added(1, 'PLnew')]), { simulation: false })).toBe('Added to playlist PLnew.')
+  it('names every route that added it, in road order', () => {
+    const d = detail({ final_outcome: 'accepted', route_decisions: [
+      route(3, { route_id: ID3, route_name: 'Rotation', decision: 'matched', actions: [added(2, 'PLrot')] }),
+      route(2, { decision: 'not_matched' }),
+      route(1, { route_id: ID1, route_name: 'New Discoveries', decision: 'matched', actions: [added(1, 'PLnew'), added(3, 'PLjazz')] }),
+    ] })
+    expect(endSentence(d, { simulation: false })).toBe(
+      'Added to the playlists of route 01 · New Discoveries (11111111) and the playlist of route 03 · Rotation (33333333).',
+    )
   })
   it('keeps the general sentence when nothing was added, and never claims additions in a simulation', () => {
-    expect(endSentence(delivered([added(1, 'PLnew', 'deferred')]), { simulation: false })).toBe('Delivered. Playlist results are shown at each matched stop.')
-    expect(endSentence(delivered([added(1, 'PLnew')]), { simulation: true })).toMatch(/^Would have been delivered/)
+    const pending = detail({ final_outcome: 'accepted', route_decisions: [route(1, { decision: 'matched', actions: [added(1, 'PLnew', 'deferred')] })] })
+    expect(endSentence(pending, { simulation: false })).toBe('Delivered. Playlist results are shown at each matched stop.')
+    const sim = detail({ final_outcome: 'accepted', route_decisions: [route(1, { decision: 'matched', actions: [added(1, 'PLnew')] })] })
+    expect(endSentence(sim, { simulation: true })).toMatch(/^Would have been delivered/)
   })
 })
