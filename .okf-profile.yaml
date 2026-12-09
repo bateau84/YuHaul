@@ -21,6 +21,12 @@
 # The superseded v1 architecture lists what it addressed under a neutral
 # heading, so it contributes no satisfies coverage.
 #
+# The graph is not acyclic. It intentionally contains two-way derived-from
+# pairs and implements/derived-from pairs, created by amendment chains in
+# which both documents state the derivation (for example, the system
+# architecture and ADR-010...017). graph_trace and coverage queries must
+# tolerate cycles.
+#
 # No cardinality invariants are declared: no accepted documentation rule
 # requires a minimum or maximum number of links for any document type.
 name: yuhaul-docs
