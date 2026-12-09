@@ -1,0 +1,146 @@
+// Yu's speech (Depot Board design §6.3 and §7). Templates are filled with
+// real data only: a template whose data is missing is not used.
+import type { Outfit } from './calendar'
+import type { Mood } from './mood'
+import type { Sky } from './sky'
+
+export interface BubbleAction {
+  label: string
+  // A link to a real page, or an existing action (for example Try again).
+  to?: string
+  onClick?: () => void
+}
+
+export interface BubbleData {
+  text: string
+  actions?: BubbleAction[]
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export interface BoardSpeechData {
+  // undefined: the schedule is not known on this page; null: no schedule.
+  nextScheduledTime?: string | null
+  runId?: number
+  deliveredCount?: number
+  phaseLabel?: string
+  deferredCount?: number
+  quotaResetTime?: string
+  errorCount?: number
+  accountNeedsReconnect?: boolean
+  onRetry?: () => void
+  // Second bubble: a route whose last match is older than 14 days.
+  quietRoute?: { number: string; name: string; days: number }
+}
+
+function readyBubble(d: BoardSpeechData): BubbleData {
+  if (d.nextScheduledTime === null) return { text: 'All quiet. No haul is scheduled.' }
+  if (d.nextScheduledTime === undefined) return { text: 'All quiet.' }
+  return { text: `All quiet. Next haul at ${d.nextScheduledTime}.` }
+}
+
+export function boardBubbles(mood: Mood, d: BoardSpeechData): BubbleData[] {
+  const out: BubbleData[] = []
+  switch (mood) {
+    case 'offline':
+      out.push({
+        text: "I can't reach the depot right now.",
+        actions: d.onRetry ? [{ label: 'Try again', onClick: d.onRetry }] : undefined,
+      })
+      return out
+    case 'needs-you':
+      if (d.accountNeedsReconnect) {
+        out.push({
+          text: "YouTube isn't accepting my access. Can you reconnect me?",
+          actions: [{ label: 'Reconnect', to: '/settings#youtube-account' }],
+        })
+      } else if ((d.errorCount ?? 0) > 0) {
+        out.push({
+          text: `${plural(d.errorCount!, 'thing', 'things')} went wrong and ${d.errorCount === 1 ? 'is' : 'are'} waiting in Errors.`,
+          actions: [{ label: 'Open errors', to: '/errors' }],
+        })
+      }
+      return out
+    case 'stuck':
+      if (d.runId !== undefined) {
+        out.push({
+          text: `Haul ${d.runId} stopped and I can't safely pick it up again.`,
+          actions: [{ label: `Open haul ${d.runId}`, to: `/runs/${d.runId}` }],
+        })
+      }
+      return out
+    case 'hauling':
+      if (d.runId !== undefined) {
+        out.push({
+          text: d.phaseLabel ? `Haul ${d.runId} is on the road: ${d.phaseLabel}.` : `Haul ${d.runId} is on the road.`,
+        })
+      }
+      return out
+    case 'out-of-fuel': {
+      let text = "I've used up today's YouTube quota."
+      if (d.deferredCount !== undefined) {
+        text += ` ${plural(d.deferredCount, 'video is', 'videos are')} in the holding bay.`
+      }
+      if (d.quotaResetTime) text += ` I'll take them after ${d.quotaResetTime}.`
+      out.push({ text })
+      break
+    }
+    case 'proud':
+      if (d.runId !== undefined && d.deliveredCount !== undefined) {
+        out.push({ text: `I delivered ${plural(d.deliveredCount, 'video', 'videos')} in haul ${d.runId}.` })
+      } else {
+        out.push(readyBubble(d))
+      }
+      break
+    case 'ready':
+      out.push(readyBubble(d))
+      break
+  }
+  // Calm moods may add the quiet-route bubble.
+  if (d.quietRoute && d.quietRoute.days > 14) {
+    const r = d.quietRoute
+    out.push({ text: `Route ${r.number} · ${r.name} hasn't added anything in ${r.days} days.` })
+  }
+  return out
+}
+
+export type Chattiness = 'chatty' | 'brief'
+
+export interface GreetingContext {
+  date: Date
+  sky: Sky
+  // null when seasonal outfits are off.
+  outfit: Outfit | null
+  solstice: boolean
+}
+
+export function greeting(c: GreetingContext): string {
+  const m = c.date.getMonth() + 1
+  const d = c.date.getDate()
+  if (c.outfit !== null) {
+    if (c.solstice) return 'Longest night of the year. From tomorrow the light comes back.'
+    if (c.outfit === 'midsummer') return 'Happy Midsummer!'
+    if (c.outfit === 'may17') return 'Happy 17th of May!'
+    if (c.outfit === 'new-year' && m === 1) return 'Happy New Year!'
+    if (m === 12 && (d === 24 || d === 25)) return 'Merry Christmas!'
+    if (c.outfit === 'easter') return 'Happy Easter!'
+    if (m === 10 && d === 31) return 'Happy Halloween!'
+  }
+  switch (c.sky) {
+    case 'morning':
+      return 'Morning!'
+    case 'day':
+      return 'Hi!'
+    case 'dusk':
+      return 'Evening!'
+    case 'night':
+      return 'Still up?'
+  }
+}
+
+// Chatty puts the greeting in front of the first bubble; Brief shows only facts.
+export function withGreeting(bubbles: BubbleData[], chattiness: Chattiness, hello: string): BubbleData[] {
+  if (chattiness === 'brief' || bubbles.length === 0) return bubbles
+  const [first, ...rest] = bubbles
+  return [{ ...first, text: `${hello} ${first.text}` }, ...rest]
+}
