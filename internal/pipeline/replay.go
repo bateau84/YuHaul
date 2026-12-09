@@ -16,7 +16,7 @@ import (
 
 // ErrInvalidDateRange is returned (wrapped) by Replay and Backtest when the
 // published-date range is invalid. It is returned before any run, snapshot or
-// configuration lookup exists (run-initiation ADR-002).
+// configuration lookup exists (run-initiation ADR-023).
 var ErrInvalidDateRange = errors.New("invalid date range")
 
 // checkPublishedRange re-validates a range handed to Replay/Backtest.
@@ -155,7 +155,7 @@ func (p *Pipeline) executeHistorical(ctx context.Context, runID int64, runType s
 
 	// Without a range every retained video is selected. With one, only videos
 	// whose locally held, still-eligible published date is in range are; the
-	// selector reads local rows only and never calls YouTube (ADR-002).
+	// selector reads local rows only and never calls YouTube (ADR-023).
 	var videos []state.Video
 	if rng := run.Range(); rng.IsSet() {
 		videos, err = p.stateStore.ListRetainedVideosPublishedIn(ctx, rng, time.Now().UTC())
@@ -168,7 +168,7 @@ func (p *Pipeline) executeHistorical(ctx context.Context, runID int64, runType s
 	}
 	// Capture the selector's established set before evaluation so a later
 	// failure keeps the known selection and an empty selection is stored as
-	// zero, not unknown (ARD-001).
+	// zero, not unknown (ARD-010).
 	p.captureSelectedCount(ctx, runID, len(videos))
 
 	p.setPhase(ctx, runID, PhaseRouting)
@@ -295,7 +295,7 @@ func (p *Pipeline) completeHistoricalRun(ctx context.Context, runID int64) {
 
 // failHistoricalRun finalizes a dry-run/replay/backtest run whose evaluation
 // did not reach a normal terminal state. Per the accepted run-status rule
-// (System Architecture §Run Recovery / ADR-002) the run ends terminal `failed`
+// (System Architecture §Run Recovery / ADR-023) the run ends terminal `failed`
 // — never interrupted-then-completed — and only falls back to the resumable
 // `interrupted` state when failure finalization itself cannot be persisted.
 func (p *Pipeline) failHistoricalRun(ctx context.Context, runID int64, message string, err error) {
@@ -304,7 +304,7 @@ func (p *Pipeline) failHistoricalRun(ctx context.Context, runID int64, message s
 	}
 	p.logger.ErrorContext(ctx, "historical run failed", "run_id", runID, "diagnostic", diag.Reason(err, message))
 	// Persisted reason, logs and SSE payload all carry only classified facts
-	// (ARD-001); the raw chain stays in process memory for control flow only.
+	// (ARD-010); the raw chain stays in process memory for control flow only.
 	reason := diag.Reason(err, message)
 	finalizeCtx, cancel := historicalFinalizationContext(ctx)
 	defer cancel()

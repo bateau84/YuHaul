@@ -2,7 +2,7 @@
 
 package main
 
-// Accounting-fault composition test (run-initiation ARS-005 §6.1.3 writer W3
+// Accounting-fault composition test (run-initiation ARS-017 §6.1.3 writer W3
 // and evidence S6; OC-001 invariants). The real server composition runs as a
 // child process against a disposable SQLite file and a loopback fake YouTube
 // endpoint. A SQLite trigger makes the quota ledger refuse the next

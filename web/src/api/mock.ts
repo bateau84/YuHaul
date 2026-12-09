@@ -649,7 +649,7 @@ export async function dismissError(id: number): Promise<ErrorEntry | undefined> 
   return e
 }
 
-// listDeferredPage mirrors GET /api/deferred (ARS-005 §7.1): one page, exact
+// listDeferredPage mirrors GET /api/deferred (ARS-017 §7.1): one page, exact
 // positions, and totals with and without the reason filter. Request validation
 // (400 invalid_page / invalid_reason) lives in the fetch stub in test/setup.ts.
 export interface MockDeferredQuery {

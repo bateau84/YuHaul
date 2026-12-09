@@ -34,7 +34,7 @@ func TestRetryAuthority_QuotaProposalChangedRouteAndSiblings(t *testing.T) {
 			// One unit of headroom: the run is created and claims the rows (quota is
 			// not known to be used up), but cannot afford the 50-unit insert, so it
 			// requeues them. With none left it would claim nothing (quota-stop
-			// ARS-001 §1.4).
+			// ARS-012 §1.4).
 			require.NoError(t, env.ledger.SetDailyLimit(ctx, 5))
 			stillLimited, err := env.pipeline.StartRun(ctx, state.RunTypeManual)
 			require.NoError(t, err)

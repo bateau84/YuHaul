@@ -9,7 +9,7 @@ import { runEnding } from '../lib/run-ending'
 import { unavailableSummary } from '../lib/outcome'
 import type { Run, RunStatus, RunType } from '../types'
 
-// Persisted-state polling interval (ARD-001: while a listed run is stored as
+// Persisted-state polling interval (ARD-010: while a listed run is stored as
 // running, the client re-reads stored run state; start acknowledgement is
 // never treated as completion).
 export const RUN_POLL_INTERVAL_MS = 5000
@@ -137,7 +137,7 @@ export function RunsView() {
 
   // Persisted-state refresh: while any listed run is stored as running, keep
   // re-reading the run list so a terminal status replaces "running" without
-  // user action (ARD-001). A failed background read never clears the list it
+  // user action (ARD-010). A failed background read never clears the list it
   // could not refresh; it surfaces a visible retry instead of implying the
   // data is current.
   // An endable run is saved as running but nothing executes it: it is not progressing.

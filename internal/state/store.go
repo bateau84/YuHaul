@@ -151,7 +151,7 @@ func (s *Store) ListRuns(ctx context.Context) ([]Run, error) {
 
 // ListInterruptedRuns returns automatically resumable runs, oldest first: interrupted,
 // nonterminal manual/scheduled runs with mutation-safety and authority version 1.
-// Version-0 history and simulations are never selected (ADR-005).
+// Version-0 history and simulations are never selected (ADR-034).
 func (s *Store) ListInterruptedRuns(ctx context.Context) ([]Run, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, started_at, completed_at, run_type, status, config_version_id,
@@ -263,7 +263,7 @@ func (s *Store) FailRun(ctx context.Context, id int64, reason string, durationSe
 }
 
 // FailRunWithScanOutcome is FailRun that also sets discovery_scan_outcome in
-// the same UPDATE when scanOutcome is non-empty (ARS-002 section 4.5: only
+// the same UPDATE when scanOutcome is non-empty (ARS-010 section 4.5: only
 // ScanOutcomeNoSourceScanned is used). The outcome is chosen by the caller,
 // never derived from reason text. A Stop that won first leaves everything as is.
 func (s *Store) FailRunWithScanOutcome(ctx context.Context, id int64, reason string, durationSeconds float64, quotaCost int, scanOutcome string) error {
@@ -659,7 +659,7 @@ func (s *Store) ListRetainedVideos(ctx context.Context) ([]Video, error) {
 	return out, nil
 }
 
-// RunVideoOutcomeCase is the per-run outcome classification (ARS-001 video
+// RunVideoOutcomeCase is the per-run outcome classification (ARS-020 video
 // search §6.4 and run-video inspection): a simulation run's outcome comes from
 // its route decisions, a production run's from run_video_outcome. It refers to
 // the aliases r (run), e (aggregated route_decision evidence with matched,
@@ -1261,7 +1261,7 @@ func scanConditionAudit(sc interface {
 // change exactly one row.
 var ErrRunStopNotApplied = errors.New("state: run stop write did not apply")
 
-// StopRunTx writes the terminal stopped state inside tx (ARS-003 §3.3). The
+// StopRunTx writes the terminal stopped state inside tx (ARS-015 §3.3). The
 // run must carry a stop marker and be running or interrupted; exactly one row
 // must change.
 func (s *Store) StopRunTx(ctx context.Context, tx *sql.Tx, id int64, reason string, quotaCost int, now time.Time) error {
@@ -1281,13 +1281,13 @@ func (s *Store) StopRunTx(ctx context.Context, tx *sql.Tx, id int64, reason stri
 }
 
 // LegacyEndableRow is the one SQL predicate for "a stuck legacy production row"
-// (run-initiation ARS-004 §1). EndableRuns, the in-transaction recheck and
+// (run-initiation ARS-016 §1). EndableRuns, the in-transaction recheck and
 // EndLegacyRunTx all use it verbatim.
 const LegacyEndableRow = `run_type IN ('manual','scheduled') AND mutation_safety_version = 0
   AND status IN ('running','interrupted') AND stop_requested_at IS NULL`
 
 // EndLegacyRunTx writes the user's end of a stuck legacy run inside tx: status
-// and reason only (ARS-004 §2.1). Exactly one row must change; completed_at and
+// and reason only (ARS-016 §2.1). Exactly one row must change; completed_at and
 // every other field stay as stored.
 func (s *Store) EndLegacyRunTx(ctx context.Context, tx *sql.Tx, id int64, reason string) error {
 	reason = diag.GuardErrorText(reason)
@@ -1305,7 +1305,7 @@ func (s *Store) EndLegacyRunTx(ctx context.Context, tx *sql.Tx, id int64, reason
 }
 
 // DiscardRunTx writes the terminal failed state of a user discard inside tx
-// (ARS-002 §2.5). Only the Run Now time-limit candidate qualifies; exactly one
+// (ARS-014 §2.5). Only the Run Now time-limit candidate qualifies; exactly one
 // row must change.
 func (s *Store) DiscardRunTx(ctx context.Context, tx *sql.Tx, id int64, reason string, quotaCost int) error {
 	reason = diag.GuardErrorText(reason)

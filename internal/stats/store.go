@@ -279,13 +279,13 @@ func (s *Store) enrichRouteStats(ctx context.Context, runID, routeKey int64, rs 
 
 	// Action outcomes are attributed to the run that attempted them
 	// (ea.run_id), under the decision's route; a continuation attempt counts
-	// for the sending run, not the decision's run (ARS-006 §8.2). ActionsExecuted counts actual
+	// for the sending run, not the decision's run (ARS-018 §8.2). ActionsExecuted counts actual
 	// external attempts only: succeeded and failed rows (the producer writes
 	// failed only after an attempted request). Deferred and not_attempted
 	// dispositions — quota deferrals, idempotency suppressions, skipped
 	// actions, and simulation evidence — are never external attempts and do
 	// not count, even on historical simulation rows that carry a stale
-	// executed_at timestamp (BR-020, run-route-statistics, ARD-001).
+	// executed_at timestamp (BR-020, run-route-statistics, ARD-010).
 	rows3, err := s.db.QueryContext(ctx,
 		`SELECT COALESCE(SUM(CASE WHEN ea.outcome = 'succeeded' THEN 1 ELSE 0 END), 0),
 		        COALESCE(SUM(CASE WHEN ea.outcome = 'failed' THEN 1 ELSE 0 END), 0),
@@ -800,7 +800,7 @@ func (s *Store) ListRecentVideoProvenance(ctx context.Context, channelIDText str
 // MatchedRoutesForChannel returns one entry per route identity that matched a
 // video from this channel in a production run. The count is the number of
 // distinct internal video records that route matched for this channel; dry-run,
-// replay, and backtest decisions never contribute (BR-027 AC7, ARS-001).
+// replay, and backtest decisions never contribute (BR-027 AC7, ARS-013).
 // Soft-deleted routes keep their entries while production evidence exists.
 // Entries are ordered by display name and then public UUID, and a route key
 // without a registry mapping fails the whole read instead of degrading to an

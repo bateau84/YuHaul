@@ -7,7 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// EndLegacyRunTx (run-initiation ARS-004 §2.1, test T1).
+// EndLegacyRunTx (run-initiation ARS-016 §2.1, test T1).
 
 const endReasonText = "diag:v1 phase=unknown operation=end_legacy_run code=ended_by_user"
 

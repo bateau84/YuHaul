@@ -41,7 +41,7 @@ const (
 	DeferredReasonStoppedByUser        DeferredReason = "stopped_by_user"
 	DeferredReasonDiscardedByUser      DeferredReason = "discarded_by_user"
 	// DeferredReasonRequeuedByUser marks a stranded video the user re-queued
-	// (ARS-005). HandOffUnfinishedTx never writes it.
+	// (ARS-017). HandOffUnfinishedTx never writes it.
 	DeferredReasonRequeuedByUser DeferredReason = "requeued_by_user"
 )
 
@@ -70,7 +70,7 @@ type ErrorEntry struct {
 	ResolvedAt      *time.Time
 	RetryCount      int
 	// ClosedReason is nil, or ClosedReasonFinalOutcome when the entry was closed
-	// because its video reached a final outcome (BR-039, ARS-006 §1.3).
+	// because its video reached a final outcome (BR-039, ARS-018 §1.3).
 	ClosedReason *string
 	// VideoFinalOutcome is the video outcome, set only when ClosedReason is set.
 	VideoFinalOutcome *string
@@ -131,14 +131,14 @@ func (s DeferredStatus) Valid() bool {
 
 // ClosedReasonFinalOutcome is the only value written to closed_reason: the
 // entry was closed because its video already has a final outcome (BR-039,
-// ARS-006 §1.3). Nothing else writes the column.
+// ARS-018 §1.3). Nothing else writes the column.
 const ClosedReasonFinalOutcome = "final_outcome"
 
 // ErrVideoAlreadyFinal is matched with errors.Is against an *AlreadyFinalError.
 var ErrVideoAlreadyFinal = errors.New("queue: video already has a final outcome")
 
 // AlreadyFinalError reports that a retry was refused because the entry's video
-// has a final outcome. The entry's family has been closed (ARS-006 §4).
+// has a final outcome. The entry's family has been closed (ARS-018 §4).
 type AlreadyFinalError struct {
 	VideoID, EntryID int64
 	ErrorQueue       bool

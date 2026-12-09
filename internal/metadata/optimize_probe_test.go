@@ -54,7 +54,7 @@ func matchRowids(t *testing.T, db *sql.DB, phrase string) []int64 {
 	return out
 }
 
-// R8 (ARS-001 §10.11): after the markers' entries are removed, their trigrams
+// R8 (ARS-020 §10.11): after the markers' entries are removed, their trigrams
 // stay in live title_search_data segments (positive control); a complete
 // OptimizeSearchIndex then leaves none, and search results are unchanged. This
 // reads the segment bytes, so it fails when the optimize reports Complete

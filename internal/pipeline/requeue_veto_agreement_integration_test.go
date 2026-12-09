@@ -19,7 +19,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// V2 of ARS-005 §11.2: the real preview and confirm against the real send
+// V2 of ARS-017 §11.2: the real preview and confirm against the real send
 // path. The preview's blocked set is checked against the veto definitions in
 // the seed table, the confirm re-queues every seed the scan did not block, and
 // a real scheduled production run claims the work, evaluates each video
@@ -42,7 +42,7 @@ type v2Seed struct {
 	// partlyDone marks a seed with a production success whose original
 	// decision matched nothing. BR-039 never re-evaluates such a video: the
 	// run cannot continue it, sends nothing, and retains it in Errors with
-	// original_decision_unavailable (ARS-006 §7.2).
+	// original_decision_unavailable (ARS-018 §7.2).
 	partlyDone bool
 }
 
@@ -152,7 +152,7 @@ func (e *v2Env) seed(t *testing.T) {
 	// Branch 4: a legacy retry run in action_execution left the video's
 	// retry unfinished; the origin run recorded success for A only. The
 	// retry row is INACTIVE (resolved, not retrying and not dismissed), as
-	// ARS-005 §11.2 says: an active row would make the scan report the video
+	// ARS-017 §11.2 says: an active row would make the scan report the video
 	// as already queued before it ever checks the veto (§3.1 order), and a
 	// dismissed one as removed by the user. The retry run ended (failed), so
 	// the new run may reclaim the video.

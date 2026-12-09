@@ -2,7 +2,7 @@
 
 package main
 
-// Re-queue stranded videos over the real server (run-initiation ARS-005 §8,
+// Re-queue stranded videos over the real server (run-initiation ARS-017 §8,
 // §11.9 J1 up to the confirm): the real server process, a migrated SQLite file
 // shaped like production's run 14, and a counting fake YouTube endpoint. The
 // browser's own client is exercised against this same wire shape by the web

@@ -20,7 +20,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Discovery ARS-002 section 7 test 5: the read-only source failure endpoints
+// Discovery ARS-010 section 7 test 5: the read-only source failure endpoints
 // through the real mux and a real migrated SQLite database.
 
 func sfChan(c byte) string { return "UC" + strings.Repeat(string(c), 22) }

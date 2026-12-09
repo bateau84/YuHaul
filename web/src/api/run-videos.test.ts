@@ -180,7 +180,7 @@ describe('getDecisionDetail', () => {
   // The action detail must carry every diagnostic field the server projects
   // (executedActionDetail): outcome reason, safe/unavailable error state, and
   // the attempt timestamp — otherwise Decision Detail cannot present run-
-  // scoped action evidence (ARD-001 / Task 2.2).
+  // scoped action evidence (ARD-010 / Task 2.2).
   it('passes through action outcome reason, error availability, and attempt timestamp', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(

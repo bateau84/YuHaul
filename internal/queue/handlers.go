@@ -304,7 +304,7 @@ func (s *Service) handleRetryDeferred(w http.ResponseWriter, r *http.Request) {
 const retryWorkRemovedMessage = "This item was removed while its retry was running. The retry may already have sent playlist additions to YouTube. It will not be retried again."
 
 // writeRetryWorkRemoved answers a manual retry whose run ended because the
-// user's own removal of the requested work won (authorization ARS-001, manual
+// user's own removal of the requested work won (authorization ARS-021, manual
 // retry response): 409 with the current entry. The run is already settled; the
 // handler only reports. If the entry cannot be loaded it answers 500.
 func (s *Service) writeRetryWorkRemoved(w http.ResponseWriter, r *http.Request, id int64, load func() (any, error)) {
@@ -322,7 +322,7 @@ func (s *Service) writeRetryWorkRemoved(w http.ResponseWriter, r *http.Request, 
 }
 
 // writeAlreadyFinal answers a refused retry of an entry whose video already has
-// a final outcome (ARS-006 §4): 409 with the closed entry.
+// a final outcome (ARS-018 §4): 409 with the closed entry.
 func (s *Service) writeAlreadyFinal(w http.ResponseWriter, r *http.Request, final *AlreadyFinalError, load func() (any, error)) {
 	entry, err := load()
 	if err != nil {
@@ -376,7 +376,7 @@ func parseIDParam(w http.ResponseWriter, r *http.Request, name string) (int64, b
 // the frontend's snake_case wire shape and admits only canonical or exact
 // legacy diagnostic text. Rejected prose is withheld; unknown_error summaries
 // remain useful but set ReasonUnavailable. The stored row and retry/resolution
-// lifecycle are unchanged (ARD-001).
+// lifecycle are unchanged (ARD-010).
 type errorEntryView struct {
 	RetryRunID        *int64        `json:"retry_run_id,omitempty"`
 	ID                int64         `json:"id"`

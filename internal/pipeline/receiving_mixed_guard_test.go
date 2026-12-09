@@ -8,7 +8,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/queue"
 )
 
-// Review follow-up 35e62dd4, finding 0bfa9e12 (ARS-005 section 6.2): an
+// Review follow-up 35e62dd4, finding 0bfa9e12 (ARS-017 section 6.2): an
 // unresolved send guard protects only its own receipt. The receiving run that
 // cannot take a binding still settles every other valid receipt as
 // deferred/authorization_pending and stores the stop, while the guarded

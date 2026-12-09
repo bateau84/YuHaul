@@ -17,7 +17,7 @@ const summary = {
   queue_state: { state: 'none' },
 }
 
-describe('video search client (video-search ARS-001)', () => {
+describe('video search client (video-search ARS-020)', () => {
   it('sends the text as typed, URL-encoded', async () => {
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ kind: 'too_short' }))
     const res = await searchVideos('  lo&fi % ')

@@ -5,14 +5,14 @@ import type { StrandedBlockReason, StrandedBlockedVideo, StrandedReport as Repor
 
 // The category counts, the held runs and the blocked list of the stranded-video
 // preview and of the acknowledgement that follows a confirm (design: "Re-queue
-// Stranded Videos and the Paged Deferred Tab"; ARS-005 §8). Every count is shown,
+// Stranded Videos and the Paged Deferred Tab"; ARS-017 §8). Every count is shown,
 // including a zero, so the person sees each category was checked. The categories
 // are never claimed to add up to a total.
 
 const BLOCKED_PAGE_SIZE = 50
 const RUNS_SHOWN = 10
 
-// Closed vocabulary of ARS-005 §8.1. An unknown value never shows raw: it reads
+// Closed vocabulary of ARS-017 §8.1. An unknown value never shows raw: it reads
 // as a plain blocked video without a sentence.
 const blockCopy: Record<StrandedBlockReason, { name: string; detail: string }> = {
   unresolved_send_guard: { name: 'Unresolved send guard', detail: 'A playlist addition may already have been sent.' },
@@ -35,7 +35,7 @@ interface CountRow {
   extra?: ReactNode
 }
 
-// The report names a held run and its video count only (ARS-005 §8.1): it does not say whether
+// The report names a held run and its video count only (ARS-017 §8.1): it does not say whether
 // the run is executing, resumable or a stuck older-version run such as run 14. The line therefore
 // claims nothing about what the run can do and sends the person to Run Detail, which reads the
 // run's own state and offers "Mark as ended" when it applies.
@@ -113,7 +113,7 @@ export function StrandedCounts({ report, caption, firstRow }: { report: Report; 
       helper: 'Videos in the deferred queue are already waiting. Videos in the Errors queue stay there until you retry them.',
     },
     // already_queued.videos counts every queued video; in_errors_queue is the
-    // part of it that sits in the Errors queue (ARS-005 §3.1).
+    // part of it that sits in the Errors queue (ARS-017 §3.1).
     {
       key: 'queued-deferred',
       sub: true,

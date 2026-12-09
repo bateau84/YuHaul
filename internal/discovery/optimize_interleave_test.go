@@ -68,7 +68,7 @@ func (c *stepConn) ExecContext(ctx context.Context, query string, args []driver.
 	return res, nil
 }
 
-// R8 concurrency (ARS-001 §10.10, §10.11): the optimize releases the write lock
+// R8 concurrency (ARS-020 §10.10, §10.11): the optimize releases the write lock
 // between steps. After each of its first three steps commits, discovery's
 // persist upserts a title and an Expire batch commits, on the real engine and
 // store, before the next step begins. Neither returns SQLITE_BUSY, both are

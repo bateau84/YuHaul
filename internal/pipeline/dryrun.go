@@ -97,7 +97,7 @@ func (p *Pipeline) ExecuteDryRun(ctx context.Context, runID int64) {
 	}
 	// The pending selector establishes the dry-run's input set here. Capture
 	// it before evaluation so a later failure keeps the known selection and
-	// an empty selection is stored as zero, not unknown (ARD-001).
+	// an empty selection is stored as zero, not unknown (ARD-010).
 	p.captureSelectedCount(ctx, runID, len(videos))
 
 	p.setPhase(ctx, runID, PhaseRouting)

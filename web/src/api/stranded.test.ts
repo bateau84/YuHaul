@@ -19,7 +19,7 @@ const report = {
   retained_without_queue_item: { videos: 150, removed_by_user: 40 },
 }
 
-describe('stranded videos client (ARS-005 §8)', () => {
+describe('stranded videos client (ARS-017 §8)', () => {
   it('reads every preview field', async () => {
     const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ available: true, unavailable_reason: null, ...report }))
     const p = await getStrandedPreview()

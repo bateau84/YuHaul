@@ -14,7 +14,7 @@ import (
 // The caller must establish exclusive ownership of the database and provider dispatch.
 // RecoverStartup is the synchronous composition used by tools and tests. It
 // does not gate producers. The server uses BeginStartupRecovery and
-// ResumeRecovered so the listener can start between the two (ADR-007).
+// ResumeRecovered so the listener can start between the two (ADR-036).
 func (p *Pipeline) RecoverStartup(ctx context.Context) error {
 	ids, err := p.classifyAndLog(ctx)
 	if err != nil {
@@ -24,7 +24,7 @@ func (p *Pipeline) RecoverStartup(ctx context.Context) error {
 }
 
 // BeginStartupRecovery closes the one-way production-producer gate and then
-// classifies recoverable runs in one short transaction (ADR-007 §1 step 3). It
+// classifies recoverable runs in one short transaction (ADR-036 §1 step 3). It
 // makes no provider call. The caller resumes the returned run IDs, oldest
 // first, with ResumeRecovered and opens the gate with OpenProducers afterwards.
 func (p *Pipeline) BeginStartupRecovery(ctx context.Context) ([]int64, error) {
@@ -33,7 +33,7 @@ func (p *Pipeline) BeginStartupRecovery(ctx context.Context) ([]int64, error) {
 }
 
 // ResumeRecovered executes the classified runs one after another and stops
-// early when ctx ends. A cancelled run is left interrupted (ADR-007 §3.1).
+// early when ctx ends. A cancelled run is left interrupted (ADR-036 §3.1).
 func (p *Pipeline) ResumeRecovered(ctx context.Context, ids []int64) error {
 	for _, id := range ids {
 		if err := ctx.Err(); err != nil {
@@ -79,7 +79,7 @@ func (e *startupCheckError) Error() string {
 func (p *Pipeline) classifyStartupRuns(ctx context.Context) ([]int64, error) {
 	// Rows with a stop marker were accepted by a stop that did not finish
 	// settling. Read their ledger cost before the transaction: WithRetryTx and
-	// this transaction forbid a second connection (ARS-003 §3.7).
+	// this transaction forbid a second connection (ARS-015 §3.7).
 	marked, err := p.markedStopRuns(ctx)
 	if err != nil {
 		return nil, err

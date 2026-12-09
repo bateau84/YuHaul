@@ -23,7 +23,7 @@ spec:
         app: yuhaul
     spec:
       # In-process shutdown takes at most 15 s (run drain) + 10 s (HTTP) +
-      # 15 s (corpus import) = 40 s (ADR-007); 60 s leaves headroom before
+      # 15 s (corpus import) = 40 s (ADR-036); 60 s leaves headroom before
       # SIGKILL. Interrupted runs resume at the next start.
       terminationGracePeriodSeconds: 60
       # Single-container deployment per architecture decision OQ-5.
@@ -88,8 +88,8 @@ spec:
           # database, quota, queue or provider dependency, so a probe answers
           # whenever the process can accept and serve a connection. The
           # listener opens only after the title search index is built and
-          # startup classification has finished (video-search ARS-001 §10.4,
-          # authorization ADR-007 §1), so a 200 means the process is past the
+          # startup classification has finished (video-search ARS-020 §10.4,
+          # authorization ADR-036 §1), so a 200 means the process is past the
           # pre-listen work. The startup probe allows 60 x 5 s = 300 s for that
           # work (the prod boot that reached the listener at 52.6 s, local fresh
           # index backfills up to 47 s and a startup optimize bounded at 60 s);
@@ -97,7 +97,7 @@ spec:
           # and readiness begin only after it succeeds. Readiness deliberately
           # has no database check: with one replica an unready Pod routes
           # nowhere, which would turn slowness into a total outage
-          # (authorization ADR-008).
+          # (authorization ADR-037).
           startupProbe:
             httpGet:
               path: /api/version

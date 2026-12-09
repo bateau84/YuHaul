@@ -12,7 +12,7 @@ import (
 )
 
 // ErrRetryProvenance marks a retry claim whose durable provenance
-// (run_video_outcome.retry_claim_provenance, run-initiation ARS-005 §5.1.1) is
+// (run_video_outcome.retry_claim_provenance, run-initiation ARS-017 §5.1.1) is
 // missing, malformed, unsupported or different from the receipt a caller holds.
 // It is an integrity failure: distinct from proved removal (ErrWorkRemoved),
 // lost ownership (ErrWorkNotOwned) and storage I/O errors. Nothing may be

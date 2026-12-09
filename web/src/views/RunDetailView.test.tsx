@@ -340,7 +340,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     expect(screen.queryByText('No videos match the current filters.')).not.toBeInTheDocument()
   })
 
-  describe('quota stop before or during discovery (quota-stop ARS-001 section 5.2)', () => {
+  describe('quota stop before or during discovery (quota-stop ARS-012 section 5.2)', () => {
     afterEach(() => vi.restoreAllMocks())
     const COPY = 'Discovery stopped early because the daily YouTube quota was used up. It continues after the quota resets.'
 
@@ -369,7 +369,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     })
   })
 
-  describe('channel scan coverage (discovery ARS-002)', () => {
+  describe('channel scan coverage (discovery ARS-010)', () => {
     afterEach(() => vi.restoreAllMocks())
     const CH_B = `UC${'B'.repeat(22)}`
     const row = {
@@ -758,7 +758,7 @@ describe('RunDetailView lifecycle (Task 2.1)', () => {
   })
 })
 
-describe('RunDetailView counts (BR-020 / ARD-001)', () => {
+describe('RunDetailView counts (BR-020 / ARD-010)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockGetRun.mockReset()

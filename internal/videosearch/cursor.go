@@ -34,7 +34,7 @@ var (
 	ErrInvalidPage   = errors.New("invalid page")
 )
 
-// SortKey orders matches (ARS-001 §7.1): items with a discovery time first,
+// SortKey orders matches (ARS-020 §7.1): items with a discovery time first,
 // newest first, then by video ID in byte order.
 type SortKey struct {
 	HasDisc bool
@@ -64,7 +64,7 @@ func SortKeys(keys []SortKey) {
 	slices.SortFunc(keys, SortKey.Compare)
 }
 
-// Boundary is the item a cursor names (ARS-001 §7.2).
+// Boundary is the item a cursor names (ARS-020 §7.2).
 type Boundary struct {
 	Dir Direction
 	Key SortKey
@@ -96,7 +96,7 @@ func encodeCursor(needleKey string, b Boundary) string {
 	return base64.RawURLEncoding.EncodeToString(raw)
 }
 
-// decodeCursor validates s against the current needleKey (ARS-001 §7.5). Every
+// decodeCursor validates s against the current needleKey (ARS-020 §7.5). Every
 // failure wraps ErrInvalidCursor.
 func decodeCursor(s, needleKey string) (Boundary, error) {
 	bad := func(why string) (Boundary, error) {
@@ -137,7 +137,7 @@ func decodeCursor(s, needleKey string) (Boundary, error) {
 }
 
 // ParsePage parses the page parameter: a positive decimal integer of at most
-// 7 digits (ARS-001 §7.5).
+// 7 digits (ARS-020 §7.5).
 func ParsePage(s string) (int, error) {
 	if s == "" || len(s) > maxPageDigits {
 		return 0, ErrInvalidPage
@@ -184,7 +184,7 @@ func CursorWindow(sorted []SortKey, b Boundary) Window {
 	return Window{max(end-PageSize, 0), end}
 }
 
-// PageInfo is the position data of a Page (ARS-001 §4.1).
+// PageInfo is the position data of a Page (ARS-020 §4.1).
 type PageInfo struct {
 	Total      int
 	TotalPages int

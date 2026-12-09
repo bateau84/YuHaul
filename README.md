@@ -449,7 +449,7 @@ because semantic-release's stdout masking hook conflicts with Node's child-test
 IPC stream. Do not run `npm run release` as a local preview: it is guarded for the
 trusted main-push Actions environment and is a publishing command.
 
-Implementation details and boundaries: [ADR-016](docs/architecture/release-automation/decisions/adr-016-semantic-release-image-publication.md).
+Implementation details and boundaries: [ADR-016](docs/architecture/decisions/adr-016-semantic-release-image-publication.md).
 
 ## Verification commands
 

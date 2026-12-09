@@ -386,7 +386,7 @@ func (m *Machine) RecordRouteEvaluation(ctx context.Context, d *RouteDecision, a
 
 // RecordExecutedAction persists a per-action outcome. ExecutedAt is
 // caller-owned: it is stored as supplied and stays NULL unless the producer
-// actually attempted the YouTube action (ARD-001). The machine never fabricates
+// actually attempted the YouTube action (ARD-010). The machine never fabricates
 // an attempt timestamp for a quota deferral, a simulated action, or an
 // idempotent no-attempt.
 func (m *Machine) RecordExecutedAction(ctx context.Context, a *ExecutedAction) (*ExecutedAction, error) {
@@ -471,7 +471,7 @@ func (m *Machine) FailRun(ctx context.Context, runID int64, reason string) (*Run
 }
 
 // FailRunWithScanOutcome is FailRun that sets the run's discovery scan outcome
-// in the same terminal UPDATE (ARS-002 section 4.5).
+// in the same terminal UPDATE (ARS-010 section 4.5).
 func (m *Machine) FailRunWithScanOutcome(ctx context.Context, runID int64, reason, scanOutcome string) (*Run, error) {
 	started := m.now().UTC()
 	run, err := m.store.GetRun(ctx, runID)

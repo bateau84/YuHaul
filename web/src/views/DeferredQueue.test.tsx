@@ -7,10 +7,10 @@ import * as mock from '../api/mock'
 import { deferredReasons } from '../types'
 import type { DeferredItem, DeferredReason } from '../types'
 
-// G4 (ARS-005 §7.3): the Deferred tab loads one page, shows the total and
+// G4 (ARS-017 §7.3): the Deferred tab loads one page, shows the total and
 // positions, pages both ways, jumps with First/Last/Go to page, keeps its state
 // in the URL, filters by reason on the server, and keeps labels and Dismiss.
-// The mock behind /api/deferred pages exactly as the server does (ARS-005 §7.1).
+// The mock behind /api/deferred pages exactly as the server does (ARS-017 §7.1).
 
 function item(id: number, reason: DeferredReason | string = 'requeued_by_user', extra: Partial<DeferredItem> = {}): DeferredItem {
   return {

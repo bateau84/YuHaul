@@ -39,7 +39,7 @@ export async function startRun(): Promise<StartRunResult> {
 }
 
 // Stop and Discard refusals are ApiErrors whose code is one of these closed
-// values (ARS-002 §3, ARS-003 §4.1). reason accompanies run_not_active
+// values (ARS-014 §3, ARS-015 §4.1). reason accompanies run_not_active
 // (not_executing | ending) and run_not_discardable
 // (resumable | not_oldest | not_eligible); runId is always set for them.
 export type StopRefusalCode =
@@ -142,7 +142,7 @@ export async function startDryRun(draft?: { routes: Route[]; duplicate_threshold
 
 // Calendar-day strings exactly as a date input holds them (YYYY-MM-DD). They
 // are sent unchanged and never pass through Date, so the browser's time zone
-// cannot move a day (run-initiation ADR-002). An empty string means unchosen.
+// cannot move a day (run-initiation ADR-023). An empty string means unchosen.
 export interface PublishedDays {
   from?: string
   to?: string

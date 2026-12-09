@@ -14,7 +14,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Tests of the stranded scan (ARS-005 §3, §11.3 C1–C3, §11.5 E1 preview
+// Tests of the stranded scan (ARS-017 §3, §11.3 C1–C3, §11.5 E1 preview
 // part). Real migrated SQLite and the real pipeline; the fake YouTube endpoint
 // counts requests. Legacy evidence (version-0 runs, guards) is seeded because
 // only pre-024 history produces those shapes.

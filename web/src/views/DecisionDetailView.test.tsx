@@ -183,7 +183,7 @@ describe('DecisionDetailView', () => {
     expect(screen.queryByText('Accepted')).not.toBeInTheDocument()
   })
 
-  // Requested-run production evidence (ARD-001): a real attempt shows its
+  // Requested-run production evidence (ARD-010): a real attempt shows its
   // outcome, safe error text, and the attempt timestamp — and only an
   // actually attempted action carries a timestamp.
   it('shows a failed production action with its safe error message and attempt timestamp', async () => {
@@ -332,7 +332,7 @@ describe('DecisionDetailView', () => {
 
   // Simulation rows are hypothetical even against adversarial input: a stored
   // outcome/timestamp from a simulation row must never read as execution
-  // success or as an attempt (ARD-001 / Simulation Inspection).
+  // success or as an attempt (ARD-010 / Simulation Inspection).
   it('never presents a simulation action as executed or succeeded', async () => {
     mockGetRun.mockResolvedValue({ id: 1, run_type: 'backtest' })
     mockGetDecisionDetail.mockResolvedValue({

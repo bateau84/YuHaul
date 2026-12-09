@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// R9 (ARS-001 §10.5), discovery.persist case. persist starts deferred, but
+// R9 (ARS-020 §10.5), discovery.persist case. persist starts deferred, but
 // DiscoverVideoTx writes `video` before any transient_metadata statement can fire the title-search triggers, so the write
 // lock is acquired first and busy_timeout applies. This pins that ordering: if
 // the order changes, persist fails at 0 ms under a concurrent writer.

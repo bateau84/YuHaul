@@ -25,7 +25,7 @@ import (
 	"golang.org/x/oauth2"
 )
 
-// Tests for discovery ADR-001 (interim channel-granular isolation of
+// Tests for discovery ADR-020 (interim channel-granular isolation of
 // unavailable uploads sources). They run the production RunBound path against
 // a fake YouTube API.
 
@@ -682,7 +682,7 @@ func outcomeIs(t *testing.T, got *string, want string) {
 	require.Equal(t, want, *got)
 }
 
-// ARS-002 section 4.5 / section 7 test 7: the saved scan outcome.
+// ARS-010 section 4.5 / section 7 test 7: the saved scan outcome.
 
 func TestScanOutcomeCompletedForANormalMixedScan(t *testing.T) {
 	h := newIsoHarness(t, []srcSpec{okSpec('A', []string{"vA1"}), notFoundSpec('B', 1, []string{"vB1"})}, 1000)

@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// F8 (ARS-005 section 6.2, `failed` row): a transient metadata failure that
+// F8 (ARS-017 section 6.2, `failed` row): a transient metadata failure that
 // releases claims unchanged reports one safe routing/load_metadata diagnostic
 // per failure or suspension, with a count, and nothing else.
 

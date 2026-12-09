@@ -10,7 +10,7 @@ import (
 const publishedDayLayout = "2006-01-02"
 
 // PublishedRange is an optional UTC calendar-day filter on a video's YouTube
-// published date (run-initiation ADR-002). A nil bound is unbounded on that
+// published date (run-initiation ADR-023). A nil bound is unbounded on that
 // side; a range with no bound is "no filter".
 type PublishedRange struct {
 	From *string // canonical "YYYY-MM-DD" or nil
@@ -139,7 +139,7 @@ func decodeStoredTimestamp(s sql.NullString) (time.Time, bool) {
 // (the same release rule as current/local display) and its published_at
 // decodes. Anything else means "no published date available locally" and the
 // video is left out. Reads only video and transient_metadata; never calls
-// YouTube (ADR-002 Decision 3).
+// YouTube (ADR-023 Decision 3).
 func (s *Store) ListRetainedVideosPublishedIn(ctx context.Context, rng PublishedRange, cutoff time.Time) ([]Video, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT v.id, v.video_id, v.channel_id, v.discovered_at, v.discovered_in_run_id,

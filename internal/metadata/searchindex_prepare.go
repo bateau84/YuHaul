@@ -23,7 +23,7 @@ type PrepareStats struct {
 	Optimize *OptimizeStats
 }
 
-// PrepareSearchIndex is the startup step of the title search index (ARS-001
+// PrepareSearchIndex is the startup step of the title search index (ARS-020
 // §10.4). cmd/server calls it right after store.Open and before any worker or
 // listener starts. In order, returning at the first error:
 //

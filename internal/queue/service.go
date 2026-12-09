@@ -209,11 +209,11 @@ func (s *Service) DiscardDeferred(ctx context.Context, id int64) (*DeferredItem,
 var ErrInvalidState = fmt.Errorf("queue: invalid entry state")
 
 // ErrStartupRecoveryActive is returned by a retry coordinator that refuses new
-// production work while startup recovery runs (ADR-007 §2). The retry
+// production work while startup recovery runs (ADR-036 §2). The retry
 // endpoints answer it with 503 and a fixed body.
 var ErrStartupRecoveryActive = errors.New("startup recovery in progress")
 
 // ErrShuttingDown is returned by a retry coordinator that refuses new
-// production work once process shutdown has begun (ADR-007 §3.4). The retry
+// production work once process shutdown has begun (ADR-036 §3.4). The retry
 // endpoints answer it with 503 and a fixed body.
 var ErrShuttingDown = errors.New("server is shutting down")

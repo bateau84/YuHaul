@@ -27,7 +27,7 @@ func TestO2UnavailableOnYouTubeEventPayloadsCarryCounter(t *testing.T) {
 
 // TestO2UnfinishedRunMembersTreatsUnavailableAsFinished: a stop, discard or
 // failure of the receiving run must never re-queue a video whose run outcome
-// is unavailable_on_youtube (ARS-005 §6.4), while an unfinished one still is.
+// is unavailable_on_youtube (ARS-017 §6.4), while an unfinished one still is.
 func TestO2UnfinishedRunMembersTreatsUnavailableAsFinished(t *testing.T) {
 	ctx := context.Background()
 	db := storetest.Open(t)

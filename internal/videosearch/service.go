@@ -14,14 +14,14 @@ import (
 	"github.com/bateau84/YuHaul/internal/titlekey"
 )
 
-// Service errors the server maps to HTTP codes (ARS-001 §2).
+// Service errors the server maps to HTTP codes (ARS-020 §2).
 var (
 	ErrInvalidVideoID = errors.New("invalid video id")
 	ErrNotFound       = errors.New("video not found")
 )
 
 // Service answers search and view requests from the local database only. It
-// never calls YouTube and never writes (ARS-001 §8).
+// never calls YouTube and never writes (ARS-020 §8).
 type Service struct {
 	db  *sql.DB
 	now func() time.Time
@@ -35,7 +35,7 @@ func NewService(db *sql.DB, now func() time.Time) *Service {
 	return &Service{db: db, now: now}
 }
 
-// Paging carries the raw cursor and page query values (ARS-001 §2). The Has
+// Paging carries the raw cursor and page query values (ARS-020 §2). The Has
 // flags distinguish an absent parameter from an empty one.
 type Paging struct {
 	Cursor    string
@@ -44,7 +44,7 @@ type Paging struct {
 	HasPage   bool
 }
 
-// ---- Wire types (ARS-001 §4) -----------------------------------------------
+// ---- Wire types (ARS-020 §4) -----------------------------------------------
 
 // Page is one page of name-search results.
 type Page struct {
@@ -78,7 +78,7 @@ type Stats struct {
 	Stages              Stages
 }
 
-// Stages are the durations of the name-search stages (ARS-001 §9.2). The
+// Stages are the durations of the name-search stages (ARS-020 §9.2). The
 // handler adds the sixth, encode.
 type Stages struct {
 	// Begin is classification and BeginTx.
@@ -170,7 +170,7 @@ type VideoView struct {
 	Runs []RunEntry `json:"runs"`
 }
 
-// wireAvailability maps the store's availability to the wire (ARS-001 §1.1).
+// wireAvailability maps the store's availability to the wire (ARS-020 §1.1).
 func wireAvailability(a Availability) string {
 	switch a {
 	case Held:
@@ -200,7 +200,7 @@ func pagingErr(p Paging) error {
 	return nil
 }
 
-// Search classifies raw and answers it (ARS-001 §3, §4.1, §6, §7). Inputs that
+// Search classifies raw and answers it (ARS-020 §3, §4.1, §6, §7). Inputs that
 // need no lookup are answered without opening a transaction.
 func (s *Service) Search(ctx context.Context, raw string, p Paging) (SearchResult, error) {
 	started := time.Now()
@@ -254,7 +254,7 @@ func (s *Service) Search(ctx context.Context, raw string, p Paging) (SearchResul
 	return res, nil
 }
 
-// exactIDExists is ARS-001 §6.2.
+// exactIDExists is ARS-020 §6.2.
 func exactIDExists(ctx context.Context, tx *sql.Tx, id string) (bool, error) {
 	var src string
 	err := tx.QueryRowContext(ctx, `SELECT 'video' AS src FROM video WHERE video_id = ?
@@ -366,7 +366,7 @@ func (s *Service) namePage(ctx context.Context, tx *sql.Tx, text string, p Pagin
 
 // ---- View ------------------------------------------------------------------
 
-// View answers GET /api/videos/{videoId} (ARS-001 §4.3, §6.4).
+// View answers GET /api/videos/{videoId} (ARS-020 §4.3, §6.4).
 func (s *Service) View(ctx context.Context, videoID string) (VideoView, error) {
 	if !ValidVideoID(videoID) {
 		return VideoView{}, ErrInvalidVideoID
@@ -412,7 +412,7 @@ func (s *Service) View(ctx context.Context, videoID string) (VideoView, error) {
 	return view, nil
 }
 
-// runsSQL is ARS-001 §6.4 (runs for the view). The outcome CASE is the shared
+// runsSQL is ARS-020 §6.4 (runs for the view). The outcome CASE is the shared
 // state.RunVideoOutcomeCase.
 var runsSQL = `WITH links AS (
   SELECT run_id FROM route_decision WHERE video_id = ?1
@@ -494,7 +494,7 @@ func rfc3339(v any) *string {
 	return &s
 }
 
-// ---- Summary projection (ARS-001 §6.3) -------------------------------------
+// ---- Summary projection (ARS-020 §6.3) -------------------------------------
 
 func inList(n int) string { return "(?" + strings.Repeat(",?", n-1) + ")" }
 
@@ -654,7 +654,7 @@ func latestOutcome(v videoRow, latest map[int64]latestRun) any {
 	return c
 }
 
-// simulationOnly is ARS-001 §6.4 (links): a video is simulation-only when it
+// simulationOnly is ARS-020 §6.4 (links): a video is simulation-only when it
 // has at least one link and every link is a simulation run.
 func simulationOnly(ctx context.Context, tx *sql.Tx, internal []int64) (map[int64]bool, error) {
 	out := map[int64]bool{}
@@ -705,7 +705,7 @@ type latestRun struct {
 	completedAt any
 }
 
-// latestRuns is ARS-001 §6.5: the newest production run whose stored outcome
+// latestRuns is ARS-020 §6.5: the newest production run whose stored outcome
 // equals the video's committed outcome. A simulation never supplies it.
 func latestRuns(ctx context.Context, tx *sql.Tx, internal []int64) (map[int64]latestRun, error) {
 	out := map[int64]latestRun{}
@@ -740,7 +740,7 @@ WHERE o.video_id IN `+inList(len(internal))+` AND o.final_outcome = v.final_outc
 	return out, nil
 }
 
-// queueStates is ARS-001 §6.6. Precedence: deferred_claimed, deferred_pending,
+// queueStates is ARS-020 §6.6. Precedence: deferred_claimed, deferred_pending,
 // errors_claimed, errors_active, removed_by_user, none; within one state the
 // newest item (highest id) wins. A simulation never writes the queue tables.
 func queueStates(ctx context.Context, tx *sql.Tx, internal []int64) (map[int64]any, error) {

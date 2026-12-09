@@ -28,7 +28,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// receivingFixture composes the real receiving path of ARS-005 section 6:
+// receivingFixture composes the real receiving path of ARS-017 section 6:
 // a real SQLite store, auth service with encrypted tokens, quota ledger,
 // metadata manager, executor and pipeline. Only the OAuth token endpoint and
 // the Data API are local servers, and both count what reaches them.

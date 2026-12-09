@@ -81,9 +81,9 @@ export type RunType =
   | 'replay'
   | 'backtest'
 
-// The persisted run lifecycle (System Architecture §Run Recovery / ADR-002):
+// The persisted run lifecycle (System Architecture §Run Recovery / ADR-023):
 // `failed` is a terminal state distinct from the resumable `interrupted`.
-// `stopped` is the terminal state of a run the user stopped (ARS-003). A run
+// `stopped` is the terminal state of a run the user stopped (ARS-015). A run
 // that is `running` with a non-null stop_requested_at is "stopping".
 export type RunStatus = 'running' | 'completed' | 'failed' | 'interrupted' | 'stopped'
 
@@ -98,10 +98,10 @@ export interface Run {
   // videos_selected mirrors the persisted selected_video_count: null (or an
   // absent field from a pre-diagnostics server) means the selection was never
   // captured and is unknown; 0 means selection completed with no inputs.
-  // Unknown must never be presented as zero (ARD-001 / BR-020).
+  // Unknown must never be presented as zero (ARD-010 / BR-020).
   videos_selected?: number | null
   // videos_evaluated counts distinct videos with persisted route-decision
-  // evidence for this run (ARD-001). It is decision evidence, not proof that
+  // evidence for this run (ARD-010). It is decision evidence, not proof that
   // every selected video finished evaluation.
   videos_evaluated?: number
   videos_accepted: number
@@ -109,7 +109,7 @@ export interface Run {
   videos_excluded: number
   videos_deferred: number
   videos_failed: number
-  // Videos committed as unavailable_on_youtube (ARS-005 §1.3). Absent from
+  // Videos committed as unavailable_on_youtube (ARS-017 §1.3). Absent from
   // servers that predate re-queue; treat absence as 0 only where a count is shown.
   videos_unavailable?: number
   videos_not_yet_evaluated: number
@@ -119,9 +119,9 @@ export interface Run {
   // only when non-null — the server has already vetted it for safety.
   interrupt_reason?: string | null
   // Set by the server when a stored interrupt/failure reason existed but was
-  // withheld by safe-diagnostic vetting; the raw text is never sent (ARD-001).
+  // withheld by safe-diagnostic vetting; the raw text is never sent (ARD-010).
   failure_reason_unavailable?: boolean
-  // The run's saved channel-scan outcome (discovery ARS-002 section 4.5).
+  // The run's saved channel-scan outcome (discovery ARS-010 section 4.5).
   // in_progress: the scan has started and the run is still running. null or
   // absent: unknown (never scanned, a simulation, or an older server).
   discovery_scan?: 'completed' | 'cut_short' | 'no_source_scanned' | 'in_progress' | null
@@ -132,7 +132,7 @@ export interface Run {
   interrupt_cause?: 'time_limit' | 'shutdown' | null
   current_phase?: string
   // RFC 3339 UTC instant a stop was recorded; null when none. status
-  // 'running' with this set means stopping (ARS-003 §4.2).
+  // 'running' with this set means stopping (ARS-015 §4.2).
   stop_requested_at?: string | null
   // true only for the one run Discard would currently accept; null when the
   // server could not decide (every item then). Absent from older servers.
@@ -205,7 +205,7 @@ export interface VideoOutcome {
   deferred_reason_unavailable?: boolean
   error_message?: string
   // Set when a stored error message exists but was withheld by safe-diagnostic
-  // vetting; the raw text is never sent (ARD-001).
+  // vetting; the raw text is never sent (ARD-010).
   error_message_unavailable?: boolean
   current_local_metadata?: CurrentLocalMetadata | null
   metadata_context_status?: 'available' | 'context_read_failed' | string
@@ -214,7 +214,7 @@ export interface VideoOutcome {
 }
 
 // An action this run sent for a video whose routing decision was made by an
-// earlier run (BR-039 partly done video; run-initiation ARS-006 §8.1).
+// earlier run (BR-039 partly done video; run-initiation ARS-018 §8.1).
 export interface ContinuedAction extends ActionOutcome {
   decision_run_id: number
   route_decision_id: number
@@ -278,16 +278,16 @@ export interface ActionOutcome {
   outcome: 'succeeded' | 'failed' | 'deferred' | 'not_attempted'
   // Optional explanatory evidence for a recorded outcome — for example the
   // already_completed idempotency suppression. It is not an outcome category;
-  // the server has vetted it for safe display (ARD-001).
+  // the server has vetted it for safe display (ARD-010).
   outcome_reason?: string
   outcome_reason_unavailable?: boolean
   error_message?: string
   // Set when a stored error message exists but was withheld by
-  // safe-diagnostic vetting; the raw text is never sent (ARD-001).
+  // safe-diagnostic vetting; the raw text is never sent (ARD-010).
   error_message_unavailable?: boolean
   // Present only when a YouTube action was actually attempted. A quota
   // deferral, simulation, or idempotency suppression has no attempt
-  // timestamp (ARD-001).
+  // timestamp (ARD-010).
   executed_at?: string
 }
 
@@ -650,7 +650,7 @@ export interface BacktestComparison {
   net_change: number
 }
 
-// ---- Paged deferred queue (run-initiation ARS-005 §7.2) -------------------
+// ---- Paged deferred queue (run-initiation ARS-017 §7.2) -------------------
 
 export interface DeferredPageInfo {
   limit: number
@@ -672,7 +672,7 @@ export interface DeferredPage {
   page: DeferredPageInfo
 }
 
-// ---- Re-queue stranded videos (ARS-005 §8) ---------------------------------
+// ---- Re-queue stranded videos (ARS-017 §8) ---------------------------------
 
 export type StrandedUnavailableReason = 'startup_recovery_active' | 'production_run_active' | 'shutting_down'
 export type StrandedBlockReason = 'uncertain_addition' | 'unresolved_send_guard' | 'ambiguous_legacy_evidence'
@@ -710,7 +710,7 @@ export interface RequeueResult extends StrandedReport {
   differs_from_preview: boolean
 }
 
-// Closed refusal codes of POST /api/stranded-videos/requeue (ARS-005 §8.2).
+// Closed refusal codes of POST /api/stranded-videos/requeue (ARS-017 §8.2).
 // They arrive as ApiError.code next to the HTTP status.
 export type RequeueRefusalCode =
   | 'invalid_body'
@@ -729,7 +729,7 @@ export const requeueRefusalCodes: readonly RequeueRefusalCode[] = [
   'requeue_outcome_unknown',
 ]
 
-// ---- Video search (video-search ARS-001 §4) --------------------------------
+// ---- Video search (video-search ARS-020 §4) --------------------------------
 
 export type VideoRecord = 'known' | 'imported_reference' | 'simulation_only'
 export type SearchAvailability = 'current_local' | 'expired' | 'unavailable'
@@ -800,7 +800,7 @@ export type VideoSearchResponse =
 
 export type VideoSearchKind = VideoSearchResponse['kind']
 
-// One recorded failed uploads-source scan (discovery ARS-002 section 4.2).
+// One recorded failed uploads-source scan (discovery ARS-010 section 4.2).
 // A row is history: it never says whether the channel scans successfully now.
 export interface SourceFailure {
   id: number

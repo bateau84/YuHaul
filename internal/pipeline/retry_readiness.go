@@ -17,7 +17,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// The receiving precondition of run-initiation ARS-005 section 6.2: before an
+// The receiving precondition of run-initiation ARS-017 section 6.2: before an
 // open claimed video is evaluated its route inputs are made current (or the
 // receipt is settled without evaluating), under the run's effective dispatch
 // stop (section 6.1.3).
@@ -88,7 +88,7 @@ func (e *receiptGuardedError) Unwrap() error { return errGuardBlocked() }
 //
 // This is the one rule of the no-binding settlement path: a pure refusal, guard
 // veto or cancellation keeps its ordinary ending; any accompanying storage
-// fault governs the ending (writer W3, ARS-005 section 6.1.3).
+// fault governs the ending (writer W3, ARS-017 section 6.1.3).
 type withStorageFault struct{ disposition, fault error }
 
 func (e *withStorageFault) Error() string { return "storage fault beside a receipt disposition" }
@@ -161,7 +161,7 @@ func governingSettlementFault(ctx context.Context, err error) error {
 
 // governingStorageFault reports whether err, returned by a receiving pass that
 // held a valid binding, is a real storage fault that must end the run through
-// writer W3 (ARS-005 section 6.1.3: a fault that prevents reliable settlement).
+// writer W3 (ARS-017 section 6.1.3: a fault that prevents reliable settlement).
 // It is the bound-execution counterpart of governingSettlementFault: here an
 // ordinary ending already reports the fault, so only a classified SQLite fault
 // (alone or beside a refusal or veto) is routed, and only the stored integrity
@@ -236,7 +236,7 @@ func evaluationFinished(run *state.Run, v *state.Video) bool {
 // receivingDecisionSaved reports whether the receiving run already holds a
 // complete decision for the open video: the claim reset it to not_yet_evaluated,
 // so a finished evaluation is this run's own. Such a receipt is not hydrated,
-// rerouted or re-detected (ARS-005 section 6.2). Its saved decision and
+// rerouted or re-detected (ARS-017 section 6.2). Its saved decision and
 // outstanding action are continued from local state, so no metadata answer,
 // however it turns out, may reopen, release, fail or re-decide it. An
 // unfinished evaluation is not saved and still needs real inputs.
@@ -338,7 +338,7 @@ func (p *Pipeline) isProductionRunID(ctx context.Context, runID int64) bool {
 }
 
 // raiseStoredStop latches level for this execution and then stores it in its
-// own writer transaction (ARS-005 section 6.1.3, "Order of every write").
+// own writer transaction (ARS-017 section 6.1.3, "Order of every write").
 func (p *Pipeline) raiseStoredStop(ctx context.Context, qs *queue.Store, runID int64, level quota.DispatchStop) error {
 	quota.LatchRunStop(ctx, level)
 	return qs.WithRetryTx(ctx, func(tx *sql.Tx) error {
@@ -492,7 +492,7 @@ func (p *Pipeline) prepareReceiving(ctx context.Context, qs *queue.Store, runID 
 // to the caller's ordinary failure path, and so are claim-integrity refusals and
 // a pure guard veto (see governingSettlementFault). A failed read or write of
 // local state while settling is not left there: it is returned, and the caller
-// ends the run through writer W3 with that fault (ARS-005 section 6.1.3), not
+// ends the run through writer W3 with that fault (ARS-017 section 6.1.3), not
 // with the binding error. Every error is also logged.
 func (p *Pipeline) settleOwnedReceiptsWithoutBinding(ctx context.Context, run *state.Run, resumeAdmitted bool, fresh []queue.RetryGroupReceipt, bindErr error) error {
 	runID := run.ID
@@ -585,7 +585,7 @@ func (p *Pipeline) releaseUnchanged(ctx context.Context, qs *queue.Store, receip
 }
 
 // settleAbsent disposes of an open video whose id YouTube omitted from a
-// successful response (ARS-005 §6.2, `absent` row). A video whose claim receipt
+// successful response (ARS-017 §6.2, `absent` row). A video whose claim receipt
 // holds a requeued_by_user row ends as unavailable_on_youtube (§6.3); any other
 // retried video takes the ordinary video-unavailable retry failure. Both run in
 // one WithRetryTx, so the receipt is revalidated before either writes.
@@ -649,7 +649,7 @@ func (p *Pipeline) failUnavailableTx(ctx context.Context, tx *sql.Tx, qs *queue.
 	return p.recordRetryVideoFailureTx(ctx, tx, runID, receipt.VideoID, message)
 }
 
-// commitUnavailableTx is ARS-005 §6.3, in the caller's single writer
+// commitUnavailableTx is ARS-017 §6.3, in the caller's single writer
 // transaction: the re-queued video YouTube no longer returns ends the run as
 // unavailable_on_youtube and its claimed rows are acknowledged. It writes no
 // route decision, condition audit, action, send guard, Errors entry or new

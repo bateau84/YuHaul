@@ -21,7 +21,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/queue"
 )
 
-// P1 scale test (ARS-005 §11.9 test 38): the re-queue of stranded videos on a
+// P1 scale test (ARS-017 §11.9 test 38): the re-queue of stranded videos on a
 // database shaped like production, through the real PreviewStranded and
 // RequeueStranded over a real migrated SQLite file. The data is seeded in bulk
 // SQL because only pre-024 history produces the version-0 evidence; nothing the
@@ -163,7 +163,7 @@ func getDeferredPage(t *testing.T, h http.Handler, query url.Values) (deferredRe
 	return reply, elapsed
 }
 
-// TestStrandedP1Scale is ARS-005 §11.9 test 38. Targets: phase B within 2 s,
+// TestStrandedP1Scale is ARS-017 §11.9 test 38. Targets: phase B within 2 s,
 // the preview within 30 s, a Deferred page within 200 ms (first page,
 // page=last, page=last&reason=quota_exhausted) and a concurrent writer that
 // succeeds within busy_timeout while phase B holds the writer lock.

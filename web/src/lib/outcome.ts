@@ -117,7 +117,7 @@ export function actionOutcomeLabel(outcome: string, reason?: string): { variant:
 }
 
 // Explanatory outcome-reason vocabulary written by the action executor
-// (ARD-001). `outcome_reason` explains a recorded outcome — it is never an
+// (ARD-010). `outcome_reason` explains a recorded outcome — it is never an
 // outcome category. Unknown values are server-vetted safe text and render
 // verbatim rather than being guessed at. `already_completed` is explicitly
 // run-scoped: the prior success is not a success in this run.
@@ -140,7 +140,7 @@ export function formatDuration(seconds?: number): string {
   return `${m}:${String(s).padStart(2, '0')}`
 }
 
-// Labels for the six stored deferral reasons (ARS-005 §7.3). Used by the
+// Labels for the six stored deferral reasons (ARS-017 §7.3). Used by the
 // Deferred reason filter; unknown stored values render verbatim.
 export const deferredReasonLabels: Record<DeferredReason, string> = {
   quota_exhausted: 'Quota exhausted',

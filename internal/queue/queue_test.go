@@ -630,7 +630,7 @@ func TestHandlerInvalidID(t *testing.T) {
 	_ = resp.Body.Close()
 }
 
-// ARS-005 §1.3: the re-queue reason is valid, but the stop/discard handoff
+// ARS-017 §1.3: the re-queue reason is valid, but the stop/discard handoff
 // still refuses to write it.
 func TestRequeuedByUserReasonIsValidButNotAHandoffReason(t *testing.T) {
 	if !DeferredReasonRequeuedByUser.Valid() || DeferredReasonRequeuedByUser != "requeued_by_user" {

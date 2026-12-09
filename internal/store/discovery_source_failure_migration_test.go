@@ -9,7 +9,7 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 )
 
-// Discovery ARS-002 section 7 test 1: migration 030 is one additive table.
+// Discovery ARS-010 section 7 test 1: migration 030 is one additive table.
 
 func sourceFailureSchemaDump(t *testing.T, db *sql.DB) []string {
 	t.Helper()

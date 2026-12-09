@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// ARS-001 §10.4: the title search index is built or repaired before any worker,
+// ARS-020 §10.4: the title search index is built or repaired before any worker,
 // scheduler or listener starts. This pins the order in main's source, because
 // the integration composition tests do not run in the default test set.
 func TestMainPreparesSearchIndexBeforeWorkersAndListener(t *testing.T) {

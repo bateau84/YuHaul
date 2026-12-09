@@ -27,7 +27,7 @@ import (
 
 // diagSentinelBody is a fake provider response carrying secret-looking text.
 // None of it may survive into persisted run/action/queue diagnostics, API
-// JSON, SSE events, or logs (ARD-001 failure diagnostic boundary).
+// JSON, SSE events, or logs (ARD-010 failure diagnostic boundary).
 const diagSentinelBody = `{"error":{"errors":[{"reason":"backendError","message":"SENTINEL_SECRET_body_text"}],"code":500,"message":"Internal Server Error"}}`
 
 const diagSentinel = "SENTINEL_SECRET_body_text"
@@ -107,7 +107,7 @@ func TestRunFailureReason_ExcludesSentinelKeepsStatusAndReason(t *testing.T) {
 }
 
 // An expired or cancelled execution context is a resumable stop, not a run
-// failure (ADR-007 §3.1). The terminal bookkeeping still runs on its own
+// failure (ADR-036 §3.1). The terminal bookkeeping still runs on its own
 // bounded context, with only the registered timeout diagnostic stored.
 func TestFailRunInterruptsExpiredExecutionContext(t *testing.T) {
 	ctx := context.Background()
@@ -303,7 +303,7 @@ func TestVideoOutcomeMessage_ExcludesSentinel(t *testing.T) {
 		state.VideoStateEvaluated, state.FinalOutcomeNotYetEvaluated, nil, nil))
 	v.ProcessingState = state.VideoStateEvaluated
 
-	// A provider failure is a handled per-video outcome (ADR-006 §1): the
+	// A provider failure is a handled per-video outcome (ADR-035 §1): the
 	// disposition and its sink commit and the run may continue.
 	outcome, execErr := p.executeVideoActions(ctx, f.runID, v)
 	require.NoError(t, execErr)

@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// This file is the maintained audit required by run-initiation ARS-005 test 33
+// This file is the maintained audit required by run-initiation ARS-017 test 33
 // (obligation O2). Every place that lists or switches over final outcomes is
 // inventoried below with how it treats 'unavailable_on_youtube', a final
 // outcome like accepted/rejected/excluded/failed.
@@ -78,7 +78,7 @@ var outcomeInventory = []outcomeSite{
 	{"internal/queue/requeue.go", `v\.final_outcome IS NULL OR v\.final_outcome = 'not_yet_evaluated'`, inventoryNotApplicable, "the confirm's recheck of unfinished under the writer (BR-037 AC3): a video with any committed outcome, including unavailable_on_youtube, is finished and gets no item (TestRequeueFinalVideosGetNoItem, TestInsertRequeuedTxRechecksEachVideoUnderTheWriter)"},
 
 	// internal/videosearch
-	{"internal/videosearch/service.go", `final_outcome IS NOT NULL AND final_outcome <> 'not_yet_evaluated'`, inventoryHandled, "a run that stored any committed outcome, including unavailable_on_youtube, is listed in the video view (ARS-001 §6.4)"},
+	{"internal/videosearch/service.go", `final_outcome IS NOT NULL AND final_outcome <> 'not_yet_evaluated'`, inventoryHandled, "a run that stored any committed outcome, including unavailable_on_youtube, is listed in the video view (ARS-020 §6.4)"},
 	{"internal/videosearch/service.go", `SELECT 'deferred' AS q`, inventoryNotApplicable, "queue-table label for queue state, not a final outcome"},
 
 	// internal/queue (owned by a separate change; listed so new sites there fail loudly)

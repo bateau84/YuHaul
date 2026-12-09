@@ -250,7 +250,7 @@ func TestReceivingRestoredReceiptsSettleWithoutABinding(t *testing.T) {
 				var owner sql.NullInt64
 				require.NoError(t, rf.db.QueryRow(`SELECT status, retry_run_id FROM deferred_item WHERE id=?`, r.Deferred[0].ID).Scan(&status, &owner))
 				require.Equal(t, "pending", status)
-				require.Equal(t, rf.recvRun, owner.Int64, "pending again, keeping its most recent owner (ARS-005 6.2)")
+				require.Equal(t, rf.recvRun, owner.Int64, "pending again, keeping its most recent owner (ARS-017 6.2)")
 			}
 			require.Zero(t, rf.errorEntries())
 			require.Contains(t, logs.String(), "run authorization stop")
@@ -262,7 +262,7 @@ func TestReceivingRestoredReceiptsSettleWithoutABinding(t *testing.T) {
 // Composition of the accounting-stop and authorization corrections: when the
 // run already holds an accounting_or_integrity stop, an authorization-caused
 // bind refusal must not settle its receipts as authorization_pending or lower
-// the stored stop. Accounting outranks authorization (OC-001, ARS-005 6.1.3);
+// the stored stop. Accounting outranks authorization (OC-001, ARS-017 6.1.3);
 // the run ends through the ordinary failure path.
 func TestReceivingBindRefusalYieldsToAnAccountingStop(t *testing.T) {
 	ctx := context.Background()

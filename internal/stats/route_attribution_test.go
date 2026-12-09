@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestRouteStats_K21_ExistingNumbersUnchanged is ARS-006 K21. On data where
+// TestRouteStats_K21_ExistingNumbersUnchanged is ARS-018 K21. On data where
 // every action was attempted by its decision's run (all existing data), the
 // run-attributed query gives the same numbers as the previous
 // decision-run-joined query, which this test still runs as the reference.
@@ -64,7 +64,7 @@ func TestRouteStats_K21_ExistingNumbersUnchanged(t *testing.T) {
 
 // TestRouteStats_ContinuationCountsForSendingRun proves that an attempt made
 // by a later run under an earlier run's decision counts for the sending run
-// under the decision's route, and not for the decision's run (ARS-006 §8.2).
+// under the decision's route, and not for the decision's run (ARS-018 §8.2).
 func TestRouteStats_ContinuationCountsForSendingRun(t *testing.T) {
 	ctx := context.Background()
 	db, _, service, cleanup := setupStatsTest(t)

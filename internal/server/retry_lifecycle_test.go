@@ -26,7 +26,7 @@ func (b *blockingRetry) RetryQueueEntry(ctx context.Context, _ int64, _ bool) er
 	return ctx.Err()
 }
 
-// ADR-007 §3.4: a queue retry runs on the application context, is tracked by
+// ADR-036 §3.4: a queue retry runs on the application context, is tracked by
 // the run drain, and a client disconnect alone does not stop it.
 func TestRetryCoordinatorJoinsShutdownLifecycle(t *testing.T) {
 	appCtx, cancelApp := context.WithCancel(context.Background())

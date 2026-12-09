@@ -106,7 +106,7 @@ const (
 )
 
 // widenRunStatusCheck adds 'stopped' to the run.status CHECK (run-initiation
-// ARS-003 §1.2). SQLite cannot alter a CHECK constraint, and rebuilding run
+// ARS-015 §1.2). SQLite cannot alter a CHECK constraint, and rebuilding run
 // would force rewriting every foreign key and trigger, so the stored table
 // definition is edited in place under writable_schema, as documented by SQLite
 // ("Making Other Kinds Of Table Schema Changes", alternative procedure). The
@@ -180,7 +180,7 @@ func widenRunStatusCheck(ctx context.Context, db *sql.DB) (err error) {
 }
 
 // finalOutcomeWiden describes one table whose final_outcome CHECK gains
-// 'unavailable_on_youtube' (run-initiation ARS-005 §1.2). The old and new text
+// 'unavailable_on_youtube' (run-initiation ARS-017 §1.2). The old and new text
 // differ per table because migrations 001 and 015 spelled the list differently.
 var finalOutcomeWidenings = []struct{ table, oldCheck, newCheck string }{
 	{

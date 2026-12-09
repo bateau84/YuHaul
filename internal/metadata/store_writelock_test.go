@@ -71,7 +71,7 @@ func seedIndexed(t *testing.T, ms *metadata.Store, id string) {
 	require.Contains(t, entries(t, ms.DB()), id)
 }
 
-// R9 (ARS-001 §10.5): every production writer of transient_metadata that can
+// R9 (ARS-020 §10.5): every production writer of transient_metadata that can
 // fire the title-search triggers must wait for a concurrent write lock, not
 // fail at 0 ms. discovery.persist is covered in internal/discovery.
 func TestR9ColdConnectionWriterContention(t *testing.T) {
@@ -133,7 +133,7 @@ func TestR9ColdConnectionWriterContention(t *testing.T) {
 			lock.finishedAfterRelease(t)
 
 			// Index effect (I1, I3): Expire purges through the triggers and
-			// adds nothing. Refresh and Upsert (ARS-001 §10.3) replace each
+			// adds nothing. Refresh and Upsert (ARS-020 §10.3) replace each
 			// old entry with exactly one entry for the new title, in the same
 			// transaction, leaving no orphaned document or FTS row.
 			if name == "Expire" {

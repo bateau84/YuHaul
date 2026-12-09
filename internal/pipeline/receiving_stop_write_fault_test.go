@@ -10,7 +10,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/queue"
 )
 
-// Assessment 44b4cee1, finding 994c674a (ARS-005 section 6.1.3, writers W1 and
+// Assessment 44b4cee1, finding 994c674a (ARS-017 section 6.1.3, writers W1 and
 // W3): when the execution has no binding and the authorization stop or its
 // settlement cannot be written, the run must not finish with only the binding
 // error. It keeps the classified storage fault as its durable reason, stops

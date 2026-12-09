@@ -2,8 +2,8 @@
 
 package main
 
-// Stop and unusable-row composition tests (run-initiation ARS-003 §7.6 U1/U3
-// and §7.8 E1). Like the ADR-007 tests, each case runs the real server
+// Stop and unusable-row composition tests (run-initiation ARS-015 §7.6 U1/U3
+// and §7.8 E1). Like the ADR-036 tests, each case runs the real server
 // composition as a child process against a disposable SQLite file and a
 // loopback fake YouTube endpoint; nothing can reach a live provider.
 
@@ -321,7 +321,7 @@ func discardAndRunAgain(t *testing.T, srv *serverProcess, dbPath string, yt *fak
 	restarted.sigterm()
 }
 
-// E1 discard journey (ARS-002 §6.4): a real time limit leaves an unusable run;
+// E1 discard journey (ARS-014 §6.4): a real time limit leaves an unusable run;
 // Run Now refuses it, discard hands its videos over without a provider request,
 // and after a restart the next run claims them.
 func TestE1_DiscardJourney(t *testing.T) {

@@ -9,7 +9,7 @@ import * as deferredPageApi from '../api/deferred-page'
 import { requeueRefusalCodes } from '../types'
 import type { ErrorEntry, RequeueResult, StrandedPreview, StrandedReport } from '../types'
 
-// X2 (ARS-005 §11.9): every preview field, the confirm body, every refusal code,
+// X2 (ARS-017 §11.9): every preview field, the confirm body, every refusal code,
 // the difference message and the labels. The real API client and ApiError run;
 // only the HTTP responses are stubbed, so the page is exercised through the same
 // seam production uses. The page branches on status and code, never on text.
@@ -218,7 +218,7 @@ describe('Preview page', () => {
 
   it('describes a held run neutrally: never says it can continue, and makes no per-run request', async () => {
     // Run 14 is an older-version run saved as running that nothing executes. The report
-    // carries only its id and count (ARS-005 §8.1), so the line must not imply it can resume.
+    // carries only its id and count (ARS-017 §8.1), so the line must not imply it can resume.
     onGet = () => ({ body: preview({ not_ended: { videos: 19615, runs: [{ run_id: 14, videos: 19615 }] } }) })
     renderAt()
     await ready()

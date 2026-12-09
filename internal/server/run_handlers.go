@@ -33,7 +33,7 @@ func nullableOutcome(video state.Video) *string {
 // safeErrorMessage admits stored canonical or exact legacy diagnostics. It
 // returns normalized text, withholds rejected legacy prose, and marks generic
 // unknown_error summaries unavailable without discarding their safe phase and
-// operation (ARD-001).
+// operation (ARD-010).
 func safeErrorMessage(msg *string) (*string, bool) {
 	if msg == nil || *msg == "" {
 		return nil, false
@@ -69,7 +69,7 @@ type videoListItem struct {
 	ErrorMessage              *string   `json:"error_message,omitempty"`
 	// ErrorMessageUnavailable is set when a stored error message exists but
 	// fails the safe-diagnostic vetting: the legacy text is withheld, never
-	// serialized raw (ARD-001).
+	// serialized raw (ARD-010).
 	ErrorMessageUnavailable bool                       `json:"error_message_unavailable,omitempty"`
 	CompletedAt             *time.Time                 `json:"completed_at,omitempty"`
 	RouteDecisions          []routeDecisionSummary     `json:"route_decisions"`
@@ -162,7 +162,7 @@ type conditionAuditDetail struct {
 // action_type uses the public API vocabulary (ADR-007), independent of the
 // stored action representation. outcome_reason explains the recorded outcome
 // (for example an already_completed no-attempt) and is optional evidence, not
-// an outcome category (ARD-001).
+// an outcome category (ARD-010).
 type executedActionDetail struct {
 	ID                       int64   `json:"id"`
 	ActionType               string  `json:"action_type"`
@@ -171,7 +171,7 @@ type executedActionDetail struct {
 	OutcomeReason            *string `json:"outcome_reason,omitempty"`
 	OutcomeReasonUnavailable bool    `json:"outcome_reason_unavailable,omitempty"`
 	ErrorMessage             *string `json:"error_message,omitempty"`
-	// ErrorMessageUnavailable marks withheld unsafe legacy text (ARD-001).
+	// ErrorMessageUnavailable marks withheld unsafe legacy text (ARD-010).
 	ErrorMessageUnavailable bool       `json:"error_message_unavailable,omitempty"`
 	ExecutedAt              *time.Time `json:"executed_at,omitempty"`
 }
@@ -204,7 +204,7 @@ type videoDetail struct {
 	DeferredReason            *string   `json:"deferred_reason,omitempty"`
 	DeferredReasonUnavailable bool      `json:"deferred_reason_unavailable,omitempty"`
 	ErrorMessage              *string   `json:"error_message,omitempty"`
-	// ErrorMessageUnavailable marks withheld unsafe legacy text (ARD-001).
+	// ErrorMessageUnavailable marks withheld unsafe legacy text (ARD-010).
 	ErrorMessageUnavailable bool                       `json:"error_message_unavailable,omitempty"`
 	CompletedAt             *time.Time                 `json:"completed_at,omitempty"`
 	RouteDecisions          []routeDecisionDetail      `json:"route_decisions"`
@@ -212,7 +212,7 @@ type videoDetail struct {
 	MetadataContextStatus   string                     `json:"metadata_context_status"`
 	UnresolvedMutations     []unresolvedMutationDetail `json:"unresolved_mutations"`
 	// ContinuedActions lists this run's sends under earlier runs' decisions;
-	// always an array, empty when there are none (ARS-006 §8.1).
+	// always an array, empty when there are none (ARS-018 §8.1).
 	ContinuedActions []continuedActionDetail `json:"continued_actions"`
 }
 
@@ -648,7 +648,7 @@ func toExecutedActionDetail(a state.ExecutedAction) executedActionDetail {
 }
 
 // continuedActionDetail is an action this run sent under a decision made by an
-// earlier run (ARS-006 §8.1). RouteName comes from the decision run's
+// earlier run (ARS-018 §8.1). RouteName comes from the decision run's
 // snapshot and is null when that snapshot cannot be read.
 type continuedActionDetail struct {
 	executedActionDetail

@@ -183,7 +183,7 @@ type Server struct {
 	corpusImportHandler CorpusImportHandler
 	logger              *slog.Logger
 
-	// runBase parents every manual production run (ADR-007 §3.4). Cancelling
+	// runBase parents every manual production run (ADR-036 §3.4). Cancelling
 	// it interrupts the runs; WaitRuns waits for them to stop.
 	runBase context.Context
 	// runTimeLimit bounds one Run Now execution (defaultRunTimeLimit).
@@ -263,7 +263,7 @@ func (s *Server) WaitRuns(ctx context.Context) error {
 }
 
 // RetryCoordinator wraps inner so a queue retry joins the shutdown lifecycle
-// of manual runs (ADR-007 §3.4). The retry runs on a context derived from the
+// of manual runs (ADR-036 §3.4). The retry runs on a context derived from the
 // run context, not from the request: a client disconnect does not stop it,
 // while process shutdown interrupts it and WaitRuns waits for it. Once
 // shutdown has begun, a new retry is refused with queue.ErrShuttingDown.
@@ -585,8 +585,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/runs/{id}/stop", s.handleStopRun)
 	mux.HandleFunc("POST /api/runs/{id}/discard", s.handleDiscardRun)
 	mux.HandleFunc("POST /api/runs/{id}/end", s.handleEndRun)
-	// Re-queue stranded videos (ARS-005 §8). Registered with the paged
-	// GET /api/deferred below and never without it (ARS-005 §0, test X3).
+	// Re-queue stranded videos (ARS-017 §8). Registered with the paged
+	// GET /api/deferred below and never without it (ARS-017 §0, test X3).
 	mux.HandleFunc("GET /api/stranded-videos", s.handleStrandedPreview)
 	mux.HandleFunc("POST /api/stranded-videos/requeue", s.handleRequeueStranded)
 	mux.HandleFunc("POST /api/runs/dry-run", s.handleDryRun)
@@ -680,7 +680,7 @@ func stripPrefix(prefix string, h http.Handler) http.Handler {
 
 // handleStartRun is Run Now. One press either resumes the oldest Run Now run
 // that stopped at its time limit, starts a new run, or is refused with a
-// reason (run-initiation ADR-001, ARS-001 §3.1). A refusal changes nothing.
+// reason (run-initiation ADR-022, ARS-013 §3.1). A refusal changes nothing.
 func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 	if !s.trackRun() {
 		writeError(w, http.StatusServiceUnavailable, "server is shutting down")

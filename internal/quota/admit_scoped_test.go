@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// AdmitScoped (authorization ARS-001, final POST admission): the transition
+// AdmitScoped (authorization ARS-021, final POST admission): the transition
 // happens inside the caller's scope, after the time, bucket and context are
 // sampled again, and an error leaves the hold provisional.
 

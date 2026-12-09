@@ -13,7 +13,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// ADR-007 required test 2: while recovered runs resume, a manual start and a
+// ADR-036 required test 2: while recovered runs resume, a manual start and a
 // queue retry are refused, and both recovered runs execute in started_at/id
 // order before any new run exists.
 func TestRecoveredRunsAreNotOvertakenByNewProducers(t *testing.T) {
@@ -88,7 +88,7 @@ func TestRecoveredRunsAreNotOvertakenByNewProducers(t *testing.T) {
 	require.Greater(t, next.ID, second.ID)
 }
 
-// ADR-007 required test 7: an expired execution deadline interrupts the run
+// ADR-036 required test 7: an expired execution deadline interrupts the run
 // with a timeout diagnostic. Nothing is failed or swept, so every unfinished
 // video stays owned by the resumable run, which finishes it after a restart.
 func TestExpiredRunDeadlineInterruptsAndResumes(t *testing.T) {

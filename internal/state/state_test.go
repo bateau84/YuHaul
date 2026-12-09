@@ -441,7 +441,7 @@ func TestRouteDecisionAndExecutedAction(t *testing.T) {
 	}
 }
 
-// TestRecordExecutedActionTimestampSemantics proves ARD-001's attempt-time
+// TestRecordExecutedActionTimestampSemantics proves ARD-010's attempt-time
 // rule at the machine boundary: a caller-supplied executed_at for an actually
 // attempted action is preserved, while deferral/no-attempt rows record no
 // attempt timestamp and keep their bounded outcome reason.

@@ -164,7 +164,7 @@ describe('categoryLabel', () => {
   })
 })
 
-// The browser's closed value sets must equal internal/diag's (ARS-001).
+// The browser's closed value sets must equal internal/diag's (ARS-019).
 describe('closed diag:v1 value sets', () => {
   const go = readFileSync(join(process.cwd(), '..', 'internal/diag/diag.go'), 'utf8')
   const goSet = (name: string) => new Set(new RegExp(`var ${name} = set\\("([^"]+)"\\)`).exec(go)![1].split(' '))

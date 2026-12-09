@@ -10,7 +10,7 @@ export const REASON_UNAVAILABLE = 'Reason unavailable.'
 const DIAG =
   /^diag:v1 phase=([a-z_]+) operation=([a-z_]+) code=([a-z_]+)(?: status=([0-9]+))?(?: reason=([A-Za-z_]+))?(?: sqlite=([A-Z_]+))?$/
 
-// The closed value sets of internal/diag (run-outcome diagnostics ARS-001).
+// The closed value sets of internal/diag (run-outcome diagnostics ARS-019).
 // failure-reason.test.ts compares them with diag.go, so a drift fails a test.
 const set = (s: string) => new Set(s.split(' '))
 export const DIAG_PHASES = set('unknown discovery exclusion duplicate_detection routing action_execution')

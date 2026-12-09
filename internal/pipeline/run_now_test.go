@@ -19,7 +19,7 @@ import (
 )
 
 // Tests for Run Now admission and the interruption cause (run-initiation
-// ADR-001, ARS-001 §8.2–8.3). They use real SQLite, the real pipeline,
+// ADR-022, ARS-013 §8.2–8.3). They use real SQLite, the real pipeline,
 // executor, auth service, send guard and queue, and a local HTTP endpoint for
 // the YouTube Data API. Interruptions are produced by a provider that blocks
 // a playlist POST until the execution context ends.

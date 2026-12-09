@@ -16,12 +16,12 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Mark-a-legacy-run-as-ended tests (run-initiation ARS-004 §7). Real SQLite,
+// Mark-a-legacy-run-as-ended tests (run-initiation ARS-016 §7). Real SQLite,
 // the real pipeline and a counting local YouTube endpoint.
 
 const endReason = "diag:v1 phase=unknown operation=end_legacy_run code=ended_by_user"
 
-// endSnapshot is the byte-for-byte snapshot ARS-004 §7 compares.
+// endSnapshot is the byte-for-byte snapshot ARS-016 §7 compares.
 var endSnapshot = []string{"run", "video", "run_video_outcome", "route_decision", "executed_action",
 	"playlist_send_guard", "deferred_item", "error_entry", "quota_ledger"}
 
@@ -85,7 +85,7 @@ func (e *runNowEnv) endPair(t *testing.T) (l14, l2 int64) {
 }
 
 // endHandlerOrder is the handler's order: the lock-free precheck, then the
-// locked end (ARS-004 §3).
+// locked end (ARS-016 §3).
 func (e *runNowEnv) endHandlerOrder(id int64) (*EndResult, error) {
 	if err := e.pipeline.PrecheckEndLegacyRun(e.ctx, id); err != nil {
 		return nil, err

@@ -1,4 +1,4 @@
--- Run initiation (run-initiation ADR-001 / ARS-001 §1).
+-- Run initiation (run-initiation ADR-022 / ARS-013 §1).
 -- initiated_by records who started a production run; interrupt_cause records
 -- why a run was interrupted. Both are NULL for every pre-024 row and are never
 -- backfilled: their origin cannot be proven, so they never qualify for the Run
@@ -38,7 +38,7 @@ BEGIN
     SELECT RAISE(ABORT, 'invalid run interrupt cause');
 END;
 
--- Published-date range for Backtest/Replay (run-initiation ADR-002 / ARS-001 §1).
+-- Published-date range for Backtest/Replay (run-initiation ADR-023 / ARS-013 §1).
 -- Calendar days (YYYY-MM-DD, UTC), written once in the run's INSERT and never
 -- changed. NULL on every pre-024 row: those runs selected all retained videos.
 ALTER TABLE run ADD COLUMN published_from TEXT;

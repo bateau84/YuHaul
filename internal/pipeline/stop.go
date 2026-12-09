@@ -14,7 +14,7 @@ import (
 )
 
 // ErrRunStoppedByUser is the context cause of an execution the user stopped
-// (run-initiation ADR-004). It is only ever a context cause, never stored as
+// (run-initiation ADR-025). It is only ever a context cause, never stored as
 // text: the stored stop reason is the closed stop_run diagnostic.
 var ErrRunStoppedByUser = errors.New("run stopped by user")
 
@@ -55,7 +55,7 @@ func (e *StopRefusedError) Error() string {
 }
 
 // runControl arbitrates between a run's own ending and a user stop: exactly one
-// of them writes the terminal state (ARS-003 §3.1–3.2).
+// of them writes the terminal state (ARS-015 §3.1–3.2).
 type runControl struct {
 	mu            sync.Mutex
 	cancel        context.CancelCauseFunc // nil until the executor attaches
@@ -141,7 +141,7 @@ func stopOwnsEnding(ctx context.Context) bool {
 // StopRun records the user's stop of one executing run and cancels it. The
 // marker commits before the cancel, so a crash after the acknowledgement is
 // settled at startup. It never takes initiationMu or productionMu and is not
-// gated by startup recovery (ARS-003 §3.4).
+// gated by startup recovery (ARS-015 §3.4).
 func (p *Pipeline) StopRun(ctx context.Context, runID int64) (*StopResult, error) {
 	status, marker, err := p.readStopState(ctx, runID)
 	if err != nil {
@@ -293,7 +293,7 @@ func (p *Pipeline) settleStopProtecting(ctx context.Context, runID, protectVideo
 	return lastErr
 }
 
-// settleStopTx performs the settle inside tx (ARS-003 §3.3). It is idempotent
+// settleStopTx performs the settle inside tx (ARS-015 §3.3). It is idempotent
 // for a run that is already stopped. It returns the handoff counts for logs.
 func settleStopTx(ctx context.Context, qs *queue.Store, ss *state.Store, tx *sql.Tx, runID int64, quotaCost int, now time.Time) (queue.HandoffResult, error) {
 	return settleStopExceptTx(ctx, qs, ss, tx, runID, quotaCost, now, 0)

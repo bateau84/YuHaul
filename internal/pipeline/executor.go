@@ -28,7 +28,7 @@ type PlaylistInserter interface {
 
 // Action outcome reasons recorded alongside the existing action vocabulary.
 // They explain a no-attempt or deferral disposition without adding an action
-// outcome category or a new failure taxonomy (ARD-001).
+// outcome category or a new failure taxonomy (ARD-010).
 const (
 	// outcomeReasonAlreadyCompleted records an exact-target production
 	// suppression: an earlier production run already succeeded for this
@@ -88,12 +88,12 @@ type guardedRetryGroupKey struct{}
 
 // pipelineOwnsFailureSinkKey tells the executor that its caller commits the
 // failed disposition and the retained error entry in one transaction
-// (ADR-006), so the executor must not write the sink itself.
+// (ADR-035), so the executor must not write the sink itself.
 type pipelineOwnsFailureSinkKey struct{}
 
 // videoActionFailure marks an action-level failure confined to one video: the
 // video's own disposition can be recorded and independent videos may continue
-// (ADR-006 §1). Any error without this marker, and every auxiliary accounting
+// (ADR-027 §1). Any error without this marker, and every auxiliary accounting
 // failure, stops the run.
 type videoActionFailure struct{ cause error }
 
@@ -228,7 +228,7 @@ func (e *Executor) authorizedYouTubeFactory(ctx context.Context, binding auth.Au
 // updating durable channel counters atomically with the terminal state transition.
 //
 // Every requested-run action disposition is persisted with the existing action
-// vocabulary (ARD-001): a known success, a provider failure, a quota deferral,
+// vocabulary (ARD-010): a known success, a provider failure, a quota deferral,
 // a prior exact-target completion (`not_attempted`/`already_completed`), and an
 // action skipped after an earlier failure (`not_attempted`/`prior_action_failed`).
 // `executed_at` is written only for a YouTube action that was actually
@@ -244,7 +244,7 @@ func (e *Executor) ExecuteBound(ctx context.Context, runID, videoID int64, match
 }
 
 // ExecuteBoundDecision is ExecuteBound for a partly done video continued under
-// the original decision of decisionRunID (ARS-006 §7.3): matches are that run's
+// the original decision of decisionRunID (ARS-018 §7.3): matches are that run's
 // matched decisions, the run-level gates stay on runID, and every send is
 // authorized by the decision run's snapshot.
 func (e *Executor) ExecuteBoundDecision(ctx context.Context, runID, decisionRunID, videoID int64, matches []RouteMatch, binding auth.AuthorizationBinding) (state.VideoFinalOutcome, error) {
@@ -320,7 +320,7 @@ func (e *Executor) execute(ctx context.Context, runID, decisionRunID, videoID in
 	// Completed actions are vetoes, not new work, and require no insertion
 	// quota. Each suppression is recorded as explicit current-run no-attempt
 	// evidence, never as a fabricated current-run success or timestamp
-	// (ARD-001/BR-012).
+	// (ARD-007/BR-012).
 	pending := actions[:0]
 	for _, a := range actions {
 		completed, err := actionCompleted(ctx, e.db, videoID, a)
@@ -400,7 +400,7 @@ func (e *Executor) execute(ctx context.Context, runID, decisionRunID, videoID in
 			if errors.As(err, &writerFault) {
 				// A local storage fault at final admission: no failure evidence, no
 				// tail evidence, no sink. The run stops and its retention sweep
-				// holds every unfinished video (ARS-001, "Writer not acquired").
+				// holds every unfinished video (ARS-021, "Writer not acquired").
 				return state.FinalOutcomeFailed, err
 			}
 			var accountingErr *postCommitAccountingError
@@ -408,7 +408,7 @@ func (e *Executor) execute(ctx context.Context, runID, decisionRunID, videoID in
 				return state.FinalOutcomeDeferred, err
 			}
 			if ctx.Err() != nil {
-				// The run is stopping (ADR-007 §3): write no new failure, skip
+				// The run is stopping (ADR-036 §3): write no new failure, skip
 				// evidence or sink. Evidence the action already committed stays and
 				// the video is reprocessed when the interrupted run resumes.
 				return state.FinalOutcomeFailed, err
@@ -455,7 +455,7 @@ func (e *Executor) execute(ctx context.Context, runID, decisionRunID, videoID in
 // disposition instead of violating the constraint or duplicating evidence. A
 // durable `succeeded` row is the idempotency authority and is never
 // downgraded by a later deferral or no-attempt write. executedAt must be
-// non-nil only when a YouTube action was actually attempted (ARD-001); nil
+// non-nil only when a YouTube action was actually attempted (ARD-010); nil
 // keeps executed_at NULL.
 func (e *Executor) recordActionEvidence(ctx context.Context, runID, videoID int64, a action, outcome state.ActionOutcome, reason *string, executedAt *time.Time) error {
 	return recordActionEvidenceTx(ctx, e.db, runID, videoID, a, outcome, reason, executedAt)
@@ -502,7 +502,7 @@ func (e *Executor) recordActionEvidenceBatch(ctx context.Context, runID, videoID
 
 // deferActions records the quota-deferred disposition for every action this
 // video did not complete. A quota deferral is not an external attempt: the
-// rows carry outcome_reason=quota_exhausted and no executed_at (ARD-001). The
+// rows carry outcome_reason=quota_exhausted and no executed_at (ARD-010). The
 // queue disposition itself stays owned by the pipeline.
 func (e *Executor) deferActions(ctx context.Context, runID, videoID int64, actions []action) (state.VideoFinalOutcome, error) {
 	return e.deferActionsFor(ctx, runID, videoID, actions, queue.DeferredReasonQuotaExhausted)
@@ -612,7 +612,7 @@ func retainGuardedDeferralTx(ctx context.Context, tx *sql.Tx, qs *queue.Store, r
 func (e *Executor) retainActionFailure(ctx context.Context, runID, videoID int64, cause error) error {
 	if ctx.Value(pipelineOwnsFailureSinkKey{}) != nil {
 		// The pipeline commits this video's failed disposition and its sink in
-		// one transaction (ADR-006); a sink written here could outlive a
+		// one transaction (ADR-035); a sink written here could outlive a
 		// rolled-back disposition.
 		return nil
 	}
@@ -628,7 +628,7 @@ func (e *Executor) retainActionFailure(ctx context.Context, runID, videoID int64
 	entry := &queue.ErrorEntry{
 		VideoID: videoID, RunID: runID, Category: category,
 		// Queue detail carries the vetted bounded summary only: no raw
-		// provider body, no error chain (ARD-001). The Error Queue lifecycle
+		// provider body, no error chain (ARD-010). The Error Queue lifecycle
 		// itself is unchanged.
 		Message: "playlist insertion failed", Detail: diag.Reason(cause, "playlist insertion failed"),
 		Status: queue.ErrorStatusActive, CreatedAt: time.Now().UTC(),
@@ -713,7 +713,7 @@ func (e *Executor) executeAction(ctx context.Context, runID, videoID int64, vide
 	if completed {
 		// The exact target already succeeded in an earlier production run:
 		// record the current-run no-attempt suppression, never a fabricated
-		// current-run success or attempt timestamp (ARD-001/BR-012).
+		// current-run success or attempt timestamp (ARD-010/BR-012).
 		if err := e.recordActionEvidence(ctx, runID, videoID, a,
 			state.ActionOutcomeNotAttempted, reasonPtr(outcomeReasonAlreadyCompleted), nil); err != nil {
 			return state.ActionOutcomeFailed, err
@@ -747,7 +747,7 @@ func (e *Executor) executeAction(ctx context.Context, runID, videoID int64, vide
 	if err := client.InsertPlaylistItem(ctx, a.TargetPlaylistID, videoIDText); err != nil {
 		if youtube.IsQuotaExceeded(err) {
 			// The caller records the deferral disposition; a quota rejection is
-			// not an external action attempt (ARD-001).
+			// not an external action attempt (ARD-010).
 			return state.ActionOutcomeDeferred, fmt.Errorf("insert playlist item: %w", err)
 		}
 		// The request was attempted and the provider returned an error. Record
@@ -864,7 +864,7 @@ func (e *Executor) executeGuardedAction(ctx context.Context, runID, videoID int6
 	}
 	if hold != nil {
 		// An admitted attempt is accounted exactly once even when shutdown
-		// cancelled the request: use the bounded detached context (ADR-007 §3.2).
+		// cancelled the request: use the bounded detached context (ADR-036 §3.2).
 		accountCtx, cancelAccount := runFinalizationContext(ctx)
 		result.Accounting = hold.Finalize(accountCtx, sql.NullInt64{Int64: runID, Valid: true}, quota.OutcomeCategory(result.AccountingCategory), sql.NullInt64{Int64: int64(result.HTTPStatus), Valid: result.HTTPStatus != 0})
 		cancelAccount()
@@ -1029,8 +1029,8 @@ func (e *Executor) withWriterTx(ctx context.Context, fn func(*sql.Tx) error) err
 }
 
 // releaseCanceledClaim handles a caller context that ended after the guard
-// claim committed and before Dispatch admitted a request (ADR-007 §3.2,
-// ARS-001 `not_issued`). Zero requests were sent, so this invocation removes
+// claim committed and before Dispatch admitted a request (ADR-028 §3.2,
+// ARS-021 `not_issued`). Zero requests were sent, so this invocation removes
 // its own guard atomically with a `not_attempted` action row that has no
 // attempt time. The video keeps no disposition and is reprocessed when the
 // interrupted run resumes. The write uses a bounded context detached from the
@@ -1057,7 +1057,7 @@ func (e *Executor) releaseUnadmittedClaim(ctx context.Context, guardStore *state
 	return state.ActionOutcomeNotAttempted, cause
 }
 
-// admissionScope is the final POST admission fence (authorization ARS-001,
+// admissionScope is the final POST admission fence (authorization ARS-021,
 // "Authority at guard preparation and POST admission"). It runs under the
 // quota ledger's transition, after auth and quota, and holds the SQLite writer
 // across the provisional to admitted transition only. Under that writer it
@@ -1133,7 +1133,7 @@ func (e *admissionWriterFault) Error() string {
 func (e *admissionWriterFault) Unwrap() error { return e.cause }
 
 // resolveAfterWriterUnavailable handles ErrAdmissionWriterUnavailable
-// (authorization ARS-001, "Writer not acquired at final admission"). Nothing
+// (authorization ARS-021, "Writer not acquired at final admission"). Nothing
 // was sent, so one detached, bounded writer transaction re-runs the fence checks
 // with the same guard and receipt. If they all pass, the invocation removes its
 // own guard with a no-attempt row and the typed fault is returned. Stop,
@@ -1274,7 +1274,7 @@ func (e *Executor) youtubeClient(ctx context.Context, runID int64, binding *auth
 	return e.factory(ctx, token, recorder), nil
 }
 
-// dispatchStopDisposition is reader R6 (run-initiation ARS-005 section 6.1.3).
+// dispatchStopDisposition is reader R6 (run-initiation ARS-017 section 6.1.3).
 // Before any guard preparation it reads the run's effective dispatch stop.
 // handled is true when the stop decided the outcome: authorization defers the
 // actions as authorization_pending, quota defers them as quota_exhausted, and

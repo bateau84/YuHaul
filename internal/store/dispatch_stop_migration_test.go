@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Run-initiation ARS-005 §6.1.3 evidence S1: migration 032 adds the nullable,
+// Run-initiation ARS-017 §6.1.3 evidence S1: migration 032 adds the nullable,
 // CHECK-constrained, raise-only run.dispatch_stop column.
 
 func dispatchStopDump(t *testing.T, db *sql.DB) map[string]string {

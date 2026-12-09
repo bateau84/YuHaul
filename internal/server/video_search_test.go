@@ -74,7 +74,7 @@ func (f *vsFix) exec(q string, args ...any) int64 {
 	return id
 }
 
-// reindex makes the index see rows seeded with raw SQL (ARS-001 §9: such
+// reindex makes the index see rows seeded with raw SQL (ARS-020 §9: such
 // writers bypass IndexTitleTx, so the reconcile adds them). Without it the
 // indexed path cannot find them.
 func (f *vsFix) reindex() {
@@ -445,7 +445,7 @@ func TestVideoSearchHidesFingerprints_T20_T21(t *testing.T) {
 }
 
 // A name search takes the scan path while the index is not ready, and answers
-// the same as the indexed path once it is (ARS-001 §10.7).
+// the same as the indexed path once it is (ARS-020 §10.7).
 func TestVideoSearchScanPathWhenIndexNotReady_D2(t *testing.T) {
 	f := newVSFix(t)
 	f.wantPath = "scan"

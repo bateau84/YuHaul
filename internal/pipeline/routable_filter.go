@@ -10,7 +10,7 @@ import (
 )
 
 // withoutUnroutableVideos is the single main-loop input filter of BR-039
-// (ARS-006 §5). It keeps only the members the production run may route
+// (ARS-018 §5). It keeps only the members the production run may route
 // (state.RoutableByRun): a final video, a video whose production success sits
 // under another run's decision, and a video held by a queue row this run does
 // not own never reach exclusion, duplicate detection, routing or action

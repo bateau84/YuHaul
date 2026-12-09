@@ -3,7 +3,7 @@
 package main
 
 // Assessment 359587ee, finding ee32de34, through the real server composition
-// (ARS-005 section 6.1.3, writers W1 and W3). A registered Run Now claims two
+// (ARS-017 section 6.1.3, writers W1 and W3). A registered Run Now claims two
 // due deferred items. The account is connected and its access token is valid
 // locally (no refresh credential), so Bind succeeds; the loopback provider
 // answers the receiving videos.list with 401 authError, which makes W1 settle

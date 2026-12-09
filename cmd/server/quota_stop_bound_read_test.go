@@ -15,7 +15,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/youtube"
 )
 
-// ARS-001 Q5: the bound-read adapter passes no run to Finalize. A videos.list
+// ARS-012 Q5: the bound-read adapter passes no run to Finalize. A videos.list
 // quota refusal inside a run must still be recorded with that run's ID, so it
 // stops the run.
 func TestBoundReadQuotaRefusalStopsItsRun(t *testing.T) {

@@ -70,7 +70,7 @@ func main() {
 	logger := newLogger(cfg.LogLevel)
 	logger.Info("yuhaul starting", "version", buildinfo.Version, "commit", buildinfo.Commit, "built_at", buildinfo.BuiltAt)
 
-	// Signal handling comes first (ADR-007 §1): SIGINT or SIGTERM cancels ctx,
+	// Signal handling comes first (ADR-036 §1): SIGINT or SIGTERM cancels ctx,
 	// and every later step, run and the scheduler derive from it.
 	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopSignals()
@@ -85,7 +85,7 @@ func main() {
 	startup.finished(ctx, logger, stageOpenDatabase, stageStart)
 
 	// Build or repair the title search index before any worker or listener
-	// starts, so it is complete before any request (ARS-001 §10.4).
+	// starts, so it is complete before any request (ARS-020 §10.4).
 	stageStart = time.Now()
 	if prep, err := metadata.PrepareSearchIndex(ctx, db, time.Now().UTC()); err != nil {
 		logger.ErrorContext(ctx, "failed to prepare title search index", "error", err)
@@ -241,18 +241,18 @@ func main() {
 		withTestServerOptions(),
 	)
 	// Queue retries run on the application context and join the run drain
-	// (ADR-007 §3.4); wire before the listener starts.
+	// (ADR-036 §3.4); wire before the listener starts.
 	queueSvc.WithRetryCoordinator(apiServer.RetryCoordinator(pl))
 
 	// The deployment must stop the previous owner before this startup boundary.
 	// The producer gate closes before classification; classification is the
-	// only recovery work done before the listener starts (ADR-007 §1).
+	// only recovery work done before the listener starts (ADR-036 §1).
 	stageStart = time.Now()
 	recovered, err := pl.BeginStartupRecovery(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
 			// The classification transaction rolled back or committed; both
-			// states are eligible again at the next start (ADR-005 §6).
+			// states are eligible again at the next start (ADR-034 §6).
 			logger.InfoContext(ctx, "shutdown during startup classification")
 			return
 		}
@@ -300,7 +300,7 @@ func main() {
 	}()
 
 	// Resume recovered runs in the background, then open the producer gate
-	// and start the scheduler (ADR-007 §1 step 5). If ctx ends first, the
+	// and start the scheduler (ADR-036 §1 step 5). If ctx ends first, the
 	// gate stays closed and the scheduler never starts.
 	background := make(chan struct{})
 	if len(recovered) == 0 {
@@ -322,10 +322,10 @@ func main() {
 	stopSignals() // a second signal now terminates immediately
 	logger.InfoContext(ctx, "shutting down")
 
-	// Drain order (ADR-007 §3.5): the recovery worker, the scheduler and any
+	// Drain order (ADR-036 §3.5): the recovery worker, the scheduler and any
 	// active manual run stop first, within 15 s in total. Each interrupted run
 	// is marked before this wait ends. A step that overruns is logged and
-	// shutdown continues; a kill after that is process loss, which ADR-005
+	// shutdown continues; a kill after that is process loss, which ADR-034
 	// recovers.
 	drainCtx, cancelDrain := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancelDrain()

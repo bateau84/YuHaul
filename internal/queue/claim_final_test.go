@@ -11,7 +11,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/store"
 )
 
-// BR-039 claim classification (ARS-006 §3, §4) on real migrated SQLite.
+// BR-039 claim classification (ARS-018 §3, §4) on real migrated SQLite.
 
 func exec(t *testing.T, db *sql.DB, q string, args ...any) int64 {
 	t.Helper()
@@ -244,7 +244,7 @@ func TestClaimAcknowledgesRunsOwnFinalOutcomeK8a(t *testing.T) {
 
 // A final video held by a run whose own outcome differs is closed-final for
 // that run; rows still held by the live run stay as they are (the main-loop
-// dispatch of ARS-006 §5 acknowledges or closes them).
+// dispatch of ARS-018 §5 acknowledges or closes them).
 func TestClaimOwnerWithDifferentOutcomeIsClosedFinal(t *testing.T) {
 	s := newTestStore(t)
 	origin, run := retryRun(t, s.db), retryRun(t, s.db)

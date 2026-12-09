@@ -11,14 +11,14 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// The stranded scan of ARS-005 §3 (BR-037 AC4, AC15). It reads, in one
+// The stranded scan of ARS-017 §3 (BR-037 AC4, AC15). It reads, in one
 // transaction the caller opens read-only, every unfinished known video and
 // assigns it to exactly one category. It writes nothing and calls no
 // provider. PreviewStranded and RequeueStranded (§4) are built on it; the
 // scan itself takes no lock and knows nothing about runs that are executing
 // in this process.
 
-// Block reasons of a blocked video (ARS-005 §3.2, BR-037 AC15).
+// Block reasons of a blocked video (ARS-017 §3.2, BR-037 AC15).
 const (
 	BlockUncertainAddition       = "uncertain_addition"
 	BlockUnresolvedSendGuard     = "unresolved_send_guard"
@@ -30,7 +30,7 @@ const (
 const strandedNotEndedRunStatusList = `'running','interrupted'`
 
 // StrandedVideo is one video the confirm would re-queue and the run whose
-// evidence it carries (ARS-005 §3.3; origin per C2: the newest production run
+// evidence it carries (ARS-017 §3.3; origin per C2: the newest production run
 // that reached it).
 type StrandedVideo struct{ VideoID, OriginRunID int64 }
 
@@ -77,7 +77,7 @@ type StrandedReport struct {
 // strandedCTEs are the common table expressions of §3.1. The subject rows of
 // `unfinished` carry the columns the shared predicates read: a NULL target,
 // receiving run 0 and assume_acted = 1, so the veto is evaluated as it will
-// be at send time (ARS-005 §2.1, critic F1).
+// be at send time (ARS-017 §2.1, critic F1).
 const strandedCTEs = `
 prod AS MATERIALIZED (SELECT id, status FROM run WHERE run_type IN ('manual','scheduled')),
 legacy_run AS MATERIALIZED (SELECT * FROM run WHERE run_type IN ('manual','scheduled') AND mutation_safety_version = 0),
@@ -95,7 +95,7 @@ member(video_id, run_id) AS MATERIALIZED (
   UNION SELECT o.video_id, o.run_id FROM run_video_outcome o JOIN unfinished u ON u.video_id = o.video_id),
 prod_member AS MATERIALIZED (SELECT m.video_id, m.run_id, p.status FROM member m JOIN prod p ON p.id = m.run_id)`
 
-// strandedCategoriesQuery is ARS-005 §3.1 verbatim, built from the shared
+// strandedCategoriesQuery is ARS-017 §3.1 verbatim, built from the shared
 // predicates so the scan and the real send path evaluate one definition.
 const strandedCategoriesQuery = `WITH` + strandedCTEs + `
 SELECT subject.video_id, subject.youtube_video_id,

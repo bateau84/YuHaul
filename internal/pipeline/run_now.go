@@ -16,7 +16,7 @@ import (
 
 // ErrRunTimeLimit is the context cause of a Run Now execution that hit its
 // time limit. It is only ever a context cause, never stored as text: failRun
-// maps it to the closed interrupt_cause value (run-initiation ADR-001).
+// maps it to the closed interrupt_cause value (run-initiation ADR-022).
 var ErrRunTimeLimit = errors.New("run execution time limit reached")
 
 // ErrProductionRunActive is returned by AdmitRunNow when another production run
@@ -151,7 +151,7 @@ func (a *RunNowAdmission) Release() {
 // waiting when another production run is active (ErrProductionRunActive), and
 // with a *ResumeUnavailableError, changing nothing, when the oldest candidate
 // cannot be resumed safely. On success the caller owns the held lock and must
-// call Execute or Release on the result (run-initiation ADR-001, ARS-001 §2.2).
+// call Execute or Release on the result (run-initiation ADR-022, ARS-013 §2.2).
 func (p *Pipeline) AdmitRunNow(ctx context.Context) (*RunNowAdmission, error) {
 	if err := p.refuseWhileRecovering(); err != nil {
 		return nil, err
@@ -216,7 +216,7 @@ type runNowCandidate struct {
 }
 
 // selectRunNowCandidateTx returns the oldest eligible time-limit Run Now row
-// (ARS-001 §2.2 step 3). found is false when there is none. Resume and Discard
+// (ARS-013 §2.2 step 3). found is false when there is none. Resume and Discard
 // both decide through it, so they can never disagree about the candidate.
 func selectRunNowCandidateTx(ctx context.Context, tx *sql.Tx) (c runNowCandidate, found bool, err error) {
 	err = tx.QueryRowContext(ctx, `SELECT r.id, r.completed_at, r.current_phase, c.snapshot

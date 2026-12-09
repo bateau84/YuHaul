@@ -320,7 +320,7 @@ func TestReconcileConcurrentWritersNeverBusy(t *testing.T) {
 	const seeded = 60
 	// The pool is deliberately cold (default idle limit): fresh connections
 	// are what expose a deferred writer that reaches the FTS5 triggers before it
-	// holds the write lock (ARS-001 §10.5, R9).
+	// holds the write lock (ARS-020 §10.5, R9).
 
 	stop := make(chan struct{})
 	var wg sync.WaitGroup

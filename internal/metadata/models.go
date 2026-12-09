@@ -69,7 +69,7 @@ type Fetcher interface {
 	FetchMetadata(ctx context.Context, videoIDs []string) ([]TransientMetadata, error)
 }
 
-// FetchResult is one by-ID videos.list response (ARS-005 §6.1).
+// FetchResult is one by-ID videos.list response (ARS-017 §6.1).
 type FetchResult struct {
 	// Details holds the items that carry usable details. A nil pointer field
 	// means the response did not supply a valid value (not an empty value).
@@ -159,7 +159,7 @@ type FetchOutcome struct {
 	// Saved is the number of rows written to Store A.
 	Saved int
 	// Stop is the run's effective dispatch stop seen before a chunk (reader R5,
-	// run-initiation ARS-005 section 6.1.3), or StopNone. The manager never
+	// run-initiation ARS-017 section 6.1.3), or StopNone. The manager never
 	// writes it; the run owner does (writers W1 and W3). It is separate from
 	// Read: a stop is not a read failure and costs zero attempts.
 	Stop quota.DispatchStop

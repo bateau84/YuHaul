@@ -62,9 +62,9 @@ func (e *codeCause) Unwrap() error { return e.cause }
 // Only mutation_application_uncertain (a guard-blocked or admitted-but-
 // unconfirmed mutation), original_decision_unavailable (BR-039: a partly
 // done video whose original decision cannot be read) and no_source_scanned
-// (discovery ADR-001 D5: every attempted uploads source failed locally),
-// retry_claim_unverifiable (ARS-005 5.1.1: unfinished retry work has no usable
-// stored claim identity), stop_settlement_blocked (ARS-003 3.7: a marked
+// (discovery ADR-020 D5: every attempted uploads source failed locally),
+// retry_claim_unverifiable (ARS-017 5.1.1: unfinished retry work has no usable
+// stored claim identity), stop_settlement_blocked (ARS-015 3.7: a marked
 // Stop could not be settled) and retry_work_removed (a retry run ended because
 // the person removed the work it had claimed) are accepted. Other codes are ignored.
 func WithCode(err error, code string) error {
@@ -115,18 +115,18 @@ func (f Facts) Valid() bool {
 		return false
 	}
 	if f.Code == "original_decision_unavailable" {
-		// BR-039 / ARS-006 §1.3: valid only for action_execution/load_run, no other fact.
+		// BR-039 / ARS-018 §1.3: valid only for action_execution/load_run, no other fact.
 		return f.Phase == "action_execution" && f.Operation == "load_run" &&
 			f.Status == "" && f.Reason == "" && f.SQLite == ""
 	}
 	if f.Code == "no_source_scanned" {
-		// Valid only for discovery/discover with no other fact (discovery ADR-001 D5).
+		// Valid only for discovery/discover with no other fact (discovery ADR-020 D5).
 		return f.Phase == "discovery" && f.Operation == "discover" &&
 			f.Status == "" && f.Reason == "" && f.SQLite == ""
 	}
 	if f.Code == "video_unavailable" {
 		// Valid only for routing/load_metadata with no other fact. The
-		// requeue_stranded operation is a log-only operation (ARS-005 §1.3).
+		// requeue_stranded operation is a log-only operation (ARS-017 §1.3).
 		return f.Phase == "routing" && f.Operation == "load_metadata" &&
 			f.Status == "" && f.Reason == "" && f.SQLite == ""
 	}

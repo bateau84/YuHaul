@@ -11,7 +11,7 @@ import (
 )
 
 // TestGetVideosWithReturnedIDsLiveStatus covers the classification rules of
-// live-status ARS-001 §2, in rule order.
+// live-status ARS-011 §2, in rule order.
 func TestGetVideosWithReturnedIDsLiveStatus(t *testing.T) {
 	const pub = `"publishedAt":"2024-01-01T00:00:00Z"`
 	end := `"actualEndTime":"2024-01-01T02:00:00Z"`

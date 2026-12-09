@@ -17,7 +17,7 @@ import (
 )
 
 // Startup tests for Stop and unusable time-limit rows (run-initiation
-// ARS-003 §7.6: U2–U5; BR-017 AC11, BR-011 AC7).
+// ARS-015 §7.6: U2–U5; BR-017 AC11, BR-011 AC7).
 
 type lockedBuffer struct {
 	mu sync.Mutex

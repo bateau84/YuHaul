@@ -17,7 +17,7 @@ import (
 )
 
 // Q3 with handoffs made by the real Stop and Discard paths (run-initiation
-// ARS-003 §7.3 Q3, ARS-005 §11.6 B3/B8). TestQ3_ResumeDoesNotClaimHandedOverItems
+// ARS-015 §7.3 Q3, ARS-017 §11.6 B3/B8). TestQ3_ResumeDoesNotClaimHandedOverItems
 // seeds the unrelated handoff H as a final row; this test produces H through
 // StopRun and DiscardRun, so the reason, retry_after, owner and origin run come
 // from the product's own transactions.
@@ -31,7 +31,7 @@ import (
 // Stop: R is the only candidate. A scheduled run P discovers its own videos
 // while R waits, and a real Stop of P hands over P's unfinished videos.
 //
-// Discard: ARS-003 Discard ends only the *oldest* Run Now candidate that Run
+// Discard: ARS-015 Discard ends only the *oldest* Run Now candidate that Run
 // Now cannot resume, and the product lifecycle makes at most one such candidate
 // (a press resumes it instead of creating another). So the older P and the
 // younger R cannot both come from presses alone. The fixture creates P and R

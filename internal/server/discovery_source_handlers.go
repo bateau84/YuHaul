@@ -10,7 +10,7 @@ import (
 )
 
 // Read-only projections of the durable uploads-source failure record
-// (discovery ARS-002 section 4). There is no write method: a source entry has
+// (discovery ARS-010 section 4). There is no write method: a source entry has
 // no Retry, Dismiss or suppression, and a POST under /api/errors/sources is
 // refused by the video error queue's integer ID parsing.
 

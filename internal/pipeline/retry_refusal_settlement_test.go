@@ -15,8 +15,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Receipt-aware run ending (authorization ARS-001 "authority at guard
-// preparation and POST admission", ARS-005 §5.1.1): a refused retry claim is
+// Receipt-aware run ending (authorization ARS-021 "authority at guard
+// preparation and POST admission", ARS-017 §5.1.1): a refused retry claim is
 // settled from the durable claim provenance. Removed or lost work is never
 // recreated, an unexpected sibling or a missing claim identity blocks
 // settlement, and unrelated work keeps its ordinary retention or handoff.

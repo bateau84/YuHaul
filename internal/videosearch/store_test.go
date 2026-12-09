@@ -126,7 +126,7 @@ func TestScanMatchesUsesRunDetailHeldRuleAndWritesNothing(t *testing.T) {
 	}
 	require.Equal(t, []string{"held-video", "held-import"}, ids, "discovered first, then no-discovery by ID")
 
-	// Agreement with ReadLocalDisplay (ARS-001 T6) on every seeded row.
+	// Agreement with ReadLocalDisplay (ARS-020 T6) on every seeded row.
 	manager := metadata.NewManager(metadata.NewStore(db), nil, nil, metadata.WithNow(func() time.Time { return storeNow }))
 	all := []string{"held-video", "held-import", "past-deadline", "marker", "inactive", "future-fetch", "blank", "orphan"}
 	display, err := manager.ReadLocalDisplay(context.Background(), all)
@@ -172,7 +172,7 @@ func TestScanMatchesStopsOnCancelledContext(t *testing.T) {
 	require.Error(t, err)
 }
 
-// ---- Indexed search path (ARS-001 §6.1, §10.7; tests D1, D2) ----------------
+// ---- Indexed search path (ARS-020 §6.1, §10.7; tests D1, D2) ----------------
 
 // D2: the §10.7 rule, first as a pure function, then through the real service
 // against the real index state.

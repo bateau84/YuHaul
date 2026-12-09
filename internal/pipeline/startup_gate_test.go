@@ -23,7 +23,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/store/storetest"
 )
 
-// ADR-007 required test 6: cancellation while classification is blocked inside
+// ADR-036 required test 6: cancellation while classification is blocked inside
 // its transaction rolls back, and the next start classifies the same rows once.
 func TestStartupClassificationCancelledInsideTransactionIsRetriedOnce(t *testing.T) {
 	db, _, _, _, cleanup := setupPipelineTest(t)
@@ -96,7 +96,7 @@ func (s cancelBeforeDispatch) DispatchWithQuotaScoped(ctx context.Context, b aut
 	return s.Service.DispatchWithQuotaScoped(ctx, b, req, rt, l, op, scope)
 }
 
-// ADR-007 required test 5: shutdown between guard claim and admission sends
+// ADR-036 required test 5: shutdown between guard claim and admission sends
 // nothing, removes the claiming invocation's own guard together with a
 // no-attempt row, and the run becomes interrupted rather than failed.
 func TestCancelBetweenClaimAndAdmissionReleasesGuardAndInterruptsRun(t *testing.T) {
@@ -141,7 +141,7 @@ func TestCancelBetweenClaimAndAdmissionReleasesGuardAndInterruptsRun(t *testing.
 	require.NotNil(t, run.InterruptReason)
 	require.Contains(t, *run.InterruptReason, "code=canceled")
 	require.NoError(t, f.db.QueryRow(`SELECT (SELECT count(*) FROM error_entry)+(SELECT count(*) FROM deferred_item)`).Scan(&sinks))
-	require.Zero(t, sinks, "no ADR-006 sweep runs for a cancelled run")
+	require.Zero(t, sinks, "no ADR-035 sweep runs for a cancelled run")
 }
 
 // rewriteHostTransport sends every request to a local server over a real
@@ -239,7 +239,7 @@ func TestCancelDuringRealRefreshReleasesGuardAndNextRunRenews(t *testing.T) {
 	require.Equal(t, "usable", status.AuthorizationState)
 }
 
-// ADR-007 required test 8: the gate exists only for server composition and
+// ADR-036 required test 8: the gate exists only for server composition and
 // covers only the production producers.
 func TestProducerGateScope(t *testing.T) {
 	ctx := context.Background()

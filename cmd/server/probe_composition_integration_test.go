@@ -2,7 +2,7 @@
 
 package main
 
-// ADR-008 composition tests. The real server composition runs as a child
+// ADR-037 composition tests. The real server composition runs as a child
 // process against a disposable SQLite file; nothing here reaches a provider.
 //
 // V3: the probe path GET /api/version stays fast while the database is write

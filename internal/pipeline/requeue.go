@@ -11,7 +11,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/queue"
 )
 
-// The preview and the confirmation of "re-queue stranded videos" (ARS-005 §4,
+// The preview and the confirmation of "re-queue stranded videos" (ARS-017 §4,
 // BR-037). Both are built on scanStrandedTx. The preview takes no lock and
 // writes nothing. The confirmation takes the Discard locks, scans again, and
 // writes one pending deferred item per stranded video in one transaction. Neither

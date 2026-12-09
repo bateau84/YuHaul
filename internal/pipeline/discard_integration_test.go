@@ -16,10 +16,10 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Discard tests (run-initiation ARS-002 §6.2 P1–P12, ARS-003 test D1/V1). Real
+// Discard tests (run-initiation ARS-014 §6.2 P1–P12, ARS-015 test D1/V1). Real
 // SQLite, the real pipeline and a counting local YouTube endpoint.
 
-// everything is the "snapshot" ARS-002 §6 compares byte for byte.
+// everything is the "snapshot" ARS-014 §6 compares byte for byte.
 var everything = []string{"run", "deferred_item", "error_entry", "playlist_send_guard", "executed_action", "run_video_outcome"}
 
 // unusableRun returns a real time-limit-interrupted Run Now run (V1 sent, V2's

@@ -98,7 +98,7 @@ func diagServer(stateStore *state.Store, routeStore RouteStore, cfgStore ConfigV
 // TestHandleRunAPIProjectsSelectedAndEvaluatedCounts proves the requested-run
 // API distinguishes an unknown selected count (null) from a captured zero,
 // keeps videos_discovered unchanged, and projects videos_evaluated as the
-// distinct decision-bearing video count for that run only (ARD-001/BR-020).
+// distinct decision-bearing video count for that run only (ARD-010/BR-020).
 func TestHandleRunAPIProjectsSelectedAndEvaluatedCounts(t *testing.T) {
 	ctx := context.Background()
 	_, stateStore, routerStore, versioner, cleanup := setupRunVideoTest(t)

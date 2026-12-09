@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// R3 (ARS-001 §10.3): Upsert, Refresh and UpsertFetched leave exactly one entry
+// R3 (ARS-020 §10.3): Upsert, Refresh and UpsertFetched leave exactly one entry
 // with k = Key(title) for an Indexable row, add nothing in the non-add cases,
 // and roll the title write back when the index update fails.
 func TestR3StoreWritersKeepIndexCurrent(t *testing.T) {
@@ -160,7 +160,7 @@ func TestCleanupExpiredLimitIsClampedToIndexWriteBatch(t *testing.T) {
 	require.Zero(t, count(t, ms.DB(), "title_search_doc"))
 }
 
-// R7 (ARS-001 §10.3): the production functions whose SQL writes
+// R7 (ARS-020 §10.3): the production functions whose SQL writes
 // transient_metadata are exactly the ones listed here. A new writer fails the
 // test until it is added, which also requires deciding whether it must index.
 // Limit: SQL assembled at run time from fragments is not seen; review must

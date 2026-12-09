@@ -182,12 +182,12 @@ func (s *Store) WithRetryTx(ctx context.Context, fn func(*sql.Tx) error) error {
 // busy_timeout, or the scope's own bound ran out during that wait) while the
 // request context was still live. fn never ran and nothing was admitted. It is
 // distinct from request cancellation, from any failure after the writer is
-// held and from a commit failure (authorization ARS-001, "Writer not acquired
+// held and from a commit failure (authorization ARS-021, "Writer not acquired
 // at final admission").
 var ErrAdmissionWriterUnavailable = errors.New("queue: admission writer unavailable")
 
 // WithAdmissionTx runs fn under the SQLite writer for one bounded local scope,
-// the final POST admission fence (authorization ARS-001). The writer is
+// the final POST admission fence (authorization ARS-021). The writer is
 // reserved before fn reads anything. bound limits the wait for the writer and
 // the whole scope; statements in fn use the transaction context it receives.
 //
@@ -272,7 +272,7 @@ func (s *Store) ClaimErrorGroupReceiptTx(ctx context.Context, tx *sql.Tx, entryI
 	return receipt, videoID, result == ClaimTaken, err
 }
 
-// ClaimResult is the outcome of a claim attempt (BR-039, ARS-006 §3.1).
+// ClaimResult is the outcome of a claim attempt (BR-039, ARS-018 §3.1).
 type ClaimResult int
 
 const (
@@ -337,7 +337,7 @@ func (s *Store) logFamilyClosed(ctx context.Context, runID, videoID, entryID int
 	s.logger.InfoContext(ctx, "queue item closed: video final", attrs...)
 }
 
-// RefuseFinalRetryTx is the first step of a user retry (ARS-006 §4), run in the
+// RefuseFinalRetryTx is the first step of a user retry (ARS-018 §4), run in the
 // same transaction as the run creation and claim, before either. It looks up
 // the entry whatever its status (a missing entry returns ErrNotFound). lost
 // reports a live owner other than a run this retry would create: the retry is
@@ -386,7 +386,7 @@ func (s *Store) claimRetryGroupTx(ctx context.Context, tx *sql.Tx, entryID, runI
 	if err != nil {
 		return receipt, 0, ClaimLost, fmt.Errorf("retry receiving run %d: %w", runID, err)
 	}
-	// R2 (run-initiation ARS-005 section 6.1.3): an accounting or integrity
+	// R2 (run-initiation ARS-017 section 6.1.3): an accounting or integrity
 	// stop claims nothing. An authorization stop still claims, because the
 	// claim and its settlement are local (variant K). The quota level is not
 	// read here: the claim loop evaluates it from the ledger just before.
@@ -518,7 +518,7 @@ func (s *Store) claimRetryGroupTx(ctx context.Context, tx *sql.Tx, entryID, runI
 	}
 	// owner == 0 here: a partly done video keeps its successes, so reset only
 	// the evaluation state so its missing additions can finish (BR-039). Its
-	// continuation under the original decision arrives with ARS-006 §7.
+	// continuation under the original decision arrives with ARS-018 §7.
 	resetSQL := `UPDATE video SET processing_state = 'not_yet_evaluated', final_outcome = 'not_yet_evaluated', deferred_reason = NULL, error_message = NULL, completed_at = NULL WHERE id = ?`
 	if class == state.VideoClassPartlyDone {
 		resetSQL = `UPDATE video SET processing_state = 'evaluated', final_outcome = 'not_yet_evaluated', deferred_reason = NULL, error_message = NULL WHERE id = ?`
@@ -571,7 +571,7 @@ func (s *Store) RequeueRetryGroupTx(ctx context.Context, tx *sql.Tx, videoID, ru
 }
 
 // CloseRetryReceiptFinalTx closes the exact rows receipt still owns because
-// the video became final after the claim (BR-039, ARS-006 §5): deferred rows
+// the video became final after the claim (BR-039, ARS-018 §5): deferred rows
 // become completed and Errors rows resolved, both with
 // closed_reason='final_outcome'. It reports how many rows it closed. Rows an
 // operator already removed leave nothing to close and return ErrWorkRemoved.
@@ -834,7 +834,7 @@ func (s *Store) RetainRuntimeErrorTx(ctx context.Context, tx *sql.Tx, videoID, o
 }
 
 // RetainRunSinkTx keeps exactly one active retained error entry for
-// (video, originRun), whatever its category (ADR-006). An existing active entry
+// (video, originRun), whatever its category (ADR-035). An existing active entry
 // is reused untouched; otherwise one is created. Explicitly dismissed or
 // resolved entries are not reused, and no other run's entry is considered.
 // Call inside WithRetryTx so the sink commits with the caller's disposition.

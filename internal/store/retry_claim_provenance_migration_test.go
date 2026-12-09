@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Run-initiation ARS-005 §5.1.1 and §6.1.1: migration 031 adds the nullable
+// Run-initiation ARS-017 §5.1.1 and §6.1.1: migration 031 adds the nullable
 // retry_claim_provenance column and clears the Store A defaults, once.
 
 func provenanceSchemaDump(t *testing.T, db *sql.DB) map[string]string {

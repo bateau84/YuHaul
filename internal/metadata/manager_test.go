@@ -535,7 +535,7 @@ func TestManager_INV9_Compliance(t *testing.T) {
 
 // A quota preflight that cannot be read is a local accounting fault, not a
 // refusal: the sweep stops without a request and the error is classified so
-// the run owner can fail closed (ARS-005 section 6.1, writer W3).
+// the run owner can fail closed (ARS-017 section 6.1, writer W3).
 func TestManager_RefreshPreflightReadErrorIsAnAccountingFault(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 9, 8, 12, 0, 0, 0, time.UTC)

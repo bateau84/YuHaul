@@ -3,14 +3,14 @@ import { useSourceFailures } from '../hooks/useSourceFailures'
 import { showSourceChannelId, sourceChannelLabel, sourceReasonSentence, UPLOADS_NOT_SCANNED } from '../lib/source-failure'
 import type { Run } from '../types'
 
-// Run Detail "Channels not scanned" block (discovery ARS-002 section 4.4 and the
+// Run Detail "Channels not scanned" block (discovery ARS-010 section 4.4 and the
 // design's "Channel scan history and coverage block"). It reads its own
 // request, so a slow or failed read never blocks the page, and it says nothing
 // at all for a run with no recorded failure: the record cannot tell a run with
 // no failed channel from an older run with no scan evidence.
 //
 // The wording is chosen from the run's saved scan outcome (run.discovery_scan)
-// and status only, by the first matching rule of ARS-002 section 4.5:
+// and status only, by the first matching rule of ARS-010 section 4.5:
 //  - failed and no_source_scanned: the run ended because no channel was scanned;
 //  - cut_short: scanning stopped before it finished because of a run-wide cause;
 //  - completed (or no_source_scanned on another status): the scan finished normally;

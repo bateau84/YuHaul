@@ -12,11 +12,11 @@ import (
 )
 
 // RequeueItem is one stranded video the user's confirmation gives a deferred
-// item, with the production run whose evidence it carries (ARS-005 §3.3).
+// item, with the production run whose evidence it carries (ARS-017 §3.3).
 type RequeueItem struct{ VideoID, OriginRunID int64 }
 
 // requeueChunk is the most pairs one INSERT … SELECT statement carries
-// (ARS-005 §4). The chunks share one transaction, so it bounds the statement,
+// (ARS-017 §4). The chunks share one transaction, so it bounds the statement,
 // not the atomicity.
 const requeueChunk = 2000
 
@@ -35,7 +35,7 @@ const requeueChunk = 2000
 // MATERIALIZED decodes the JSON once per pair. Without it SQLite inlines
 // subject into the query and repeats json_extract at every use of
 // subject.video_id, in the join and in each shared predicate, which is
-// measurable at 100,000 pairs (ARS-005 §11.9 P1, phase B within 2 s).
+// measurable at 100,000 pairs (ARS-017 §11.9 P1, phase B within 2 s).
 const insertRequeuedSQL = `WITH subject(video_id, origin_run_id) AS MATERIALIZED (
   SELECT CAST(json_extract(j.value, '$[0]') AS INTEGER),
          CAST(json_extract(j.value, '$[1]') AS INTEGER)

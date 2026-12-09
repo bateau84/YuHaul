@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The batch claim loop (ARS-005 section 5.2, variant K) on the real receiving
+// The batch claim loop (ARS-017 section 5.2, variant K) on the real receiving
 // path of receivingFixture: real store, ledger, metadata manager and auth.
 
 // seedPending inserts n pending quota-deferred items, one video each, created
@@ -363,7 +363,7 @@ func (rf *receivingFixture) setReason(ids []int64, reason queue.DeferredReason) 
 	}
 }
 
-// B3 / F7 (ARS-005 section 5.2 mayClaim, section 5.3; BR-035 AC14, BR-037 AC11):
+// B3 / F7 (ARS-017 section 5.2 mayClaim, section 5.3; BR-035 AC14, BR-037 AC11):
 // a resumed execution settles its exact held receipts and never claims anything
 // else, even after its held pass settled, with time, quota and a working
 // provider left. An unrelated eligible handoff W (Stop, Discard or re-queued;

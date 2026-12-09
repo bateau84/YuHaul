@@ -5,7 +5,7 @@ import { useSourceFailures } from '../hooks/useSourceFailures'
 import { showSourceChannelId, sourceChannelLabel, sourceReasonSentence, UPLOADS_NOT_SCANNED } from '../lib/source-failure'
 import type { SourceFailure } from '../types'
 
-// The Errors "Channel scan errors" section (discovery ARS-002 section 4.4). It
+// The Errors "Channel scan errors" section (discovery ARS-010 section 4.4). It
 // is read-only history, separate from the video errors: no Retry, Dismiss or
 // Remove, and it adds nothing to the Errors tab count.
 

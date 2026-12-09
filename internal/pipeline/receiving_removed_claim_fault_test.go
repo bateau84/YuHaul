@@ -11,8 +11,8 @@ import (
 	"github.com/bateau84/YuHaul/internal/queue"
 )
 
-// Assessment d3160532, finding e1e3351e (ARS-005 section 6.1.3, writers W1 and
-// W3; authorization ARS-001 retained-disposition rule 7). The no-binding
+// Assessment d3160532, finding e1e3351e (ARS-017 section 6.1.3, writers W1 and
+// W3; authorization ARS-021 retained-disposition rule 7). The no-binding
 // settlement has one rule: a pure refusal (removed or lost claim), a pure guard
 // veto and a cancellation keep their ordinary endings, and a real storage fault
 // that accompanies any of them governs the ending. These tests give the

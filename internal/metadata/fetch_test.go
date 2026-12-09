@@ -354,7 +354,7 @@ func TestFetchForEvaluationBareAccountingErrorIsAFault(t *testing.T) {
 	assert.Zero(t, out.Attempts, "failed before admission is not an attempt")
 }
 
-// An unreadable minimum-unit preflight is a local accounting fault (ARS-005
+// An unreadable minimum-unit preflight is a local accounting fault (ARS-017
 // section 6.1): no call, the unsent inputs take the failing status, and the
 // error classifies as an accounting fault for the run owner.
 func TestFetchForEvaluationPreflightReadErrorIsAnAccountingFault(t *testing.T) {
@@ -402,7 +402,7 @@ func TestFetchForEvaluationCountsOnlyAdmittedSends(t *testing.T) {
 	}
 }
 
-// R5 (run-initiation ARS-005 section 6.1.3): the run's effective dispatch stop
+// R5 (run-initiation ARS-017 section 6.1.3): the run's effective dispatch stop
 // is read before every chunk's preflight. Each level keeps the unsent inputs
 // unsent with zero attempts, and the manager never writes the stop.
 func TestFetchForEvaluationHonoursRunDispatchStop(t *testing.T) {
@@ -545,7 +545,7 @@ func TestFetchForEvaluationOtherFailuresDoNotSuspendTheRun(t *testing.T) {
 	}
 }
 
-// A run dispatch stop wins over the suspension (ARS-005 section 6.2).
+// A run dispatch stop wins over the suspension (ARS-017 section 6.2).
 func TestFetchForEvaluationStopWinsOverRunSuspension(t *testing.T) {
 	bound := &fakeBound{do: func(int, []string) (metadata.FetchResult, error) {
 		return metadata.FetchResult{}, &youtube.APIError{Status: 500}

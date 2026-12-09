@@ -11,7 +11,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/diag"
 )
 
-// Durable uploads-source failure record (discovery ARS-002). One immutable row
+// Durable uploads-source failure record (discovery ARS-010). One immutable row
 // is one failed scan of one channel in one run. Nothing here reads or changes
 // a floor or any eligibility state, so a row can never block or suppress a
 // later poll.
@@ -79,7 +79,7 @@ func PermanentSourceFailureChannels(ctx context.Context, q rowsQueryer, runID in
 	return out, nil
 }
 
-// SourceFailure is the released projection of one row (ARS-002 section 4.2).
+// SourceFailure is the released projection of one row (ARS-010 section 4.2).
 // It carries no playlist ID, token, URL or error text.
 type SourceFailure struct {
 	ID    int64 `json:"id"`
@@ -201,7 +201,7 @@ func boolInt(b bool) int {
 	return 0
 }
 
-// Saved channel-scan outcome values (discovery ARS-002 section 4.5).
+// Saved channel-scan outcome values (discovery ARS-010 section 4.5).
 const (
 	ScanOutcomeCutShort        = "cut_short"
 	ScanOutcomeCompleted       = "completed"

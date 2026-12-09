@@ -23,11 +23,11 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// Stop tests (run-initiation ARS-003 §7.3–7.5). They reuse runNowEnv: real
+// Stop tests (run-initiation ARS-015 §7.3–7.5). They reuse runNowEnv: real
 // SQLite, the real pipeline and executor, and a local YouTube endpoint whose
 // playlist POST for chosen videos stalls until the run's context ends.
 
-// raceIterations is the repeat count ARS-003 §7.5 demands of every race test.
+// raceIterations is the repeat count ARS-015 §7.5 demands of every race test.
 // YUHAUL_RACE_ITERATIONS lowers it for quick local runs only.
 var raceIterations = func() int {
 	if v, err := strconv.Atoi(os.Getenv("YUHAUL_RACE_ITERATIONS")); err == nil && v > 0 {
@@ -212,7 +212,7 @@ func TestS1_StopResumedRunNowRun(t *testing.T) {
 	waitDone(t, done)
 	e.assertStopped(t, adm.RunID())
 	require.Equal(t, 1, e.postsFor("V2"), "the guarded target is never re-sent")
-	// V2 hit its guard in the resumed run: a handled failure (ADR-006 §1) that
+	// V2 hit its guard in the resumed run: a handled failure (ADR-027 §1) that
 	// is committed, so it is not handed over. Only V3 was unfinished.
 	require.Equal(t, map[string]int{"V3": 1}, e.pendingHandoffs(t, "stopped_by_user"))
 	require.Equal(t, 1, e.count(t, `SELECT COUNT(*) FROM error_entry`))
@@ -407,7 +407,7 @@ func TestQ2_NextRunClaimsHandedOverVideos(t *testing.T) {
 	}
 }
 
-// Q3 / F7 (AC14; ARS-005 section 5.2 mayClaim; BR-037 AC11): a usable resume
+// Q3 / F7 (AC14; ARS-017 section 5.2 mayClaim; BR-037 AC11): a usable resume
 // candidate R is resumed and, whatever its held work, never claims an unrelated
 // eligible handoff H that it never held. R keeps its id, settles its exact held
 // claim X once, leaves H byte-identical (no membership, receipt, decision or
@@ -665,7 +665,7 @@ func raceStopAgainstEnding(t *testing.T, mode string, iteration int) endKind {
 		}
 		if mode == "run_failure" {
 			// V3 is applied but its quota accounting write fails, so the run's
-			// own ending is a failure (ADR-006 §6), not a completion.
+			// own ending is a failure (ADR-035 §6), not a completion.
 			if _, err := e.db().ExecContext(e.ctx, `CREATE TRIGGER inject_accounting_failure BEFORE INSERT ON quota_ledger
 				BEGIN SELECT RAISE(ABORT,'injected accounting failure'); END`); err != nil {
 				t.Errorf("inject accounting failure: %v", err)

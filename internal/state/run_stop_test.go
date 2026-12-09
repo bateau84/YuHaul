@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Store backstops for a stop-marked run (run-initiation ARS-003 §3.2) and
+// Store backstops for a stop-marked run (run-initiation ARS-015 §3.2) and
 // StopRunTx (§3.3).
 
 func markedRun(t *testing.T, s *Store) int64 {

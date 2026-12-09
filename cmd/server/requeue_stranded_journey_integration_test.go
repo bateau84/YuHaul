@@ -2,7 +2,7 @@
 
 package main
 
-// ARS-005 §11.9 test 42 (J1) and §11.8 test 35 (G2) over the real server.
+// ARS-017 §11.9 test 42 (J1) and §11.8 test 35 (G2) over the real server.
 //
 // Each test re-executes this test binary into the real main() (TestMain in
 // startup_composition_integration_test.go), so the migrated SQLite store, the
@@ -16,7 +16,7 @@ package main
 // claims, receipts, outcomes, quota entries and playlist inserts, and a
 // restart of the process on the same database file.
 //
-// Placement: the plan and ARS-005 §11.9 name `./e2e`. The real-process
+// Placement: the plan and ARS-017 §11.9 name `./e2e`. The real-process
 // harness (serverProcess, the loopback fake, SIGTERM and restart) lives in
 // package main, which ./e2e cannot import, so the fixtures live beside it:
 //

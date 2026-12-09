@@ -1,4 +1,4 @@
--- Durable retry claim provenance (run-initiation ARS-005 section 5.1.1).
+-- Durable retry claim provenance (run-initiation ARS-017 section 5.1.1).
 --
 -- retry_claim_provenance holds the exact set of queue rows one receiving run
 -- claimed for one video: canonical JSON version 1 with deferred_rows and
@@ -12,7 +12,7 @@
 -- malformed value can be observed and refused rather than blocking its write.
 ALTER TABLE run_video_outcome ADD COLUMN retry_claim_provenance TEXT;
 
--- Legacy Store A defaults (run-initiation ARS-005 section 6.1.1). Before the
+-- Legacy Store A defaults (run-initiation ARS-017 section 6.1.1). Before the
 -- corrected writers, a missing description or channel name was stored as ''
 -- and a missing duration as 0. Clear exactly those defaults, once. The
 -- migration version is the marker: no startup sweep and no read-side rule

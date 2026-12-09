@@ -15,7 +15,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// ARS-005 section 6.3 and 6.4 (tests D3, D4, O1 for the pipeline): a retried
+// ARS-017 section 6.3 and 6.4 (tests D3, D4, O1 for the pipeline): a retried
 // video YouTube no longer returns ends as unavailable_on_youtube only when its
 // claim receipt holds a requeued_by_user row. Real migrated SQLite, the real
 // receiving path and the real state machine; the metadata seam is scripted to

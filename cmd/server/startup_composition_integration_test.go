@@ -2,7 +2,7 @@
 
 package main
 
-// ADR-007 composition tests. Each case starts the real server composition as a
+// ADR-036 composition tests. Each case starts the real server composition as a
 // child process (this test binary re-executed into main) against a disposable
 // SQLite file and a local fake YouTube endpoint, then drives it over HTTP and
 // SIGTERM. Nothing here can reach a live provider: the child's only YouTube
@@ -653,7 +653,7 @@ func TestSigtermDuringClassificationExitsAndNextStartClassifiesOnce(t *testing.T
 	restarted.sigterm()
 }
 
-// ADR-007 §3.4 (queue retries): SIGTERM while a queue retry's admitted POST is
+// ADR-036 §3.4 (queue retries): SIGTERM while a queue retry's admitted POST is
 // held open. The retry run belongs to the shutdown lifecycle, so it ends
 // `interrupted` with a phase/operation-bearing reason, the admitted attempt
 // keeps its uncertain evidence and guard, and its quota hold is finalized. The

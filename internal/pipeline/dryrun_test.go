@@ -358,7 +358,7 @@ func TestDryRun_NoSucceededActions(t *testing.T) {
 	require.NoError(t, rows.Err())
 }
 
-// TestDryRun_SimulatedActionHasNoAttemptTimestamp proves ARD-001 at the
+// TestDryRun_SimulatedActionHasNoAttemptTimestamp proves ARD-010 at the
 // simulation boundary: a matched simulated action stays not_attempted and
 // records no executed_at — a simulation never attempts a YouTube action.
 func TestDryRun_SimulatedActionHasNoAttemptTimestamp(t *testing.T) {
@@ -387,7 +387,7 @@ func TestDryRun_SimulatedActionHasNoAttemptTimestamp(t *testing.T) {
 		"simulation is identified by not_attempted, not by a no-attempt reason")
 }
 
-// ARS-005 §6.1.1 #7: a NULL description is not a real empty one. Through the
+// ARS-017 §6.1.1 #7: a NULL description is not a real empty one. Through the
 // real dry-run path, a route on `^$` skips the NULL video and matches the
 // video whose description was observed to be empty.
 func TestDryRun_MissingDescriptionDoesNotMatchEmptyPattern(t *testing.T) {

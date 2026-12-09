@@ -9,7 +9,7 @@ import (
 )
 
 // TestRoutableFilterAudit audits withoutUnroutableVideos for the final
-// outcomes (run-initiation ARS-005 test 33): its run-membership 'deferred'
+// outcomes (run-initiation ARS-017 test 33): its run-membership 'deferred'
 // clause is deferred-specific and must not let a final unavailable_on_youtube
 // video, or any other final video, back into the main loop.
 func TestRoutableFilterAudit(t *testing.T) {
