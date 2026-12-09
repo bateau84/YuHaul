@@ -34,16 +34,16 @@ version: "1.0"
 
 concept_types:
   - name: anchor            # docs/anchors/: accepted product intent
-  - name: requirement       # BR-NNN behavioral requirements (and legacy topic requirements)
+  - name: requirement       # BR-NNN behavioral requirements
   - name: obligation-contract
   - name: quality-scenario
   - name: design-spec       # human-facing admin UI design specification
   - name: design-amendment  # accepted amendments to the design specification
+  - name: user-story        # docs/design/user-stories/: US-NNN user stories
+  - name: scenario          # docs/design/scenarios/: SC-NNN design scenarios
   - name: design            # architecture design (ARD) and system architecture documents
   - name: decision          # architecture decision records (ADR)
   - name: specification     # architecture specifications (ARS)
-  - name: reconciliation-report
-  - name: plan
   - name: guide             # user documentation
   - name: Log               # reserved log.md files
 
