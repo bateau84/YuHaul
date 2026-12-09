@@ -4,10 +4,12 @@ title: YuHaul Admin Interface Design Specification
 description: "Human-centered design specification for the YuHaul web administration interface — a responsive, device-aware operational dashboard for managing YouTube subscription routing, inspecting processing decisions, and analyzing content discovery performance."
 tags: [design-spec, web-ui, admin-dashboard, youtube]
 status: accepted
-timestamp: 2026-12-01T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
 ## Design Spec: YuHaul Admin Interface
+
+**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-022) and Scenarios (SC-001 to SC-007) state the human goals and concrete journeys. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-20), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
 
 ### Experience Context
 
@@ -309,8 +311,8 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 4. User finds the specific video — it shows "Rejected" badge
 5. User clicks the video — Decision Detail opens
 6. Evidence trail shows:
-   - Route 1 "Music Discovery": condition "title contains [genre keyword]" — NOT MATCHED (red X). The video's title uses a different keyword.
-   - Route 2 "Ambient": condition "duration > 10min" — NOT MATCHED (red X). Video is 4 minutes.
+   - Route 1 "Music Discovery (a3f5b2c1)": condition "title contains [genre keyword]" — NOT MATCHED (red X). The video's title uses a different keyword.
+   - Route 2 "Ambient (b7e9d4f2)": condition "duration > 10min" — NOT MATCHED (red X). Video is 4 minutes.
    - Result: rejected (no route matched)
 7. User realizes the genre keyword in their route is too narrow
 8. User navigates to Routes > Music Discovery and adds an alternative keyword condition
@@ -329,7 +331,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 **Goal:** Create a route that catches lo-fi hip-hop videos and adds them to a dedicated playlist.
 
 **Task sequence:**
-1. User navigates to Routes — sees existing routes in evaluation order
+1. User navigates to Routes — sees existing routes in evaluation order, each showing route name and short UUID suffix (e.g., "Music Discovery (a3f5b2c1)", "Ambient (b7e9d4f2)")
 2. User clicks "New Route" — Route Editor opens
 3. User enters name: "Lo-Fi Discoveries"
 4. User adds condition: title contains "lo-fi" AND condition: duration_seconds >= 120
@@ -337,7 +339,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 6. User configures action: add to playlist "Lo-Fi Beats" (selected from YouTube playlists)
 7. User sets evaluation order: drags route to position 3 (after "Music Discovery" and "Ambient")
 8. User toggles "Final" off (default — other routes should still evaluate)
-9. User clicks "Save" — route is created
+9. User clicks "Save" — route is created; the new route appears in the Route list with its assigned short UUID suffix (e.g., "Lo-Fi Discoveries (c1d8e3a9)")
 10. User clicks "Dry Run" — confirms the dialog
 11. Dry-run processes 42 pending videos against draft configuration (including new route)
 12. Results show: 5 videos would match the new route, 3 overlap with existing routes, 2 are new catches
@@ -368,7 +370,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 **Outcome:** Historical corpus imported, already-present video identifiers skipped, processing errors reported, corpus integrity preserved.
 
-**Edge condition:** If the database schema is invalid (no table with both `video_id` and `title` columns, or multiple tables match), the system shows a clear error: "Expected SQLite database with exactly one table containing video_id and title columns" without losing the user's context. If the user cancels mid-import, already-committed titles are preserved (Append mode).
+**Edge condition:** If the database schema is invalid (no table with both `video_id` and `title` columns, or multiple tables match), the system shows a clear error: "Expected SQLite database with exactly one table containing video_id and title columns" without losing the user's context. If the user cancels mid-import, already-committed titles are preserved (import is append-only; there is no mode choice).
 
 ---
 
@@ -467,17 +469,18 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
   - Route list region: sortable list of routes with drag-to-reorder
 - **Components:** Route row (name, conditions summary, enabled/disabled toggle, final badge, match count, drag handle, move up/down buttons), empty state
 - **Route row details:**
-  - Name: route name, clickable to open editor
+  - Name: route name followed by short UUID suffix in parentheses, monospace caption style, muted color. Format: `Route Name (a3f5b2c1)`. Clickable to open editor. The short UUID is the first 8 hex characters of the route's canonical UUIDv4, always present regardless of whether duplicate names exist (see “Route Identity — Short UUID Beside Every Route Name”).
   - Conditions summary: compact text summarizing conditions (e.g., "title contains 'lo-fi' | duration ≥ 2min"). Truncate with ellipsis if longer than 60 characters. If no conditions, show "No conditions" in muted text.
   - Enabled toggle: see Toggle component below
   - Final badge: small badge "Final" if route is marked final; hidden if not final
   - Match count: number of videos matched by this route (lifetime or period, depending on context)
   - Drag handle: grip icon for drag reordering
   - Move Up/Down buttons: arrow icons for keyboard-accessible reordering
+- **Fetch failure:** loading, fetch-error and retry states follow “List Fetch Errors — Loading, Failure and Retry”. The empty state appears only after a successful fetch that returned no routes.
 
 **View: Route Editor** — Create or edit a single route; user job: define conditions, exclusions, and actions for a routing rule.
 - **Regions:**
-  - Header region: route name (editable), description (editable)
+  - Header region: route name (editable), description (editable), metadata region (read-only full UUID, created timestamp, last modified timestamp). The metadata region shows the full canonical UUIDv4 in monospace with a copy-to-clipboard button for reference. This is not the primary identifier displayed to the user (the short UUID suffix is), but provides the full ID for debugging or external reference.
   - Conditions region: flat condition list with AND/OR toggle at top
   - Exclusions region: route-scoped exclusion rules (channel, video, title, word/phrase, duration limits)
   - Actions region: action configuration (v1: playlist insertion only)
@@ -489,7 +492,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 **Route Editor — Create vs Edit mode:**
 - **Create mode:** URL pattern `/routes/new`. Page title: "New Route". All fields start empty/default. Footer shows "Save" and "Cancel" (no Delete). Evaluation order: new route appended to end of list.
-- **Edit mode:** URL pattern `/routes/:id`. Page title: "Edit Route [name]". All fields populated from saved route data. Footer shows "Save", "Cancel", and "Delete". Delete button is destructive-styled (red).
+- **Edit mode:** URL pattern `/routes/:id`. Page title: "Edit Route · [name] ([short-uuid])". Example: "Edit Route · Music Discovery (a3f5b2c1)". The short UUID matches the suffix shown in the Route list. All fields populated from saved route data. Footer shows "Save", "Cancel", and "Delete". Delete button is destructive-styled (red).
 - **Distinguishing the mode:** The URL determines mode. If the route ID does not exist, show a "Route not found" error and navigate back to Route list.
 
 **Route Editor — Default values on create:**
@@ -539,14 +542,13 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - **Remove action:** Click × button on an action row. Removes the row immediately (undo via "Discard changes"). If last action is removed, actions list becomes empty.
 
 **Route Editor — Validation rules:**
-- **Name:** Required. Must be non-empty after trimming whitespace. Maximum 100 characters. Must be unique across all routes (checked on save).
+- **Name:** Required. Must be non-empty after trimming whitespace. Maximum 100 characters. Duplicate names are accepted for create and rename; route identity is the stable UUID, not the name.
 - **Conditions:** At least one condition required before saving. Each condition requires: field selected, operator selected, value non-empty (except `between` which requires both min and max).
 - **Actions:** At least one action required before saving. Each action requires: type selected, all type-specific parameters filled (for `add_to_playlist`: playlist selected).
 - **Validation timing:** Validate on save attempt. Show inline error messages below each invalid field. Scroll to first error if multiple errors exist.
 - **Validation error messages:**
   - Name empty: "Route name is required"
   - Name too long: "Route name must be 100 characters or fewer"
-  - Name not unique: "A route with this name already exists"
   - No conditions: "Add at least one condition"
   - Condition missing field: "Select a field"
   - Condition missing operator: "Select an operator"
@@ -563,7 +565,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - **Delete button:** Destructive-styled (red) button in footer, only visible in edit mode. Label: "Delete".
 - **Delete confirmation dialog:** On click, show modal dialog:
   - Title: "Delete route?"
-  - Body: "Delete route '[name]'? This cannot be undone. Videos that would have matched this route will no longer be routed by it."
+  - Body: "Delete route '[name] ([short-uuid])'? This cannot be undone. Videos that would have matched this route will no longer be routed by it." Example: "Delete route 'Music Discovery (a3f5b2c1)'? This cannot be undone. Videos that would have matched this route will no longer be routed by it." When same-named routes exist, the short UUID suffix identifies which route is being deleted.
   - Actions: "Cancel" (secondary) and "Delete" (destructive, red)
   - Focus: moves to "Cancel" button on open (safe default)
 - **Delete execution:** On confirm, `DELETE /api/routes/:id`. On success: toast "Route deleted", navigate to Route list. On error: toast "Failed to delete route. Please try again.", dialog closes.
@@ -586,8 +588,178 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - **Components:** Run row (timestamp, type badge, duration, video count, outcome summary, quota cost, status), empty state, filter controls
 - **Filter behavior:** Filters apply to the runs returned by `GET /api/runs`. The date range matches the run start date as a UTC calendar day, inclusive of both endpoints; run type and status match the run's `run_type` and `status` values. Filters combine — a run must satisfy every active filter. `GET /api/runs` accepts no query parameters (ARS-001), so filtering happens in the client over the fetched list; server-side filtering would require extending that API contract.
 - **Filter-empty state:** When filters are active and no run matches, the run list region shows "No runs match the current filters." instead of the unfiltered empty state. Filter controls remain usable.
+- **Fetch failure:** loading, fetch-error and retry states follow “List Fetch Errors — Loading, Failure and Retry”. The empty state appears only after a successful fetch that returned no runs.
 
 **View: Run Detail** — Inspect a single run; user job: understand what happened in this run and why.
+- **Regions:**
+  - Header region: run metadata (timestamp, type, duration, configuration version with link to Configuration History)
+  - Summary region: outcome counts (accepted/rejected/deferred/failed), quota cost summary
+  - Video outcomes region: filterable list of videos processed in this run
+- **Components:** Outcome summary cards, video outcome row (title, channel, outcome badge, route match info, expand action), filter by outcome type, quota cost breakdown, configuration version link
+- **Mode-aware interpretation:** Run and video inspection follow “Simulation Inspection — Requested-Run Results” below; production lifecycle state is not a simulation result.
+
+**View: Decision Detail** — Inspect a single video's routing outcome; user job: understand exactly why this video was accepted, rejected, deferred, or failed — across all three layers of the outcome model.
+- **Regions:**
+  - Video info region: title, channel, duration, publish date, thumbnail
+  - Processing outcome region: video/run-level lifecycle state badge (discovered/evaluating/evaluated/acted/completed/deferred/not-yet-evaluated)
+  - Route decisions region: per-route evaluation results (accepted/rejected/skipped — skipped includes final-route-skip, exclusion-skip, and disabled-route-skip)
+  - Action execution region: per-action results (succeeded/failed/deferred)
+  - Evidence trail region: step-by-step route evaluation showing conditions matched/not-matched
+- **Components:** Video metadata, processing outcome badge, route decision row (route name, decision, icon, skip reason if skipped), action execution row (action type, target, result), condition evaluation row (route name, condition, result, icon)
+- **Route identity in decisions:** Every route name carries its short UUID suffix, so same-named routes in the evaluation sequence stay distinguishable (BR-003 AC13, BR-015).
+  - Route decision row format: `Route Name (a3f5b2c1) — MATCHED`, `Route Name (a3f5b2c1) — NOT MATCHED` or `Route Name (a3f5b2c1) — SKIPPED (final route matched)`.
+  - Condition evaluation row format: `Route Name (a3f5b2c1): condition 'title contains [genre keyword]' — NOT MATCHED`.
+
+**View: Analytics Dashboard** — Temporal trend visualization; user job: identify patterns and changes over time.
+- **Regions:**
+  - Time range selector region: preset ranges (7d, 30d, 90d, all) + custom date picker
+  - Trend charts region: acceptance rate, videos processed, route match rates over time. Each route series in the route-match chart legend shows route name and short UUID suffix (`Route Name (a3f5b2c1)`), so same-named routes produce distinct series and are never merged by name (ARS-004).
+  - Quota ledger region: API consumption breakdown
+  - Summary statistics region: lifetime and period aggregates
+- **Components:** Date range picker, line chart, bar chart, statistic card, sparkline, quota ledger table
+
+**Analytics — counting basis, copy and layout (2026-11-21).** Implemented in PR #6 (`4ccb2f2`) and checked in a browser on 2026-11-21 at `b6e6a25` (review for Loom Action `b820f6ca`). The check ran the real binary and built SPA in Chrome, with seeded runs that mirror the user's data. The acceptance summary read `Overall acceptance rate 15.4%: 197 accepted of 1281 discovered, counting only runs that finished discovery.`, and the outcome summary listed accepted across all ended runs (401 in that seed) without pairing it with Discovered. Both notes were visible text, tied with `aria-describedby` to the rate chart, the outcome chart and the table. The table showed both revised headers, and at 320 CSS px they wrap as stacked labels without clipping. The rate tooltip read `15.4% (runs that finished discovery)`. A range with only a failed run that did not finish discovery gave the no-rate summary and `No data` in the rate cell. The recheck (record `b9eb9f9c`) found two minors, both fixed in the follow-up to PR #6: the Discovered cell of a no-data period now shows `No data` like the rate cell, and the rate tooltip now shows `No data (no run finished discovery)` for a no-data period (`filterNull={false}` on the Tooltip). Both are covered by web tests; the tooltip fix is not re-checked by hovering in a browser. Not checked: a real screen reader or keyboard pass, and 200% zoom. Unrelated to this copy: at 320 CSS px each chart extends 13 px past the right edge of the screen, because the chart container has a minimum width of 300 px. [BR-023](/docs/requirements/requirements/br-023-historical-statistics-over-time.md) AC10–AC13 give two bases on one page: outcome counts (accepted, rejected, deferred, failed, unavailable, not yet evaluated) come from every production run that has ended, and **Discovered** and the **acceptance rate** come only from runs whose discovery finished. So a page can read `1281 discovered, 394 accepted, acceptance rate 15.4%`, where 394 ÷ 1281 is 30.8%: the rate's accepted count is 197, taken from the same runs as the 1,281. Nothing on the page said so, and the outcome counts can also add up to more than Discovered. This is a copy fix. It needs no new data, though one optional figure improves it (below). Words used: `finished discovery` (BR-023's term; it does not claim that every channel was scanned, because older completed runs are counted on weaker evidence), and `ended` for a production run that is completed, failed or stopped.
+
+*Two persistent notes, visible text and not tooltips:*
+- Under the `Acceptance rate` heading, before the chart: `Acceptance rate is accepted ÷ discovered, counting only runs that finished discovery. Videos accepted by other runs are not part of this rate.`
+- Under the `Volume & outcome breakdown` heading and above the data table (one note, shown once for each, tied to its chart or table with `aria-describedby`): `Accepted, rejected, deferred, failed and the other outcomes count every production run that has ended. Discovered counts only runs that finished discovery, so outcomes can add up to more than Discovered. Dry runs, replays and backtests are never counted.`
+
+*Data table.* Two headers change, and nothing else: `Discovered` becomes `Discovered (runs that finished discovery)` and `Acceptance rate` becomes `Acceptance rate (runs that finished discovery)`. The outcome headers stay as they are. The stacked label on a narrow screen uses the same header text. A period with no run that finished discovery shows `No data` in both cells, never 0 or 0%, as today.
+
+*Chart text.* The acceptance-rate tooltip reads `Acceptance rate: {rate}% (runs that finished discovery)` or `Acceptance rate: No data (no run finished discovery)`. The outcome tooltip and legend stay as they are.
+
+*Summaries read by screen readers (replacing `{n} periods. {D} discovered, {A} accepted. Average acceptance rate {r}.`):*
+- Acceptance chart: `{n} periods. Overall acceptance rate {r}%: {Af} accepted of {D} discovered, counting only runs that finished discovery.` When the exact {Af} is not available: `{n} periods. Overall acceptance rate {r}% of {D} videos discovered in runs that finished discovery.` With no rate: `{n} periods. No acceptance rate: no run finished discovery in this range.`
+- Outcome chart: `{n} periods. Across all ended production runs: {A} accepted, {Rj} rejected, {Df} deferred, {F} failed. {D} discovered in runs that finished discovery.` The two summaries never put the all-runs accepted count next to the discovered count in one sentence.
+
+*Optional data, not needed for the copy fix.* The exact {Af} needs the accepted count of the same runs as the rate, per period (BR-023 AC13's numerator). Without it the UI may derive {Af} from the per-period rates only if it is exact; if rounding makes it uncertain, use the second form above. With it, the table may also show a `Accepted (runs that finished discovery)` column beside Discovered, so the rate can be checked on the row; not designed unless asked. The API stays open.
+
+*Accessibility.* Target WCAG 2.2 AA. The notes are persistent text in reading order before their chart or table; the table's accessible description is the second note. Header text stays short enough to wrap at 320 CSS px and 200% zoom without clipping (SC 1.4.10). Meaning is in text, not color (SC 1.4.1). *Check:* a range whose runs include a failed run that did not finish discovery shows both notes, the revised headers and a summary whose numbers match BR-023 (for example 197 of 1,281, 15.4%, with 394 accepted across all runs); a range with no run that finished discovery shows `No data` and the no-rate summary; keyboard and screen-reader pass.
+
+**View: Channel Analysis** — Per-channel performance and advisories; user job: evaluate which channels produce valuable content and act on system suggestions.
+- **Regions:**
+  - Channel list region: sortable table of channels with usefulness metrics and advisory badges
+  - Channel detail region (on selection): deep-dive into one channel
+  - Duplicate provenance region (within channel detail): discovery credit vs. relevance credit breakdown
+  - Retention signal provenance region (within channel detail): user-driven vs. YuHaul-routed membership breakdown
+  - Advisory region (within channel detail): system-generated suggestions with evidence
+- **Components:** Channel row (name, discovered count, routed count, retained count, usefulness rate, time since last useful discovery, advisory badge), channel detail (video list, usefulness chart, route match breakdown — per-route match counts show route name and short UUID suffix, for example `Route Name (a3f5b2c1): 23 matches`, so same-named routes are not merged — duplicate provenance breakdown, retention signal provenance breakdown, advisory card with take-action/dismiss/ignore actions)
+
+**View: Configuration History** — Route and configuration version history; user job: understand what changed, when, and which configuration governed each historical run.
+- **Regions:**
+  - History list region: chronological list of configuration changes
+  - Change detail region (on selection): full effective route configuration at that point in time, linked runs
+- **Components:** History entry (timestamp, change summary, configuration version number, linked run count), change detail panel (full route configuration snapshot with each route entry showing route name and short UUID suffix, `Route Name (a3f5b2c1)`; list of runs that executed under this configuration; diff view comparing to previous version)
+- **Diff view:** Side-by-side or inline comparison showing what changed between two configuration versions (added/removed/modified routes, conditions, exclusions, actions). Each route in the diff shows name and short UUID suffix; added, removed and modified routes are identified by short UUID, not name, so a rename reads as a name change, not a route replacement (BR-025). Highlight additions in green, removals in red, modifications in amber.
+- **Linked runs:** Each configuration version shows which runs executed under it. Clicking a run navigates to Run Detail.
+
+**View: Error Queue and Deferred Work** — Triage processing failures and review deferred items; user job: resolve failures and understand deferred work.
+- **Regions:**
+  - Tab region: "Errors" tab, "Deferred" tab
+  - Error list region: failed items with reasons
+  - Error detail region (on selection): full error context
+  - Deferred list region: deferred items with next-eligibility indicator, shown one page at a time with the total, paging controls and the reason filter (see “Re-queue Stranded Videos and the Paged Deferred Tab” and the separate capacity amendment)
+  - Deferred toolbar: the “Re-queue stranded videos” link styled as a button
+  - Deferred detail region (on selection): deferral context and manual retry option
+- **Components:** Tab selector, error row (video title, channel, error type, timestamp, retry button, remove button), error detail panel, deferred row (video title, channel, deferral reason, next-eligibility indicator, manual retry button, “Dismiss” button), deferred detail panel
+
+**View: Backtest** — Compare proposed routing against historical observations, or replay/reprocess historical videos; user job: evaluate a configuration change before committing, or re-evaluate history with different settings.
+**Status qualification:** Comparison-specific regions/components below (actual-versus-proposed video comparison and comparison-derived new/lost/net cards) are retained future-target design, deferred from first-use launch with US-011/US-012. Requested-run hypothetical results and non-production labeling remain governed by Simulation Inspection above; the view description is not evidence that earlier production comparison is implemented.
+
+- **Regions:**
+  - Mode selector region: "Hypothetical Backtest" tab, "Replay/Reprocess" tab
+  - Configuration editor region (hypothetical): proposed route changes (draft, not saved)
+  - Configuration selector region (replay): select current configuration or a historical version
+  - Date range selector region: which historical period to test or replay
+  - Results region: comparison view
+- **Components:** Mode tab selector, route editor (same as Route Editor but in draft mode for hypothetical mode), configuration version selector (for replay mode), date picker, comparison cards (new catches, lost catches, net change), replay results list (reprocessed outcomes), video comparison list
+
+**View: Settings** — System configuration; user job: configure scheduling, quota limits, account, data management, and retention playlists.
+- **Regions:**
+  - Schedule region: cron-like schedule configuration
+  - Discovery region: initial upload lookback (see Initial Upload Lookback — Settings)
+  - Quota region: API quota limits, current usage, and quota ledger
+  - Account region: usable access, renewal and recovery status; connect/reconnect when appropriate (see Account Access — Automatic Renewal and Safe Recovery)
+  - Retention playlists region: designate which playlists represent the user's actual keep signal
+  - Duplicate detection region: fuzzy matching threshold configuration
+  - Data region: historical corpus import, data management, and the last corpus import time (see “Historical Corpus Import and Recency — Settings”)
+  - Danger zone region: disconnect account
+- **Components:** Schedule form, initial upload lookback field with its own Save button, quota display with ledger breakdown, account status card, retention playlist selector (multi-select from user's YouTube playlists), threshold slider with numeric display and explanation, import controls, danger action buttons
+
+#### Route Identity — Short UUID Beside Every Route Name
+
+**Status and scope (accepted as a separate amendment, in the repository since 2026-10-25; folded into this specification 2026-12-09):** The user decided that route IDs are stable UUIDs and that display names may be duplicated. The specifier amended [BR-003](/docs/requirements/requirements/br-003-multiple-ordered-route-definition.md) AC10 to permit duplicate names while keeping the non-empty and maximum-length constraints. This resolved the open questions in ADR-011 and ARS-004 about reconciling requirements and design. The view-level changes are written into Route List, Route Editor, Decision Detail, Analytics Dashboard, Channel Analysis, Configuration History, SC-002, SC-003 and the accessibility requirements above; this section keeps the direction, rationale and checks in one place.
+
+**Problem it solved:** The earlier design required unique route names (Route Editor validation) and labeled routes by name only. Under the user's direction and amended BR-003, two routes may share a display name. Name-uniqueness validation conflicted with that permission; name-only labels could not identify routes when duplicates exist; and historical decision evidence and configuration snapshots that show only a name are insufficient when same-named routes are present.
+
+**Direction:** Route identity is the stable UUID. Display names are labels. The UI shows a short UUID suffix (first 8 hex characters of the canonical UUIDv4) alongside every route name in contexts where route identity matters, so users can distinguish same-named routes and trace historical references unambiguously. The suffix appears in the Route list, the Route Editor title, the delete confirmation, Decision Detail route decisions and evidence trail, Configuration History snapshots and diffs, Analytics legends and the channel route-match breakdown. The full UUID is available in the Route Editor's metadata region for copy and reference. Route URLs use the full UUID (`/routes/:id`).
+
+**Why always shown, not only on collision (see DD-14):**
+- Consistency prevents re-flow when a second route with the same name appears.
+- Historical references (decisions, config snapshots) always need disambiguation, since the design cannot know whether a same-named route exists at the time of inspection.
+- Users learn to identify routes by the short UUID, which is stable across rename and deletion.
+- In the Route list the suffix is muted, to avoid visual noise while remaining legible.
+
+**Conformance:** BR-003 AC10 as amended (display names may be repeated; non-empty and maximum-length constraints remain); BR-003 AC12/AC13 (stable identifiers distinguish routes; historical run data identifies routes unambiguously by stable identity); ADR-011 (route IDs are stable UUIDs independent of display name); ARS-004 (public route APIs use UUID strings; UI state keys routes by UUID; distinct rows, controls and analytics series must not merge because their labels match).
+
+**Verification (checks for the assembled experience):**
+1. **Route list with duplicate names:** Create two routes with the same display name. Confirm both appear in the Route list with distinct short UUID suffixes. Confirm each can be opened, edited, reordered, and deleted independently by UUID.
+2. **Decision detail with duplicate names:** Execute a run where two same-named routes are in the evaluation sequence. Confirm the Decision Detail evidence trail shows each route with its short UUID suffix, and the evidence is unambiguous.
+3. **Configuration history with renamed route:** Create a route, capture a config snapshot, rename the route, capture another snapshot. Confirm the configuration history diff shows the route identified by short UUID in both snapshots, and the rename is visible as a name change, not a route replacement.
+4. **Delete confirmation with duplicate names:** Create two routes with the same name. Delete one. Confirm the delete confirmation dialog shows the short UUID suffix, and the correct route (identified by UUID) is deleted.
+5. **Analytics with duplicate names:** Create two routes with the same name. Execute runs. Confirm the analytics route match chart shows two distinct series, each labeled with route name and short UUID suffix, and the series are not merged.
+
+#### List Fetch Errors — Loading, Failure and Retry
+
+**Status and scope (accepted as a separate amendment, in the repository since 2026-10-25; folded into this specification 2026-12-09):** Route List and Run List had empty states ("No routes yet…", "No runs yet…") but no behavior for a failed fetch. The architecture contract returns `[]` for a successful empty list and a 500 JSON error for a failure, so without this design the UI could not tell "the system has no routes" from "the system is unreachable", and the user could not recover. This section extends the Route Editor's existing load-error pattern (“Route Editor — Loading state on edit”: "Failed to load route" with "Retry") to every list view that fetches data. It serves the experience requirement that the user can trust the system is operating correctly without second-guessing it.
+
+**Pattern:**
+1. **Loading state:** Show skeleton or "Loading…" text.
+2. **Success state:** Show populated list or empty state as appropriate.
+3. **Error state:** Show error message with retry action.
+
+State transitions: initial load → loading → success (empty or populated) OR fetch-error; fetch-error → retry-in-progress → success OR fetch-error. The user can click Retry multiple times; each attempt re-enters retry-in-progress.
+
+**Route List:**
+- Error region (conditional): visible when the route list fetch fails. Contains error message and retry button.
+- Message: "Failed to load routes. Check your connection and try again."
+- Button: "Retry" — re-attempts the `GET /api/routes` request.
+- Visual treatment: error icon (alert triangle) + message in `color.status.failed` + secondary-styled Retry button.
+- Accessibility: `role="alert"` and `aria-live="assertive"` so screen readers announce the error.
+- fetch-error state: replaces loading state when the fetch fails. Shows error region. Toolbar ("New Route" button) remains visible but non-functional (disabled) until retry succeeds. List region is hidden.
+- retry-in-progress state: when Retry is clicked, button shows spinner and label changes to "Retrying…", button disabled. On success, transition to success state. On failure, remain in fetch-error state, re-enable Retry button, show toast "Retry failed. Please try again."
+- Focus: on entering fetch-error state, focus moves to the Retry button. On successful retry, focus moves to the first route row (or "New Route" button if empty), as in Focus Behavior.
+
+**Run List:**
+- Error region (conditional): visible when the run list fetch fails.
+- Message: "Failed to load runs. Check your connection and try again."
+- Button: "Retry" — re-attempts the `GET /api/runs` request.
+- Visual treatment and accessibility: same as Route List (`role="alert"` and `aria-live="assertive"`).
+- fetch-error state: replaces loading state when the fetch fails. Filter region remains visible but filter controls are disabled until retry succeeds. List region is hidden.
+- retry-in-progress state and transitions: same as Route List.
+- Focus: on entering fetch-error state, focus moves to the Retry button. On successful retry, focus moves to the first run row, as in Focus Behavior.
+
+**Other views that fetch lists:**
+- **Errors view** (listErrors): error region with retry when fetch fails. Message: "Failed to load queue. Check your connection and try again." The tab controls stay visible but disabled until a retry succeeds; tab counts are hidden while the fetch has failed.
+- **Deferred queue** (listDeferred): fetched with the Errors view, so it shares that view's single error region and retry.
+- **Analytics channels list** (listChannels): error region with retry when fetch fails. Message: "Failed to load channels. Check your connection and try again."
+- **Configuration history list** (listConfigVersions): error region with retry when fetch fails. Message: "Failed to load configuration history. Check your connection and try again."
+- **Overview** (getOverview): error region with retry when fetch fails. Message: "Failed to load overview. Check your connection and try again." The Run Now / Dry Run toolbar stays visible but disabled until a retry succeeds.
+- **Backtest route loading** (listRoutes): error region with retry when fetch fails. Message: "Failed to load routes. Check your connection and try again." While routes are loading or have failed, the scenario diff region stays hidden so it never claims the proposal matches an unknown current configuration. The configuration version selector (listConfigVersions) gets its own error region with the message "Failed to load configuration versions. Check your connection and try again."
+
+For every one of these views the error region uses the same structure as Route List and Run List: `role="alert"`, `aria-live="assertive"`, focus moves to the Retry button on entering the fetch-error state, the button shows "Retrying…" while a retry is in flight, a failed retry shows the toast "Retry failed. Please try again." and re-enables Retry, and the empty state appears only when the fetch succeeded and returned an empty list. Later sections that define their own read-failure copy (for example the Deferred tab's paged list, channel scan errors and the Videos page) keep that copy.
+
+**Implementation status:** Route List, Run List, and every view listed under “Other views that fetch lists” implement this state machine (loading → success or fetch-error → retry), verified by the view tests under `web/src/views/`. When the amendment was written, `RoutesView.tsx` and `RunsView.tsx` used `.then()` only, with no `.catch()`, so a failed request left "Loading routes…" or "Loading runs…" on screen indefinitely; the specification was then silent, so this was a design gap, not implementation drift.
+
+**Validation criteria:**
+1. Route List and Run List distinguish three states: loading, success (empty or populated), and fetch-error.
+2. On fetch failure, the error region is visible with the specified message and a functional Retry button.
+3. Retry re-attempts the fetch. On success, the view transitions to the success state. On failure, the error region remains visible and the Retry button is re-enabled.
+4. The error region uses `role="alert"` and `aria-live="assertive"` for screen reader announcement.
+5. Focus moves to the Retry button on entering the fetch-error state.
+6. The empty state ("No routes yet…", "No runs yet…") appears ONLY when the fetch succeeds and returns an empty array, never when the fetch fails.
+
+Design decisions DD-15 and DD-16 record why the error is inline and why Retry sits in the error region.
 
 #### Incomplete channel scans — Run Detail and Errors
 
@@ -658,13 +830,6 @@ In every variant the list is only the channels with a recorded failure. Do not u
 *API needs.* Already in ARS-010: the cross-run list and the run list with a cursor, `channel_id`, nullable `channel_name`, `occurred_at`, a vetted `reason`, and `run_id`. Optional, each with fixed copy above: (1) per entry, whether a later run recorded a failure for the same channel (derivable now); (2) per entry, whether and when the channel scanned successfully after the failure, and whether that evidence is complete (not derivable until successful scans are recorded, as ARS-009's later coverage rows will). Neither is needed for a first release.
 
 **Design decision:** Reuse Run Detail and Errors rather than a new destination or a retryable video-shaped row. A single run failure banner alone hides which source failed; actionable queue controls would falsely imply a user-controlled retry or suppression policy. Preserve existing capacity and authorization amendments independently.
-- **Regions:**
-  - Header region: run metadata (timestamp, type, duration, configuration version with link to Configuration History)
-  - Summary region: outcome counts (accepted/rejected/deferred/failed), quota cost summary
-  - Video outcomes region: filterable list of videos processed in this run
-- **Components:** Outcome summary cards, video outcome row (title, channel, outcome badge, route match info, expand action), filter by outcome type, quota cost breakdown, configuration version link
-- **Mode-aware interpretation:** Run and video inspection follow “Simulation Inspection — Requested-Run Results” below; production lifecycle state is not a simulation result.
-
 #### Playlist Capacity — Run Evidence and Deferred Work
 
 **Design amendment (2026-11-18):** This is design only, not a claim that the experience is implemented. It refines the existing Run Detail → Decision Detail and Errors → Deferred journeys under [BR-040](/docs/requirements/requirements/br-040-respect-youtube-playlist-capacity.md), [BR-041](/docs/requirements/requirements/br-041-bound-playlist-full-waiting-work.md) and [OC-007](/docs/requirements/obligation-contracts/oc-007-playlist-capacity-deferral-handoff.md). It qualifies generic deferred eligibility, retry and dismissal copy below for capacity work. It does not introduce a new recovery action.
@@ -1150,15 +1315,6 @@ Where the dialog stays open, the message appears inside it with `role="alert"` a
 **Acceptance observations:** With a real server and a run-14-shaped version-0 run saved as running, and a second saved as interrupted: Run Detail shows the legacy text and the button for each, with no “Running” claim, no Stop button and no resume promise; a run with `endable` false (a current-version run, a simulation, any run while a production run is active) shows no button. The dialog names the run, says it will be marked failed and that unfinished videos will not be processed; cancelling by each route changes nothing and returns focus. Confirming shows the pending state, then the acknowledgement, then the ended display, with videos, queues and unconfirmed additions unchanged. Compare the final status of an ended, a discarded, a stopped and a self-failed run: all four read differently. Check every refusal row, a double submit, a dropped connection, a production run started between showing and confirming, and keyboard, screen-reader and 320 px passes. Run Now is available afterwards and never resumes the ended run.
 
 **Capability gaps and limits.** (1) No endpoint, error codes or machine reason for this action exist yet. The refusal table names cases by meaning (AC9); the architect defines the codes. The status line depends on a machine reason that identifies “ended by user (legacy run)” and, for the comparison, “discarded by user”; without it the UI shows only “Run failed.” and the vetted reason. (2) The 503 causes are not separable today; the fallback row covers them. (3) `endable` is specified on run reads (AC12); until it exists the control is not shown. (4) The UI cannot show a count of unprocessed videos, so none is stated. (5) Overview and run lists use the same read, so they must also stop treating an `endable` run as running; this is stated in “Stop an Active Run” but not browser-checked. No code, browser or accessibility verification is claimed.
-
-**View: Decision Detail** — Inspect a single video's routing outcome; user job: understand exactly why this video was accepted, rejected, deferred, or failed — across all three layers of the outcome model.
-- **Regions:**
-  - Video info region: title, channel, duration, publish date, thumbnail
-  - Processing outcome region: video/run-level lifecycle state badge (discovered/evaluating/evaluated/acted/completed/deferred/not-yet-evaluated)
-  - Route decisions region: per-route evaluation results (accepted/rejected/skipped — skipped includes final-route-skip, exclusion-skip, and disabled-route-skip)
-  - Action execution region: per-action results (succeeded/failed/deferred)
-  - Evidence trail region: step-by-step route evaluation showing conditions matched/not-matched
-- **Components:** Video metadata, processing outcome badge, route decision row (route name, decision, icon, skip reason if skipped), action execution row (action type, target, result), condition evaluation row (route name, condition, result, icon)
 
 #### Videos — Find a Video by Title or ID
 
@@ -1798,82 +1954,6 @@ For Deferred/Failed in simulations, visible adjacent explanation is respectively
 
 **Decision:** A bounded wording/precedence amendment wins over (a) globally preferring `final_outcome`, which erases genuine production lifecycle meaning, and (b) a disclaimer alone, which leaves false badges and execution headings intact. No new layout or brand direction is needed. Evidence: reviewer browser artifact `/tmp/opencode/followup-authority/browser-result.json` plus inspected RunDetailView, DecisionDetailView, outcome helper and response types. This design amendment is not a browser conformance approval; production code and post-fix browser/assistive-technology verification remain outstanding.
 
-**View: Analytics Dashboard** — Temporal trend visualization; user job: identify patterns and changes over time.
-- **Regions:**
-  - Time range selector region: preset ranges (7d, 30d, 90d, all) + custom date picker
-  - Trend charts region: acceptance rate, videos processed, route match rates over time
-  - Quota ledger region: API consumption breakdown
-  - Summary statistics region: lifetime and period aggregates
-- **Components:** Date range picker, line chart, bar chart, statistic card, sparkline, quota ledger table
-
-**Analytics — counting basis, copy and layout (2026-11-21).** Implemented in PR #6 (`4ccb2f2`) and checked in a browser on 2026-11-21 at `b6e6a25` (review for Loom Action `b820f6ca`). The check ran the real binary and built SPA in Chrome, with seeded runs that mirror the user's data. The acceptance summary read `Overall acceptance rate 15.4%: 197 accepted of 1281 discovered, counting only runs that finished discovery.`, and the outcome summary listed accepted across all ended runs (401 in that seed) without pairing it with Discovered. Both notes were visible text, tied with `aria-describedby` to the rate chart, the outcome chart and the table. The table showed both revised headers, and at 320 CSS px they wrap as stacked labels without clipping. The rate tooltip read `15.4% (runs that finished discovery)`. A range with only a failed run that did not finish discovery gave the no-rate summary and `No data` in the rate cell. The recheck (record `b9eb9f9c`) found two minors, both fixed in the follow-up to PR #6: the Discovered cell of a no-data period now shows `No data` like the rate cell, and the rate tooltip now shows `No data (no run finished discovery)` for a no-data period (`filterNull={false}` on the Tooltip). Both are covered by web tests; the tooltip fix is not re-checked by hovering in a browser. Not checked: a real screen reader or keyboard pass, and 200% zoom. Unrelated to this copy: at 320 CSS px each chart extends 13 px past the right edge of the screen, because the chart container has a minimum width of 300 px. [BR-023](/docs/requirements/requirements/br-023-historical-statistics-over-time.md) AC10–AC13 give two bases on one page: outcome counts (accepted, rejected, deferred, failed, unavailable, not yet evaluated) come from every production run that has ended, and **Discovered** and the **acceptance rate** come only from runs whose discovery finished. So a page can read `1281 discovered, 394 accepted, acceptance rate 15.4%`, where 394 ÷ 1281 is 30.8%: the rate's accepted count is 197, taken from the same runs as the 1,281. Nothing on the page said so, and the outcome counts can also add up to more than Discovered. This is a copy fix. It needs no new data, though one optional figure improves it (below). Words used: `finished discovery` (BR-023's term; it does not claim that every channel was scanned, because older completed runs are counted on weaker evidence), and `ended` for a production run that is completed, failed or stopped.
-
-*Two persistent notes, visible text and not tooltips:*
-- Under the `Acceptance rate` heading, before the chart: `Acceptance rate is accepted ÷ discovered, counting only runs that finished discovery. Videos accepted by other runs are not part of this rate.`
-- Under the `Volume & outcome breakdown` heading and above the data table (one note, shown once for each, tied to its chart or table with `aria-describedby`): `Accepted, rejected, deferred, failed and the other outcomes count every production run that has ended. Discovered counts only runs that finished discovery, so outcomes can add up to more than Discovered. Dry runs, replays and backtests are never counted.`
-
-*Data table.* Two headers change, and nothing else: `Discovered` becomes `Discovered (runs that finished discovery)` and `Acceptance rate` becomes `Acceptance rate (runs that finished discovery)`. The outcome headers stay as they are. The stacked label on a narrow screen uses the same header text. A period with no run that finished discovery shows `No data` in both cells, never 0 or 0%, as today.
-
-*Chart text.* The acceptance-rate tooltip reads `Acceptance rate: {rate}% (runs that finished discovery)` or `Acceptance rate: No data (no run finished discovery)`. The outcome tooltip and legend stay as they are.
-
-*Summaries read by screen readers (replacing `{n} periods. {D} discovered, {A} accepted. Average acceptance rate {r}.`):*
-- Acceptance chart: `{n} periods. Overall acceptance rate {r}%: {Af} accepted of {D} discovered, counting only runs that finished discovery.` When the exact {Af} is not available: `{n} periods. Overall acceptance rate {r}% of {D} videos discovered in runs that finished discovery.` With no rate: `{n} periods. No acceptance rate: no run finished discovery in this range.`
-- Outcome chart: `{n} periods. Across all ended production runs: {A} accepted, {Rj} rejected, {Df} deferred, {F} failed. {D} discovered in runs that finished discovery.` The two summaries never put the all-runs accepted count next to the discovered count in one sentence.
-
-*Optional data, not needed for the copy fix.* The exact {Af} needs the accepted count of the same runs as the rate, per period (BR-023 AC13's numerator). Without it the UI may derive {Af} from the per-period rates only if it is exact; if rounding makes it uncertain, use the second form above. With it, the table may also show a `Accepted (runs that finished discovery)` column beside Discovered, so the rate can be checked on the row; not designed unless asked. The API stays open.
-
-*Accessibility.* Target WCAG 2.2 AA. The notes are persistent text in reading order before their chart or table; the table's accessible description is the second note. Header text stays short enough to wrap at 320 CSS px and 200% zoom without clipping (SC 1.4.10). Meaning is in text, not color (SC 1.4.1). *Check:* a range whose runs include a failed run that did not finish discovery shows both notes, the revised headers and a summary whose numbers match BR-023 (for example 197 of 1,281, 15.4%, with 394 accepted across all runs); a range with no run that finished discovery shows `No data` and the no-rate summary; keyboard and screen-reader pass.
-
-**View: Channel Analysis** — Per-channel performance and advisories; user job: evaluate which channels produce valuable content and act on system suggestions.
-- **Regions:**
-  - Channel list region: sortable table of channels with usefulness metrics and advisory badges
-  - Channel detail region (on selection): deep-dive into one channel
-  - Duplicate provenance region (within channel detail): discovery credit vs. relevance credit breakdown
-  - Retention signal provenance region (within channel detail): user-driven vs. YuHaul-routed membership breakdown
-  - Advisory region (within channel detail): system-generated suggestions with evidence
-- **Components:** Channel row (name, discovered count, routed count, retained count, usefulness rate, time since last useful discovery, advisory badge), channel detail (video list, usefulness chart, route match breakdown, duplicate provenance breakdown, retention signal provenance breakdown, advisory card with take-action/dismiss/ignore actions)
-
-**View: Configuration History** — Route and configuration version history; user job: understand what changed, when, and which configuration governed each historical run.
-- **Regions:**
-  - History list region: chronological list of configuration changes
-  - Change detail region (on selection): full effective route configuration at that point in time, linked runs
-- **Components:** History entry (timestamp, change summary, configuration version number, linked run count), change detail panel (full route configuration snapshot, list of runs that executed under this configuration, diff view comparing to previous version)
-- **Diff view:** Side-by-side or inline comparison showing what changed between two configuration versions (added/removed/modified routes, conditions, exclusions, actions). Highlight additions in green, removals in red, modifications in amber.
-- **Linked runs:** Each configuration version shows which runs executed under it. Clicking a run navigates to Run Detail.
-
-**View: Error Queue and Deferred Work** — Triage processing failures and review deferred items; user job: resolve failures and understand deferred work.
-- **Regions:**
-  - Tab region: "Errors" tab, "Deferred" tab
-  - Error list region: failed items with reasons
-  - Error detail region (on selection): full error context
-  - Deferred list region: deferred items with next-eligibility indicator, shown one page at a time with the total, paging controls and the reason filter (see “Re-queue Stranded Videos and the Paged Deferred Tab” and the separate capacity amendment)
-  - Deferred toolbar: the “Re-queue stranded videos” link styled as a button
-  - Deferred detail region (on selection): deferral context and manual retry option
-- **Components:** Tab selector, error row (video title, channel, error type, timestamp, retry button, remove button), error detail panel, deferred row (video title, channel, deferral reason, next-eligibility indicator, manual retry button, “Dismiss” button), deferred detail panel
-
-**View: Backtest** — Compare proposed routing against historical observations, or replay/reprocess historical videos; user job: evaluate a configuration change before committing, or re-evaluate history with different settings.
-**Status qualification:** Comparison-specific regions/components below (actual-versus-proposed video comparison and comparison-derived new/lost/net cards) are retained future-target design, deferred from first-use launch with US-011/US-012. Requested-run hypothetical results and non-production labeling remain governed by Simulation Inspection above; the view description is not evidence that earlier production comparison is implemented.
-
-- **Regions:**
-  - Mode selector region: "Hypothetical Backtest" tab, "Replay/Reprocess" tab
-  - Configuration editor region (hypothetical): proposed route changes (draft, not saved)
-  - Configuration selector region (replay): select current configuration or a historical version
-  - Date range selector region: which historical period to test or replay
-  - Results region: comparison view
-- **Components:** Mode tab selector, route editor (same as Route Editor but in draft mode for hypothetical mode), configuration version selector (for replay mode), date picker, comparison cards (new catches, lost catches, net change), replay results list (reprocessed outcomes), video comparison list
-
-**View: Settings** — System configuration; user job: configure scheduling, quota limits, account, data management, and retention playlists.
-- **Regions:**
-  - Schedule region: cron-like schedule configuration
-  - Discovery region: initial upload lookback (see Initial Upload Lookback — Settings)
-  - Quota region: API quota limits, current usage, and quota ledger
-  - Account region: usable access, renewal and recovery status; connect/reconnect when appropriate (see Account Access — Automatic Renewal and Safe Recovery)
-  - Retention playlists region: designate which playlists represent the user's actual keep signal
-  - Duplicate detection region: fuzzy matching threshold configuration
-  - Data region: historical corpus import, data management
-  - Danger zone region: disconnect account
-- **Components:** Schedule form, initial upload lookback field with its own Save button, quota display with ledger breakdown, account status card, retention playlist selector (multi-select from user's YouTube playlists), threshold slider with numeric display and explanation, import controls, danger action buttons
-
 #### Initial Upload Lookback — Settings
 
 **Accepted design (2026-11-25):** the Settings interaction for [BR-002](/docs/requirements/requirements/br-002-subscription-discovery-without-live-monitoring.md) AC12 (designer result `7bd7ee24-9502-475e-bd4a-4845819b04b4`, Loom Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`). Realized in `SettingsView`; browser, keyboard, screen-reader and 320 px checks have not been run. **Release scope (2026-12-01):** the lookback-only release applies the setting to a channel's first scan but does not save a first-use window or per-channel completed coverage (BR-002 AC15 and AC16 are not implemented; see its release status). Notes 1 and 2 below were reworded for that release so they do not promise a kept window; the original note 2 (a saved scan point; an unfinished first scan keeps its window) is withdrawn until AC16 is implemented. The designer has not reviewed this wording.
@@ -1905,6 +1985,69 @@ Other surfaces that mention the lookback point here and do not restate it.
 **Accessibility (WCAG 2.2 AA; to be verified in the rendered interface):** a visible label bound to the field; the error names the field's purpose, says what is wrong and how to fix it (3.3.1, 3.3.3) and is not colour alone (1.4.1); validation only on explicit Save (3.2.1, 3.2.2); tab order field then Save; the button is at least 24 px (2.5.8); text 4.5:1; the field is full width and the button wraps beneath it at 320 CSS px and 200% resize (1.4.3, 1.4.4, 1.4.10).
 
 **Open, not blocking:** the vocabulary “saved scan point” here and “Covered through” in the Subscriptions list design should be aligned if either changes; the grammar beyond years, days and hours and any maximum are specification choices recorded in [BR-002](/docs/requirements/requirements/br-002-subscription-discovery-without-live-monitoring.md) AC12.
+
+#### Historical Corpus Import and Recency — Settings
+
+**Status and scope (accepted as two separate amendments, in the repository since 2026-10-25; folded into this specification 2026-12-09):** Settings > Data lets the administrator import the prior application's SQLite corpus and see when the last import completed. US-002 and SC-004 above already carry the amended direct-SQLite journey. This section keeps the importer facts, the recency display, the acceptance checks and the authority trail. Design decisions DD-17 to DD-20 record the choices.
+
+**Authority:** The user made an authoritative product decision: the historical corpus is a SQLite database containing 10,000+ titles, imported directly into YuHaul without requiring export to CSV/JSON or format conversion. This resolved the authority gap documented in `docs/ephemeral-reports/designer/sc-004-corpus-import-reconciliation.md` (a local report, not in the repository). The earlier design specified CSV/JSON input, a date-range preview (which the SQLite source schema cannot provide), and an Export step (not required by any accepted authority); the existing migration capability reads SQLite directly, so that design could not be implemented as written.
+
+**What the importer can actually read** (source: `internal/migration/migration.go`):
+- **Input:** SQLite database file
+- **Schema discovery:** Requires exactly one table with `video_id` and `title` columns; optional `channel_id` column
+- **Returns:** `ImportResult` with `Read` (rows processed), `Inserted` (new fingerprints), `Skipped` (video identifiers already present), `Errors` (rows not processable)
+- **Source date field:** Not defined or interpreted by the accepted import contract; no source date range is displayed. This does not preclude separate YuHaul import-completion metadata.
+- **Idempotency:** Appends only; re-importing the same video identifiers creates no duplicates
+
+**Journey changes made by the amendment (now in US-002 and SC-004):** the context names the prior application's SQLite database; the trigger is uploading a SQLite database file; the preview shows source row count, video identifiers already in the corpus (BR-009 AC8: fuzzy title similarity alone does not make a different video identifier an import duplicate) and up to 10 sample titles for confirmation (transient, not persisted per ADR-009), with no date range; the "Append" mode choice is removed because import is append-only (BR-009 AC8); the completion summary reports inserted, already-present and error counts plus the actual destination total (BR-009 AC5); the Export step is removed; and the invalid-schema message is "Expected SQLite database with exactly one table containing video_id and title columns" (`ErrSchemaNotDiscoverable`). Cancellation keeps already-committed titles (BR-009 AC8 and ADR-009's transaction-boundary cancellation). Settings > Data offers import controls only, no export.
+
+**What did not change:** BR-009 was already reconciled and format-neutral (no date or export required). ADR-009 already describes the in-process async job lifecycle for SQLite upload. Append-only idempotency, the progress indicator and completion summary, and cancellation semantics are preserved.
+
+**Resolved since the amendment** (accepted authority, not new design choices):
+1. **API contract:** [ARS-002](/docs/architecture/spec/ars-002-web-corpus-import-api.md) is accepted and specifies direct SQLite multipart upload, preview, start, status, cancellation, and durable metadata reads.
+2. **Access control:** Traefik BasicAuth/TLS is the selected ingress boundary under ARS-002 and ADR-010/ARS-003. Deployment-owner verification remains a prerequisite for untrusted-network exposure; direct application access remains unauthenticated. This design does not claim cluster deployment or verification.
+3. **Maximum upload size:** ARS-002 specifies a 500 MiB default file cap with the `YUHAUL_CORPUS_UPLOAD_MAX_BYTES` server override and bounded multipart overhead.
+4. **Browser disconnect behavior:** ARS-002 specifies that accepted imports continue independently of the browser connection. Settings recovers active/recent job status after navigation or reload within the same server process. Restart loses job status, not committed rows or the durable last-successful-import timestamp; unknown prior outcomes are not presented as success or automatic resume, and append retry requires reselecting/re-uploading the source.
+5. **Recency meaning and presentation:** Resolved by BR-009 AC6/AC9, ADR-015, ARS-002, and the recency display below. The missing source-date field still rules out a source-date preview; it is not a gap in import-completion recency.
+
+**Recency — meaning.** [BR-009](/docs/requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md) AC6 and AC9 define recency as the completion time of the most recent successful corpus import, displayed separately from corpus size and retained across restart. It is not a source-video publication date, source-row date, file modification time, or job start time. [ADR-015](/docs/architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md) establishes that `last_successful_corpus_import_at` is `null` for legacy databases (created before timestamp tracking was added) and that null does not prove no import occurred. ADR-015 and [ARS-002](/docs/architecture/spec/ars-002-web-corpus-import-api.md) supply the durable value independently of process-local job status; ARS-002 requires the Settings client to read the metadata endpoint and present the value without substituting other dates. Normal completion may include same-ID skips, zero inserts, and explicitly accounted row-level errors; preview, rejection, in-progress, cancelled, or failed attempts do not replace the last successful value. The completion timestamp does not imply that every source row was inserted or that the corpus is error-free.
+
+**Recency — display.** In the Settings view > Data region, adjacent to the corpus import controls. Label: "Last corpus import".
+- *Value present:* the formatted timestamp, "<Month> <Day>, <Year> at <Time>" (e.g., "October 24, 2026 at 3:45 PM"), in the user's local timezone. Example: "Last corpus import: October 24, 2026 at 3:45 PM".
+- *Value null:* **Value** "Not recorded"; **helper text** "No reliable import date is available. This can occur when the database predates import tracking. Run a successful import to establish a timestamp." The helper text truthfully states that no reliable date is available, explains why this can happen, guides the user to action, and does not claim that the corpus is empty or that no import ever occurred.
+
+**Recency — accessibility and visual treatment.**
+- The label "Last corpus import" is a `<label>` element or has `role="text"` with appropriate association. The value ("Not recorded" or the formatted date) is associated with the label using `aria-labelledby` or structural association. The helper text is associated with the value using `aria-describedby` so screen readers announce it after the value.
+- When the timestamp is null, screen readers should announce: "Last corpus import: Not recorded. No reliable import date is available. This can occur when the database predates import tracking. Run a successful import to establish a timestamp."
+- The value is displayed in normal text weight and color. The helper text is displayed in a smaller font size and muted color (e.g., 80% opacity or secondary text color). The state does not rely on color alone. The display does not use error styling (red, warning icons) because null is not an error state—it is expected for legacy databases.
+- The display is static text and does not require keyboard interaction. If the helper text includes an action link (e.g., "Run a successful import"), the link should be keyboard-focusable and have a clear focus indicator.
+
+**Source status checked on 2026-10-25:** `internal/migration/migration.go` records the successful-completion marker transactionally; `web/src/views/SettingsView.tsx` independently reads metadata, refreshes it on completed imports, and renders the timestamp/"Not recorded" states adjacent to import controls. It distinguishes a metadata fetch error from null and offers Retry rather than substituting another date. This is source inspection and accepted-authority reconciliation only, not fresh browser, screen-reader, cluster, or Product Acceptance evidence.
+
+**Validation criteria — import.** The implementation passes when:
+1. Settings > Data accepts a SQLite database file upload (not CSV/JSON).
+2. Schema validation checks for exactly one table with `video_id` and `title` columns.
+3. Preview shows: source row count, count of video identifiers already present, and up to 10 sample titles. Preview does not show a date range.
+4. Import proceeds without requiring the user to select an "Append mode" (import is append-only by design).
+5. Progress indicator shows processed/total counts and estimated time remaining.
+6. Completion summary reports: inserted count, already-present count, error count, and total corpus size. Inserted, already-present, and error counts reconcile the rows in this import's source. Total corpus size is the actual destination row count after import. When no other destination rows existed before import, total equals inserted + already-present; when other destination rows exist, total may exceed inserted + already-present. Total must never be less than inserted + already-present.
+7. Cancellation mid-import preserves already-committed titles.
+8. Re-importing the same video identifiers creates no duplicates (idempotency).
+9. Invalid schema shows the error message: "Expected SQLite database with exactly one table containing video_id and title columns."
+10. No Export button or action is present in the import flow.
+
+**Validation criteria — recency.**
+1. **Truthfulness**: When `last_successful_corpus_import_at` is null, the display does not claim the corpus is empty or that no import ever occurred
+2. **Clarity**: When null, the display truthfully states that no reliable import date is available
+3. **Context**: When null, the display explains that this can occur when the database predates import tracking
+4. **Actionability**: When null, the display guides the user to run a successful import to establish a timestamp
+5. **Accuracy**: When non-null, the display shows the correct formatted timestamp in the user's local timezone
+6. **Accessibility**: The label, value, and helper text are properly associated and readable by screen readers
+7. **Persistence**: The display reads from the metadata endpoint and persists across restart
+8. **Visual clarity**: The null state does not use error styling and is clearly distinguishable from an error state
+9. **No substitution**: The display does not substitute `published_at`, source-row timestamps, or import-job `started` values
+
+**Open questions:** None for design. ARS-002's deployment-verification prerequisite remains with the security/deployment owner before untrusted-network exposure; it does not reopen the accepted API, upload cap, browser-disconnect behavior, or recency decisions.
 
 #### Account Access — Automatic Renewal and Safe Recovery
 
@@ -2167,7 +2310,7 @@ Advisories are system-generated suggestions based on channel and route performan
 - Error message below the row in caption style (red, 12px)
 - Playlist selector: red border if no playlist selected when save attempted
 
-**Empty states:**
+**Empty states** (each appears only after a successful fetch; a failed fetch shows its fetch-error state instead, see “List Fetch Errors — Loading, Failure and Retry”):
 - Route list empty: "No routes yet. Create your first route to start routing videos." + "New Route" button
 - Run list empty: "No runs yet. Start a processing run to see results here." + "Run Now" button
 - Run list filtered empty: "No runs match the current filters." (shown only when filters are active and the fetch succeeded)
@@ -2200,6 +2343,8 @@ Advisories are system-generated suggestions based on channel and route performan
 **Route Editor load:** Focus moves to route name field.
 
 **Run list view load:** Focus moves to first run row in the list.
+
+**List fetch failure:** On entering a fetch-error state, focus moves to that view's Retry button. After a successful retry, focus follows the view-load rule above (see “List Fetch Errors — Loading, Failure and Retry”).
 
 **Run Detail view load:** Focus moves to run summary region heading.
 
@@ -2271,8 +2416,8 @@ Advisories are system-generated suggestions based on channel and route performan
 
 **Component/interaction: Route enable/disable toggle**
 - Standard: WCAG 2.2 SC 4.1.2 Name, Role, Value (A), SC 1.4.1 Use of Color (A)
-- Requirement: Toggle must use a semantic `<button>` or `<input type="checkbox">` with `aria-checked` state. Toggle state must be communicated by text ("Enabled"/"Disabled") AND icon (checkmark/X) AND color (green/red), not color alone. Accessible name: "Enable route [route name]" or "Disable route [route name]" depending on current state.
-- Verification: Automated: axe-core confirms aria-checked or role="switch". Manual: screen reader announces "Enable route Music Discovery, switch, on/off".
+- Requirement: Toggle must use a semantic `<button>` or `<input type="checkbox">` with `aria-checked` state. Toggle state must be communicated by text ("Enabled"/"Disabled") AND icon (checkmark/X) AND color (green/red), not color alone. Accessible name: "Enable route [route name] ([short-uuid])" or "Disable route [route name] ([short-uuid])" depending on current state. Example: "Enable route Music Discovery (a3f5b2c1)".
+- Verification: Automated: axe-core confirms aria-checked or role="switch". Manual: screen reader announces "Enable route Music Discovery (a3f5b2c1), switch, on/off".
 
 **Component/interaction: Video outcome badges**
 - Standard: WCAG 2.2 SC 1.4.1 Use of Color (A), SC 1.1.1 Non-text Content (A)
@@ -2281,8 +2426,13 @@ Advisories are system-generated suggestions based on channel and route performan
 
 **Component/interaction: Drag-to-reorder routes**
 - Standard: WCAG 2.2 SC 2.5.7 Dragging Movements (AA)
-- Requirement: Every drag interaction must have a single-pointer alternative. Provide explicit "Move up" and "Move down" buttons alongside the drag handle. The buttons must be keyboard-accessible and have accessible names "Move [route name] up" and "Move [route name] down."
+- Requirement: Every drag interaction must have a single-pointer alternative. Provide explicit "Move up" and "Move down" buttons alongside the drag handle. The buttons must be keyboard-accessible and have accessible names "Move [route name] ([short-uuid]) up" and "Move [route name] ([short-uuid]) down." Example: "Move Music Discovery (a3f5b2c1) up".
 - Verification: Manual: test with keyboard only — confirm route reordering works without drag.
+
+**Component/interaction: Route row name and short UUID**
+- Standard: WCAG 2.2 SC 1.3.1 Info and Relationships (A), SC 4.1.2 Name, Role, Value (A)
+- Requirement: When a screen reader encounters a route row, it announces: "Route [route name] ([short-uuid]), [conditions summary], [enabled/disabled], [final badge if present], [match count]". Example: "Route Music Discovery (a3f5b2c1), title contains 'lo-fi' | duration ≥ 2min, enabled, 23 matches". The short UUID suffix is announced as individual characters (e.g., "a three f five b two c one") to ensure clarity. Route row click navigates to the Route Editor at `/routes/:id`, where `:id` is the full UUID, not the short UUID suffix.
+- Verification: Manual: with a screen reader, move through a Route list that holds two routes with the same name and confirm each row is announced with its own short UUID, character by character.
 
 **Component/interaction: Charts in Analytics**
 - Standard: WCAG 2.2 SC 1.1.1 Non-text Content (A)
@@ -2486,6 +2636,42 @@ Advisories are system-generated suggestions based on channel and route performan
 - Alternatives considered: SSE-only/no persistent feedback loses recoverability; percentage/ETA has no defensible denominator; a modal interrupts other work. Keep automatic navigation to existing Run Detail rather than build a second monitoring surface.
 - Trade-off accepted: Saved reads have modest latency; optional SSE improves responsiveness without becoming a second lifecycle authority. This is an experience dependency on the existing architecture, not a new transport/schema decision.
 
+**DD-14: Short UUID suffix always shown beside route names** *(from the route identity amendment, folded 2026-12-09; see “Route Identity — Short UUID Beside Every Route Name”)*
+- Decision: Every route name in a context where route identity matters carries the first 8 hex characters of its canonical UUIDv4, always, not only when a duplicate name exists. The full UUID is in the Route Editor metadata region.
+- Rationale: Consistency prevents re-flow when a second route with the same name appears; historical references (decisions, config snapshots) always need disambiguation, since the design cannot know whether a same-named route exists at the time of inspection; users learn to identify routes by the short UUID, which is stable across rename and deletion.
+- Alternatives considered: Showing the suffix only when names collide — rejected for the reasons above. Unique-name validation — rejected because the user permits duplicate names (BR-003 AC10 as amended).
+- Visual treatment: The suffix is muted to avoid visual noise while remaining legible.
+
+**DD-15: Inline error region over modal dialog for list fetch errors** *(formerly DD-amendment-1 of the list fetch error amendment)*
+- Decision: Fetch errors are shown as an inline error region within the view, not as a modal dialog.
+- Rationale: Modal dialogs interrupt the user's flow and require dismissal. A fetch error is a persistent state that the user must resolve by retrying or navigating away. An inline region is less disruptive and makes the error state visible alongside the view's toolbar and navigation.
+- Alternatives considered: Modal dialog with "Retry" and "Cancel" — rejected because it adds a dismissal step and obscures the view's context. Toast notification only — rejected because toasts are transient and the error state persists until resolved.
+
+**DD-16: Retry button in error region, not in toolbar** *(formerly DD-amendment-2 of the list fetch error amendment)*
+- Decision: The Retry button appears in the error region, not in the toolbar.
+- Rationale: Placing Retry in the toolbar would require disabling the toolbar on error, which creates an inconsistent state. Keeping Retry in the error region makes the recovery action adjacent to the error message, reducing cognitive load.
+- Alternatives considered: Retry in toolbar as a persistent action — rejected because it adds toolbar clutter for a rare state. Auto-retry on navigation — rejected because it masks failures and can create confusing state transitions.
+
+**DD-17: Remove date-range preview rather than fabricate it** *(formerly DD-amendment-1 of the corpus import SQLite amendment)*
+- Decision: The preview does not show a date range because the source schema has no date column.
+- Rationale: The accepted source contract establishes no source-date field. Showing a source date range would require fabricating data (e.g., file modification time, inferred from content) or demanding a schema change. Honest preview shows what the importer can read: row count, existing identifiers, sample titles. BR-009 AC6/AC9 separately resolve recency as the most recent successful YuHaul import's completion time; ADR-015 and the recency display in “Historical Corpus Import and Recency — Settings” provide its durable value and display without inventing source dates.
+- Alternatives considered: Show file modification time — rejected because it is not user-controlled and may be misleading. Require source to include a date column — rejected because the existing migration capability does not read dates, and the product decision does not require it.
+
+**DD-18: Remove Export step rather than specify it** *(formerly DD-amendment-2 of the corpus import SQLite amendment)*
+- Decision: The import flow does not include an Export action.
+- Rationale: No accepted authority (BR-009, Anchor AC9, ADR-009) requires export. The corpus is durably persisted in SQLite and can be backed up at the database level. Export behavior (format, scope, privacy) was never specified. Adding it now would require product decisions about what to export (all titles? only imported titles? raw titles or fingerprints only?) and how to handle privacy (raw titles are sensitive; fingerprints are non-reversible). The product decision for this reconciliation explicitly states "no export needed."
+- Alternatives considered: Specify export as CSV/JSON/SQLite with defined scope and privacy behavior — rejected because it is not required by any accepted authority and the product decision does not authorize it.
+
+**DD-19: Correct completion summary math** *(formerly DD-amendment-3 of the corpus import SQLite amendment)*
+- Decision: The completion summary reports inserted count, already-present count, error count, and total corpus size. Inserted, already-present, and error counts reconcile the rows in this import's source. Total corpus size is the actual destination row count after import.
+- Rationale: BR-009 AC5 requires every source record to be accounted for. The original example was mathematically inconsistent (it showed "Imported 11,153 new historical titles (847 duplicates skipped). Total corpus: 11,153 titles.", total = inserted, ignoring already-present). The corrected version reconciles source rows and reports the true post-import destination total. In the canonical example (destination held only the 847 already-present rows), total equals inserted + already-present; when other rows exist, total may exceed that sum.
+- Alternatives considered: Compute total as (inserted + already-present) always — rejected because that would report a derived figure rather than the actual destination count, hiding any rows that reached the destination by other means. Report total as (prior corpus + inserted) — rejected because "prior corpus" is ambiguous and requires state the importer does not directly observe.
+
+**DD-20: Clarify example assumption for total corpus size** *(formerly DD-amendment-4 of the corpus import SQLite amendment)*
+- Decision: The SC-004 example (total corpus 12,000 = 11,153 inserted + 847 already present) assumes no other destination rows existed before import. Documentation must state this assumption and clarify that total corpus size is the actual post-import destination row count, which may exceed inserted + already-present when other rows exist.
+- Rationale: Without this clarification, implementers and reviewers could read the example as a general formula (total = inserted + already-present) and build incorrect UI math. The destination is append-only and may accumulate rows from prior imports, programmatic insertions, or other sources; the total must reflect what the destination actually contains.
+- Scope: This clarification does not re-open the SQLite source decision, the no-export decision, or the BR-009 reconciliation semantics. It only clarifies how to read and produce the total corpus size figure.
+
 ### Open Design Questions
 
 **OQ-1: Chart library selection**
@@ -2504,6 +2690,30 @@ Advisories are system-generated suggestions based on channel and route performan
 - Owner: Architect (after API investigation)
 - Default: Option A (raw numbers) for v1, with Option B as enhancement
 - Blocking: No — design specifies what to display, implementation determines what's available
+
+### Derived from
+
+Each entry names the accepted authority and the part of this specification that states it is derived from that authority.
+
+- [YuHaul — YouTube Subscription Discovery & Routing anchor](/docs/anchors/youtube-discovery-routing.md): the 32 acceptance criteria from which the Workflow Map is derived and which each User Story cites as its source (“AC n”).
+- [BR-002 — Subscription-Based Discovery Without Live Monitoring](/docs/requirements/requirements/br-002-subscription-discovery-without-live-monitoring.md) and [OC-001 — YouTube API Quota and Failure Semantics](/docs/requirements/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md): “Incomplete channel scans — Run Detail and Errors”; BR-002 AC12 also for “Initial Upload Lookback — Settings”.
+- [BR-003 — Multiple Ordered Route Definition](/docs/requirements/requirements/br-003-multiple-ordered-route-definition.md): “Route Identity — Short UUID Beside Every Route Name” (AC10 as amended, AC12, AC13).
+- [BR-008 — Exact and Fuzzy Duplicate Detection](/docs/requirements/requirements/br-008-exact-and-fuzzy-duplicate-detection.md): “Fixed Duplicate Continuation — Settings and Recorded History” (AC9–AC11).
+- [BR-009 — Historical Title Persistence and Corpus Import](/docs/requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md): US-002, SC-004 and “Historical Corpus Import and Recency — Settings” (AC5, AC6, AC8, AC9).
+- [BR-015 — Explainable Route Decisions](/docs/requirements/requirements/br-015-explainable-route-decisions.md) and [OC-005 — Decision Evidence Attribution and Availability](/docs/requirements/obligation-contracts/oc-005-decision-evidence-attribution-and-availability.md): “Causal Exclusion — Run List and Decision Detail” (BR-015 AC10–13).
+- [BR-017 — Manual Run Initiation](/docs/requirements/requirements/br-017-manual-run-initiation.md), [BR-020 — Run-Level and Route-Level Statistics](/docs/requirements/requirements/br-020-run-level-and-route-level-statistics.md) and [BR-028 — Historical Run Inspection](/docs/requirements/requirements/br-028-historical-run-inspection.md): “Run Now — Recorded Progress and Closure”; BR-017 AC7–AC22 also for “Run Now — Resume After a Time Limit” and “Run Now — Discarding a Run That Cannot Be Resumed”.
+- [BR-023 — Historical Statistics Over Time](/docs/requirements/requirements/br-023-historical-statistics-over-time.md): the Analytics counting-basis copy (AC10–AC13).
+- [BR-027 — Historical Backtesting](/docs/requirements/requirements/br-027-historical-backtesting.md): “Simulation Inspection — Requested-Run Results” (AC6).
+- [BR-032 — Processing Outcome Distinction](/docs/requirements/requirements/br-032-processing-outcome-distinction.md): the “Unavailable on YouTube” outcome copy (AC1).
+- [BR-034 — Automatic YouTube Token Refresh](/docs/requirements/requirements/br-034-automatic-youtube-token-refresh.md) and [OC-006 — Refresh Authorization and Call Safety](/docs/requirements/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md): US-001, SC-007, “Account Access — Automatic Renewal and Safe Recovery” and “Playlist Action Confirmation — Authorization Pending and Unknown Application”.
+- [BR-035 — Stop an Active Run](/docs/requirements/requirements/br-035-stop-active-run.md): “Stop an Active Run” (AC1–AC21).
+- [BR-036 — Mark a Stuck Legacy Run as Ended](/docs/requirements/requirements/br-036-mark-legacy-run-as-ended.md): “Mark a Legacy Run as Ended” (AC1–AC12).
+- [BR-037 — Re-queue Stranded Videos](/docs/requirements/requirements/br-037-requeue-stranded-videos.md): “Re-queue Stranded Videos and the Paged Deferred Tab” and the “Re-queued by user” reason.
+- [BR-038 — Video Search by Title or Video ID](/docs/requirements/requirements/br-038-video-search-by-title-or-id.md): “Videos — Find a Video by Title or ID” (AC1–AC17).
+- [BR-039 — Final Outcomes Are Never Reprocessed or Overwritten](/docs/requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md): “Final Outcomes Are Never Reprocessed — Run Detail, Queue and Statistics Copy”.
+- [BR-040 — Respect YouTube Playlist Capacity](/docs/requirements/requirements/br-040-respect-youtube-playlist-capacity.md), [BR-041 — Bound Playlist-Full Waiting Work](/docs/requirements/requirements/br-041-bound-playlist-full-waiting-work.md) and [OC-007 — Playlist Capacity Deferral Handoff](/docs/requirements/obligation-contracts/oc-007-playlist-capacity-deferral-handoff.md): “Playlist Capacity — Run Evidence and Deferred Work”.
+- [BR-042 — Skip Live and Upcoming Videos Until They Have Ended](/docs/requirements/requirements/br-042-skip-live-and-upcoming-videos-until-ended.md): “Live and Upcoming Videos — Skipped Until Ended”.
+- [ADR-015 — Persist One Durable Corpus Import Completion Timestamp](/docs/architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md) and [ARS-002 — Web Corpus Import API Contract](/docs/architecture/spec/ars-002-web-corpus-import-api.md) (§Durable corpus import metadata): the recency display in “Historical Corpus Import and Recency — Settings” (carried over from the source authorities of the folded recency amendment).
 
 ---
 

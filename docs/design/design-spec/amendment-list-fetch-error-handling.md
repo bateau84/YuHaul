@@ -3,9 +3,12 @@ type: design-amendment
 title: "List View Fetch Error Handling — Routes and Runs"
 description: "Amends the accepted YuHaul admin UI design spec to specify how list views distinguish successful empty results from fetch failures, present the failure, and let the user recover. Applies the existing Route Editor error-recovery pattern to Route List and Run List."
 tags: [design-amendment, web-ui, error-handling, fetch, recovery]
-status: accepted
+status: superseded
 amends: yuhaul-admin-ui-design.md
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+> **Superseded 2026-12-09.** This amendment was accepted and its content is now part of the [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md): “List Fetch Errors — Loading, Failure and Retry”, the Route List and Run List views, Empty states, Focus Behavior and DD-15/DD-16. The text below is kept unchanged as the historical record; line numbers it cites refer to the specification as it was then. Use the specification for current design.
 
 ## Amendment: List View Fetch Error Handling
 
@@ -126,3 +129,7 @@ The implementation passes this amendment when:
 ### Open questions
 
 None. This amendment closes a spec gap using an established pattern.
+
+## Superseded by
+
+- [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md): “List Fetch Errors — Loading, Failure and Retry”, the Route List and Run List views, Empty states, Focus Behavior and DD-15/DD-16.

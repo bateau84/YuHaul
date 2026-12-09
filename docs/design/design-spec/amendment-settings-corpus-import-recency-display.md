@@ -8,7 +8,11 @@ authorities:
   - docs/architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md
   - docs/architecture/spec/ars-002-web-corpus-import-api.md
   - docs/design/design-spec/yuhaul-admin-ui-design.md
+status: superseded
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+> **Superseded 2026-12-09.** This amendment was accepted and its content is now part of the [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md): the recency display, accessibility and validation criteria in “Historical Corpus Import and Recency — Settings”; its source authorities are carried into the specification's “Derived from” section. The text below is kept unchanged as the historical record; line numbers it cites refer to the specification as it was then. Use the specification for current design.
 
 ## Experience context
 
@@ -88,3 +92,7 @@ When the timestamp is null, screen readers should announce:
 - [ADR-015 — Persist One Durable Corpus Import Completion Timestamp](../../architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md)
 - [ARS-002 — Web Corpus Import API Contract](../../architecture/spec/ars-002-web-corpus-import-api.md) §Durable corpus import metadata
 - [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md) §View: Settings > Data region
+
+## Superseded by
+
+- [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md): the recency display, accessibility and validation criteria in “Historical Corpus Import and Recency — Settings”; its source authorities are carried into the specification's “Derived from” section.

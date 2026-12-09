@@ -3,9 +3,12 @@ type: design-amendment
 title: "Route Identity — Reconciliation to Stable UUID Identifiers and Duplicate Display Names"
 description: "Amends route list, editor, decision detail, and configuration history views to reflect the authoritative product decision: route IDs are stable UUIDs and display names may duplicate. Removes unique-name validation. Introduces short UUID suffix (first 8 hex chars) as a persistent disambiguator in all route references."
 tags: [design-amendment, routes, uuid, identity, duplicate-names, reconciliation]
-status: accepted
+status: superseded
 amends: yuhaul-admin-ui-design.md
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+> **Superseded 2026-12-09.** This amendment was accepted and its content is now part of the [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md): “Route Identity — Short UUID Beside Every Route Name”, the Route List, Route Editor, Decision Detail, Analytics Dashboard, Channel Analysis and Configuration History views, SC-002, SC-003, the route accessibility requirements and DD-14. The text below is kept unchanged as the historical record; line numbers it cites refer to the specification as it was then. Use the specification for current design.
 
 ## Amendment: Route Identity Reconciliation to Stable UUID and Duplicate Names
 
@@ -176,3 +179,7 @@ This amendment brings the design into conformance with:
 - ARS-004: Public route APIs use UUID strings; UI state keys routes by UUID; distinct analytics series are not merged by name.
 
 The design no longer conflicts with the user's explicit direction or the amended BR-003.
+
+## Superseded by
+
+- [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md): “Route Identity — Short UUID Beside Every Route Name”, the Route List, Route Editor, Decision Detail, Analytics Dashboard, Channel Analysis and Configuration History views, SC-002, SC-003, the route accessibility requirements and DD-14.

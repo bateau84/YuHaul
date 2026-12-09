@@ -3,10 +3,12 @@ type: design-amendment
 title: "Corpus Import — Reconciliation to Direct SQLite Upload"
 description: "Amends US-002 and SC-004 to reflect the authoritative product decision: the historical corpus is a SQLite database, imported directly without export or format conversion. Removes unsupported date-range preview and Export step. Corrects completion summary math."
 tags: [design-amendment, corpus-import, sqlite, reconciliation]
-status: accepted
-timestamp: 2026-10-25T00:00:00Z
+status: superseded
+timestamp: 2026-12-09T00:00:00Z
 amends: yuhaul-admin-ui-design.md
 ---
+
+> **Superseded 2026-12-09.** This amendment was accepted and its content is now part of the [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md): US-002, SC-004, the Settings view and “Historical Corpus Import and Recency — Settings”, with its design decisions as DD-17 to DD-20. The text below is kept unchanged as the historical record; line numbers it cites refer to the specification as it was then. Use the specification for current design.
 
 ## Amendment: Corpus Import Reconciliation to Direct SQLite
 
@@ -159,3 +161,7 @@ The implementation passes this amendment when:
 ### Open questions
 
 None for design. ARS-002's deployment-verification prerequisite remains with the security/deployment owner before untrusted-network exposure; it does not reopen the accepted API, upload cap, browser-disconnect behavior, or recency decisions.
+
+## Superseded by
+
+- [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md): US-002, SC-004, the Settings view and “Historical Corpus Import and Recency — Settings”, with its design decisions as DD-17 to DD-20.
