@@ -209,7 +209,7 @@ function RunDetailContent({ id }: { id?: string }) {
 
   // A failed *initial* status read leaves the run state unknown: show the
   // retry region instead of "Loading run..." forever, and never imply a
-  // terminal result (Task 2.1 criteria).
+  // terminal result.
   useEffect(() => {
     if ((runReadError || runContextError) && !run && !runRetrying) statusRetryRef.current?.focus()
   }, [runReadError, runContextError, run, runRetrying])
@@ -408,8 +408,8 @@ function RunDetailContent({ id }: { id?: string }) {
     )
   }
 
-  // A failed status read keeps the run state unknown with a visible retry
-  // (Task 2.1 criteria); it is not presented as completion or as an empty run.
+  // A failed status read keeps the run state unknown with a visible retry;
+  // it is not presented as completion or as an empty run.
   if (!run && runReadError) {
     return (
       <>
@@ -545,7 +545,7 @@ function RunDetailContent({ id }: { id?: string }) {
       )}
 
       {/* Terminal stored status, including run failure, is visible here on the
-          run itself — independent of the Errors queue (Task 2.1 criteria). */}
+          run itself — independent of the Errors queue. */}
       {!endable && run.status !== 'running' && (
         <div className="card" role="status" aria-live="polite" style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

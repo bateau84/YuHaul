@@ -1,7 +1,6 @@
 //go:build integration
 
-// Composition proof for ARD-010 durable run diagnostics (run-outcome-
-// diagnostics Task 1.5).
+// Composition proof for ARD-010 durable run diagnostics.
 //
 // The pipeline tests read stores directly and the API tests seed final rows;
 // this file closes that gap. Every case runs the real pipeline and its real
@@ -224,7 +223,7 @@ func compositionChannels() []mockChannel {
 // the failure, the partially evaluated count, the unchanged discovered count,
 // and the safe failure reason — is readable through the registered run
 // summary, run-video list, and video detail routes of a reopened SQLite
-// database (ARD-010; run-outcome-diagnostics Task 1.5).
+// database (ARD-010).
 func TestComposition_PartialEvaluationFailureThroughHTTP(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()

@@ -1,4 +1,4 @@
--- ARD-010 durable run diagnostics (run-outcome-diagnostics Task 1.1).
+-- ARD-010 durable run diagnostics.
 --
 -- selected_video_count is NULL when a run's input selection was never
 -- captured (historical runs stay unknown and are never backfilled) and 0

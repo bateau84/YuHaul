@@ -263,7 +263,7 @@ func TestActionFailureQueueAndOutcome_ExcludeSentinel(t *testing.T) {
 	assert.NotContains(t, active[0].Detail, diagSentinel)
 	assert.NotContains(t, active[0].Message, diagSentinel)
 
-	// Action evidence stays message-free (Task 1.3 invariant) and sentinel-free.
+	// Action evidence stays message-free and sentinel-free.
 	actions, err := f.state.GetExecutedActionsForVideoInRun(ctx, f.videoID, f.runID)
 	require.NoError(t, err)
 	require.Len(t, actions, 1)

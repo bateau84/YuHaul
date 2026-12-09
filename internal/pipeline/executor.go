@@ -752,7 +752,7 @@ func (e *Executor) executeAction(ctx context.Context, runID, videoID int64, vide
 		}
 		// The request was attempted and the provider returned an error. Record
 		// the failed outcome with the attempt time; the row carries no raw
-		// provider body (the safe diagnostic vocabulary is Task 1.4's).
+		// provider body; the safe diagnostic boundary owns the error vocabulary.
 		if recErr := e.recordActionEvidence(ctx, runID, videoID, a,
 			state.ActionOutcomeFailed, nil, &executedAt); recErr != nil {
 			return state.ActionOutcomeFailed, fmt.Errorf("%w; record failed action evidence: %v", err, recErr)

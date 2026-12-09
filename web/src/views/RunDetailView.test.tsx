@@ -561,7 +561,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
   })
 })
 
-describe('RunDetailView lifecycle (Task 2.1)', () => {
+describe('RunDetailView lifecycle', () => {
   function deferred<T>() {
     let resolve!: (value: T) => void
     const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise })
