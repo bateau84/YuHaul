@@ -62,9 +62,11 @@ interface RouteEditorProps {
   onTestDrive?: (form: Route) => Promise<void>
   /** Unsaved edits to restore (for example after a test drive). */
   draft?: Route
+  /** The save button's label: "Save sheet" on the delivery sheet; Backtest's draft editor keeps "Save route". */
+  saveLabel?: string
 }
 
-export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, draft }: RouteEditorProps) {
+export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, draft, saveLabel = 'Save sheet' }: RouteEditorProps) {
   const [form, setForm] = useState<Route>(() =>
     draft ? normalizeRoute(draft) : route ? normalizeRoute(route) : blankRoute()
   )
@@ -777,7 +779,7 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
 
       <div className="route-sheet__buttons">
         <Button type="submit" variant="primary">
-          Save sheet
+          {saveLabel}
         </Button>
         {onTestDrive && (
           <Button onClick={requestTestDrive} disabled={testDriving} aria-busy={testDriving}>

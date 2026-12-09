@@ -486,6 +486,7 @@ export function BacktestView() {
                       setDraft(next)
                     }}
                     onCancel={() => {}}
+                    saveLabel="Save route"
                   />
                 </div>
               ))
