@@ -368,9 +368,11 @@ export function BacktestView() {
       const kind = mode === 'hypothetical' ? 'backtest' : 'replay'
       // The day strings are the inputs' own values, sent unchanged (no Date).
       const days = { from: dateFrom, to: dateTo }
+      // A backtest compares the draft routes under the saved duplicate
+      // threshold, the same one production uses; it is read at start time.
       const res =
         kind === 'backtest'
-          ? await api.startBacktest({ routes: draft, duplicate_threshold: 0.5 }, days)
+          ? await api.startBacktest({ routes: draft, duplicate_threshold: (await api.getDuplicateThreshold()).threshold }, days)
           : await api.startReplay(selectedVersion ? Number(selectedVersion) : undefined, days)
       // The start response is only an acknowledgement that a run was requested
       // (ARD-010). The run id is shown immediately; its persisted state —

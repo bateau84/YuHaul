@@ -86,6 +86,27 @@ describe('BacktestView', () => {
     expect(screen.queryByText('Evaluation finished')).not.toBeInTheDocument()
   })
 
+  it('sends the saved duplicate threshold with the backtest, not a fixed value', async () => {
+    renderWithProviders(<BacktestView />)
+    await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
+    vi.spyOn(mock, 'getDuplicateThreshold').mockResolvedValue({ threshold: 0.82, default_threshold: 0.5 } as Awaited<ReturnType<typeof mock.getDuplicateThreshold>>)
+    const start = vi.spyOn(mock, 'startBacktest').mockResolvedValue({ run_id: 42, status: 'running' })
+    vi.spyOn(mock, 'getRun').mockResolvedValue(runFixture({ id: 42 }))
+    fireEvent.click(screen.getByRole('button', { name: /Run backtest/i }))
+    await waitFor(() => expect(start).toHaveBeenCalled())
+    expect(start.mock.calls[0][0].duplicate_threshold).toBe(0.82)
+  })
+
+  it('starts no backtest when the saved threshold cannot be read', async () => {
+    renderWithProviders(<BacktestView />)
+    await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
+    vi.spyOn(mock, 'getDuplicateThreshold').mockRejectedValue(new Error('Could not read the duplicate threshold'))
+    const start = vi.spyOn(mock, 'startBacktest')
+    fireEvent.click(screen.getByRole('button', { name: /Run backtest/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the duplicate threshold')
+    expect(start).not.toHaveBeenCalled()
+  })
+
   it('adopts the stored terminal status from persisted state', async () => {
     renderWithProviders(<BacktestView />)
 
