@@ -23,7 +23,7 @@ For example, after a valid SQLite file is accepted, the API returns an import ID
 ## Satisfies
 
 - Supports the progress, completion-summary, append, and cancellation portions of the accepted SC-004 amendment, including direct SQLite input, no date-range preview, and no Export step.
-- Supports BR-009 AC3–5 by reusing the existing SQLite source-schema discovery, fingerprint conversion, and append/idempotency data model. BR-009 AC6 recency meaning remains unresolved in [ARS-002](../spec/ars-002-web-corpus-import-api.md), but does not block the core import contract.
+- Supports BR-009 AC3–5 by reusing the existing SQLite source-schema discovery, fingerprint conversion, and append/idempotency data model. BR-009 AC6 recency meaning remains unresolved in ARS-002, but does not block the core import contract.
 - Supports BR-008 and OC-004 by making newly inserted imported fingerprints exact/fuzzy matching candidates and preserving that eligibility if native discovery writes the same video ID before duplicate evaluation (ADR-013), while preserving BR-010's rule that imported source-channel association and matching-reference identity do not assign discovery credit.
 - Preserves the system architecture's two-store rule: raw imported titles are transformed into `title_fingerprint`; raw titles are not inserted into the destination database.
 

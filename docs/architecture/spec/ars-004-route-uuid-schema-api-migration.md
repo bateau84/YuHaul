@@ -38,13 +38,13 @@ This artifact specifies the target schema and public API contract. Implementatio
 - BR-003 AC10/AC12/AC13: route display names are non-empty labels that may repeat; stable identity is independent of the name and remains unambiguous in historical data.
 - BR-021 AC6 and the accepted route-identity design amendment: channel detail keeps distinct same-named matched routes addressable by UUID and displays each route label with its production match count; the exact channel response shape is in ARS-001.
 
-The accepted [Route Identity design amendment](../../design/design-spec/amendment-route-uuid-identity-duplicate-names.md) resolves the former unique-name and duplicate-label presentation conflict. The amendment is the authority for the short UUID suffix shown with route names; this architecture contract does not claim that the implementation already conforms to that design.
+The accepted Route Identity design amendment resolves the former unique-name and duplicate-label presentation conflict. The amendment is the authority for the short UUID suffix shown with route names; this architecture contract does not claim that the implementation already conforms to that design.
 
 ## Implements
 
 - [ADR-011 — Stable UUID Route Identity Independent of Display Name](../decisions/adr-011-stable-uuid-route-identifiers.md).
 - [ADR-012 — Proposal-Only Routes Use Inactive Identity Anchors](../decisions/adr-012-proposal-route-identity-anchors.md).
-- This specification defines the storage mapping and full route-identity projection used by [ARS-001](ars-001-route-and-playlist-api-contracts.md). ARS-001 now states the UUID field types across its route CRUD, reorder, run-decision, statistics, provenance, history, dry-run/backtest, and channel matched-route surfaces; playlist enumeration, the existing Route List count unit/source/scope, outcome filtering, and list-error contracts remain unchanged.
+- This specification defines the storage mapping and full route-identity projection used by ARS-001. ARS-001 now states the UUID field types across its route CRUD, reorder, run-decision, statistics, provenance, history, dry-run/backtest, and channel matched-route surfaces; playlist enumeration, the existing Route List count unit/source/scope, outcome filtering, and list-error contracts remain unchanged.
 
 ## Scope
 

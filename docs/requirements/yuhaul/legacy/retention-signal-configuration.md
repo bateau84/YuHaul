@@ -24,7 +24,7 @@ The system SHALL allow the user to designate specific playlists as retention/rot
 
 ## Derived from
 
-- Anchor: YuHaul — YouTube Subscription Discovery & Routing — [youtube-discovery-routing.md](../../../anchors/youtube-discovery-routing.md) (AC 22)
+- Anchor: YuHaul — YouTube Subscription Discovery & Routing — relative path `../../../anchors/youtube-discovery-routing.md` (AC 22)
 
 ## Verified by
 

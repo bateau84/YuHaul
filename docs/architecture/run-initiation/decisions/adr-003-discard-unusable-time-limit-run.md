@@ -36,7 +36,7 @@ Example: run 30 stopped at its time limit and its snapshot row is gone. `POST /a
 | BR-017 AC20 | Closed refusal codes with the run ID (ARS-002 §3). Checks run before any write; every refusal rolls back. Repeats are refused as `run_ended`. |
 | BR-017 AC21 | The failed row is outside every resume selector (Run Now, startup, `ResumeRun` all require `running`/`interrupted`). The discard starts nothing and does not touch the scheduler. Serial equivalence with run starts comes from Decision 3. |
 
-Satisfied elsewhere: retention semantics (ADR-006 §3); Run Now admission (ADR-001); Error Queue retry and removal ([BR-014](../../../requirements/yuhaul/requirements/br-014-failed-work-retention-and-retry.md)); confirmation, acknowledgement and refusal copy (Designer).
+Satisfied elsewhere: retention semantics (ADR-006 §3); Run Now admission (ADR-001); Error Queue retry and removal (BR-014); confirmation, acknowledgement and refusal copy (Designer).
 
 ## Current source (read 2026-11-10)
 

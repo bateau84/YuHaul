@@ -26,7 +26,7 @@ timestamp: 2026-10-24T00:00:00Z
 - BR-010/BR-015/BR-025 by keeping provenance, durable route decision evidence, and history/snapshot references resolvable through a UUID registry that also covers snapshot-only legacy IDs.
 - BR-003 AC10/AC12/AC13: names are non-empty display labels that may repeat; stable route identity is independent of a name and distinguishes same-named routes in history.
 
-The accepted [Route Identity design amendment](../../design/design-spec/amendment-route-uuid-identity-duplicate-names.md) resolves the former unique-name and duplicate-label presentation conflict. The amendment defines the always-visible short UUID suffix; this ADR does not claim that the UI implementation already conforms.
+The accepted Route Identity design amendment resolves the former unique-name and duplicate-label presentation conflict. The amendment defines the always-visible short UUID suffix; this ADR does not claim that the UI implementation already conforms.
 
 ## Decision question
 

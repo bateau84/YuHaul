@@ -24,7 +24,7 @@ The system SHALL measure user-retention and value signals when reliable evidence
 
 ## Derived from
 
-- Anchor: [youtube-discovery-routing.md](../../../anchors/youtube-discovery-routing.md) (AC22)
+- Anchor: youtube-discovery-routing.md (AC22)
 
 ## Verified by
 

@@ -37,4 +37,4 @@ The system SHALL persist all processing state such that the current run position
 
 ## Depends on
 
-- None. AC7 refers to [BR-017](br-017-manual-run-initiation.md) AC11 for the exception.
+- None. AC7 refers to BR-017 AC11 for the exception.

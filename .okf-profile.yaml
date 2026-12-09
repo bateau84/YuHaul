@@ -8,6 +8,19 @@
 # accepted rule restricts them further. Headings not listed here (for example
 # "Reconciliation" or "Acceptance criteria") remain untyped reading links.
 #
+# Edge rule (2026-12-09 correction): a link carries its section's relationship
+# only when the text states it. Under Satisfies and Implements, that means the
+# link is the subject of the entry: the first cell of a table row, the leading
+# link(s) of a bullet, or a paragraph that opens with the link. Notes-column and
+# trailing-prose links, entries that say the relationship is held elsewhere
+# ("Satisfied elsewhere", "Compatible", "Owned by ...", "unchanged" rows), and
+# architecture documents cited under Satisfies are written as plain text (the
+# label is kept, the link is removed) rather than typed. "Verified by" sections
+# list tests, not documents that verify; links there cite contracts the test
+# checks, so that heading is deliberately not mapped and its links stay untyped.
+# The superseded v1 architecture lists what it addressed under a neutral
+# heading, so it contributes no satisfies coverage.
+#
 # No cardinality invariants are declared: no accepted documentation rule
 # requires a minimum or maximum number of links for any document type.
 name: yuhaul-docs
@@ -47,11 +60,6 @@ relationships:
   - name: depends-on
     heading_aliases: [Depends on]
     inverse: depended-on-by
-    allowed_source_types: ["*"]
-    allowed_target_types: ["*"]
-  - name: verified-by
-    heading_aliases: [Verified by]
-    inverse: verifies
     allowed_source_types: ["*"]
     allowed_target_types: ["*"]
   - name: superseded-by

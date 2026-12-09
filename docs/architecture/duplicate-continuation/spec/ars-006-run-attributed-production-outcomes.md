@@ -21,7 +21,7 @@ A run's result describes what happened in that run, not the video's latest state
 
 - [ARS-005](ars-005-duplicate-continuation-compatibility-results.md), production retry ownership, immutable prior summaries and requested-run inspection. This specification supplies its previously separate production outcome materialization correction, not its original-versus-simulation comparison.
 - [ARD-001 — Run-Owned Production Action Authority](../design/ard-001-run-owned-production-action-authority.md), executing-run authority and existing single-process production gate.
-- [ARS-001](../../spec/ars-001-route-and-playlist-api-contracts.md), existing outcome filter, pagination and error envelopes.
+- ARS-001, existing outcome filter, pagination and error envelopes.
 
 ## Satisfies
 

@@ -71,7 +71,7 @@ The Deferred view then opens on the first 50 of 70,000. The next scheduled run c
 | AC18; BR-032 AC1, AC4–5 | Decision 8: the outcome value `unavailable_on_youtube` on `video`, `run_video_outcome`, counters and filters. The re-queued item becomes `completed`. There is no Errors entry and no new deferred item. The video is committed, so no scan, claim or handoff selects it again. |
 | AC19 | Decision 9, shipped before the action. |
 
-Satisfied elsewhere: control placement, confirmation, acknowledgement and refusal copy, the deferred-queue reason label, the outcome label and the Deferred view's paging controls (Designer); send-guard semantics ([BR-012](../../../requirements/yuhaul/requirements/br-012-idempotent-playlist-actions.md), [OC-006](../../../requirements/yuhaul/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md)).
+Satisfied elsewhere: control placement, confirmation, acknowledgement and refusal copy, the deferred-queue reason label, the outcome label and the Deferred view's paging controls (Designer); send-guard semantics (BR-012, OC-006).
 
 ## Current source (read 2026-11-11)
 

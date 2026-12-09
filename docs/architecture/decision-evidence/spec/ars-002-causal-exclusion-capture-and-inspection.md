@@ -22,7 +22,7 @@ For example: “New Listens — skipped: exclusion #3 in configuration 42 matche
 
 - [ADR-001 — Causal Exclusion Snapshot Reference](../decisions/adr-001-capture-causal-exclusion-snapshot-reference.md): snapshot-occurrence identity and version-1 comparisons are unchanged.
 - [ARD-001 — Evidence and Metadata Lifecycles](../design/ard-001-run-attributed-evidence-and-metadata-lifecycles.md): independent rule identity, atomic capture, safe local inspection and retained blockers.
-- Existing [run-video API](../../spec/ars-001-route-and-playlist-api-contracts.md) and [route UUID contract](../../spec/ars-004-route-uuid-schema-api-migration.md). [ARS-001 — Current-Local Metadata](ars-001-current-local-run-video-metadata.md) remains separate and unchanged.
+- Existing run-video API and route UUID contract. ARS-001 — Current-Local Metadata remains separate and unchanged.
 
 ## Satisfies
 
@@ -35,7 +35,7 @@ These allocations are not implementation-completion claims.
 | BR-015 AC12; OC-005 G6–7/12 | Existing video outcome, individual route dispositions, conditions and actions stay distinct; simulation remains hypothetical. |
 | BR-015 AC13; OC-005 G9, cases 9–10 | Realize the user-approved generic-only legacy boundary: preserve old rows and supported outcomes, show “rule unavailable” in list/detail, never guess/backfill. Reuse stays incomplete; new decisions capture their own cause. Not reproduction or implementation completion. |
 | OC-003; BR-015 AC1/8/9; OC-005 G1–3/11 | Reuse snapshot, public UUID, membership and local-only inspection. Recognition/read recovery are satisfied elsewhere by ARS-001 and consumer repair; preserve them. |
-| BR-015 AC7 (amended 2026-11-10); OC-005 G2, G4, G6 | **Satisfied by design for the reference slice.** No raw-input capture or retention is specified, which the user's decision now requires. Compared input stays `unavailable` in this projection; current/local recognition comes from [ARS-001](ars-001-current-local-run-video-metadata.md). BR-009's durable-title question for duplicate detection is separate and still open. The existing condition-audit lifecycle is not repaired here. |
+| BR-015 AC7 (amended 2026-11-10); OC-005 G2, G4, G6 | **Satisfied by design for the reference slice.** No raw-input capture or retention is specified, which the user's decision now requires. Compared input stays `unavailable` in this projection; current/local recognition comes from ARS-001. BR-009's durable-title question for duplicate detection is separate and still open. The existing condition-audit lifecycle is not repaired here. |
 | BR-015 AC4/6; broader BR-028 inspection | Satisfied elsewhere by duplicate/history contracts or still outstanding there; not delivered here. Date selection/comparison features are outside scope. |
 
 ## Structural constraints and ownership

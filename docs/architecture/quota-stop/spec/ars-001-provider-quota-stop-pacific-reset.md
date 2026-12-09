@@ -37,11 +37,11 @@ This hotfix changes four things:
 | OC-001 invariant "quota exhaustion is never classified as an error" | §4 removes the `unknown_error` path. |
 | [BR-013](../../../requirements/yuhaul/requirements/br-013-quota-limited-work-deferral.md), [BR-019](../../../requirements/yuhaul/requirements/br-019-quota-aware-processing.md) | Deferral and proactive short-circuit, as above. |
 | [BR-018](../../../requirements/yuhaul/requirements/br-018-api-consumption-accounting-and-visibility.md) | §2. The ledger amount follows the documented rule. §1.3: run-scoped bound reads that are recorded with no run today get their run ID. |
-| [ARS-005](../../run-initiation/spec/ars-005-requeue-stranded-videos.md) §5.2 step 2 and §6.1 "Definitive quota refusal" | §1 is the first realization of the run **dispatch stop** for quota: one `quota` attempt, close dispatch for the run, defer the rest, survive same-run recovery from typed ledger evidence. The authorization stop and §6.2 are **not** realized here. |
-| [Discovery-source-isolation ADR-001](../../discovery-source-isolation/decisions/adr-001-interim-channel-granular-uploads-isolation.md) (an in-loop quota stop completes the run as `cut_short`) | §4 applies the same rule before the loop. |
+| ARS-005 §5.2 step 2 and §6.1 "Definitive quota refusal" | §1 is the first realization of the run **dispatch stop** for quota: one `quota` attempt, close dispatch for the run, defer the rest, survive same-run recovery from typed ledger evidence. The authorization stop and §6.2 are **not** realized here. |
+| Discovery-source-isolation ADR-001 (an in-loop quota stop completes the run as `cut_short`) | §4 applies the same rule before the loop. |
 | Pre-scan terminal status | **Unspecified upstream.** §5 assumes the recommendation (Q-1). |
 
-Adopted in part from the shelved [coordinator ARD-001](../../discovery-processing-coordinator/design/ard-001-discovery-processing-budget-coordinator.md): "a provider quotaExceeded closes admission even when the estimate shows headroom" (scoped to the run here) and "provider-aligned quota windows". Its job split, durable holds, shares and pacing are not adopted.
+Adopted in part from the shelved coordinator ARD-001: "a provider quotaExceeded closes admission even when the estimate shows headroom" (scoped to the run here) and "provider-aligned quota windows". Its job split, durable holds, shares and pacing are not adopted.
 
 ## 1. Run quota stop (packages `quota`, `pipeline`)
 

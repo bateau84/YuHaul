@@ -23,7 +23,7 @@ The system SHALL define explicit composition semantics for multiple conditions w
 
 ## Derived from
 
-- Anchor: YuHaul — YouTube Subscription Discovery & Routing — [youtube-discovery-routing.md](../../../anchors/youtube-discovery-routing.md) (AC 4)
+- Anchor: YuHaul — YouTube Subscription Discovery & Routing — relative path `../../../anchors/youtube-discovery-routing.md` (AC 4)
 
 ## Verified by
 

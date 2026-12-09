@@ -23,7 +23,7 @@ The system SHALL maintain and present statistics measuring how useful each sourc
 
 ## Derived from
 
-- Anchor: [youtube-discovery-routing.md](../../../anchors/youtube-discovery-routing.md) (AC21)
+- Anchor: youtube-discovery-routing.md (AC21)
 
 ## Verified by
 

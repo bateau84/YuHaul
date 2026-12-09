@@ -20,7 +20,7 @@ The system SHALL present useful historical statistical trends graphically in the
 
 ## Derived from
 
-- Anchor: [youtube-discovery-routing.md](../../../anchors/youtube-discovery-routing.md) (AC24; v1 Scope states that the acceptance criteria above define v1)
+- Anchor: youtube-discovery-routing.md (AC24; v1 Scope states that the acceptance criteria above define v1)
 
 ## Verified by
 

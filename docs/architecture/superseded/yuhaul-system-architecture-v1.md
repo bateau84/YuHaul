@@ -15,7 +15,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 > This document has been superseded. The v2 architecture incorporates YouTube API compliance analysis (two-store data model) that was not addressed in this version.
 
-## Satisfies
+## Requirements addressed (historical, superseded)
 
 All 31 behavioral requirements across 13 domains (see the requirement index, `docs/requirements/yuhaul/index.md`).
 

@@ -46,10 +46,10 @@ Production builds up to `debad57` fail every run when one subscribed channel's u
 | BR-002 AC8 | **Satisfied.** The run ends terminal `failed` with an explicit no-successful-scan reason. That condition is defined below. |
 | BR-002 AC9 | **Gap G2, accepted by the user on 2026-11-20.** A failed channel's earlier pages are dropped, not routed. They remain discoverable because B's floor does not move. |
 | BR-002 AC10 | **Not applicable.** No page is saved before its channel completes. |
-| OC-001 permanent uploads-source error | **Satisfied by [ARS-002](../spec/ars-002-durable-source-failure-record.md),** which ships with this interim. G1 was declined on 2026-11-20. Consumption accounting still classifies the attempt as `permanent`. |
+| OC-001 permanent uploads-source error | **Satisfied by ARS-002,** which ships with this interim. G1 was declined on 2026-11-20. Consumption accounting still classifies the attempt as `permanent`. |
 | OC-001 quota, transient and authorization semantics | **Unchanged.** These stay run-wide, exactly as today. |
 | OC-002, BR-032, BR-039 | **Preserved.** No video or action outcome is invented. Final outcomes are untouched. |
-| Live-status ([Live ARS-001](../../live-status/spec/ars-001-live-status-read-classification-and-deferral.md) §4) | **Compatible.** The prefetch sees only merged videos from completed channels, so a skipped channel's videos get no `live_status`. |
+| Live-status (Live ARS-001 §4) | **Compatible.** The prefetch sees only merged videos from completed channels, so a skipped channel's videos get no `live_status`. |
 
 ## Decision question
 

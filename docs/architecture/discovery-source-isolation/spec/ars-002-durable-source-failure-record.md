@@ -32,7 +32,7 @@ Example: channels A and C list successfully, and B's uploads read returns `404 p
 | BR-002 AC9 | Accepted interim gap G2 (user, 2026-11-20). Partial pages of a failed channel are not routed. |
 | [Admin UI design](../../../design/design-spec/yuhaul-admin-ui-design.md), “Incomplete channel scans” | Supplies every field the Errors and Run Detail copy needs. Copy and layout stay with the design. |
 | [Safe diagnostic contract](../../run-outcome-diagnostics/spec/ars-001-safe-diagnostic-contract.md) | Only closed vocabularies and a validated structured channel ID. No error text, playlist ID, token, URL or body. |
-| [BR-028](../../../requirements/yuhaul/requirements/br-028-historical-run-inspection.md), BR-014 and [Error Queue](../../../requirements/yuhaul/legacy/error-queue.md) | The video Error Queue, its IDs, totals, filters and commands are unchanged. Source entries are a separate projection. |
+| BR-028, BR-014 and Error Queue | The video Error Queue, its IDs, totals, filters and commands are unchanged. Source entries are a separate projection. |
 
 User decisions recorded on 2026-11-20 (relayed by the dispatcher):
 
