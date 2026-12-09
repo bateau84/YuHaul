@@ -5,11 +5,15 @@
 //
 //	retrycounts --db=/path/to/copy/yuhaul.db [--immutable]
 //
-// The database is opened read-only (mode=ro, query_only); the command never
-// writes to it. With --immutable SQLite also ignores the -wal file and takes
-// no locks: use it only on a copy whose WAL was checkpointed into the main
-// file. Without it, a copy of yuhaul.db with its -wal and -shm files is read
-// as it stands. Run it on a copy, never on the live production file.
+// The database is opened read-only (mode=ro, query_only): no statement can
+// change the database contents. Without --immutable, SQLite's normal WAL
+// read-only open may create yuhaul.db-shm and an empty yuhaul.db-wal beside
+// the copy if they are missing; these are SQLite's coordination files, and
+// the database contents stay unchanged. A copy of yuhaul.db with its own -wal
+// and -shm files is read as it stands. With --immutable SQLite ignores any
+// -wal file, takes no locks and creates no file: use it only on a copy whose
+// WAL was checkpointed into the main file. Run it on a copy, never on the live
+// production file.
 package main
 
 import (
@@ -31,7 +35,7 @@ import (
 
 func main() {
 	path := flag.String("db", "", "path to a copy of the YuHaul SQLite database")
-	immutable := flag.Bool("immutable", false, "open with immutable=1 (only for a checkpointed copy without a -wal file)")
+	immutable := flag.Bool("immutable", false, "open with immutable=1: creates no file, ignores any -wal (only for a checkpointed copy)")
 	flag.Parse()
 	if *path == "" {
 		flag.Usage()

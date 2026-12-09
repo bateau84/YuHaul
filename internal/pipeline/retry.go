@@ -299,14 +299,6 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 	if class == state.VideoClassFinal {
 		return p.settleFinalRetryVideo(ctx, qs, receipt, outcome)
 	}
-	if class.ContinuesOriginalDecision() {
-		if err := p.normalizeContinuation(ctx, qs, receipt); err != nil {
-			if isRetryAdmissionRefusal(err) {
-				return &retryAdmissionRefusal{receipt: receipt, cause: err}
-			}
-			return err
-		}
-	}
 	// A failed_after_decision video whose decision of record is this run
 	// holds the run's own saved decision: it resumes like an open video with
 	// a saved decision (ARS-017 §6.2), which evaluates nothing again. Only a
@@ -314,6 +306,18 @@ func (p *Pipeline) processRetryVideo(ctx context.Context, runID, videoID int64) 
 	continuesOther, err := p.continuesAnotherRunsDecision(ctx, class, videoID, runID)
 	if err != nil {
 		return err
+	}
+	// Normalization (§13.3) applies only to a continuation of another run's
+	// decision. An own decision left at not_yet_evaluated or evaluating is
+	// not saved, and must reach the fail-closed backstop below instead of
+	// being made to look saved.
+	if continuesOther {
+		if err := p.normalizeContinuation(ctx, qs, receipt); err != nil {
+			if isRetryAdmissionRefusal(err) {
+				return &retryAdmissionRefusal{receipt: receipt, cause: err}
+			}
+			return err
+		}
 	}
 	v, err := p.stateStore.GetVideo(ctx, videoID)
 	if err != nil {

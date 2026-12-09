@@ -124,7 +124,7 @@ func digest(t *testing.T, dir string) map[string][32]byte {
 
 func TestRetryCountsOnSeededCopy(t *testing.T) {
 	path := seedCopy(t)
-	for _, immutable := range []bool{false, true} {
+	for _, immutable := range []bool{true, false} {
 		before := digest(t, filepath.Dir(path))
 		var out bytes.Buffer
 		if err := run(context.Background(), path, immutable, &out); err != nil {
@@ -143,9 +143,33 @@ count 4  continuing retries in flight to normalize: 1
 			t.Fatalf("immutable=%v output:\n%s\nwant:\n%s", immutable, out.String(), want)
 		}
 		after := digest(t, filepath.Dir(path))
-		for name, sum := range before {
-			if after[name] != sum {
+		if after["yuhaul.db"] != before["yuhaul.db"] {
+			t.Fatalf("immutable=%v: yuhaul.db changed", immutable)
+		}
+		for name, sum := range after {
+			old, existed := before[name]
+			switch {
+			case existed && name != "yuhaul.db-shm" && old != sum:
 				t.Fatalf("immutable=%v: %s changed", immutable, name)
+			case !existed && immutable:
+				t.Fatalf("immutable=%v: new file %s", immutable, name)
+			case !existed && name != "yuhaul.db-shm" && name != "yuhaul.db-wal":
+				t.Fatalf("immutable=%v: unexpected new file %s", immutable, name)
+			}
+		}
+		for name := range before {
+			if _, ok := after[name]; !ok {
+				t.Fatalf("immutable=%v: %s disappeared", immutable, name)
+			}
+		}
+		if !immutable {
+			// SQLite's WAL read-only open may create the -shm/-wal companions.
+			// Their contents are coordination state, not database content: a
+			// -wal it creates is empty, and yuhaul.db is unchanged above.
+			if b, err := os.ReadFile(filepath.Join(filepath.Dir(path), "yuhaul.db-wal")); err == nil && len(b) != 0 {
+				if _, existed := before["yuhaul.db-wal"]; !existed {
+					t.Fatalf("a new -wal file holds %d bytes", len(b))
+				}
 			}
 		}
 	}

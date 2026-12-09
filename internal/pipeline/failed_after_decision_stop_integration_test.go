@@ -180,8 +180,8 @@ func (e *contEnv) ownDecisionSetup(t *testing.T, runNow bool) (r2, video int64) 
 // and recorded not_attempted mutation_application_uncertain. Because the
 // executor takes "Lofi" first and one pass returns at its first failure
 // (executor.go), "Study" is not sent in this pass: it is recorded
-// not_attempted prior_action_failed under R2's own decision. §13.9 item 45 (a)
-// says "sends Study once"; that is not what the executor order does.
+// not_attempted prior_action_failed under R2's own decision, as the amended
+// §13.9 item 45 (a) says.
 func TestK39a_OwnDecisionResumeTakesSavedDecisionPath(t *testing.T) {
 	for _, runNow := range []bool{false, true} {
 		name := "startup"
@@ -204,7 +204,7 @@ func TestK39a_OwnDecisionResumeTakesSavedDecisionPath(t *testing.T) {
 				require.NotContains(t, r.Path, "/videos", "no metadata request")
 			}
 			require.Zero(t, e.attemptsAt(contLofi), "Lofi is never sent")
-			require.LessOrEqual(t, e.attemptsAt(contStudy), 1, "Study at most once")
+			require.Zero(t, e.attemptsAt(contStudy), "Study is not sent in this pass")
 			require.Equal(t, "not_attempted|mutation_application_uncertain", e.text(t, `SELECT outcome||'|'||outcome_reason FROM executed_action WHERE run_id=? AND video_id=? AND target_playlist_id=?`, r2, video, contLofi))
 			require.Equal(t, e.decisionFor(t, r2, video, contLofi), e.one(t, `SELECT route_decision_id FROM executed_action WHERE run_id=? AND video_id=? AND target_playlist_id=?`, r2, video, contLofi),
 				"saved-decision path: under R2's own decision")
@@ -245,6 +245,35 @@ func TestK39c_OwnDecisionNotSavedFailsClosed(t *testing.T) {
 	require.Equal(t, "failed", e.text(t, `SELECT final_outcome FROM video WHERE id=?`, video))
 	require.Contains(t, e.text(t, `SELECT error_message FROM run_video_outcome WHERE run_id=? AND video_id=?`, r2, video), "code=original_decision_unavailable")
 	require.Equal(t, int64(1), e.one(t, `SELECT COUNT(*) FROM error_entry WHERE video_id=? AND status='active'`, video))
+}
+
+// Advisory (review 2026-12-09): an own-decision video left at
+// not_yet_evaluated (or evaluating) is not normalized. Normalization applies
+// only to a continuation of another run's decision, so this video reaches the
+// §13.4 fail-closed backstop: nothing is sent, nothing is evaluated, and V is
+// retained with original_decision_unavailable. The state is seeded as the
+// pre-§13 claim reset would leave it.
+func TestOwnDecisionLeftUnevaluatedIsNotNormalized(t *testing.T) {
+	for _, processing := range []string{"not_yet_evaluated", "evaluating"} {
+		t.Run(processing, func(t *testing.T) {
+			e := newContEnv(t)
+			r2, video := e.ownDecisionSetup(t, false)
+			e.exec(t, `UPDATE video SET processing_state=?, final_outcome='not_yet_evaluated' WHERE id=?`, processing, video)
+			e.requireClass(t, video, state.VideoClassFailedAfterDecision)
+			decisions := e.one(t, `SELECT COUNT(*) FROM route_decision WHERE video_id=?`, video)
+			m := e.mark(t, video)
+
+			require.NoError(t, e.pipeline.RecoverStartup(e.ctx))
+
+			require.Zero(t, e.allAttempts(), "nothing is sent")
+			require.Equal(t, decisions, e.one(t, `SELECT COUNT(*) FROM route_decision WHERE video_id=?`, video), "no route decision")
+			for _, r := range e.server.RequestLog()[m.requests:] {
+				require.NotContains(t, r.Path, "/videos", "no metadata request")
+			}
+			require.Equal(t, "failed", e.text(t, `SELECT final_outcome FROM video WHERE id=?`, video))
+			require.Contains(t, e.text(t, `SELECT error_message FROM run_video_outcome WHERE run_id=? AND video_id=?`, r2, video), "code=original_decision_unavailable")
+		})
+	}
 }
 
 // K39 (d): after (b) — the own receipt under a stored authorization stop,
@@ -383,13 +412,14 @@ func TestK35_StopJustAfterFailedSend(t *testing.T) {
 
 func TestK36_StopBeforeAdmissionLeavesVideoOpen(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		arm  func(e *contEnv, t *testing.T)
+		name             string
+		releasedGuardRow int64 // not_attempted rows with a NULL reason
+		arm              func(e *contEnv, t *testing.T)
 	}{
-		{"(i) after the decision, before guard preparation", func(e *contEnv, t *testing.T) {
+		{"(i) after the decision, before guard preparation", 0, func(e *contEnv, t *testing.T) {
 			e.exe().beforePlaylistClaim = func() { e.stopLatest(t) }
 		}},
-		{"(ii) prepared guard cancelled before admission", func(e *contEnv, t *testing.T) {
+		{"(ii) prepared guard cancelled before admission", 1, func(e *contEnv, t *testing.T) {
 			e.exe().beforeAdmissionWriter = func() { e.stopLatest(t) }
 		}},
 	} {
@@ -402,6 +432,8 @@ func TestK36_StopBeforeAdmissionLeavesVideoOpen(t *testing.T) {
 			require.Zero(t, e.allAttempts(), "nothing reached the provider")
 			require.Zero(t, e.one(t, `SELECT COUNT(*) FROM playlist_send_guard WHERE video_id=?`, video), "no guard left")
 			require.Zero(t, e.one(t, `SELECT COUNT(*) FROM executed_action WHERE video_id=? AND (outcome='failed' OR outcome_reason='mutation_application_uncertain')`, video))
+			require.Equal(t, tc.releasedGuardRow, e.one(t, `SELECT COUNT(*) FROM executed_action WHERE run_id=? AND video_id=? AND target_playlist_id=? AND outcome='not_attempted' AND outcome_reason IS NULL`, r, video, contLofi),
+				"the released guard's not_attempted row with a NULL reason (case ii only)")
 			require.Zero(t, e.one(t, `SELECT COUNT(*) FROM error_entry WHERE video_id=?`, video))
 			require.Equal(t, int64(1), e.one(t, `SELECT COUNT(*) FROM deferred_item WHERE video_id=? AND status='pending' AND deferral_reason='stopped_by_user'`, video))
 			e.requireClass(t, video, state.VideoClassOpen)
