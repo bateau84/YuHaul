@@ -52,18 +52,18 @@ function domRect(x: number, y: number, width: number, height: number): DOMRect {
 }
 
 /**
- * Rows the app rendered, in visual order. During a drag dnd-kit inserts a
- * hidden placeholder copy of the dragged row, which keeps its slot in the
- * layout but is not a route row of its own.
+ * Route chips the app rendered on the order strip, in visual order. During a
+ * drag dnd-kit inserts a hidden placeholder copy of the dragged chip, which
+ * keeps its slot in the layout but is not a route chip of its own.
  */
-function dataRows(): HTMLTableRowElement[] {
+function dataRows(): HTMLLIElement[] {
   return Array.from(
-    document.querySelectorAll<HTMLTableRowElement>('tbody > [data-route-row]:not([data-dnd-placeholder])')
+    document.querySelectorAll<HTMLLIElement>('[data-route-strip] > [data-route-row]:not([data-dnd-placeholder])')
   )
 }
 
-function layoutRows(): HTMLTableRowElement[] {
-  return Array.from(document.querySelectorAll<HTMLTableRowElement>('tbody > [data-route-row]'))
+function layoutRows(): HTMLLIElement[] {
+  return Array.from(document.querySelectorAll<HTMLLIElement>('[data-route-strip] > [data-route-row]'))
 }
 
 // jsdom has no layout engine: give route rows stacked rects so dnd-kit's
@@ -71,17 +71,17 @@ function layoutRows(): HTMLTableRowElement[] {
 // ancestors a viewport-sized rect so rows are not clipped away.
 function layoutRect(el: Element): DOMRect {
   const rows = layoutRows()
-  const rowIndex = rows.indexOf(el as HTMLTableRowElement)
+  const rowIndex = rows.indexOf(el as HTMLLIElement)
   if (rowIndex !== -1) return domRect(0, rowIndex * ROW_HEIGHT, 600, ROW_HEIGHT)
   const ownerRow = el.closest('[data-route-row]')
   if (ownerRow) {
-    const index = rows.indexOf(ownerRow as HTMLTableRowElement)
+    const index = rows.indexOf(ownerRow as HTMLLIElement)
     return domRect(8, index * ROW_HEIGHT + 8, 44, 44)
   }
   return domRect(0, 0, 1024, 768)
 }
 
-function rowAtPoint(_x: number, y: number): HTMLTableRowElement | null {
+function rowAtPoint(_x: number, y: number): HTMLLIElement | null {
   const rows = layoutRows()
   if (rows.length === 0) return null
   const index = Math.max(0, Math.min(Math.floor(y / ROW_HEIGHT), rows.length - 1))

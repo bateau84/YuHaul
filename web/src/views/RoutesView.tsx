@@ -10,7 +10,7 @@ import { RouteReorderHandle } from '../components/RouteEditor'
 import { DeleteConfirmDialog } from '../components/DeleteConfirmDialog'
 import { shortRouteId, routeLabel } from '../lib/route'
 import type { Route, RouteCondition } from '../types'
-import { YuStage } from '../components/ui'
+import { Chip, YuStage } from '../components/ui'
 import './routes.css'
 
 const fieldLabels: Record<RouteCondition['field'], string> = {
@@ -56,64 +56,69 @@ function conditionSummary(route: Route): string {
   return `${summary.slice(0, 57)}…`
 }
 
-interface RouteRowProps {
+interface RouteChipProps {
   route: Route
   index: number
   total: number
   onMove: (from: number, to: number) => void
   onToggle: (route: Route) => void
   onDelete: (route: Route) => void
-  rowRef?: (el: HTMLTableRowElement | null) => void
+  chipRef?: (el: HTMLLIElement | null) => void
 }
 
 /**
- * Index of a route row within the rendered list, read from the DOM. dnd-kit
- * moves rows in the DOM while dragging and leaves them in the dropped order,
- * so this is the position the user saw at the moment the drop happened.
+ * Index of a route chip within the strip, read from the DOM. dnd-kit moves
+ * chips in the DOM while dragging and leaves them in the dropped order, so
+ * this is the position the user saw at the moment the drop happened.
  */
-function domRowIndex(element: Element | null | undefined): number {
-  const row = element?.closest('[data-route-row]')
-  const body = row?.closest('tbody')
-  if (!row || !body) return -1
-  const rows = Array.from(body.querySelectorAll<HTMLElement>(':scope > [data-route-row]:not([data-dnd-placeholder])'))
-  return rows.indexOf(row as HTMLTableRowElement)
+function domChipIndex(element: Element | null | undefined): number {
+  const chip = element?.closest('[data-route-row]')
+  const strip = chip?.closest('[data-route-strip]')
+  if (!chip || !strip) return -1
+  const chips = Array.from(strip.querySelectorAll<HTMLElement>(':scope > [data-route-row]:not([data-dnd-placeholder])'))
+  return chips.indexOf(chip as HTMLLIElement)
 }
 
-function RouteRow({ route, index, total, onMove, onToggle, onDelete, rowRef }: RouteRowProps) {
+function RouteChip({ route, index, total, onMove, onToggle, onDelete, chipRef }: RouteChipProps) {
   const navigate = useNavigate()
   const { ref, handleRef, isDragging, isDropTarget } = useSortable({ id: route.id, index })
   const label = routeLabel(route.name, route.id)
-  const classes = ['route-row']
-  if (isDragging) classes.push('route-row--dragging')
-  if (isDropTarget) classes.push('route-row--drop-target')
+  const classes = ['route-chip']
+  if (!route.is_enabled) classes.push('route-chip--parked')
+  if (isDragging) classes.push('route-chip--dragging')
+  if (isDropTarget) classes.push('route-chip--drop-target')
 
   return (
-    <tr
+    <li
       ref={(el) => {
         ref(el)
-        rowRef?.(el)
+        chipRef?.(el)
       }}
       className={classes.join(' ')}
       tabIndex={-1}
       data-route-row
     >
-      <td data-label="Order">
-        <RouteReorderHandle name={label} index={index} total={total} onMove={onMove} handleRef={handleRef} />
-      </td>
-      <td data-label="Name">
-        <Link to={`/routes/${route.id}`}>
+      <div className="route-chip__head">
+        <span className="route-chip__number" aria-hidden="true">
+          {String(index + 1).padStart(2, '0')}
+        </span>
+        <Link to={`/routes/${route.id}`} className="route-chip__name">
           {route.name} <span className="route-short-id">({shortRouteId(route.id)})</span>
         </Link>
-        <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>{route.description}</p>
-      </td>
-      <td data-label="Conditions">
-        <span style={{ color: (route.conditions ?? []).length === 0 ? 'var(--color-text-muted)' : undefined }}>
-          {conditionSummary(route)}
-        </span>
-      </td>
-      <td data-label="Enabled">
+        {!route.is_enabled && <Chip tone="neutral" data-marker="parked">Parked</Chip>}
+        {route.is_final && <Chip tone="warn" data-marker="last-stop">Last stop</Chip>}
+      </div>
+      {route.description && <p className="route-chip__desc">{route.description}</p>}
+      <p className={(route.conditions ?? []).length === 0 ? 'route-chip__summary route-chip__summary--empty' : 'route-chip__summary'}>
+        {conditionSummary(route)}
+      </p>
+      <p className="route-chip__matches">
+        Matches: <span data-field="matches">{route.match_count ?? '—'}</span>
+      </p>
+      <div className="route-chip__controls">
+        <RouteReorderHandle name={label} index={index} total={total} onMove={onMove} handleRef={handleRef} />
         <label
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}
+          className="route-chip__toggle"
           aria-label={route.is_enabled ? `Disable route ${label}` : `Enable route ${label}`}
         >
           <span className="switch">
@@ -129,28 +134,20 @@ function RouteRow({ route, index, total, onMove, onToggle, onDelete, rowRef }: R
               {route.is_enabled ? <Check size={12} /> : <X size={12} />}
             </span>
           </span>
-          <span style={{ color: route.is_enabled ? 'var(--color-status-accepted)' : 'var(--color-status-rejected)', fontWeight: 500 }}>
+          <span className={route.is_enabled ? 'route-chip__state route-chip__state--on' : 'route-chip__state route-chip__state--off'}>
             {route.is_enabled ? 'Enabled' : 'Disabled'}
           </span>
         </label>
-      </td>
-      <td data-label="Final">{route.is_final && <span className="badge badge--accepted">Final</span>}</td>
-      <td data-label="Matches">{route.match_count ?? '—'}</td>
-      <td data-label="Actions">
-        <div style={{ display: 'flex', gap: 8 }}>
+        <span className="route-chip__actions">
           <button className="icon-button" onClick={() => navigate(`/routes/${route.id}`)} aria-label={`Edit route ${label}`}>
-            <Edit2 size={16} />
+            <Edit2 size={16} aria-hidden="true" />
           </button>
-          <button
-            className="icon-button"
-            onClick={() => onDelete(route)}
-            aria-label={`Delete route ${label}`}
-          >
-            <Trash2 size={16} />
+          <button className="icon-button" onClick={() => onDelete(route)} aria-label={`Delete route ${label}`}>
+            <Trash2 size={16} aria-hidden="true" />
           </button>
-        </div>
-      </td>
-    </tr>
+        </span>
+      </div>
+    </li>
   )
 }
 
@@ -161,7 +158,7 @@ export function RoutesView() {
   const [retrying, setRetrying] = useState(false)
   const [deletingRoute, setDeletingRoute] = useState<Route | null>(null)
   const retryButtonRef = useRef<HTMLButtonElement>(null)
-  const firstRowRef = useRef<HTMLTableRowElement>(null)
+  const firstRowRef = useRef<HTMLLIElement>(null)
   const emptyActionRef = useRef<HTMLAnchorElement>(null)
   const recoveredRef = useRef(false)
   const focusRowAfterDeleteRef = useRef<number | null>(null)
@@ -207,7 +204,7 @@ export function RoutesView() {
     const target = focusRowAfterDeleteRef.current
     if (target === null || loading || fetchError) return
     focusRowAfterDeleteRef.current = null
-    const rows = document.querySelectorAll<HTMLTableRowElement>('[data-route-row]')
+    const rows = document.querySelectorAll<HTMLLIElement>('[data-route-row]')
     const next = rows[Math.min(target, rows.length - 1)] ?? emptyActionRef.current
     next?.focus()
   })
@@ -310,56 +307,43 @@ export function RoutesView() {
           </Link>
         </div>
       ) : (
-        // The route order strip (design §9.2): routes in evaluation order,
-        // reordered by drag or by the move up / move down buttons.
-        <div className="card routes-strip">
-          <table className="table">
-            <caption className="sr-only">Routes in evaluation order</caption>
-            <thead>
-              <tr>
-                <th scope="col">Order</th>
-                <th scope="col">Name</th>
-                <th scope="col">Conditions</th>
-                <th scope="col">Enabled</th>
-                <th scope="col">Final</th>
-                <th scope="col">Matches</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <DragDropProvider
-              onDragEnd={(event) => {
-                // Escape (or a canceled sensor) restores the previous order
-                // without persisting anything.
-                if (event.canceled) return
-                const { source } = event.operation
-                if (!source) return
-                const from = routes.findIndex((r) => r.id === source.id)
-                if (from === -1) return
-                // dnd-kit leaves the list in the order it optimistically showed
-                // while dragging, so the dropped row's position in the DOM is
-                // the order the user just saw and asked us to save.
-                const to = domRowIndex(source.element)
-                if (to === -1 || to === from) return
-                move(from, to)
-              }}
-            >
-              <tbody>
-                {routes.map((r, i) => (
-                  <RouteRow
-                    key={r.id}
-                    route={r}
-                    index={i}
-                    total={routes.length}
-                    onMove={move}
-                    onToggle={toggleEnabled}
-                    onDelete={setDeletingRoute}
-                    rowRef={i === 0 ? (el) => { firstRowRef.current = el } : undefined}
-                  />
-                ))}
-              </tbody>
-            </DragDropProvider>
-          </table>
-        </div>
+        // The route order strip (design §9.2): one chip per route in
+        // evaluation order, reordered by drag or by move up / move down.
+        <section className="routes-strip" aria-labelledby="route-order-heading">
+          <h2 id="route-order-heading" className="sr-only">Routes in evaluation order</h2>
+          <DragDropProvider
+            onDragEnd={(event) => {
+              // Escape (or a canceled sensor) restores the previous order
+              // without persisting anything.
+              if (event.canceled) return
+              const { source } = event.operation
+              if (!source) return
+              const from = routes.findIndex((r) => r.id === source.id)
+              if (from === -1) return
+              // dnd-kit leaves the strip in the order it optimistically showed
+              // while dragging, so the dropped chip's position in the DOM is
+              // the order the user just saw and asked us to save.
+              const to = domChipIndex(source.element)
+              if (to === -1 || to === from) return
+              move(from, to)
+            }}
+          >
+            <ol className="route-order-strip__list route-order-strip__list--full" aria-labelledby="route-order-heading" data-route-strip>
+              {routes.map((r, i) => (
+                <RouteChip
+                  key={r.id}
+                  route={r}
+                  index={i}
+                  total={routes.length}
+                  onMove={move}
+                  onToggle={toggleEnabled}
+                  onDelete={setDeletingRoute}
+                  chipRef={i === 0 ? (el) => { firstRowRef.current = el } : undefined}
+                />
+              ))}
+            </ol>
+          </DragDropProvider>
+        </section>
       )}
       {deletingRoute && (
         <DeleteConfirmDialog
