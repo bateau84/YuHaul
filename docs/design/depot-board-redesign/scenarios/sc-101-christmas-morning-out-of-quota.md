@@ -1,7 +1,7 @@
 ---
 type: scenario
 title: "SC-101: Christmas morning, quota used up"
-description: On 9 December at 07:40 the owner opens YuHaul after the overnight haul used up the quota. Yu wears Christmas clothes on a morning sky, is asleep because the quota is gone, and the board and Just delivered show the results.
+description: On 9 December at 08:40 the owner opens YuHaul after the overnight haul used up the quota. Yu wears Christmas clothes on a morning sky, is asleep because the quota is gone, and the board and Just delivered show the results.
 tags: [scenario, redesign, yu, seasons, quota]
 timestamp: 2026-12-09T00:00:00Z
 relationships:
@@ -11,7 +11,7 @@ relationships:
 
 # SC-101: Christmas morning, quota used up
 
-**Situation:** the device date is 9 December and the local time is 07:40. Haul 42 finished at 06:02: 42 picked up, 3 delivered (2 by route 01, 1 by route 03), 12 deferred because quota ran out. Quota remaining is 0 and resets at 09:00. There are no errors, and the account is connected. Route 02 last matched 14 days ago. Settings are at their defaults.
+**Situation:** the device date is 9 December and the local time is 08:40. Haul 42 finished at 06:02: 42 picked up, 3 delivered (2 by route 01, 1 by route 03), 12 deferred because quota ran out. Quota remaining is 0 and resets at 09:00. There are no errors, and the account is connected. Route 02 last matched 14 days ago. Settings are at their defaults.
 
 **Steps and observable results:**
 
@@ -21,6 +21,6 @@ relationships:
 4. Just delivered lists three videos. Tapping one opens its journey, ending "Added to New Discoveries".
 5. At 23:10 the same day, with quota restored and no haul running, Yu has its headlights on in a night sky, its eyes are open, and the label reads **"Yu · ready"**.
 
-**Success condition:** the mood shown at each step matches the priority rules (out of fuel at 07:40, ready at 23:10, never asleep only because it is night). The outfit is Christmas. Every count equals the haul's recorded counts.
+**Success condition:** the mood shown at each step matches the priority rules (out of fuel at 08:40, ready at 23:10, never asleep only because it is night). The outfit is Christmas. Every count equals the haul's recorded counts.
 
 **Edge:** if Seasonal outfits is off, step 1 shows the same mood and sky with no hat, scarf or snow, and the board has no lights or countdown.

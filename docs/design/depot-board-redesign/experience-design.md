@@ -26,7 +26,7 @@ relationships:
 
 ## 1. What this changes, in one walkthrough
 
-It is 07:40 on 9 December. Mats opens YuHaul on his phone. The top of the screen shows a pink morning sky over fresh snow. **Yu**, a small orange moving van with a face, is wearing a Santa hat and is asleep, with "z z" floating up. Next to Yu it says **"Yu · out of fuel"**, and the speech bubble says *"I used up today's YouTube quota. 12 videos are in the holding bay. I'll take them after 09:00."* Below is the dark **departures board**: route 01 New Discoveries **+2**, route 02 Ambient **0 · ▲ nothing in 14 days**, route 03 Rotation **+1**, Holding bay **12 · after 09:00**. Under the board, **Just delivered** shows the three videos with thumbnails. He taps "Late Night Jazz Mix", sees its **journey** (route 01 matched, added to New Discoveries) and closes the app. It took 30 seconds, and nothing needed him.
+It is 08:40 on 9 December. Mats opens YuHaul on his phone. The top of the screen shows a pink morning sky over fresh snow. **Yu**, a small orange moving van with a face, is wearing a Santa hat and is asleep, with "z z" floating up. Next to Yu it says **"Yu · out of fuel"**, and the speech bubble says *"I used up today's YouTube quota. 12 videos are in the holding bay. I'll take them after 09:00."* Below is the dark **departures board**: route 01 New Discoveries **+2**, route 02 Ambient **0 · ▲ nothing in 14 days**, route 03 Rotation **+1**, Holding bay **12 · after 09:00**. Under the board, **Just delivered** shows the three videos with thumbnails. He taps "Late Night Jazz Mix", sees its **journey** (route 01 matched, added to New Discoveries) and closes the app. It took 30 seconds, and nothing needed him.
 
 At 23:10 the sky is dark with stars and Yu has its headlights on, but Yu is **not** asleep: sleeping only ever means the quota is used up. If something had needed him (for example the YouTube account needing reconnection), Yu would look worried, the label would say **"Yu · needs you"**, and the bubble would contain one sentence and one button.
 
@@ -131,7 +131,7 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
 - Each bubble may carry **at most two** reply buttons, and each button leads to a real page or opens an existing confirmation.
 - The bubbles are plain text in a region labelled "Yu's summary". They are **not** a live region, because the underlying views already announce their own status changes (see the admin interface design) and announcing twice is noise.
 - **Templates on the Board** (the first matching template per mood; `{}` marks data):
-  - Ready: "All quiet. Next haul at {next_scheduled_time}." If no schedule: "All quiet. No haul is scheduled."
+  - Ready: "All quiet. Next haul at {next_scheduled_time}." If no schedule: "All quiet. No haul is scheduled." If the next scheduled time is not known on the page (the overview does not provide it): "All quiet."
   - Proud: "I delivered {n} video(s) in haul {id}." plus a second bubble from the next rule if it applies.
   - Hauling: "Haul {id} is on the road: {phase label}." The phase label comes from the existing phase labels. If unknown: "Haul {id} is on the road."
   - Out of fuel: "I've used up today's YouTube quota. {deferred_count} video(s) are in the holding bay. I'll take them after {reset_time}."
@@ -230,7 +230,7 @@ The regions, in reading order:
 
 1. Yu stage.
 2. **Departures board** (dark panel, monospace numbers). Header: "Departures · Haul {id} · {start}–{end}" and "Next haul {time}".
-   - Rows 01…n: enabled routes in evaluation order, showing number, name, a "LAST STOP" tag if final, the count delivered in the latest haul, and a status. The statuses are "● ON TIME" when the route delivered in that haul, "○ QUIET" when it delivered 0 but last matched within 14 days, "▲ NOTHING IN {d} DAYS" when its last match is more than 14 days ago (or it never matched and is more than 14 days old), and "PARKED" for disabled routes, which are listed last and dimmed.
+   - Rows 01…n: enabled routes in evaluation order, showing number, name, a "LAST STOP" tag if final, the count delivered in the latest haul, and a status. The statuses are "● ON TIME" when the route delivered in that haul, "○ QUIET" when it delivered 0 but last matched fewer than 14 days ago, "▲ NOTHING IN {d} DAYS" when its last match is 14 or more days ago (as in §1 and SC-101; "NOTHING IN 30+ DAYS" when it has no match in the 30-day window and is more than 14 days old), and "PARKED" for disabled routes, which are listed last and dimmed. Yu's second bubble (§6.3) keeps its stricter "older than 14 days" rule, so at exactly 14 days the board warns and Yu stays quiet, as SC-101 shows.
    - Separator, then the queue rows: **Holding bay (deferred)** {deferred_count} with "◷ AFTER {quota reset time}" when quota is 0, otherwise "◷ NEXT HAUL". **Errors** {error_count} with "● CLEAR" or "▲ NEEDS YOU". **Turned away / No entry** {rejected} / {excluded} from the latest haul, with "see why →".
    - Every row is a link to its page: the route's sheet, the Holding bay tab, the Errors tab, or the latest haul filtered by outcome.
    - Implemented as a semantic table: caption "Departures for haul {id}", column headers, and status text in the cell, never colour alone.
