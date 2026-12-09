@@ -19,7 +19,7 @@ A committed uploads page leaves real video work that survives the source, proces
 
 - [BR-002](../../requirements/requirements/br-002-subscription-discovery-without-live-monitoring.md) AC3–4, AC7–9: page-level ownership with completed-only coverage; ordinary mixed-run admission; retention before terminal all-local failure.
 - [OC-001](../../requirements/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md), [BR-011](../../requirements/requirements/br-011-processing-state-persistence.md), [BR-013](../../requirements/requirements/br-013-quota-limited-work-deferral.md) and [BR-030](../../requirements/requirements/br-030-temporary-failure-work-preservation.md): real work survives, with exact reason and guarded read accounting. The permanent-source Errors projection remains in ARD-006; it does not receive real-video work.
-- Production authority and receiving ARS-017, BR-039 and continuation ARS-018, guarded dispatch, and Stop/Discard handoff: existing receipt, snapshot, terminal-outcome and action authority remain authoritative.
+- Production authority and receiving ARS-005, BR-039 and continuation ARS-018, guarded dispatch, and Stop/Discard handoff: existing receipt, snapshot, terminal-outcome and action authority remain authoritative.
 - BR-037 receiving ARS-017 §5–6 supplies a shared receiving pattern; its historical scan/confirm flow and special final outcome are not part of this contract. BR-026 and BR-027 retain their original selectors, local metadata/range meaning, and isolation.
 
 ## 1. Commit boundary and records
