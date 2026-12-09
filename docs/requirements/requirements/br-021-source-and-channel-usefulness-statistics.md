@@ -35,12 +35,15 @@ The system SHALL maintain and present statistics measuring how useful each sourc
 - Unit test: channel statistics include publish count, discovery count, acceptance count.
 - Unit test: channel ranking by acceptance rate works correctly.
 - Persistence test: channel statistics survive restart.
-- Test (AC1, AC7): after processing, each channel has statistics for its discovered, accepted, rejected and excluded videos, with rejections broken down by reason, and channel statistics from prior runs are viewable in the administration interface. (From legacy Source/Channel Statistics.)
+- Test (AC1, AC4, AC6–AC7): after processing, each channel has statistics reflecting its discovered, accepted and rejected (or excluded, broken down by reason) video counts; channel statistics from prior runs are available for comparison and are viewable in the administration interface. (From legacy Source/Channel Statistics. Its retained count is kept with the test under Legacy criteria awaiting retention reconciliation below.)
 
 ## Depends on
 
 - [BR-010](br-010-duplicate-provenance-for-discovery-credit.md) (duplicate provenance provides discovery credit data)
 - [BR-020](br-020-run-level-and-route-level-statistics.md) (run/route statistics provide underlying data)
+- [BR-022](br-022-user-retention-and-value-signals.md) (retention signals; from legacy Source/Channel Statistics)
+- [BR-011](br-011-processing-state-persistence.md) (processing state persistence; from legacy Source/Channel Statistics)
+- [BR-003](br-003-multiple-ordered-route-definition.md) (route definition; from legacy Source/Channel Statistics)
 
 ## Legacy criteria awaiting retention reconciliation
 
@@ -49,5 +52,5 @@ These clauses come from the superseded legacy Source/Channel Statistics requirem
 - Statement (part): per-channel usefulness is “how often channel content subsequently appears in the user's designated personal retention playlists.”
 - AC4: “Each channel has statistics on how many of its videos were retained in the user's designated personal playlists.”
 - AC5: “Each channel has a usefulness measure: the count and proportion of discovered videos that subsequently appear in personal playlists.”
-- Test: “each channel has a usefulness measure showing how many discovered videos made it into personal playlists.”
+- Tests: “after processing, each channel has statistics reflecting its discovered, accepted, rejected, and retained video counts”; “each channel has a usefulness measure showing how many discovered videos made it into personal playlists.”
 

@@ -117,3 +117,4 @@ Without this, a run that AC11 refuses would block Run Now for good. For example,
 - [BR-028](br-028-historical-run-inspection.md) (run inspection; AC16, AC19)
 - [BR-035](br-035-stop-active-run.md) AC10–16 (handing unfinished work to the deferred queue; AC17)
 - [BR-013](br-013-quota-limited-work-deferral.md) (deferred queue; AC17)
+- [BR-016](br-016-configurable-scheduled-runs.md) (scheduled runs; from legacy Manual Runs)

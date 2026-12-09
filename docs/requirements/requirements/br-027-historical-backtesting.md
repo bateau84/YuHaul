@@ -46,7 +46,7 @@ The Backtest date controls narrow the corpus to videos published on YouTube with
 - AC8–13: the user's answer of 2026-11-10, relayed in the specification assignment (Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`): the purpose of the Backtest date pickers is to filter videos within a time frame, and they filter by YouTube **published** date within the selected range. The assigning session proposed UTC days, inclusion of both start and end days, and no filtering without a range; it reports that the user did not object, and the assignment records these defaults as accepted. The original human conversation was not independently inspected.
 - Specification choices in AC8–13: a single chosen bound applies alone; a video without a local published date is left out of a ranged backtest rather than included or failed; an invalid calendar date is rejected like a reversed range; and a range that selects nothing completes with zero. Applying the rules to Replay mode follows from the accepted design, which places Replay inside the dual-mode Backtest view with the same date-range selection (US-012); see the index's open question.
 - User's 2026-10-25 initial-use decision, supplied for this amendment: retain AC5 as an accepted future same-app production-versus-simulation comparison, defer it from first-use launch, and require no comparison with the former script or a broken version. This does not defer simulation isolation or change subscription-to-playlist obligations.
-- Historical Backtesting, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC27). Its AC1 maps to AC2, AC2 and AC4 to AC4, AC3 and AC8 to AC5 (with AC5's deferral from first-use launch), AC7 to AC7, and AC5–AC6 and AC9 become AC14–AC15.
+- Historical Backtesting, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC27). Its AC1 maps to AC2, AC2 and AC4 to AC4, AC8 to AC5 (with AC5's deferral from first-use launch), AC7 to AC7, and AC5–AC6 and AC9 become AC14–AC15. Its AC3 is kept under Unresolved legacy conflicts below, because it is a MUST that the system produce the comparison, while AC5 only requires that results can be compared and is deferred from first-use launch.
 
 ## Verified by
 
@@ -67,3 +67,10 @@ The Backtest date controls narrow the corpus to videos published on YouTube with
 - BR-008–BR-010 (duplicate detection for retained corpus)
 - BR-015 (decision evidence for backtesting outcomes)
 - BR-025 (configuration snapshots for historical route configurations)
+- [BR-026](br-026-dry-run-evaluation.md) (dry-run, from which backtesting is distinguished; from legacy Historical Backtesting)
+
+## Unresolved legacy conflicts
+
+These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+
+- **The backtest produces the comparison.** Legacy Historical Backtesting AC3 (MUST): “Backtesting produces comparison results showing what would have changed under the proposed configuration compared to the actual historical outcomes.” Its test: “backtesting results show the difference between the proposed configuration and the actual historical outcomes.” AC5 here says only that results “can be compared” with actual historical production outcomes, and the user's 2026-10-25 decision defers AC5 from first-use launch. Whether that deferral also covers this clause, so that a first-use backtest need not show what would have changed, was not recorded and is pending the user. Until then the clause is neither satisfied by AC5 nor withdrawn.

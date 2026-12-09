@@ -39,10 +39,17 @@ The system SHALL NOT silently reprocess previously observed or rejected videos w
 
 - [BR-025](br-025-configuration-history-for-statistics-interpretation.md) (configuration history identifies which configuration applied)
 - [BR-027](br-027-historical-backtesting.md) (backtest and replay are the explicit re-evaluation operations)
+- [BR-003](br-003-multiple-ordered-route-definition.md) and [BR-004](br-004-route-conditions-and-playlist-actions.md) (the route configuration whose change this governs; from legacy Historical Re-evaluation Semantics)
 
 ## Related requirements
 
 [BR-039](br-039-final-outcomes-are-never-reprocessed.md) makes accepted, rejected, excluded and unavailable-on-YouTube outcomes final, which agrees with AC1 for those videos. [BR-013](br-013-quota-limited-work-deferral.md) AC3, [BR-035](br-035-stop-active-run.md) AC14 and [BR-037](br-037-requeue-stranded-videos.md) send previously observed videos that have no final outcome (deferred, handed off or re-queued) to later production runs, which evaluate them under their own configuration. Where those videos were never evaluated, this is a first evaluation, not a re-evaluation.
+
+## Unresolved conflicts
+
+This conflict is between this requirement's legacy text and a later accepted requirement. It was found after the 2026-12-09 merge. Both texts stay as they are and no winner is chosen; it is open for the product owner in the [index](../index.md#open-questions).
+
+- **Evaluated videos without a final outcome.** AC1 here: “previously observed videos are not automatically re-evaluated.” [BR-039](br-039-final-outcomes-are-never-reprocessed.md) AC6: a video without a final outcome that is not partly done “MAY be evaluated again by the run that processes it, under that run's configuration”. A video that was evaluated and then deferred (for example for quota) is previously observed and has no final outcome. Under BR-039 AC6 a later production run may evaluate its routes again under a changed configuration, which AC1 forbids, as does the Statement's “Production runs after a configuration change apply the new configuration only to newly discovered videos.” The Related requirements paragraph above covers only videos that were never evaluated. The owner must decide whether AC1 excludes such re-evaluation or BR-039 AC6 qualifies AC1.
 
 ## Open questions
 

@@ -26,6 +26,7 @@ The system SHALL allow the user to inspect historical runs and understand the fu
 7. For failed videos, the failure reason and retry count are shown.
 8. The user can search for a video across all historical runs by video identifier or title.
 9. All inspection data is derived from persisted evidence, not reconstructed from live API calls.
+10. Run inspection does not require external log analysis or manual correlation. (From legacy Run Inspection AC5.)
 
 For partial discovery, all-local scan failures, and restart when the only source is confirmed ineligible after saving a page, [BR-002 AC7–10](br-002-subscription-discovery-without-live-monitoring.md) governs the applicable discovery coverage and status shown on Run Detail. Those are run facts, not video outcomes.
 
@@ -41,9 +42,11 @@ For partial discovery, all-local scan failures, and restart when the only source
 - Unit test: search by video ID returns all historical run entries.
 - Evidence test: inspection data is complete without live API calls.
 - Test (AC2–AC9): the user can select a historical run and see each video's outcome with an explanation that identifies the specific route, condition or error responsible, and historical run data persists across application restarts. (From legacy Run Inspection.)
+- Inspection test (AC10): for a run with accepted, rejected, deferred and failed videos, each video's outcome and reason is found in run inspection alone, without reading logs or matching records from another source.
 
 ## Depends on
 
 - BR-015 (explainable decisions provide underlying evidence)
 - BR-011 (processing state persistence provides run records)
 - BR-032 (outcome classification vocabulary)
+- BR-020 (run and route statistics; from legacy Run Inspection)

@@ -58,6 +58,7 @@ The system SHALL retain durable evidence for every meaningful route decision so 
 
 - BR-003–BR-006 (route evaluation provides decision logic)
 - BR-032 (outcome classification vocabulary)
+- BR-011 (processing state persistence; from legacy Decision Evidence)
 
 ## Reconciliation limits
 

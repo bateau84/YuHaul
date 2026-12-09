@@ -52,3 +52,4 @@ The system SHALL support route-scoped exclusion rules that prevent an excluded v
 ## Depends on
 
 - BR-002 (discovery provides candidate videos)
+- BR-003 (route definition; from legacy Exclusion Behaviors)

@@ -33,6 +33,7 @@ The system SHALL present useful historical statistical trends graphically in the
 ## Depends on
 
 - [BR-023](br-023-historical-statistics-over-time.md) (historical statistics provide data for visualization)
+- [BR-020](br-020-run-level-and-route-level-statistics.md) (run and route statistics; from legacy Trend Visualization)
 
 ## Unresolved legacy conflicts
 

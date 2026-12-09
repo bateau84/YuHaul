@@ -73,3 +73,4 @@ AC12–AC16 are the accepted requirement. The first release that applies them is
 
 - [OC-001](../obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md) for quota, authorization and failure disposition.
 - [ADR-002](../../architecture/decisions/adr-002-run-status-failed-terminal-state.md) for existing terminal versus resumable run semantics.
+- [BR-001](br-001-secure-youtube-account-connection.md) for the connected account whose subscriptions are discovered (from legacy Subscription Discovery).

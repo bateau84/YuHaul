@@ -47,7 +47,9 @@ The system SHALL distinguish between rejected, deferred, failed, and not-yet-eva
 
 ## Depends on
 
-- None
+- BR-011 (processing state persistence; from legacy Outcome Distinction)
+- BR-020 (run and route statistics show the three tiers; from legacy Outcome Distinction)
+- BR-028 (run inspection shows the three tiers; from legacy Outcome Distinction)
 
 ## Unresolved legacy conflicts
 

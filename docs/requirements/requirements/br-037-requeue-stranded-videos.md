@@ -3,7 +3,7 @@ type: requirement
 title: BR-037 — Re-queue Stranded Videos
 description: The user can put every stranded known video into the deferred queue so normal runs process it, using daily quota with none reserved; videos whose playlist addition may already have been sent stay blocked and are reported; videos YouTube no longer returns end as "unavailable on YouTube"; no YouTube call by the action; requires a paged deferred queue.
 tags: [requirement, runs, deferred-queue, recovery, run-14, send-guard, stranded, priority:MUST]
-timestamp: 2026-11-18T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
 # BR-037 — Re-queue Stranded Videos
@@ -141,7 +141,7 @@ Terms from other requirements: *production run*, *active*, *simulation*, *candid
   5. *Claiming while quota remains* (AC11): the user asked whether this satisfies [BR-035](br-035-stop-active-run.md) AC14, or to adjust it. AC14 literally required the next run to claim *every* handed-over item. A run that claims only while quota remains does not do that when quota runs short. BR-035 AC14 is therefore adjusted (see its Derived from) so that a run claims items while it has quota, leaves the rest pending and eligible, and never passes over an item for one that became eligible later. Its outcome is unchanged: every item is claimed by a later run, and no item is stranded.
 - AC11 exception for partly done videos: the user's decision of 2026-11-12 ([BR-039](br-039-final-outcomes-are-never-reprocessed.md)). Stranded videos have no committed outcome, so none has a final outcome and BR-039 AC1 never applies to them; a stranded video with a recorded success is partly done and finishes under its original decision.
 - *Stranded* is the state [BR-035](br-035-stop-active-run.md) AC16 forbids for new stops and discards. BR-037 is the remedy for videos that were stranded before BR-035, or by runs that failed without a handoff.
-- **Supersedes** the user's decision of 2026-11-10 to leave run 14's backlog alone (run14-recovery bundle, `docs/requirements/index.md`, section "Run 14 recovery — declined"). The run14-recovery proposal (its OC-001) stays declined. BR-037 is a different and simpler capability. It has no separate batch or request budget, and it adds no new discovery. Work is processed by normal runs under their own configuration, limited by daily quota.
+- **Supersedes** the user's decision of 2026-11-10 to leave run 14's backlog alone (run14-recovery bundle, `docs/requirements/index.md`, section "Run 14 recovery — declined"). The run14-recovery proposal (its OC-008) stays declined. BR-037 is a different and simpler capability. It has no separate batch or request budget, and it adds no new discovery. Work is processed by normal runs under their own configuration, limited by daily quota.
 - "One-time" in the assignment is read as a one-off action that the user starts, not something that runs automatically. Repeating it is harmless (AC10). Whether the control should stay available afterwards is a design question (see the index).
 - The definitions of *unfinished*, *committed outcome* and *blocked* come from a source check on 2026-11-11. These facts are evidence for the definitions, not their source:
   - Saved processing states are `discovered`, `not_yet_evaluated`, `evaluating`, `evaluated`, `acted`, `completed`, `deferred` and `failed` (`internal/store/migrations/001_initial_schema.up.sql:80–83`; edges in `internal/state/machine.go:51–64`).

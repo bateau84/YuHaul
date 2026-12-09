@@ -46,3 +46,4 @@ The system SHALL maintain sufficient configuration history so that the user can 
 - BR-004 (conditions and actions provide configuration items)
 - BR-007 (exclusion configuration provides configuration items)
 - OC-003 (configuration snapshot contract)
+- BR-011 (processing state persistence; from legacy Configuration History)

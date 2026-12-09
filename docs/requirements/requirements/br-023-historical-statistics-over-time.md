@@ -107,6 +107,7 @@ API metadata refresh/expiry is not itself an instruction to roll off app-owned o
 - [OC-002](../obligation-contracts/oc-002-route-evaluation-outcome-semantics.md) (unchanged outcome meanings)
 - [BR-032](br-032-processing-outcome-distinction.md) (absence of processing is never a negative result; AC13)
 - [BR-035](br-035-stop-active-run.md) (the stopped status) and [BR-002](br-002-subscription-discovery-without-live-monitoring.md) (channel scan completion and failure, AC12)
+- [BR-021](br-021-source-and-channel-usefulness-statistics.md) (source and channel statistics; from legacy Temporal Statistics)
 
 ## Open questions
 

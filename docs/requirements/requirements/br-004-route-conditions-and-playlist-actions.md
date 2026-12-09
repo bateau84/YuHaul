@@ -50,3 +50,4 @@ The system SHALL allow each route to contain configurable conditions and actions
 ## Depends on
 
 - [BR-003 — Multiple Ordered Route Definition](br-003-multiple-ordered-route-definition.md) (route ordering provides evaluation sequence)
+- [BR-001](br-001-secure-youtube-account-connection.md) (account connection for playlist actions; from legacy Route Conditions and Actions)

@@ -28,7 +28,7 @@ The system SHALL measure user-retention and value signals when reliable evidence
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC22)
-- Retention/Value Signals and Retention-Signal Configuration and Provenance, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC22). Retention/Value Signals AC4 maps to AC2, AC5 to AC4, AC6 to AC6 and AC7 to AC3 and AC7. Their designated-playlist clauses are kept under Legacy criteria awaiting reconciliation below.
+- Retention/Value Signals and Retention-Signal Configuration and Provenance, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC22). Retention/Value Signals AC4 maps to AC2, AC6 to AC6 and AC7 to AC3 and AC7. Its AC5 differs from AC4 here and is kept under Unresolved legacy conflicts below. Their designated-playlist clauses are kept under Legacy criteria awaiting reconciliation below.
 
 ## Verified by
 
@@ -41,6 +41,9 @@ The system SHALL measure user-retention and value signals when reliable evidence
 
 - [BR-010](br-010-duplicate-provenance-for-discovery-credit.md) (discovery provenance links retention to discovery route)
 - [BR-021](br-021-source-and-channel-usefulness-statistics.md) (channel statistics provide context)
+- [BR-020](br-020-run-level-and-route-level-statistics.md) (run and route statistics; from legacy Retention/Value Signals)
+- [BR-001](br-001-secure-youtube-account-connection.md) (the connected account gives access to playlists; from legacy Retention/Value Signals and Retention-Signal Configuration)
+- [BR-003](br-003-multiple-ordered-route-definition.md) (routes to which signals are attributed; from legacy Retention/Value Signals and Retention-Signal Configuration)
 
 ## Legacy criteria awaiting reconciliation
 
@@ -48,7 +51,7 @@ These clauses come from two superseded legacy requirements that were accepted. T
 
 From Retention/Value Signals:
 
-- Statement: “The primary automatic retention signal is whether a video subsequently appears in the user's designated retention/rotation playlists — personal playlists that the user has specifically designated as retention signals, independent of YuHaul's own routing actions. Membership caused by YuHaul itself (i.e., the system routing a video to a playlist) does NOT count as a retention signal. Where the content provider supplies reliable retention or engagement data, the system MAY capture supplementary signals.”
+- Statement: “The system SHALL measure user-retention and value signals for videos that were accepted by routes. The primary automatic retention signal is whether a video subsequently appears in the user's designated retention/rotation playlists — personal playlists that the user has specifically designated as retention signals, independent of YuHaul's own routing actions. Membership caused by YuHaul itself (i.e., the system routing a video to a playlist) does NOT count as a retention signal. Where the content provider supplies reliable retention or engagement data, the system MAY capture supplementary signals.”
 - AC1: “The user can designate specific playlists as retention/rotation playlists (the canonical source of retention signals).”
 - AC2: “A video's presence in a designated retention playlist is recorded as a retention signal only when the membership was not caused by YuHaul's own routing action.”
 - AC3: “The system distinguishes YuHaul-routed membership from external/user-driven membership for every playlist-video pair.”
@@ -65,6 +68,12 @@ From Retention-Signal Configuration and Provenance:
 - AC6: “The designation of playlists as retention/rotation playlists is persisted across runs.”
 - AC7: “The provenance (YuHaul-routed vs. user-driven) is retained alongside the retention signal for audit and inspection.”
 - Tests: “the user can designate a playlist as a retention playlist through the admin interface”; “a video routed by YuHaul to a designated retention playlist does not generate a retention signal”; “a video manually added to a designated retention playlist by the user generates a retention signal”; “the provenance of each retention signal (YuHaul-routed vs. user-driven) is recorded and visible”; “usefulness metrics in channel statistics use only genuine retention signals.”
+
+## Unresolved legacy conflicts
+
+These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+
+- **What a retention signal is associated with.** Legacy Retention/Value Signals AC5: “Retention signals are associated with the specific video and route that matched.” AC4 here associates a signal with “the route and channel that discovered the content”. The legacy clause names the video and the route that matched it; AC4 names the discovering route and channel and does not name the video. Where the route that matched a video differs from the route and channel credited with discovering it ([BR-010](br-010-duplicate-provenance-for-discovery-credit.md)), the two clauses attribute the same signal differently. The owner must decide whether a signal is attributed to the matching route, the discovering route and channel, or both.
 
 ## Open questions
 

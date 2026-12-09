@@ -33,7 +33,7 @@ The system SHALL durably preserve historical title records and support direct im
 - Accepted [ADR-009](../../architecture/decisions/adr-009-web-corpus-import-job-lifecycle.md) and the [SC-004 amendment](../../design/design-spec/amendment-corpus-import-sqlite-reconciliation.md) support append semantics and preservation of already-committed rows on cancellation. The accepted amendment records the user's direct-SQLite/no-export decision; it does not make preview, progress, or export an Anchor AC9 obligation.
 - User-approved clarification for this amendment (2026-10-24): corpus recency means the completion time of the most recent successful corpus import, not source-video publication date. This semantic clarification does not specify a storage or API realization.
 - Specification choice for "successful": an import qualifies when it reaches normal completion with all source rows accounted for under AC5, rather than requiring every row to be newly inserted or error-free. Thus an all-already-present import and an otherwise completed import with explicitly reported row-level errors qualify; preview, rejection, cancellation, or operation-level failure do not.
-- Historical Title Persistence, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC9). Its AC4 maps to AC3 and its AC5 to AC4. Its AC1–AC3 conflict with accepted text and are kept under Unresolved legacy conflicts below.
+- Historical Title Persistence, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC9). Its AC4 maps to AC3. Its AC5 is narrowed by AC4 to duplicate detection, and its general wording is kept under Unresolved legacy conflicts below. Its AC1–AC3 conflict with accepted text and are kept under Unresolved legacy conflicts below.
 
 ## Verified by
 
@@ -45,7 +45,7 @@ The system SHALL durably preserve historical title records and support direct im
 
 ## Depends on
 
-- None
+- BR-008 (duplicate detection uses the persisted titles; from legacy Historical Title Persistence)
 
 ## Unresolved legacy conflicts
 
@@ -53,6 +53,7 @@ These clauses come from a superseded legacy requirement that was accepted. They 
 
 - **Indefinite, inspectable title retention.** Legacy Historical Title Persistence AC1: “Every processed video's title is stored and retained indefinitely for audit and inspection.” AC2: “All historically observed titles — regardless of processing outcome — are retained and inspectable.” Legacy Duplicate Detection AC5 says the same. These go beyond AC1–AC2 here (durable persistence, without “indefinitely” or “inspectable”) and conflict with the 30-day title holding that [BR-038](br-038-video-search-by-title-or-id.md) states, under which expired titles survive only as fingerprints. This is the open durable-title question in the index.
 - **Routed-only reference corpus.** Legacy Historical Title Persistence AC3: “Only titles from videos that were routed to at least one playlist participate in the duplicate-reference corpus used by duplicate detection.” This conflicts with AC4 and [OC-004](../obligation-contracts/oc-004-imported-history-as-duplicate-reference.md); see [BR-008](br-008-exact-and-fuzzy-duplicate-detection.md#unresolved-legacy-conflicts).
+- **Imported titles treated identically in every respect.** Legacy Historical Title Persistence AC5: “Imported titles are treated identically to titles captured by the current system.” AC4 here limits this to duplicate detection. Read without that limit, the legacy clause conflicts with accepted text that treats imported records differently: [BR-010](br-010-duplicate-provenance-for-discovery-credit.md) AC6 and [OC-004](../obligation-contracts/oc-004-imported-history-as-duplicate-reference.md) give an imported record no discovery credit, and under [BR-038](br-038-video-search-by-title-or-id.md) name search covers only held titles, which its title-source finding says excludes imported titles (kept only as fingerprints). The owner must confirm that AC4's duplicate-detection scope replaces it.
 
 ## Reconciliation notes
 

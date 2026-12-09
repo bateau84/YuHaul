@@ -22,7 +22,7 @@ The system SHALL ensure that repeated execution of a run does not repeat playlis
 3. If the action was already completed, it is skipped and recorded as already-applied rather than re-executed.
 4. The idempotency check survives across runs and restarts.
 5. The user can inspect which actions were skipped due to prior completion.
-6. Idempotency is maintained even if the same run is executed multiple times manually. The system distinguishes a completed action from a deferred or failed action for idempotency purposes: only a completed action prevents a later attempt. (From legacy Idempotent Execution AC3–AC4.)
+6. Idempotency is maintained even if the same run is executed multiple times manually. The system distinguishes between a completed action and a deferred or failed action for idempotency purposes. (From legacy Idempotent Execution AC3–AC4. This does not relax the send guards of [OC-006](../obligation-contracts/oc-006-refresh-authorization-and-call-safety.md) Guarantees 4–5 and [BR-017](br-017-manual-run-initiation.md) AC9 and AC18, which also refuse an addition that may already have been sent.)
 
 ## Derived from
 
@@ -39,3 +39,4 @@ The system SHALL ensure that repeated execution of a run does not repeat playlis
 ## Depends on
 
 - BR-011 (processing state persistence provides completion tracking)
+- BR-004 (route conditions and actions define the playlist actions; from legacy Idempotent Execution)

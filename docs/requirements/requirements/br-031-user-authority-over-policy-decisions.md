@@ -42,3 +42,5 @@ The system SHALL provide evidence-backed recommendations and statistics to the u
 
 - BR-021 (channel usefulness statistics provide recommendation basis)
 - BR-022 (retention signals provide recommendation basis)
+- BR-015 (decision evidence; from legacy User Authority)
+- BR-004 (route conditions and actions; from legacy User Authority)

@@ -49,3 +49,5 @@ The design names videos, rather than match decisions, as the counted items. This
 
 - BR-032 (outcome classification vocabulary)
 - BR-015 (decision evidence provides underlying data)
+- BR-011 (processing state persistence; from legacy Run-Level and Route-Level Statistics)
+- BR-003 (route definition; from legacy Run-Level and Route-Level Statistics)
