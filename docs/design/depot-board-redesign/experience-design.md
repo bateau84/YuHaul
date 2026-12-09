@@ -197,7 +197,7 @@ Every main page has a **Yu stage** at the top. On desktop it is a band about 140
 | Delivery sheet | Clipboard and pencil | New route: "Tell me what to look for and where to take it." Existing route: "This route has added {match_count} video(s) so far." |
 | Hauls list | A stack of parcels in the back | "{n} hauls so far. The latest one {status phrase}." |
 | Haul detail | Parcels; while hauling, the Hauling mood overrides | "Haul {id}: {picked up} picked up, {delivered} delivered." While running: the live phase sentence. |
-| Journey | Yu shown small, driving along the road to the final stop on page entry, then parked | "{title} {outcome phrase}." For example "…was turned away: no route matched." The "came closest" sentence only when exactly one route failed by one condition: "It came closest on {route}: {field} {operator} {value} was not met." |
+| Journey | Yu shown small, driving along the road to the final stop on page entry, then parked | "{title} {outcome phrase}." For example "…was turned away: no route matched." The "came closest" sentence only when exactly one route had two or more conditions and failed exactly one of them (all its others passed); a route with a single failed condition does not count. "It came closest on {route}: {condition} was not met.", where {condition} uses plain field, operator and value labels ("duration longer than 10 min"), never raw names such as `duration_seconds gt 600`. |
 | Videos | Magnifying glass | "Search by title, video ID or YouTube link." |
 | Insights | Binoculars | "Your most useful channel over 90 days is {channel} ({retained} kept)." Only when the channel statistics provide it. |
 | Errors | Mood from §6.2 | "Needs you" or "all clear" sentence from the counts |

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cameClosest, continuedHeading, deriveJourney, journeyBubbles } from './journey'
+import { cameClosest, continuedHeading, deriveJourney, journeyBubbles, plainCondition } from './journey'
 import type { ConditionAudit, DecisionDetail, RouteDecision } from '../types'
 
 const audit = (id: number, matched: boolean, field = 'duration_seconds', operator = 'gt', expected_value = '600'): ConditionAudit =>
@@ -93,17 +93,28 @@ describe('journeyBubbles and the came-closest sentence', () => {
   const nearMiss = route(2, { route_name: 'Ambient', route_id: 'amb', condition_audits: [audit(0, false), audit(1, true, 'channel_name', 'equals', 'Focus Sounds')] })
   const twoFails = route(1, { condition_audits: [audit(0, false, 'title', 'contains', 'music'), audit(1, false)] })
 
-  it('adds the came-closest sentence when exactly one route failed by exactly one condition', () => {
+  it('adds the came-closest sentence when exactly one route with two or more conditions failed by exactly one', () => {
     const d = detail({ route_decisions: [twoFails, nearMiss, route(3, { decision: 'skipped', skip_reason: 'disabled' })] })
     expect(cameClosest(d)?.decision.route_name).toBe('Ambient')
     expect(journeyBubbles(d, { simulation: false, title: 'Lo-fi Drift' })).toEqual([{
-      text: 'Lo-fi Drift was turned away: no route matched. It came closest on Ambient: duration_seconds gt 600 was not met.',
+      text: 'Lo-fi Drift was turned away: no route matched. It came closest on Ambient: duration longer than 10 min was not met.',
       actions: [{ label: "Open Ambient's sheet", to: '/routes/amb' }],
     }])
   })
 
-  it('omits it when two routes each failed by one condition', () => {
-    const other = route(3, { condition_audits: [audit(0, false, 'title', 'contains', 'music')] })
+  it('shows it for SC-102: single-condition routes that failed do not count as close', () => {
+    const d = detail({ route_decisions: [
+      route(1, { route_name: 'New Discoveries', condition_audits: [audit(0, false, 'title', 'contains', 'music')] }),
+      nearMiss,
+      route(3, { route_name: 'Rotation', condition_audits: [audit(0, false, 'channel_name', 'equals', 'Pop Central')] }),
+    ] })
+    expect(cameClosest(d)?.decision.route_name).toBe('Ambient')
+    expect(journeyBubbles(d, { simulation: false, title: 'Lo-fi Drift' })[0].text)
+      .toBe('Lo-fi Drift was turned away: no route matched. It came closest on Ambient: duration longer than 10 min was not met.')
+  })
+
+  it('omits it when two routes with two or more conditions each failed by one', () => {
+    const other = route(3, { condition_audits: [audit(0, false, 'title', 'contains', 'music'), audit(1, true)] })
     const d = detail({ route_decisions: [nearMiss, other] })
     expect(cameClosest(d)).toBeNull()
     expect(journeyBubbles(d, { simulation: false, title: 'Lo-fi Drift' })).toEqual([{ text: 'Lo-fi Drift was turned away: no route matched.' }])
@@ -121,5 +132,16 @@ describe('journeyBubbles and the came-closest sentence', () => {
   it('falls back to "This video" without a displayable title and marks simulations', () => {
     expect(journeyBubbles(detail({ final_outcome: 'excluded' }), { simulation: true, title: null }))
       .toEqual([{ text: 'This video would have had no entry in this simulation.' }])
+  })
+})
+
+describe('plainCondition', () => {
+  it('uses plain field, operator and value labels, never raw names', () => {
+    expect(plainCondition('duration_seconds', 'greater_than', '600')).toBe('duration longer than 10 min')
+    expect(plainCondition('duration_seconds', 'less_than', '400')).toBe('duration shorter than 6 min 40 s')
+    expect(plainCondition('duration_seconds', 'between', '30,120')).toBe('duration between 30 s and 2 min')
+    expect(plainCondition('channel_name', 'equals', 'Focus Sounds')).toBe('channel name equals "Focus Sounds"')
+    expect(plainCondition('title', 'starts_with', 'Live')).toBe('title starts with "Live"')
+    expect(plainCondition('some_field', 'odd_op', 'x')).toBe('some field odd op "x"')
   })
 })

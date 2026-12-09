@@ -774,10 +774,10 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
     mockGetDecisionDetail.mockReset()
   })
 
-  it('tells the outcome in Yu\'s bubble with the came-closest sentence for a single near miss', async () => {
+  it('tells the outcome in Yu\'s bubble with the came-closest sentence in plain words for a single near miss', async () => {
     mockGetDecisionDetail.mockResolvedValue(rejected)
     renderJourney()
-    expect(await screen.findByText(/Late Night Jazz Mix was turned away: no route matched\. It came closest on Music Discovery: duration_seconds gt 600 was not met\./)).toBeInTheDocument()
+    expect(await screen.findByText(/Late Night Jazz Mix was turned away: no route matched\. It came closest on Music Discovery: duration longer than 10 min was not met\./)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: "Open Music Discovery's sheet" })).toHaveAttribute('href', `/routes/${ROUTE_A}`)
     const road = screen.getByRole('list', { name: 'Journey' })
     expect(within(road).getByRole('heading', { level: 2, name: "Route 01 · Music Discovery (3a554e96): didn't match" })).toBeInTheDocument()

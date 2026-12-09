@@ -98,14 +98,80 @@ const simulationPhrases: Partial<Record<VideoFinalOutcome, string>> = {
   excluded: 'would have had no entry in this simulation',
 }
 
-// The near miss: only when exactly one route failed by exactly one condition.
+// The near miss (§7): only when exactly one route had two or more conditions
+// and failed exactly one of them (all its other conditions passed). A route
+// with a single failed condition says nothing about being close.
 export function cameClosest(detail: DecisionDetail): { decision: RouteDecision; audit: ConditionAudit } | null {
   const nearMisses = (detail.route_decisions ?? []).flatMap((decision) => {
     if (decision.decision !== 'not_matched') return []
-    const failed = (decision.condition_audits ?? []).filter((a) => !a.matched)
+    const audits = decision.condition_audits ?? []
+    if (audits.length < 2) return []
+    const failed = audits.filter((a) => !a.matched)
     return failed.length === 1 ? [{ decision, audit: failed[0] }] : []
   })
   return nearMisses.length === 1 ? nearMisses[0] : null
+}
+
+const plainFields: Record<string, string> = {
+  title: 'title',
+  channel_id: 'channel ID',
+  channel_name: 'channel name',
+  description: 'description',
+  duration_seconds: 'duration',
+}
+
+const plainOperators: Record<string, string> = {
+  contains: 'contains',
+  equals: 'equals',
+  starts_with: 'starts with',
+  ends_with: 'ends with',
+  matches_regex: 'matches the pattern',
+  greater_than: 'more than',
+  gt: 'more than',
+  less_than: 'less than',
+  lt: 'less than',
+  between: 'between',
+}
+
+const durationOperators: Record<string, string> = {
+  greater_than: 'longer than',
+  gt: 'longer than',
+  less_than: 'shorter than',
+  lt: 'shorter than',
+  equals: 'exactly',
+  between: 'between',
+}
+
+// "600" → "10 min", "400" → "6 min 40 s", "45" → "45 s". Non-numbers stay as recorded.
+export function plainDuration(raw: string): string {
+  const s = Number(raw.trim())
+  if (raw.trim() === '' || !Number.isFinite(s)) return raw
+  if (s < 60) return `${s} s`
+  const m = Math.floor(s / 60)
+  const rest = s % 60
+  return rest === 0 ? `${m} min` : `${m} min ${rest} s`
+}
+
+const humanize = (name: string) => name.replace(/_/g, ' ')
+
+// A condition in plain words, never raw field or operator names:
+// "duration longer than 10 min", 'title contains "music"'.
+export function plainCondition(field: string, operator: string, value: string): string {
+  const f = plainFields[field] ?? humanize(field)
+  if (field === 'duration_seconds') {
+    const op = durationOperators[operator] ?? plainOperators[operator] ?? humanize(operator)
+    if (operator === 'between') {
+      const [lo = '', hi = ''] = value.split(',')
+      return `${f} between ${plainDuration(lo)} and ${plainDuration(hi)}`
+    }
+    return `${f} ${op} ${plainDuration(value)}`
+  }
+  const op = plainOperators[operator] ?? humanize(operator)
+  if (operator === 'between') {
+    const [lo = '', hi = ''] = value.split(',')
+    return `${f} between ${lo.trim()} and ${hi.trim()}`
+  }
+  return `${f} ${op} "${value}"`
 }
 
 // Yu's Journey bubble (§7): "{title} {outcome phrase}." plus the near miss.
@@ -122,6 +188,6 @@ export function journeyBubbles(detail: DecisionDetail, opts: JourneyOptions & { 
   const near = !inProgress && outcome === 'rejected' ? cameClosest(detail) : null
   if (!near) return [{ text }]
   const { decision, audit } = near
-  text += ` It came closest on ${decision.route_name}: ${audit.field} ${audit.operator} ${audit.expected_value} was not met.`
+  text += ` It came closest on ${decision.route_name}: ${plainCondition(audit.field, audit.operator, audit.expected_value)} was not met.`
   return [{ text, actions: [{ label: `Open ${decision.route_name}'s sheet`, to: `/routes/${decision.route_id}` }] }]
 }
