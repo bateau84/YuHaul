@@ -36,7 +36,7 @@ Retiring the setting uses the existing configuration and pipeline boundaries. It
 | OC-004 Guarantee 5 | Realized here: an imported-reference match has the same continuation rule. Eligibility and no-self-match remain elsewhere in ADR-013 / ARS-002. |
 | BR-010 pairwise credit / BR-008 AC7 exclusions | Satisfied elsewhere in ADR-014 and the system pipeline; unchanged, not deferred or reopened. |
 
-No accepted continuation obligation is deferred. Runtime conformance and downstream confirmation remain pending. Native-reference eligibility beyond the current routed-only native realization and other legacy-document conflicts are separate product questions, not prerequisites to this change.
+No accepted continuation obligation is deferred. Runtime conformance and downstream confirmation remain pending. Native-reference eligibility beyond the current routed-only native realization and other legacy-document conflicts are separate product questions, not prerequisites to this change. *(2026-12-09, user decision: native-reference eligibility is decided. A native video becomes a reference only once routed or accepted, the current realization; imports are eligible without routing. The remaining legacy conflicts were also decided on 2026-12-09, with the accepted text winning. See [ARD-001](../design/ard-001-yuhaul-system-architecture.md), *Corpus scope and marker meaning*, which also records that the code makes a native video eligible on acceptance.)*
 
 ## Decision question
 

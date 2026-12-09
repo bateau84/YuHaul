@@ -132,7 +132,7 @@ ARS-006's migration-015 run-local production capture/projection is implemented: 
 
 ## Playlist capacity
 
-- [ARD-009 — Exact-Target Capacity Checks and Bounded Waiting Work](design/ard-009-exact-target-capacity-and-waiting-work.md) — Target architecture for BR-040, BR-041 and OC-007. Uses an authorized YouTube count, the existing guarded send path, and atomic target-scoped waiting and eviction in SQLite. Accepted by user decision on 2026-12-09, together with its reconciliation with BR-041 AC7: a run that finishes a video's other adds while an add is evicted classifies the video `deferred / missing_add_evicted`, records the evicted target as `not_attempted / capacity_evicted` in that run, and creates no queue item. Not implemented; the reconciliation has not been critiqued. The outcome after a user dismisses a capacity row is not covered by the accepted requirements and blocks the capacity release, not the design.
+- [ARD-009 — Exact-Target Capacity Checks and Bounded Waiting Work](design/ard-009-exact-target-capacity-and-waiting-work.md) — Target architecture for BR-040, BR-041 and OC-007. Uses an authorized YouTube count, the existing guarded send path, and atomic target-scoped waiting and eviction in SQLite. Proposed; ARD-009's status records that the receiving-run outcome after an evicted sibling, since decided in BR-041 AC7, is not yet reconciled in the design. The capacity design, including the user's later decisions, is maintained on the unmerged branch `feat/playlist-capacity` (user decision 2026-12-09).
 
 ## Quota stop
 
@@ -338,7 +338,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ARD-006 | [Isolate Uploads-Source Failures Within a Production Run](design/ard-006-isolate-uploads-source-failures.md) | Design | proposed | [Discovery source isolation](#discovery-source-isolation) |
 | ARD-007 | [Run-Owned Production Action Authority](design/ard-007-run-owned-production-action-authority.md) | Design | accepted | [Duplicate continuation](#duplicate-continuation) |
 | ARD-008 | [Fresh Live-Status Gate Before Exclusions, Routing and Sends](design/ard-008-fresh-live-status-gate.md) | Design | proposed | [Live status](#live-status) |
-| ARD-009 | [Exact-Target Capacity Checks and Bounded Waiting Work](design/ard-009-exact-target-capacity-and-waiting-work.md) | Design | accepted | [Playlist capacity](#playlist-capacity) |
+| ARD-009 | [Exact-Target Capacity Checks and Bounded Waiting Work](design/ard-009-exact-target-capacity-and-waiting-work.md) | Design | proposed | [Playlist capacity](#playlist-capacity) |
 | ARD-010 | [Durable Run Diagnostics and Simulation Input Visibility](design/ard-010-durable-run-diagnostics-and-input-visibility.md) | Design | accepted | [Run outcome diagnostics](#run-outcome-diagnostics) |
 | ARD-011 | [Shared YouTube Renewal and Mutation Send Safety](design/ard-011-shared-renewal-and-mutation-send-safety.md) | Design | accepted | [YouTube authorization](#youtube-authorization) |
 | ADR-001 | [YouTube Provider Seam via Base URL Override](decisions/adr-001-youtube-provider-seam.md) | Decision | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
