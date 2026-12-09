@@ -6,9 +6,12 @@ import { StopRunControl, StopRunMessage, type StopOutcome } from '../components/
 import { useToast } from '../hooks/useToast'
 import { canOfferStop, isStopping } from '../types'
 import { runEnding } from '../lib/run-ending'
-import { unavailableSummary } from '../lib/outcome'
+import { simulationMode, unavailableSummary } from '../lib/outcome'
 import type { Run, RunStatus, RunType } from '../types'
-import { YuStage } from '../components/ui'
+import { Chip, YuStage, type ChipTone } from '../components/ui'
+import { YuLoading } from '../components/ui/YuLoading'
+import { haulsListBubbles } from '../yu/hauls'
+import './hauls.css'
 
 // Persisted-state polling interval (ARD-010: while a listed run is stored as
 // running, the client re-reads stored run state; start acknowledgement is
@@ -78,7 +81,14 @@ function StatusCell({ run }: { run: Run }) {
       </>
     )
   }
-  return <>{runStatusLabels[run.status] ?? run.status}</>
+  return <Chip tone={statusTone[run.status] ?? 'neutral'}>{runStatusLabels[run.status] ?? run.status}</Chip>
+}
+
+const statusTone: Partial<Record<RunStatus, ChipTone>> = {
+  completed: 'ok',
+  running: 'warn',
+  failed: 'bad',
+  interrupted: 'warn',
 }
 
 // Selected shows "Unknown" for a null/absent count (never captured) and "0"
@@ -244,7 +254,7 @@ export function RunsView() {
     })
   }, [runs, filters])
 
-  if (loading) return <div className="empty-state">Loading runs...</div>
+  if (loading) return <YuLoading>Loading runs...</YuLoading>
 
   // The filter region stays visible during a fetch failure, with its controls
   // disabled until a retry succeeds (amendment: View: Run List, fetch-error).
@@ -345,7 +355,7 @@ export function RunsView() {
 
   return (
     <>
-      <YuStage prop="parcels" />
+      <YuStage prop="parcels" bubbles={fetchError ? [] : haulsListBubbles(runs)} />
       <div className="page-header">
         <h1 className="page-title">Runs</h1>
       </div>
@@ -370,13 +380,15 @@ export function RunsView() {
                 : 'No runs yet. Start a processing run to see results here.'}
             </div>
           ) : (
-            <div className="card">
+            <div className="card hauls-list">
               <table className="table">
                 <thead>
                   <tr>
+                    <th scope="col">Haul</th>
                     <th scope="col">Started</th>
                     <th scope="col">Type</th>
                     <th scope="col">Status</th>
+                    <th scope="col">Delivered</th>
                     <th scope="col">Selected</th>
                     <th scope="col">Evaluated</th>
                     <th scope="col">Discovered</th>
@@ -387,6 +399,7 @@ export function RunsView() {
                 <tbody>
                   {visibleRuns.map((r, i) => (
                     <tr key={r.id} ref={i === 0 ? firstRowRef : undefined} tabIndex={i === 0 ? -1 : undefined}>
+                      <td data-label="Haul" className="hauls-list__id">{r.id}</td>
                       <td data-label="Started">
                         <Link to={`/runs/${r.id}`}>{new Date(r.started_at).toLocaleString()}</Link>
                       </td>
@@ -395,6 +408,7 @@ export function RunsView() {
                         <StatusCell run={r} />
                         {unavailableSummary(r.videos_unavailable) && <small style={{ display: 'block', marginTop: 4 }}>{unavailableSummary(r.videos_unavailable)}</small>}
                       </td>
+                      <td data-label="Delivered">{simulationMode(r.run_type) ? '—' : `delivered ${r.videos_accepted}`}</td>
                       <td data-label="Selected">{selectedCountLabel(r)}</td>
                       <td data-label="Evaluated">{r.videos_evaluated ?? '—'}</td>
                       <td data-label="Discovered">{r.videos_discovered}</td>

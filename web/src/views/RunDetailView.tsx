@@ -13,10 +13,13 @@ import { useToast } from '../hooks/useToast'
 import { FailureReason } from '../components/FailureReason'
 import { ChannelCoverage } from '../components/ChannelCoverage'
 import { parseDiag } from '../lib/failure-reason'
-import { simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
+import { formatDuration, simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
 import { currentLocalObservedAt, currentLocalUnavailableLabel } from '../lib/current-local-metadata'
 import { canOfferStop, isStopping, type PublishedRange, type Run, type RunStatus, type VideoFinalOutcome, type VideoOutcome } from '../types'
-import { YuStage } from '../components/ui'
+import { Chip, CountStrip, YuStage, type ChipTone } from '../components/ui'
+import { YuLoading } from '../components/ui/YuLoading'
+import { haulDetailBubbles } from '../yu/hauls'
+import './hauls.css'
 
 // The run videos endpoint caps page_size at 100 (internal/server/run_handlers.go).
 // Request the maximum so one page holds as much of the run as possible; later
@@ -37,11 +40,6 @@ const runStatusLabels: Record<RunStatus, string> = {
   stopped: 'Stopped by user',
 }
 
-// Selected shows "Unknown" for a null/absent count (never captured) and "0"
-// only for a captured empty selection (BR-020). Kept in step with RunsView.
-function selectedCountLabel(run: Run): string {
-  return run.videos_selected == null ? 'Unknown' : String(run.videos_selected)
-}
 
 function phaseLabel(phase?: string): string | undefined {
   switch (phase) {
@@ -159,6 +157,45 @@ function describePublishedRange(range: PublishedRange): string {
   return `Published date filter (UTC days, both included): from ${range.from ?? 'none'} to ${range.to ?? 'none'}.`
 }
 
+const haulTypeWords: Record<string, string> = {
+  scheduled: 'Scheduled',
+  manual: 'Manual',
+  dry_run: 'Test drive (dry run)',
+  replay: 'Replay',
+  backtest: 'Backtest',
+}
+
+const haulStatusTone: Partial<Record<RunStatus, ChipTone>> = { completed: 'ok', running: 'warn', failed: 'bad', interrupted: 'warn' }
+
+function timeText(iso?: string): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleString()
+}
+
+function statusChipText(run: Run): string {
+  if (isStopping(run)) return 'Stopping'
+  return run.status.charAt(0).toUpperCase() + run.status.slice(1)
+}
+
+// The haul header line (design §9.3): type, times, duration, quota and status.
+function HaulHeaderMeta({ run }: { run: Run }) {
+  const started = timeText(run.started_at)
+  const ended = timeText(run.completed_at)
+  const parts = [
+    haulTypeWords[run.run_type] ?? run.run_type,
+    started && (ended ? `${started} – ${ended}` : `started ${started}`),
+    run.duration_seconds != null ? `took ${formatDuration(run.duration_seconds)}` : null,
+    `used ${run.quota_cost} quota`,
+  ].filter(Boolean)
+  return (
+    <p className="haul-meta" data-testid="haul-meta">
+      {parts.join(' · ')}{' '}
+      <Chip tone={haulStatusTone[run.status] ?? 'neutral'}>{statusChipText(run)}</Chip>
+    </p>
+  )
+}
+
 export function RunDetailView() {
   const { id } = useParams<{ id: string }>()
   return <RunDetailContent key={id} id={id} />
@@ -188,7 +225,12 @@ function RunDetailContent({ id }: { id?: string }) {
   const [page, setPage] = useState(1)
   const [videosError, setVideosError] = useState(false)
   const [videosLoading, setVideosLoading] = useState(true)
-  const [outcomeFilter, setOutcomeFilter] = useState<VideoFinalOutcome | ''>('')
+  // The Board's rows link here with ?outcome= (design §9.1); anything outside
+  // the closed set is ignored.
+  const [outcomeFilter, setOutcomeFilter] = useState<VideoFinalOutcome | ''>(() => {
+    const q = new URLSearchParams(location.search).get('outcome')
+    return q && q in videoOutcomeLabels ? (q as VideoFinalOutcome) : ''
+  })
   const headingRef = useRef<HTMLHeadingElement>(null)
   const statusRetryRef = useRef<HTMLButtonElement>(null)
   const runStatusRef = useRef<RunStatus | undefined>(undefined)
@@ -430,6 +472,7 @@ function RunDetailContent({ id }: { id?: string }) {
     )
   }
 
+  if (!run && !admission) return <YuLoading>{`Loading run ${runId} status…`}</YuLoading>
   if (!run) {
     return (
       <div className="empty-state">
@@ -469,15 +512,7 @@ function RunDetailContent({ id }: { id?: string }) {
       <YuStage
         prop="parcels"
         mood={executingNow ? 'hauling' : undefined}
-        bubbles={[
-          {
-            text: executingNow
-              ? livePhase
-                ? `Haul ${run.id} is on the road: ${livePhase}.`
-                : `Haul ${run.id} is on the road.`
-              : `Haul ${run.id}: ${run.videos_discovered} picked up, ${run.videos_accepted} delivered.`,
-          },
-        ]}
+        bubbles={haulDetailBubbles(run, executingNow, livePhase)}
       />
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode}${mode === 'Dry-run' ? '' : ' run'}` : 'Run'} {run.id}</h1>
@@ -485,6 +520,7 @@ function RunDetailContent({ id }: { id?: string }) {
           Back to runs
         </button>
       </div>
+      <HaulHeaderMeta run={run} />
       {mode && <p role="status">{simulationExplanation}</p>}
       {run.published_range && (
         <p data-testid="published-range">{describePublishedRange(run.published_range)}</p>
@@ -649,38 +685,20 @@ function RunDetailContent({ id }: { id?: string }) {
       )}
 
       {mode && <h2 className="section-title">Hypothetical results</h2>}
-      <div className="card-grid">
-        <div className="card">
-          <div className="metric-value">{selectedCountLabel(run)}</div>
-          <div className="metric-label">Selected</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run.videos_evaluated ?? '—'}</div>
-          <div className="metric-label">{mode ? 'Evaluated videos' : 'Evaluated'}</div>
-        </div>
-        {!mode && (
-          <div className="card">
-            <div className="metric-value">{run.videos_discovered}</div>
-            <div className="metric-label">Discovered</div>
-          </div>
-        )}
-        <div className="card">
-          <div className="metric-value">{run.videos_accepted}</div>
-          <div className="metric-label">Accepted</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run.videos_rejected}</div>
-          <div className="metric-label">Rejected</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run.videos_deferred}</div>
-          <div className="metric-label">Deferred</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run.videos_failed}</div>
-          <div className="metric-label">Failed</div>
-        </div>
-      </div>
+      <CountStrip
+        label={mode ? 'Hypothetical results' : 'Haul counts'}
+        items={[
+          { label: 'Selected', value: run.videos_selected ?? null },
+          { label: mode ? 'Evaluated videos' : 'Evaluated', value: run.videos_evaluated ?? null, unknownText: '—' },
+          ...(!mode ? [{ label: 'Discovered', value: run.videos_discovered }] : []),
+          { label: 'Accepted', value: run.videos_accepted },
+          { label: 'Rejected', value: run.videos_rejected },
+          { label: 'Excluded', value: run.videos_excluded },
+          { label: 'Deferred', value: run.videos_deferred },
+          { label: 'Failed', value: run.videos_failed },
+          ...(!mode && run.videos_not_yet_evaluated > 0 ? [{ label: 'Not yet evaluated', value: run.videos_not_yet_evaluated }] : []),
+        ]}
+      />
       {!mode && ((run.videos_unavailable ?? 0) > 0 || outcomeFilter === 'unavailable_on_youtube') && (
         <p style={{ margin: '8px 0 0' }}>Unavailable on YouTube: {run.videos_unavailable ?? 0}</p>
       )}
@@ -693,24 +711,21 @@ function RunDetailContent({ id }: { id?: string }) {
 
       <div className="card">
         <h2 className="section-title">{mode ? 'Hypothetical video outcomes' : 'Video outcomes'}</h2>
-        <div style={{ maxWidth: 240, marginBottom: 16 }}>
-          <label className="form-label" htmlFor="run-videos-outcome-filter">
-            {outcomeLabel}
-          </label>
-          <select
-            id="run-videos-outcome-filter"
-            className="form-select"
-            value={outcomeFilter}
-            onChange={(e) => applyOutcomeFilter(e.target.value as VideoFinalOutcome | '')}
-          >
-            <option value="">All outcomes</option>
-            {outcomeOptions.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <fieldset className="haul-filter-chips">
+          <legend>{outcomeLabel}</legend>
+          {([['', 'All outcomes'], ...outcomeOptions] as Array<[VideoFinalOutcome | '', string]>).map(([value, label]) => (
+            <label key={value || 'all'} className="haul-filter-chip">
+              <input
+                type="radio"
+                name="run-videos-outcome-filter"
+                value={value}
+                checked={outcomeFilter === value}
+                onChange={() => applyOutcomeFilter(value)}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
         {videosLoading ? (
           <div className="empty-state" role="status">Loading {mode ? 'hypothetical video outcomes' : 'video outcomes'}…</div>
         ) : videosError ? (
@@ -772,11 +787,21 @@ function RunDetailContent({ id }: { id?: string }) {
                   const observedAt = currentLocalObservedAt(v.current_local_metadata?.source_fetched_at)
                   return <tr key={v.id}>
                     <td data-label="Title">
+                      <span className="haul-video">
+                      {v.thumbnail_url ? (
+                        <img className="haul-video__thumb" src={v.thumbnail_url} alt="" loading="lazy" />
+                      ) : (
+                        <span className="haul-video__thumb haul-video__thumb--placeholder" aria-hidden="true">📦</span>
+                      )}
                       <Link to={`/runs/${runId}/video/${v.video_id}`} aria-label={`${currentMetadata(v.current_local_metadata, 'title')}. Video ID: ${v.video_id}`}>
                         {currentMetadata(v.current_local_metadata, 'title')}
                         {(v.current_local_metadata?.title_availability === 'current_local' || v.current_local_metadata?.channel_name_availability === 'current_local') && <small style={{ display: 'block', marginTop: 4 }}>Current/local information</small>}
                         <small style={{ display: 'block', marginTop: 4 }}>Video ID: {v.video_id}</small>
                         {(v.current_local_metadata?.title_availability === 'current_local' || v.current_local_metadata?.channel_name_availability === 'current_local') && observedAt && <small style={{ display: 'block', marginTop: 4 }}>{observedAt}</small>}
+                      </Link>
+                      </span>
+                      <Link className="haul-journey-link" to={`/runs/${runId}/video/${v.video_id}`} aria-label={`Journey of ${currentMetadata(v.current_local_metadata, 'title')}`}>
+                        Journey ›
                       </Link>
                     </td>
                     <td data-label="Source channel">

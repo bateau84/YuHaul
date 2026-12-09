@@ -4,6 +4,12 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { RunDetailView, RUN_POLL_INTERVAL_MS } from './RunDetailView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as sourceApi from '../api/source-failures'
+
+// The outcome filter is a group of chips (radios) over the same server filter.
+function chooseOutcome(group: string, value: string) {
+  const radio = within(screen.getByRole('group', { name: group })).getAllByRole('radio').find((r) => (r as HTMLInputElement).value === value)!
+  fireEvent.click(radio)
+}
 import type { Run, RunStatus, VideoFinalOutcome, VideoOutcome } from '../types'
 
 const mockGetRun = vi.fn()
@@ -85,10 +91,10 @@ function serveVideos(videos: VideoOutcome[], pageSize = 100) {
   )
 }
 
-function renderView() {
+function renderView(entry = '/runs/7') {
   return render(
     <ToastProvider>
-      <MemoryRouter initialEntries={['/runs/7']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/runs/:id" element={<RunDetailView />} />
         </Routes>
@@ -112,7 +118,7 @@ describe('RunDetailView unavailable_on_youtube copy (BR-032 AC1)', () => {
     expect(within(table).getByText('YouTube did not return this video.')).toBeInTheDocument()
     expect(within(table).getByText('No routes were evaluated.')).toBeInTheDocument()
     expect(screen.getByText('Unavailable on YouTube: 3')).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'Unavailable on YouTube' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Unavailable on YouTube' })).toBeInTheDocument()
   })
 
   it('omits the count line when the count is zero or absent and no filter is active', async () => {
@@ -192,8 +198,8 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
-    const select = screen.getByLabelText('Outcome')
-    const options = within(select).getAllByRole('option').map((o) => o.textContent)
+    const group = screen.getByRole('group', { name: 'Outcome' })
+    const options = within(group).getAllByRole('radio').map((o) => o.closest('label')!.textContent)
     expect(options).toEqual([
       'All outcomes',
       'Accepted',
@@ -233,7 +239,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     expect(screen.getByText('Simulation only. Results are hypothetical; no playlist actions were executed by this run.')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Hypothetical results' })).toBeInTheDocument()
     expect(screen.getByText('Evaluated videos')).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Hypothetical outcome'), { target: { value: 'rejected' } })
+    chooseOutcome('Hypothetical outcome', 'rejected')
     await waitFor(() => expect(screen.queryByText('Hypothetical accepted')).not.toBeInTheDocument())
     expect(screen.getByText('Hypothetical rejected')).toBeInTheDocument()
   })
@@ -262,7 +268,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'excluded' } })
+    chooseOutcome('Outcome', 'excluded')
 
     await waitFor(() =>
       expect(mockGetRunVideos).toHaveBeenLastCalledWith(7, { outcome: 'excluded', pageSize: 100, page: 1 }),
@@ -280,7 +286,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'not_yet_evaluated' } })
+    chooseOutcome('Outcome', 'not_yet_evaluated')
 
     await waitFor(() =>
       expect(mockGetRunVideos).toHaveBeenLastCalledWith(7, { outcome: 'not_yet_evaluated', pageSize: 100, page: 1 }),
@@ -325,7 +331,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'failed' } })
+    chooseOutcome('Outcome', 'failed')
 
     await waitFor(() => expect(screen.getByText('No videos match the current filters.')).toBeInTheDocument())
     expect(screen.queryByText('No video outcomes yet.')).not.toBeInTheDocument()
@@ -515,10 +521,10 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'failed' } })
+    chooseOutcome('Outcome', 'failed')
     await waitFor(() => expect(screen.getByText('No videos match the current filters.')).toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: '' } })
+    chooseOutcome('Outcome', '')
 
     await waitFor(() =>
       expect(mockGetRunVideos).toHaveBeenLastCalledWith(7, { outcome: undefined, pageSize: 100, page: 1 }),
@@ -532,7 +538,7 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     renderView()
     await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'failed' } })
+    chooseOutcome('Outcome', 'failed')
     await waitFor(() => expect(screen.getByText('No videos match the current filters.')).toBeInTheDocument())
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear outcome filter' }))
@@ -769,8 +775,8 @@ describe('RunDetailView counts (BR-020 / ARD-010)', () => {
   // Reads the number/label inside the summary card that owns `label`, so an
   // assertion can never be satisfied by a different card or by prose.
   function metricValue(label: string): string {
-    const labelEl = screen.getByText(label, { selector: '.metric-label' })
-    return labelEl.closest('.card')!.querySelector('.metric-value')!.textContent ?? ''
+    const labelEl = screen.getByText(label, { selector: '.ui-count-strip dt' })
+    return labelEl.nextElementSibling!.textContent ?? ''
   }
 
   it('shows selected as Unknown when never captured, 0 only when captured empty', async () => {
@@ -809,7 +815,7 @@ describe('RunDetailView counts (BR-020 / ARD-010)', () => {
     // Simulation shows its own selected/evaluated inputs, not discovered.
     expect(metricValue('Selected')).toBe('14')
     expect(metricValue('Evaluated videos')).toBe('13')
-    expect(screen.queryByText('Discovered', { selector: '.metric-label' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Discovered', { selector: '.ui-count-strip dt' })).not.toBeInTheDocument()
     // 42 (production discovered) is not shown anywhere in the summary.
     expect(screen.queryByText('42')).not.toBeInTheDocument()
   })
@@ -874,7 +880,7 @@ describe('RunDetailView pagination (ARS-001)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     await waitFor(() => expect(screen.getByText('Page 2 of 2')).toBeInTheDocument())
 
-    fireEvent.change(screen.getByLabelText('Outcome'), { target: { value: 'accepted' } })
+    chooseOutcome('Outcome', 'accepted')
 
     await waitFor(() =>
       expect(mockGetRunVideos).toHaveBeenLastCalledWith(7, { outcome: 'accepted', pageSize: 100, page: 1 }),
@@ -929,5 +935,43 @@ describe('RunDetailView saved published-date range (BR-027 AC13)', () => {
     renderView()
     await screen.findByText('Run completed')
     expect(screen.queryByTestId('published-range')).not.toBeInTheDocument()
+  })
+})
+
+describe('Haul detail layout (Depot Board §9.3)', () => {
+  beforeEach(() => {
+    mockGetRun.mockResolvedValue(runFixture)
+  })
+
+  it('starts on the outcome a Board row links to, through the same server filter', async () => {
+    serveVideos([videoFixture(1, 'v1', 'evaluated', 'excluded')])
+    renderView('/runs/7?outcome=excluded')
+    await waitFor(() => expect(mockGetRunVideos).toHaveBeenCalledWith(7, { outcome: 'excluded', pageSize: 100, page: 1 }))
+    expect(within(screen.getByRole('group', { name: 'Outcome' })).getByRole('radio', { name: 'Excluded' })).toBeChecked()
+  })
+
+  it('ignores an outcome outside the closed set', async () => {
+    serveVideos([])
+    renderView('/runs/7?outcome=bogus')
+    await waitFor(() => expect(mockGetRunVideos).toHaveBeenCalledWith(7, { outcome: undefined, pageSize: 100, page: 1 }))
+    expect(within(screen.getByRole('group', { name: 'Outcome' })).getByRole('radio', { name: 'All outcomes' })).toBeChecked()
+  })
+
+  it('gives every video row a Journey link and the header its quota line', async () => {
+    serveVideos([videoFixture(1, 'v1', 'evaluated', 'accepted')])
+    renderView()
+    const journey = await screen.findByRole('link', { name: /^Journey of / })
+    expect(journey).toHaveAttribute('href', '/runs/7/video/v1')
+    expect(journey).toHaveTextContent('Journey ›')
+    expect(screen.getByTestId('haul-meta')).toHaveTextContent(`used ${runFixture.quota_cost} quota`)
+  })
+
+  it('shows Yu hauling with the live phase while this haul executes', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, status: 'running', executing: true, current_phase: 'routing' })
+    serveVideos([])
+    renderView()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText('Yu · hauling')).toBeInTheDocument()
+    expect(within(stage).getByText(/Haul 7 is on the road: .+\./)).toBeInTheDocument()
   })
 })

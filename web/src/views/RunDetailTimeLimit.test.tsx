@@ -62,7 +62,7 @@ describe('Run Detail — manual run stopped at its time limit', () => {
     expect(screen.getByText(/Work done up to this point is saved\./).textContent).toContain(timeLimitExplanation)
     expect(screen.getByRole('link', { name: 'Go to Overview' })).toHaveAttribute('href', '/')
     expect(screen.getByText('Last recorded phase: Processing playlist actions')).toBeInTheDocument()
-    expect(screen.getByText('Discovered').previousSibling).toHaveTextContent('4')
+    expect(screen.getByText('Discovered').nextElementSibling).toHaveTextContent('4')
   })
 
   it('offers no Resume or Cancel button and makes no promise to resume', async () => {

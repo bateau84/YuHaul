@@ -209,6 +209,8 @@ export interface CountItem {
   label: string
   // null: unknown. Unknown reads "Unknown", never 0.
   value: number | null
+  // Accepted wording for an unknown value where it differs (for example "—").
+  unknownText?: string
 }
 
 export function CountStrip({ items, label }: { items: ReadonlyArray<CountItem>; label?: string }) {
@@ -217,7 +219,7 @@ export function CountStrip({ items, label }: { items: ReadonlyArray<CountItem>; 
       {items.map((it) => (
         <div key={it.label} className="ui-count-strip__item">
           <dt>{it.label}</dt>
-          <dd>{it.value === null ? 'Unknown' : it.value}</dd>
+          <dd>{it.value === null ? (it.unknownText ?? 'Unknown') : it.value}</dd>
         </div>
       ))}
     </dl>
