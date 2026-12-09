@@ -9,15 +9,15 @@ tags: [architecture, decision, yuhaul, routes, statistics, match-count, denormal
 
 ## Depends on
 
-- [YuHaul System Architecture](../yuhaul-system-architecture.md)
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)
 - [ADR-003 — Route Deletion Is a Soft Delete That Preserves Historical Decision Evidence](adr-003-route-soft-delete-preserve-history.md)
 - [Anchor — YouTube Subscription Discovery & Routing](../../anchors/youtube-discovery-routing.md)
 
 ## Satisfies
 
 - [YuHaul Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md) §Route List — the Route row component includes a "match count" ("number of videos matched by this route — lifetime or period, depending on context").
-- [BR-020 — Run-Level and Route-Level Statistics](../../requirements/yuhaul/requirements/br-020-run-level-and-route-level-statistics.md) AC2 and clarified AC7 — the Route List count is distinct videos matched by a route within its displayed time scope; one video contributes at most once per route in that scope.
-- [BR-003 — Multiple Ordered Route Definition](../../requirements/yuhaul/requirements/br-003-multiple-ordered-route-definition.md) AC9 — the user can inspect the current route list at any time (the view this column enriches).
+- [BR-020 — Run-Level and Route-Level Statistics](../../requirements/requirements/br-020-run-level-and-route-level-statistics.md) AC2 and clarified AC7 — the Route List count is distinct videos matched by a route within its displayed time scope; one video contributes at most once per route in that scope.
+- [BR-003 — Multiple Ordered Route Definition](../../requirements/requirements/br-003-multiple-ordered-route-definition.md) AC9 — the user can inspect the current route list at any time (the view this column enriches).
 
 ## Problem
 

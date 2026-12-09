@@ -12,12 +12,12 @@ An imported fingerprint is already valid historical matching data. If native dis
 
 ## Derived from
 
-- [OC-004 — Imported History as Duplicate References](../../requirements/yuhaul/obligation-contracts/oc-004-imported-history-as-duplicate-reference.md)
-- [BR-008 — Exact and Fuzzy Duplicate Detection](../../requirements/yuhaul/requirements/br-008-exact-and-fuzzy-duplicate-detection.md)
-- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/yuhaul/requirements/br-009-historical-title-persistence-and-corpus-import.md)
-- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/yuhaul/requirements/br-010-duplicate-provenance-for-discovery-credit.md)
+- [OC-004 — Imported History as Duplicate References](../../requirements/obligation-contracts/oc-004-imported-history-as-duplicate-reference.md)
+- [BR-008 — Exact and Fuzzy Duplicate Detection](../../requirements/requirements/br-008-exact-and-fuzzy-duplicate-detection.md)
+- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md)
+- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/requirements/br-010-duplicate-provenance-for-discovery-credit.md)
 - [ARS-002 — Web Corpus Import API Contract](../spec/ars-002-web-corpus-import-api.md)
-- [YuHaul System Architecture](../yuhaul-system-architecture.md) §INV-6 and §Duplicate Detection Engine
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md) §INV-6 and §Duplicate Detection Engine
 - Current persistence evidence: `internal/duplicate/detector.go`, `internal/discovery/engine.go`, and `internal/store/migrations/001_initial_schema.up.sql`
 
 ## Satisfies

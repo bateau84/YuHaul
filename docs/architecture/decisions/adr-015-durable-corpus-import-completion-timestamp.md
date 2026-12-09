@@ -13,10 +13,10 @@ For example, a successful import that inserts only new rows, skips every row as 
 
 ## Derived from
 
-- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/yuhaul/requirements/br-009-historical-title-persistence-and-corpus-import.md) AC6 and AC9.
+- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md) AC6 and AC9.
 - [ARS-002 — Web Corpus Import API Contract](../spec/ars-002-web-corpus-import-api.md).
 - [ADR-009 — Web Corpus Import Uses an In-Process Async Job](adr-009-web-corpus-import-job-lifecycle.md).
-- [YuHaul System Architecture](../yuhaul-system-architecture.md) §Two-Store Data Model and §Migration.
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md) §Two-Store Data Model and §Migration.
 - Current storage/import evidence: `internal/store/migrations/012_route_identity.up.sql`, `internal/store/migrations/006_settings.up.sql`, `internal/store/store.go`, `internal/migration/migration.go`, `internal/corpusimport/manager.go`, and `cmd/migrate/main.go`.
 
 ## Satisfies

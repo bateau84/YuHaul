@@ -15,11 +15,11 @@ Dry-run and backtest can evaluate a route that is not in the saved route list. T
 - [ADR-011 — Stable UUID Route Identity Independent of Display Name](adr-011-stable-uuid-route-identifiers.md).
 - [ARS-004 — Route UUID Schema, API, and Migration Contract](../spec/ars-004-route-uuid-schema-api-migration.md).
 - [ARS-001 — Route, Playlist, and Run-Outcome API Contracts](../spec/ars-001-route-and-playlist-api-contracts.md).
-- [BR-003 — Multiple Ordered Route Definition](../../requirements/yuhaul/requirements/br-003-multiple-ordered-route-definition.md).
-- [BR-026 — Dry-Run Evaluation](../../requirements/yuhaul/requirements/br-026-dry-run-evaluation.md).
-- [BR-027 — Historical Backtesting](../../requirements/yuhaul/requirements/br-027-historical-backtesting.md).
-- [OC-003 — Configuration Snapshot for Historical Interpretation](../../requirements/yuhaul/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md).
-- [YuHaul System Architecture](../yuhaul-system-architecture.md), route, route-decision, and ConfigVersion storage model.
+- [BR-003 — Multiple Ordered Route Definition](../../requirements/requirements/br-003-multiple-ordered-route-definition.md).
+- [BR-026 — Dry-Run Evaluation](../../requirements/requirements/br-026-dry-run-evaluation.md).
+- [BR-027 — Historical Backtesting](../../requirements/requirements/br-027-historical-backtesting.md).
+- [OC-003 — Configuration Snapshot for Historical Interpretation](../../requirements/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md).
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md), route, route-decision, and ConfigVersion storage model.
 
 ## Satisfies
 

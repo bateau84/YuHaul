@@ -11,13 +11,13 @@ timestamp: 2026-10-24T00:00:00Z
 ## Derived from
 
 - Explicit user direction: use a unique UUID for route ID so display names may duplicate.
-- [BR-003 — Multiple Ordered Route Definition](../../requirements/yuhaul/requirements/br-003-multiple-ordered-route-definition.md), particularly AC4, AC8, AC10, and AC11.
-- [OC-003 — Configuration Snapshot for Historical Interpretation](../../requirements/yuhaul/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md).
-- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/yuhaul/requirements/br-010-duplicate-provenance-for-discovery-credit.md).
-- [BR-015 — Explainable Route Decisions](../../requirements/yuhaul/requirements/br-015-explainable-route-decisions.md).
-- [BR-025 — Configuration History for Statistics Interpretation](../../requirements/yuhaul/requirements/br-025-configuration-history-for-statistics-interpretation.md).
+- [BR-003 — Multiple Ordered Route Definition](../../requirements/requirements/br-003-multiple-ordered-route-definition.md), particularly AC4, AC8, AC10, and AC11.
+- [OC-003 — Configuration Snapshot for Historical Interpretation](../../requirements/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md).
+- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/requirements/br-010-duplicate-provenance-for-discovery-credit.md).
+- [BR-015 — Explainable Route Decisions](../../requirements/requirements/br-015-explainable-route-decisions.md).
+- [BR-025 — Configuration History for Statistics Interpretation](../../requirements/requirements/br-025-configuration-history-for-statistics-interpretation.md).
 - [ADR-003 — Route Deletion Preserves Historical Decision Evidence](adr-003-route-soft-delete-preserve-history.md).
-- [YuHaul System Architecture](../yuhaul-system-architecture.md), current route/history data model.
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md), current route/history data model.
 
 ## Satisfies
 

@@ -18,7 +18,7 @@ On the Route List, a user can drag a route by its grip handle to a new position.
 
 ## Satisfies
 
-- [BR-003 — Multiple Ordered Route Definition](../../requirements/yuhaul/requirements/br-003-multiple-ordered-route-definition.md) AC5 — the user can reorder routes and the declared order determines evaluation sequence.
+- [BR-003 — Multiple Ordered Route Definition](../../requirements/requirements/br-003-multiple-ordered-route-definition.md) AC5 — the user can reorder routes and the declared order determines evaluation sequence.
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md) §Route row interaction — provides drag-to-reorder as primary interaction, Escape cancellation, drop feedback, and Move Up/Down controls as the accessible alternative.
 
 ## Decision question

@@ -11,13 +11,13 @@ tags: [architecture, decision, yuhaul, routes, playlist, api, compatibility]
 
 - [Anchor — YouTube Subscription Discovery & Routing](../../anchors/youtube-discovery-routing.md)
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md)
-- [YuHaul System Architecture](../yuhaul-system-architecture.md)
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)
 
 ## Satisfies
 
 - [Anchor](../../anchors/youtube-discovery-routing.md) AC4 — routes contain configurable conditions and playlist actions.
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md) §Route Editor — Action configuration UI — v1 action type is `add_to_playlist`.
-- [BR-004 — Route Conditions and Playlist Actions](../../requirements/yuhaul/requirements/br-004-route-conditions-and-playlist-actions.md) AC4 — proposed requirement, consistent with the accepted design's playlist action.
+- [BR-004 — Route Conditions and Playlist Actions](../../requirements/requirements/br-004-route-conditions-and-playlist-actions.md) AC4 — proposed requirement, consistent with the accepted design's playlist action.
 
 ## Decision question
 

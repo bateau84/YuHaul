@@ -9,7 +9,7 @@ tags: [architecture, decision, yuhaul, routes, conditions, operators, vocabulary
 
 ## Depends on
 
-- [YuHaul System Architecture](../yuhaul-system-architecture.md)
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md)
 - [Anchor — YouTube Subscription Discovery & Routing](../../anchors/youtube-discovery-routing.md)
 

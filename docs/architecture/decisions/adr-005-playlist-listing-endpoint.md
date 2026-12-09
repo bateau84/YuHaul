@@ -9,7 +9,7 @@ tags: [architecture, decision, yuhaul, playlists, api, route-editor]
 
 ## Depends on
 
-- [YuHaul System Architecture](../yuhaul-system-architecture.md)
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md)
 - [ADR-001 — YouTube Provider Seam via Base URL Override](adr-001-youtube-provider-seam.md)
 - [ADR-007 — Canonical Route Action Type at the API Boundary](adr-007-canonical-route-action-type-api-boundary.md)
@@ -78,7 +78,7 @@ This decision defines accounting for successful listing pages. Failure-category 
 - **Implemented:** `internal/youtube/client.go` requests one page and returns its continuation token; `cmd/server/main.go` loops through every token, preserves page/item order, and returns no partial list on error. The configured base URL and per-successful-page quota recorder are passed to the client. `internal/quota/quota.go` assigns one unit to each successful `playlists.list` page.
 - **Implemented:** `internal/server/server.go` exposes `GET /api/playlists` through `PlaylistProvider`; provider failure maps to `502`, with no authenticated token distinguished as `not authenticated`.
 - **Implemented:** `web/src/api/playlists.ts` calls the endpoint, and `web/src/components/RouteEditor.tsx` loads the playlist selector through `listPlaylists()`. Browser-side pagination is not exposed; the endpoint supplies one complete collection.
-- **Documented:** [YuHaul System Architecture](../yuhaul-system-architecture.md) and [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md) state complete server-side pagination and per-successful-page accounting.
+- **Documented:** [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md) and [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md) state complete server-side pagination and per-successful-page accounting.
 
 ## Consequences
 

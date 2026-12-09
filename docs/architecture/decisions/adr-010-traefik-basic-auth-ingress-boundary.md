@@ -14,7 +14,7 @@ YuHaul's named-host access remains HTTPS with a shared Traefik BasicAuth challen
 
 - Explicit user direction to protect YuHaul with Traefik BasicAuth.
 - User expectation that Let's Encrypt certificates be provisioned and renewed automatically while preserving the existing `yuhaul-tls` Secret interface.
-- [YuHaul System Architecture](../yuhaul-system-architecture.md).
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md).
 - Security evidence: `docs/ephemeral-reports/hacker/security/2026-10-24.md`, findings YH-01 through YH-07. The report confirms no inbound API authentication in the current server wiring and an nginx-class ingress without auth or a TLS block; it does **not** verify public internet reachability.
 
 ## Satisfies

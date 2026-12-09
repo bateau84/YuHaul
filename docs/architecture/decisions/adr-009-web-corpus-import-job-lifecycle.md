@@ -14,10 +14,10 @@ For example, after a valid SQLite file is accepted, the API returns an import ID
 ## Derived from
 
 - [Anchor — YouTube Subscription Discovery & Routing](../../anchors/youtube-discovery-routing.md) §Acceptance Criteria AC9
-- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/yuhaul/requirements/br-009-historical-title-persistence-and-corpus-import.md)
+- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md)
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md) §US-002 and §SC-004
 - [Corpus Import — Reconciliation to Direct SQLite Upload](../../design/design-spec/amendment-corpus-import-sqlite-reconciliation.md) (accepted amendment to US-002 and SC-004)
-- [YuHaul System Architecture](../yuhaul-system-architecture.md) §Migration and §API Surface
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md) §Migration and §API Surface
 - `internal/migration/migration.go` and `cmd/migrate/main.go` (current SQLite import capability)
 
 ## Satisfies

@@ -14,14 +14,14 @@ For example, an imported `v1` associated with `UC-import` can remain eligible af
 
 ## Derived from
 
-- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/yuhaul/requirements/br-010-duplicate-provenance-for-discovery-credit.md)
+- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/requirements/br-010-duplicate-provenance-for-discovery-credit.md)
 - User approval recorded in BR-010, 2026-10-25: “Ok. i will follow your recommendation” accepts attribution per observed selected pair, retains copies/channel associations, and excludes a global fuzzy-group origin. BR-010 AC7–AC8 resolve the former pairwise-versus-group-global question; this approval does not decide duplicate routing, excluded-video evidence, or native reference eligibility.
-- [OC-004 — Imported History as Duplicate References](../../requirements/yuhaul/obligation-contracts/oc-004-imported-history-as-duplicate-reference.md)
-- [BR-008 — Exact and Fuzzy Duplicate Detection](../../requirements/yuhaul/requirements/br-008-exact-and-fuzzy-duplicate-detection.md)
-- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/yuhaul/requirements/br-009-historical-title-persistence-and-corpus-import.md)
+- [OC-004 — Imported History as Duplicate References](../../requirements/obligation-contracts/oc-004-imported-history-as-duplicate-reference.md)
+- [BR-008 — Exact and Fuzzy Duplicate Detection](../../requirements/requirements/br-008-exact-and-fuzzy-duplicate-detection.md)
+- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md)
 - [ADR-013 — Duplicate-Reference Eligibility Is Monotonic Across Fingerprint Upserts](adr-013-monotonic-duplicate-reference-eligibility.md)
 - [ARS-002 — Web Corpus Import API Contract](../spec/ars-002-web-corpus-import-api.md)
-- [YuHaul System Architecture](../yuhaul-system-architecture.md) §INV-6, §Duplicate Detection Engine, and §Statistics and Analytics
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md) §INV-6, §Duplicate Detection Engine, and §Statistics and Analytics
 - Current persistence evidence: `internal/store/migrations/001_initial_schema.up.sql`, `internal/discovery/engine.go`, `internal/state/machine.go`, `internal/duplicate/detector.go`, `internal/pipeline/pipeline.go`, `internal/migration/migration.go`, and `internal/stats/store.go`
 
 ## Satisfies
@@ -129,4 +129,4 @@ Reconsider the no-migration choice only if the actual deployed timestamp formats
 
 ## Open questions
 
-None for attribution scope: BR-010 AC7–AC8 and the recorded user approval settle pairwise attribution and unknown evidence. The later “Continue, yes” decision now settles duplicate handling under BR-008 AC9–AC11; [ADR-017](../duplicate-continuation/decisions/adr-017-fixed-duplicate-continuation.md) realizes it without changing this pairwise credit rule. The all-route-excluded evidence decision remains unchanged under AC7. Native reference eligibility and remaining legacy requirement conflicts stay with the product / requirements owner; they do not block this provenance-document reconciliation and are not decided here.
+None for attribution scope: BR-010 AC7–AC8 and the recorded user approval settle pairwise attribution and unknown evidence. The later “Continue, yes” decision now settles duplicate handling under BR-008 AC9–AC11; [ADR-017](adr-017-fixed-duplicate-continuation.md) realizes it without changing this pairwise credit rule. The all-route-excluded evidence decision remains unchanged under AC7. Native reference eligibility and remaining legacy requirement conflicts stay with the product / requirements owner; they do not block this provenance-document reconciliation and are not decided here.

@@ -9,12 +9,12 @@ tags: [architecture, decision, yuhaul, routes, soft-delete, decision-evidence, h
 
 ## Depends on
 
-- [YuHaul System Architecture](../yuhaul-system-architecture.md)
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md)
 - [Anchor — YouTube Subscription Discovery & Routing](../../anchors/youtube-discovery-routing.md)
 
 ## Satisfies
 
-- [BR-003 — Multiple Ordered Route Definition](../../requirements/yuhaul/requirements/br-003-multiple-ordered-route-definition.md) AC4 — "historical run data referencing the deleted route is preserved for interpretability."
+- [BR-003 — Multiple Ordered Route Definition](../../requirements/requirements/br-003-multiple-ordered-route-definition.md) AC4 — "historical run data referencing the deleted route is preserved for interpretability."
 - [Anchor](../../anchors/youtube-discovery-routing.md) AC15 — every meaningful route decision explainable from durable evidence.
 - [Anchor](../../anchors/youtube-discovery-routing.md) AC25 — route/configuration history sufficient to interpret historical statistics.
 - [Anchor](../../anchors/youtube-discovery-routing.md) AC28 — user can inspect historical runs and understand why videos were accepted/rejected/deferred/failed.

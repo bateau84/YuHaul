@@ -15,17 +15,17 @@ This artifact specifies the target schema and public API contract. Implementatio
 ## Derived from
 
 - [ADR-011 — Stable UUID Route Identity Independent of Display Name](../decisions/adr-011-stable-uuid-route-identifiers.md).
-- [YuHaul System Architecture](../yuhaul-system-architecture.md).
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md).
 - [ADR-003 — Route Deletion Preserves Historical Decision Evidence](../decisions/adr-003-route-soft-delete-preserve-history.md).
 - [ARS-001 — Route, Playlist, and Run-Outcome API Contracts](ars-001-route-and-playlist-api-contracts.md).
-- [BR-003 — Multiple Ordered Route Definition](../../requirements/yuhaul/requirements/br-003-multiple-ordered-route-definition.md).
-- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/yuhaul/requirements/br-010-duplicate-provenance-for-discovery-credit.md).
-- [BR-015 — Explainable Route Decisions](../../requirements/yuhaul/requirements/br-015-explainable-route-decisions.md).
-- [BR-026 — Dry-Run Evaluation](../../requirements/yuhaul/requirements/br-026-dry-run-evaluation.md).
-- [BR-027 — Historical Backtesting](../../requirements/yuhaul/requirements/br-027-historical-backtesting.md).
-- [BR-028 — Historical Run Inspection](../../requirements/yuhaul/requirements/br-028-historical-run-inspection.md).
-- [BR-025 — Configuration History for Statistics Interpretation](../../requirements/yuhaul/requirements/br-025-configuration-history-for-statistics-interpretation.md).
-- [OC-003 — Configuration Snapshot for Historical Interpretation](../../requirements/yuhaul/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md).
+- [BR-003 — Multiple Ordered Route Definition](../../requirements/requirements/br-003-multiple-ordered-route-definition.md).
+- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/requirements/br-010-duplicate-provenance-for-discovery-credit.md).
+- [BR-015 — Explainable Route Decisions](../../requirements/requirements/br-015-explainable-route-decisions.md).
+- [BR-026 — Dry-Run Evaluation](../../requirements/requirements/br-026-dry-run-evaluation.md).
+- [BR-027 — Historical Backtesting](../../requirements/requirements/br-027-historical-backtesting.md).
+- [BR-028 — Historical Run Inspection](../../requirements/requirements/br-028-historical-run-inspection.md).
+- [BR-025 — Configuration History for Statistics Interpretation](../../requirements/requirements/br-025-configuration-history-for-statistics-interpretation.md).
+- [OC-003 — Configuration Snapshot for Historical Interpretation](../../requirements/obligation-contracts/oc-003-configuration-snapshot-for-historical-interpretation.md).
 
 ## Satisfies
 

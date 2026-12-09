@@ -4,7 +4,7 @@ title: Settings Corpus Import Recency Display — Null State Handling
 description: Specifies the Settings UI display for corpus import recency, including the null state for legacy databases, with exact copy, placement, accessible semantics, and validation criteria.
 tags: [design-amendment, settings, corpus-import, recency, null-state, accessibility]
 authorities:
-  - docs/requirements/yuhaul/requirements/br-009-historical-title-persistence-and-corpus-import.md
+  - docs/requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md
   - docs/architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md
   - docs/architecture/spec/ars-002-web-corpus-import-api.md
   - docs/design/design-spec/yuhaul-admin-ui-design.md
@@ -84,7 +84,7 @@ When the timestamp is null, screen readers should announce:
 
 ## Source authorities
 
-- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/yuhaul/requirements/br-009-historical-title-persistence-and-corpus-import.md) AC9
+- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md) AC9
 - [ADR-015 — Persist One Durable Corpus Import Completion Timestamp](../../architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md)
 - [ARS-002 — Web Corpus Import API Contract](../../architecture/spec/ars-002-web-corpus-import-api.md) §Durable corpus import metadata
 - [YuHaul Admin Interface Design Specification](yuhaul-admin-ui-design.md) §View: Settings > Data region

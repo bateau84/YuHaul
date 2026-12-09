@@ -18,13 +18,13 @@ The file contract is a SQLite database with exactly one discoverable non-interna
 ## Derived from
 
 - [Anchor — YouTube Subscription Discovery & Routing](../../anchors/youtube-discovery-routing.md) §Acceptance Criteria AC9
-- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/yuhaul/requirements/br-009-historical-title-persistence-and-corpus-import.md)
-- [BR-008 — Exact and Fuzzy Duplicate Detection](../../requirements/yuhaul/requirements/br-008-exact-and-fuzzy-duplicate-detection.md)
-- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/yuhaul/requirements/br-010-duplicate-provenance-for-discovery-credit.md)
-- [OC-004 — Imported History as Duplicate References](../../requirements/yuhaul/obligation-contracts/oc-004-imported-history-as-duplicate-reference.md)
+- [BR-009 — Historical Title Persistence and Corpus Import](../../requirements/requirements/br-009-historical-title-persistence-and-corpus-import.md)
+- [BR-008 — Exact and Fuzzy Duplicate Detection](../../requirements/requirements/br-008-exact-and-fuzzy-duplicate-detection.md)
+- [BR-010 — Duplicate Provenance for Discovery Credit](../../requirements/requirements/br-010-duplicate-provenance-for-discovery-credit.md)
+- [OC-004 — Imported History as Duplicate References](../../requirements/obligation-contracts/oc-004-imported-history-as-duplicate-reference.md)
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md) §US-002, §SC-004, and §View: Settings
 - [Corpus Import — Reconciliation to Direct SQLite Upload](../../design/design-spec/amendment-corpus-import-sqlite-reconciliation.md)
-- [YuHaul System Architecture](../yuhaul-system-architecture.md) §Two-Store Data Model and §Migration
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md) §Two-Store Data Model and §Migration
 - [ADR-009 — Web Corpus Import Job Lifecycle](../decisions/adr-009-web-corpus-import-job-lifecycle.md)
 - [ADR-015 — Persist One Durable Corpus Import Completion Timestamp](../decisions/adr-015-durable-corpus-import-completion-timestamp.md)
 - [ADR-013 — Duplicate-Reference Eligibility Is Monotonic Across Fingerprint Upserts](../decisions/adr-013-monotonic-duplicate-reference-eligibility.md)

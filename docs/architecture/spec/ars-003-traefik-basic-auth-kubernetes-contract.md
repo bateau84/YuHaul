@@ -13,7 +13,7 @@ In ordinary use, the operator reaches YuHaul through explicitly separated Traefi
 ## Derived from
 
 - [ADR-010 — Traefik BasicAuth Ingress Boundary](../decisions/adr-010-traefik-basic-auth-ingress-boundary.md).
-- [YuHaul System Architecture](../yuhaul-system-architecture.md).
+- [YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md).
 - Security evidence: `docs/ephemeral-reports/hacker/security/2026-10-24.md`, YH-01/YH-02.
 
 ## Satisfies
