@@ -2,7 +2,7 @@
 
 The admin interface is redesigned as a moving-company "depot". The home page is a departures board: routes in evaluation order, plus the holding bay and error rows, with the videos just delivered underneath. An animated mascot, **Yu**, appears on every page. Yu's mood shows real system state, its outfit follows the calendar (Christmas, Midsummer's Eve, 17. mai and others), and its sky follows the time of day. Navigation goes from nine items to five. This is presentation, navigation and vocabulary only: behavior stays as defined in the [admin interface design](../yuhaul-admin-ui-design.md).
 
-**Status:** design accepted by the owner on 2026-12-09. Not implemented.
+**Status:** design accepted by the owner on 2026-12-09. Partly implemented: wave 1 (tokens, shared components, Yu with moods, outfits, sky and motion, the Yu stage on existing pages, five-item navigation, Settings → "Yu & looks") is built in `web/`. The Board, Hauls, Journey and Routes rebuilds and the run → haul wording are not yet implemented.
 
 - [Experience Design](experience-design.md): the authoritative handoff (vocabulary, navigation, Yu's moods, outfits, sky and motion, views, visual tokens, accessibility, data sources).
 - Stories
