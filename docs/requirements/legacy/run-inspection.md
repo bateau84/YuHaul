@@ -3,10 +3,13 @@ type: requirement
 title: Run Inspection
 description: The user must be able to inspect historical runs and understand why videos were accepted, rejected, deferred, or failed.
 tags: [requirement, evidence, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-028](../requirements/br-028-historical-run-inspection.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL allow the user to inspect historical processing runs and understand the reason each video was accepted, rejected, deferred, or failed.
@@ -33,3 +36,7 @@ The system SHALL allow the user to inspect historical processing runs and unders
 - decision-evidence.md
 - processing-state-persistence.md
 - run-route-statistics.md
+
+## Superseded by
+
+- [BR-028](../requirements/br-028-historical-run-inspection.md)

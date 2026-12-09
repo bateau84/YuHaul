@@ -3,10 +3,13 @@ type: requirement
 title: Route Conditions and Actions
 description: Each route must support configurable conditions for matching and actions to execute on match.
 tags: [requirement, routes, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-004](../requirements/br-004-route-conditions-and-playlist-actions.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 Each route SHALL contain configurable conditions that determine whether a video matches the route and configurable actions that execute when a video matches.
@@ -32,3 +35,7 @@ Each route SHALL contain configurable conditions that determine whether a video 
 
 - route-definition.md
 - account-connection.md
+
+## Superseded by
+
+- [BR-004](../requirements/br-004-route-conditions-and-playlist-actions.md)

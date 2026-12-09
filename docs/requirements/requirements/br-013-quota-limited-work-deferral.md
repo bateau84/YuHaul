@@ -3,7 +3,10 @@ type: requirement
 title: BR-013 — Quota-Limited Work Deferral
 description: Quota-limited work deferred rather than lost or falsely rejected
 tags: [requirement, quota, deferral, resilience, priority:MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-013 — Quota-Limited Work Deferral
 
 **Status:** accepted
 **Priority:** MUST
@@ -24,6 +27,7 @@ The system SHALL defer work when YouTube API quota is exhausted or insufficient,
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC13, Context: application treats quota exhaustion as operational state, not error)
+- [Quota Deferral](../legacy/quota-deferral.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC13). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
@@ -31,6 +35,7 @@ The system SHALL defer work when YouTube API quota is exhausted or insufficient,
 - Unit test: deferred work is re-queued for next run.
 - Unit test: deferred work is not classified as rejected or failed.
 - History test: deferred items visible in inspection UI with reason.
+- Test (AC1–AC3, AC5): when quota is exhausted mid-run, remaining videos are marked deferred, not rejected; they are available in the next run; and quota exhaustion is reported as an operational state, not a rejection. (From legacy Quota Deferral.)
 
 ## Depends on
 

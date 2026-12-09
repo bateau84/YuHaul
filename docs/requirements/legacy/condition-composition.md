@@ -3,10 +3,13 @@ type: requirement
 title: Condition Composition Semantics
 description: The system must define how multiple conditions within a route are composed with explicit AND/OR semantics.
 tags: [requirement, routes, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-004](../requirements/br-004-route-conditions-and-playlist-actions.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -35,3 +38,7 @@ The system SHALL define explicit composition semantics for multiple conditions w
 ## Depends on
 
 - [route-conditions-actions.md](route-conditions-actions.md)
+
+## Superseded by
+
+- [BR-004](../requirements/br-004-route-conditions-and-playlist-actions.md)

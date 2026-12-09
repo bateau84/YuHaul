@@ -3,10 +3,13 @@ type: requirement
 title: Multi-Route Matching
 description: A single video may match more than one route during evaluation, until a matching final route terminates evaluation.
 tags: [requirement, routes, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-005](../requirements/br-005-multi-route-video-matching.md), [BR-006](../requirements/br-006-final-route-termination.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -33,3 +36,8 @@ The system SHALL evaluate every video against all enabled routes in order, allow
 
 - route-definition.md
 - route-conditions-actions.md
+
+## Superseded by
+
+- [BR-005](../requirements/br-005-multi-route-video-matching.md)
+- [BR-006](../requirements/br-006-final-route-termination.md)

@@ -3,10 +3,13 @@ type: requirement
 title: Exclusion Behaviors
 description: The system must support route-scoped exclusion rules for channels, videos, titles, words/phrases, and duration limits.
 tags: [requirement, routes, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-007](../requirements/br-007-exclusion-behaviors.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -35,3 +38,7 @@ The system SHALL support configurable exclusion rules scoped to individual route
 ## Depends on
 
 - route-definition.md
+
+## Superseded by
+
+- [BR-007](../requirements/br-007-exclusion-behaviors.md)

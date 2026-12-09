@@ -3,8 +3,10 @@ type: requirement
 title: BR-023 — Historical Statistics Over Time
 description: Statistics viewable over time, not only lifetime counters; which runs the Analytics period statistics count
 tags: [requirement, statistics, historical, temporal, priority:MUST]
-timestamp: 2026-11-21T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-023 — Historical Statistics Over Time
 
 **Status:** accepted
 **Priority:** MUST
@@ -80,6 +82,7 @@ API metadata refresh/expiry is not itself an instruction to roll off app-owned o
 - [Anchor](../../anchors/youtube-discovery-routing.md) (AC23)
 - User's explicit 2026-10-25 retention preference quoted in “Provenance of this amendment” above (AC7–AC9).
 - User's 2026-11-21 decision on which runs Analytics counts, quoted in “Provenance of the 2026-11-21 run-inclusion decision” above (AC10–AC14).
+- [Temporal Statistics](../legacy/temporal-statistics.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC23). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
@@ -94,6 +97,7 @@ API metadata refresh/expiry is not itself an instruction to roll off app-owned o
 - Discovered (AC12, rule 2): with no saved scan outcome, a completed run adds its discovered count; a failed run whose last recorded step is action execution, and a stopped run, each add 0 to discovered and 0 to the acceptance rate, while their outcome counts still add. On the user's live data this gives the reported rate of 197 of 1,281, with run 14's 62,866 discovered left out.
 - Acceptance rate (AC13): a period with one finished-discovery run (100 discovered, 10 accepted) and one failed run whose discovery did not finish (2,000 discovered, 0 accepted) shows 10%, not about 0.5%. A period containing only the second run shows no data, not 0%.
 - Route match rates (AC14): decisions from a failed scheduled run count; decisions from an interrupted run, a dry run, a replay or a backtest in the same period do not.
+- Test (AC1–AC2, AC5–AC6): the user can view statistics for a specific date range, for individual runs and for aggregated periods; lifetime counters are available but do not replace temporal views; statistics from past runs remain available alongside current ones and persist across restarts. (From legacy Temporal Statistics.)
 
 ## Depends on
 

@@ -6,6 +6,8 @@ tags: [requirement, outcomes, lifecycle, retry, deferred-queue, error-queue, sen
 timestamp: 2026-11-18T00:00:00Z
 ---
 
+# BR-039 — Final Outcomes Are Never Reprocessed or Overwritten
+
 **Status:** accepted
 **Priority:** MUST
 

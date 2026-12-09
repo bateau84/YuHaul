@@ -3,10 +3,13 @@ type: requirement
 title: Historical Backtesting
 description: Backtesting must compare routing changes against retained historical observations without altering external state or contaminating production state.
 tags: [requirement, dry-run, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-027](../requirements/br-027-historical-backtesting.md), [BR-026](../requirements/br-026-dry-run-evaluation.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table. Clauses that conflict with accepted text were not dropped: they are carried word for word in the BR's conflict or awaiting-reconciliation section and remain open for the product owner.
 
 ## Statement
 
@@ -41,3 +44,8 @@ The system SHALL support historical backtesting in which proposed routing config
 - dry-run.md
 - historical-title-persistence.md
 - configuration-history.md
+
+## Superseded by
+
+- [BR-027](../requirements/br-027-historical-backtesting.md)
+- [BR-026](../requirements/br-026-dry-run-evaluation.md)

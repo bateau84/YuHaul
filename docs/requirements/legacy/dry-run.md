@@ -3,10 +3,13 @@ type: requirement
 title: Dry-Run Evaluation
 description: The user must be able to evaluate routing on the current pending workload without mutating external playlists or contaminating production state.
 tags: [requirement, dry-run, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-026](../requirements/br-026-dry-run-evaluation.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table. Clauses that conflict with accepted text were not dropped: they are carried word for word in the BR's conflict or awaiting-reconciliation section and remain open for the product owner.
 
 ## Statement
 
@@ -43,3 +46,7 @@ The system SHALL support dry-run evaluation in which routing rules are applied t
 
 - route-definition.md
 - route-conditions-actions.md
+
+## Superseded by
+
+- [BR-026](../requirements/br-026-dry-run-evaluation.md)

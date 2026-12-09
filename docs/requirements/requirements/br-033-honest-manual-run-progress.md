@@ -6,6 +6,8 @@ tags: [requirement, runs, progress, evidence, accessibility]
 timestamp: 2026-11-05T00:00:00Z
 ---
 
+# BR-033 — Honest Manual Run Progress
+
 **Status:** accepted — bounded user-requested progress feedback; implementation conformance not established here.
 **Priority:** MUST
 

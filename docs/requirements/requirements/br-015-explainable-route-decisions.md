@@ -3,8 +3,10 @@ type: requirement
 title: BR-015 — Explainable Route Decisions
 description: Every meaningful route decision explainable from durable evidence
 tags: [requirement, explainability, decisions, evidence, priority:MUST]
-timestamp: 2026-11-10T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-015 — Explainable Route Decisions
 
 **Status:** accepted
 **Priority:** MUST
@@ -28,6 +30,7 @@ The system SHALL retain durable evidence for every meaningful route decision so 
 11. Whenever list or detail presents an exclusion skip, the user SHALL be able to identify the affected route, the causal rule and the comparison meaning, including the configured value or threshold of the matched rule, subject only to the accepted generic-only legacy boundary in AC13. The configured value is the user's own configuration, so it is eligible for release and SHALL be shown in list and detail. It SHALL NOT be withheld on provider-data or diagnostic-safety grounds, and it SHALL be displayed as text. It is “unavailable” only when the rule definition itself cannot be resolved, as for a legacy generic-only record or a missing snapshot. Configured values SHALL be distinguished from inputs, which follow AC7. Missing input SHALL be explicit and SHALL NOT erase a supported causal rule. This partial explanation does not satisfy AC7 by itself.
 12. The whole-video outcome and each route's disposition SHALL remain separate. For example, a video's recorded overall rejected outcome may coexist with one route's condition non-match and another route's exclusion skip. Inspection explains each recorded route cause; it does not call the exclusion the cause of rejection by every route. If another route matches, the excluded route still does not establish whole-video exclusion.
 13. An old generic-only skip, including any such Run15 record, SHALL remain explicitly incomplete. List and detail SHALL display “rule unavailable” while preserving the supported skip and overall outcome. It SHALL NOT acquire a historical rule through guesswork, current or snapshot configuration, or reevaluation, even if one rule seems plausible. The user accepts this bounded exception to complete historical exclusion explanation under AC3/AC7/AC11; it is not a claim that the missing cause or input was recovered. It does not exempt any newly evaluated exclusion under AC10, including a new evaluation of a video with old history. Reuse of an old decision preserves that decision's original incompleteness. AC7 governs how inputs are shown.
+14. The evidence record identifies which actions were executed or not executed for each route decision. (From legacy [Decision Evidence](../legacy/decision-evidence.md) AC3.)
 
 ## Derived from
 
@@ -38,6 +41,7 @@ The system SHALL retain durable evidence for every meaningful route decision so 
 - Subsequent user decision, relayed verbatim in the 2026-11-07 specification assignment: asked whether old exclusion records may say “rule unavailable”, the user answered “Yes, that is ok.” This authorizes only AC13's explicitly incomplete generic-only legacy boundary, not weaker capture for new decisions or a provider-retention exemption. The original human conversation was not independently inspected. Provenance is recorded in Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`, task `decision-evidence-contract`, Loom claim `3966066e-c6d4-4cf0-a197-695f698f3876`.
 
 - User's explicit decisions of 2026-11-10, relayed in the specification assignment (Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`); the original human conversation was not independently inspected. (a) Historical inputs: “accept current/local information for old runs”; past inputs are shown as current/local or “unavailable”, with no retention of historical provider snapshots. This replaces AC7's former promise to reproduce the evaluation outcome. (b) Configured exclusion values: “the configured value of the matched rule must be shown”; it is the user's own configuration, so release is eligible. This replaces AC11's “permitted” qualifier.
+- [Decision Evidence](../legacy/decision-evidence.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC15). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
@@ -48,6 +52,7 @@ The system SHALL retain durable evidence for every meaningful route decision so 
 - Inspection test: available local title/channel context is recognizable; absent/expired context is explicit, IDs remain labeled identifiers, and a changed current title cannot masquerade as the evaluated title. Apply OC-005's composed verification cases.
 - Recovery test: failed detail read ends loading with safe failure feedback and working retry/back navigation; not-found is distinct. Recovery performs only inspection reads, not a new run or YouTube call.
 - Exclusion acceptance: execute OC-005 verification cases 6–10 through capture, durable history, restart and list/detail. A new successful generic-only exclusion decision, a wrong snapshot occurrence, a list that hides the available causal rule, or a resolved rule whose configured value is withheld fails acceptance even if detail is correct. Configured values containing markup, quotes or non-ASCII text are shown as the same literal text. Runtime implementation is not established by this amendment.
+- Test (AC1–AC5, AC14): inspecting a decision record reveals which conditions matched and which actions executed; evidence records persist across application restarts; and the user can explain a routing decision using only the system's evidence records. (From legacy Decision Evidence.)
 
 ## Depends on
 

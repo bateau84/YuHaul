@@ -3,8 +3,10 @@ type: requirement
 title: BR-017 — Manual Run Initiation
 description: User can trigger a processing run on demand
 tags: [requirement, runs, manual, on-demand, recovery, discard, priority:MUST]
-timestamp: 2026-11-10T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-017 — Manual Run Initiation
 
 **Status:** accepted
 **Priority:** MUST
@@ -85,6 +87,7 @@ Without this, a run that AC11 refuses would block Run Now for good. For example,
   - A repeated discard has the effect of one discard.
 - AC11 startup rule (the "At process start" item) and the AC10 exception: the user's explicit decision of 2026-11-10, relayed in the specification assignment: at startup, a time-limit Run Now run that cannot be resumed because its saved data is damaged must not stop the process from starting. Startup leaves it `interrupted` and unchanged, logs it safely and serves normally, so the user can discard it through AC13–21. Any other invalid data still blocks startup. The original human conversation was not independently inspected. This answers the finding escalated in run-initiation ADR-024, Findings: before this decision, a restart made the discard unreachable. Specification choice: the rule covers every such unusable run, not only the oldest, because a younger one would otherwise still block startup.
 - AC11 "Which conditions count" and AC22: defaults settled in the same assignment. All five conditions that the run-initiation architecture treats as unusable are discardable, with ADR-024's assignment to the three AC16 causes. Inspection shows whether a run is discardable, so Run Detail can show the control. This replaces the earlier gap in which two conditions had no discard control.
+- [Manual Runs](../legacy/manual-runs.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC17). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
@@ -104,6 +107,7 @@ Without this, a run that AC11 refuses would block Run Now for good. For example,
 - Guards and uncertainty (AC18–19): a controlled provider records zero calls during the discard. A seeded uncertain action still shows as uncertain, its guard row is unchanged, and a retry of its entry sends zero additions.
 - No replay and Run Now proceeds (AC21): after a discard, restart the process and press Run Now. The discarded run is not resumed. The next oldest candidate is resumed or refused, or a new run starts when none remains. The next scheduled time is unchanged.
 - Concurrency and repeats (AC20–21): a discard during an active run, startup recovery or shutdown is refused and changes nothing. Race a discard with a Run Now press, and two discards with each other: the result always matches one serial order, and at most one discard succeeds. A double submit yields one discard and one set of queue entries.
+- Test (AC2, AC5): a manual run produces the same outcomes as a scheduled run for the same input state and does not prevent the next scheduled run from executing. (From legacy Manual Runs.)
 
 ## Depends on
 

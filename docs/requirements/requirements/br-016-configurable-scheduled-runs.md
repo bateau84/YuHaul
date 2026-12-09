@@ -3,7 +3,10 @@ type: requirement
 title: BR-016 — Configurable Scheduled Runs
 description: User configures when processing runs execute on a schedule
 tags: [requirement, scheduling, runs, configuration, priority:MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-016 — Configurable Scheduled Runs
 
 **Status:** accepted
 **Priority:** MUST
@@ -24,12 +27,14 @@ The system SHALL allow the user to configure a schedule for processing runs, inc
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC16)
+- [Scheduled Runs](../legacy/scheduled-runs.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC16). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
 - Unit test: schedule configuration persists across restart.
 - Integration test: run executes at configured time.
 - Test: missed run handled per user preference.
+- Test (AC1–AC3): after configuring a schedule a run starts at the scheduled time; modifying the schedule changes when subsequent runs execute; disabling it prevents automatic runs. (From legacy Scheduled Runs.)
 
 ## Depends on
 

@@ -3,10 +3,13 @@ type: requirement
 title: User Authority
 description: The system must provide evidence-backed advice but not autonomously subscribe, unsubscribe, or make material policy changes.
 tags: [requirement, authority, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-031](../requirements/br-031-user-authority-over-policy-decisions.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -37,3 +40,7 @@ The system SHALL provide evidence-backed advice and recommendations to the user,
 
 - decision-evidence.md
 - route-conditions-actions.md
+
+## Superseded by
+
+- [BR-031](../requirements/br-031-user-authority-over-policy-decisions.md)

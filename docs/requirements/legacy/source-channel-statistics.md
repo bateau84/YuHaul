@@ -3,10 +3,13 @@ type: requirement
 title: Source/Channel Statistics
 description: Statistics about channel yield and usefulness must be available, measuring both route-matching yield and downstream retention in personal playlists.
 tags: [requirement, statistics, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-021](../requirements/br-021-source-and-channel-usefulness-statistics.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table. Clauses that conflict with accepted text were not dropped: they are carried word for word in the BR's conflict or awaiting-reconciliation section and remain open for the product owner.
 
 ## Statement
 
@@ -38,3 +41,7 @@ The system SHALL provide per-channel statistics that measure both yield (how oft
 - retention-signals.md
 - processing-state-persistence.md
 - route-definition.md
+
+## Superseded by
+
+- [BR-021](../requirements/br-021-source-and-channel-usefulness-statistics.md)

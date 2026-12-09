@@ -3,11 +3,13 @@ type: requirement
 title: Error Queue
 description: Failed work must be retained in an inspectable error queue with retry and resolution options; resolution preserves historical evidence.
 tags: [requirement, errors, MUST]
-timestamp: 2026-11-18T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-014](../requirements/br-014-failed-work-retention-and-retry.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -38,3 +40,7 @@ These criteria apply to failed video processing items. Permanent uploads-source 
 ## Depends on
 
 - processing-state-persistence.md
+
+## Superseded by
+
+- [BR-014](../requirements/br-014-failed-work-retention-and-retry.md)

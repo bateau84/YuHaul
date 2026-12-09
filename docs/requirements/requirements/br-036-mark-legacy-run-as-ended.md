@@ -6,6 +6,8 @@ tags: [requirement, runs, legacy, run-14, end-run, priority:MUST]
 timestamp: 2026-11-11T00:00:00Z
 ---
 
+# BR-036 — Mark a Stuck Legacy Run as Ended
+
 **Status:** accepted
 **Priority:** MUST
 

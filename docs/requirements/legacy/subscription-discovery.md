@@ -3,11 +3,13 @@ type: requirement
 title: Subscription Discovery
 description: The system must discover newly published videos from the user's subscribed YouTube channels without continuous monitoring.
 tags: [requirement, discovery, MUST]
-timestamp: 2026-11-25T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-002](../requirements/br-002-subscription-discovery-without-live-monitoring.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL discover newly published videos from channels the user is subscribed to on YouTube, operating through scheduled or on-demand polling rather than continuous live monitoring.
@@ -36,3 +38,7 @@ For restart after saving a page when the only source is confirmed ineligible, se
 ## Depends on
 
 - account-connection.md
+
+## Superseded by
+
+- [BR-002](../requirements/br-002-subscription-discovery-without-live-monitoring.md)

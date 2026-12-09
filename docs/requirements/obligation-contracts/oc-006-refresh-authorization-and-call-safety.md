@@ -6,6 +6,8 @@ tags: [obligation-contract, authentication, concurrency, youtube]
 timestamp: 2026-11-07T00:00:00Z
 ---
 
+# OC-006 — Refresh Authorization and Call Safety
+
 **Status:** accepted
 **Priority:** MUST
 

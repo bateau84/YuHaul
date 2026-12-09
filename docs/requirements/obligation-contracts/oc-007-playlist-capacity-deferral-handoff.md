@@ -6,6 +6,8 @@ tags: [obligation-contract, playlist, capacity, retry, send-guard]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
+# OC-007 — Playlist Capacity Deferral Handoff
+
 **Status:** accepted  
 **Priority:** MUST
 

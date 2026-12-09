@@ -3,10 +3,13 @@ type: requirement
 title: Run-Level and Route-Level Statistics
 description: Operational statistics must be available at both the run level and the route level, with rejection counts broken down by reason.
 tags: [requirement, statistics, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-020](../requirements/br-020-run-level-and-route-level-statistics.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -35,3 +38,7 @@ The system SHALL provide operational statistics at both the run level and the ro
 
 - processing-state-persistence.md
 - route-definition.md
+
+## Superseded by
+
+- [BR-020](../requirements/br-020-run-level-and-route-level-statistics.md)

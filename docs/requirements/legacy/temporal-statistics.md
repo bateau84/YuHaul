@@ -3,10 +3,13 @@ type: requirement
 title: Temporal Statistics
 description: Statistics must be viewable historically over time, not only as lifetime counters.
 tags: [requirement, statistics, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-023](../requirements/br-023-historical-statistics-over-time.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL present statistics historically over time, allowing the user to observe changes and trends rather than viewing only lifetime aggregate counters.
@@ -31,3 +34,7 @@ The system SHALL present statistics historically over time, allowing the user to
 
 - run-route-statistics.md
 - source-channel-statistics.md
+
+## Superseded by
+
+- [BR-023](../requirements/br-023-historical-statistics-over-time.md)

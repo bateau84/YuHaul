@@ -6,6 +6,8 @@ tags: [obligation-contract, youtube, api, quota, failure]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
+# OC-001 — YouTube API Quota and Failure Semantics
+
 **Status:** accepted
 
 ## Participants

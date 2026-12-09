@@ -3,10 +3,13 @@ type: requirement
 title: Processing State Persistence
 description: Processing state must survive across runs and application restarts.
 tags: [requirement, state, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-011](../requirements/br-011-processing-state-persistence.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -34,3 +37,7 @@ The system SHALL persist all processing state such that it survives across indiv
 ## Depends on
 
 - None
+
+## Superseded by
+
+- [BR-011](../requirements/br-011-processing-state-persistence.md)

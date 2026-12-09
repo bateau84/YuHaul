@@ -3,8 +3,10 @@ type: requirement
 title: BR-028 — Historical Run Inspection
 description: User can inspect historical runs and understand why videos were accepted, rejected, deferred, or failed
 tags: [requirement, inspection, history, run-history, transparency, priority:MUST]
-timestamp: 2026-11-18T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-028 — Historical Run Inspection
 
 **Status:** accepted
 **Priority:** MUST
@@ -30,6 +32,7 @@ For partial discovery, all-local scan failures, and restart when the only source
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC28)
+- [Run Inspection](../legacy/run-inspection.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC28). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
@@ -37,6 +40,7 @@ For partial discovery, all-local scan failures, and restart when the only source
 - UI test: video detail shows full evaluation path.
 - Unit test: search by video ID returns all historical run entries.
 - Evidence test: inspection data is complete without live API calls.
+- Test (AC2–AC9): the user can select a historical run and see each video's outcome with an explanation that identifies the specific route, condition or error responsible, and historical run data persists across application restarts. (From legacy Run Inspection.)
 
 ## Depends on
 

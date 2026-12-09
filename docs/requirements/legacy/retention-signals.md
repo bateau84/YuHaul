@@ -3,10 +3,13 @@ type: requirement
 title: Retention/Value Signals
 description: User-retention and value signals must be measured, distinguishing YuHaul-routed playlist membership from user-driven retention.
 tags: [requirement, statistics, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-022](../requirements/br-022-user-retention-and-value-signals.md), [BR-021](../requirements/br-021-source-and-channel-usefulness-statistics.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table. Clauses that conflict with accepted text were not dropped: they are carried word for word in the BR's conflict or awaiting-reconciliation section and remain open for the product owner.
 
 ## Statement
 
@@ -40,3 +43,8 @@ The system SHALL measure user-retention and value signals for videos that were a
 - run-route-statistics.md
 - account-connection.md
 - route-definition.md
+
+## Superseded by
+
+- [BR-022](../requirements/br-022-user-retention-and-value-signals.md)
+- [BR-021](../requirements/br-021-source-and-channel-usefulness-statistics.md)

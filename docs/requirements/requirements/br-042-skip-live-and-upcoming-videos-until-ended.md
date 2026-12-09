@@ -6,6 +6,8 @@ tags: [requirement, live, upcoming, deferral, deferred-queue, routing, playlist,
 timestamp: 2026-11-19T00:00:00Z
 ---
 
+# BR-042 — Skip Live and Upcoming Videos Until They Have Ended
+
 **Status:** accepted
 **Priority:** MUST
 

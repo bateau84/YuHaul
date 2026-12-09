@@ -6,6 +6,8 @@ tags: [requirement, runs, stop, deferred-queue, recovery, send-guard, priority:M
 timestamp: 2026-11-19T00:00:00Z
 ---
 
+# BR-035 — Stop an Active Run
+
 **Status:** accepted
 **Priority:** MUST
 

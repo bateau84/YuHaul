@@ -3,8 +3,10 @@ type: requirement
 title: BR-008 — Exact and Fuzzy Duplicate Detection
 description: Historical duplicate detection via exact title matching and configurable fuzzy similarity
 tags: [requirement, duplicate, detection, fuzzy, exact, priority:MUST]
-timestamp: 2026-10-25T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-008 — Exact and Fuzzy Duplicate Detection
 
 **Status:** accepted
 **Priority:** MUST
@@ -35,6 +37,7 @@ The system SHALL detect historical duplicates of videos using exact title matchi
 - Explicit user decision, 2026-10-25: “Continue, yes”, answering whether a distinct newly observed video matching an earlier one continues through eligible routes and playlist actions or skips them. AC9 records that decision and its necessary interaction with existing routing, isolation, and provenance obligations. It supersedes only AC6's configurable-handling promise in [the legacy requirement](../legacy/duplicate-detection.md); it does not decide native-reference eligibility or require duplicate evidence for fully excluded inputs.
 - Specification choice within that fixed policy: AC10–AC11 retire the misleading choice while preserving existing configuration/proposal usability and immutable history. No new skip mode, removal schedule, API field/value, schema, or persistence migration is prescribed. Exact compatibility realization belongs to the architect.
 - Prior approved clean baseline: the Critic Obligation Gate (`docs/ephemeral-reports/critic/yuhaul-obligation-gate/review.md`, a gitignored local report) approved BR-001–BR-032, including AC7's after-exclusion/before-routing sequence. Anchor AC8 and the accepted design do not specify that order. The accepted system architecture, §Processing Pipeline, now conforms to AC7; the former architecture-order conflict is closed. The continuation amendment leaves AC7 and the separate excluded-video evidence question unchanged.
+- [Duplicate Detection](../legacy/duplicate-detection.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC8). Its AC2–AC3 map to AC2–AC3 here, and its AC6 was already superseded by AC9–AC11. Its AC1, AC4 and AC5 conflict with accepted text and are kept under Unresolved legacy conflicts below.
 
 ## Verified by
 
@@ -46,8 +49,18 @@ The system SHALL detect historical duplicates of videos using exact title matchi
 - Import/detection test: the assembled importer and detector conform to [OC-004](../obligation-contracts/oc-004-imported-history-as-duplicate-reference.md): same-ID observations do not self-match, while an eligible imported reference remains available for matching a different video when the configured rules are satisfied.
 - Continuation proof: use distinct IDs with a confirmed exact match, then a fuzzy match, and an eligible matching route. Observe retained duplicate/provenance evidence plus the route decision and permitted playlist action, not suppression on the match. Repeat with a partial route exclusion, a condition non-match, a final route, an already completed action, and an operational deferral/failure: each keeps its existing meaning. Verify recovery/replay/backtest and dry-run continuation with their existing mutation/isolation boundaries; do not count simulated actions as executed.
 - Compatibility proof: existing stored/restored configurations and valid requests/proposals containing legacy behavior strings (including `skip`, `flag`, and empty), and configurations omitting the setting, all retain continuation. Verify truthful active readback/presentation, continued threshold sensitivity, and unchanged historical snapshot contents/outcome evidence. These are acceptance observations to perform, not completed verification claims.
+- Test (AC2–AC3, AC5): adjusting the threshold changes which videos are considered fuzzy duplicates, and detection operates against historical data from prior runs. (From legacy Duplicate Detection.)
 
 ## Depends on
 
 - BR-009 (historical title persistence provides the corpus)
 - BR-007 (exclusion filtering runs before duplicate detection)
+
+## Unresolved legacy conflicts
+
+These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+
+- **Exact-match identity.** Legacy Duplicate Detection AC1: “The system detects exact duplicates by comparing video identifiers.” Its test: “a video with an identical identifier to a previously routed video is detected as an exact duplicate.” This conflicts with AC1 (exact *title* matching) and AC8 (a same-identifier match is a self-match, not a duplicate).
+- **Reference corpus.** Legacy Duplicate Detection Statement and AC4: “Duplicate detection operates against the corpus of titles from videos that were routed to at least one playlist — videos that were rejected, excluded, failed, or never evaluated are not included in the duplicate-reference corpus.” Its test: “a video that was rejected or excluded in a prior run does not appear in the duplicate-reference corpus.” This conflicts with AC5 (the full historical corpus) and with [OC-004](../obligation-contracts/oc-004-imported-history-as-duplicate-reference.md), under which valid imported records are eligible references without having been routed by YuHaul. It is the open native-reference-eligibility question.
+- **Retaining every observed title.** Legacy Duplicate Detection AC5: “All historically observed titles are retained for audit and inspection purposes, even if they are not eligible as duplicate references.” This belongs to the open durable-title question recorded in [BR-009](br-009-historical-title-persistence-and-corpus-import.md#unresolved-legacy-conflicts).
+

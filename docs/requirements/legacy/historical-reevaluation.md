@@ -3,10 +3,13 @@ type: requirement
 title: Historical Re-evaluation Semantics
 description: Configuration changes must never silently reprocess historical videos; re-evaluation is an explicit user-triggered operation.
 tags: [requirement, routes, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-043](../requirements/br-043-no-silent-reevaluation-after-configuration-change.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -35,3 +38,7 @@ The system SHALL NOT silently reprocess previously observed or rejected videos w
 - route-definition.md
 - route-conditions-actions.md
 - configuration-history.md
+
+## Superseded by
+
+- [BR-043](../requirements/br-043-no-silent-reevaluation-after-configuration-change.md)

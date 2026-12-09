@@ -3,10 +3,13 @@ type: requirement
 title: Scheduled Runs
 description: Processing runs must be configurable by the user on a schedule.
 tags: [requirement, scheduling, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-016](../requirements/br-016-configurable-scheduled-runs.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL support user-configured scheduling of processing runs, allowing the user to define when and how frequently automatic runs execute.
@@ -30,3 +33,7 @@ The system SHALL support user-configured scheduling of processing runs, allowing
 ## Depends on
 
 - None
+
+## Superseded by
+
+- [BR-016](../requirements/br-016-configurable-scheduled-runs.md)

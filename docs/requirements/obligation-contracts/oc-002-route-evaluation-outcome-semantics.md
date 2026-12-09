@@ -6,6 +6,8 @@ tags: [obligation-contract, routes, outcomes, classification, semantics]
 timestamp: 2026-11-19T00:00:00Z
 ---
 
+# OC-002 — Route Evaluation Outcome Semantics
+
 **Status:** accepted
 
 ## Participants

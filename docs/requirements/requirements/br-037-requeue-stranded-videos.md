@@ -6,6 +6,8 @@ tags: [requirement, runs, deferred-queue, recovery, run-14, send-guard, stranded
 timestamp: 2026-11-18T00:00:00Z
 ---
 
+# BR-037 — Re-queue Stranded Videos
+
 **Status:** accepted
 **Priority:** MUST
 

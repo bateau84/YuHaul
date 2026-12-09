@@ -6,6 +6,8 @@ tags: [requirement, videos, search, inspection, retention, priority:MUST]
 timestamp: 2026-11-11T00:00:00Z
 ---
 
+# BR-038 — Video Search by Title or Video ID
+
 **Status:** accepted
 **Priority:** MUST
 

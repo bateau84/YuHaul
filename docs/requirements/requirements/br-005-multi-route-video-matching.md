@@ -3,7 +3,10 @@ type: requirement
 title: BR-005 — Multi-Route Video Matching
 description: A single video may satisfy conditions of multiple routes during evaluation
 tags: [requirement, routes, matching, priority:MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-005 — Multi-Route Video Matching
 
 **Status:** accepted
 **Priority:** MUST
@@ -22,11 +25,13 @@ The system SHALL allow a single video to match conditions of multiple routes dur
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC5)
+- [Multi-Route Matching](../legacy/multi-route-matching.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC5). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
 - Unit test: video satisfying two non-final routes records both matches; each route's action executes once.
 - Unit test: same playlist action for same video is not repeated on re-evaluation.
+- Test (AC1–AC2): a video matching two non-final routes has the actions of both routes executed, and route evaluation order is preserved across multiple matches. (From legacy Multi-Route Matching.)
 
 ## Depends on
 

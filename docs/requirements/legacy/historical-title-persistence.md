@@ -3,10 +3,13 @@ type: requirement
 title: Historical Title Persistence
 description: Historical video titles must be persisted and the existing corpus must be importable.
 tags: [requirement, duplicates, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-009](../requirements/br-009-historical-title-persistence-and-corpus-import.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table. Clauses that conflict with accepted text were not dropped: they are carried word for word in the BR's conflict or awaiting-reconciliation section and remain open for the product owner.
 
 ## Statement
 The system SHALL persist the titles of all previously processed videos and SHALL support importing the existing historical corpus of titles from a prior installation.
@@ -30,3 +33,7 @@ The system SHALL persist the titles of all previously processed videos and SHALL
 ## Depends on
 
 - duplicate-detection.md
+
+## Superseded by
+
+- [BR-009](../requirements/br-009-historical-title-persistence-and-corpus-import.md)

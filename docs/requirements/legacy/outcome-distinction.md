@@ -3,10 +3,13 @@ type: requirement
 title: Outcome Distinction
 description: Processing outcomes must distinguish video/run processing states, per-route decision outcomes, and per-action execution outcomes; absence of processing is never represented as a negative routing decision.
 tags: [requirement, state, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-032](../requirements/br-032-processing-outcome-distinction.md), [BR-011](../requirements/br-011-processing-state-persistence.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table. Clauses that conflict with accepted text were not dropped: they are carried word for word in the BR's conflict or awaiting-reconciliation section and remain open for the product owner.
 
 ## Statement
 
@@ -42,3 +45,8 @@ The system SHALL maintain a three-tiered outcome model that distinguishes: (a) t
 - processing-state-persistence.md
 - run-route-statistics.md
 - run-inspection.md
+
+## Superseded by
+
+- [BR-032](../requirements/br-032-processing-outcome-distinction.md)
+- [BR-011](../requirements/br-011-processing-state-persistence.md)

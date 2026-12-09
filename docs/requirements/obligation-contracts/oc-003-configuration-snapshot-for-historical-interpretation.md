@@ -5,6 +5,8 @@ description: Stable configuration snapshots attached to runs so historical stati
 tags: [obligation-contract, configuration, snapshot, history, statistics, backtesting]
 ---
 
+# OC-003 — Configuration Snapshot for Historical Interpretation
+
 **Status:** accepted
 
 ## Participants

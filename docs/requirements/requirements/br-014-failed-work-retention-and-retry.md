@@ -3,8 +3,10 @@ type: requirement
 title: BR-014 — Failed Work Retention and Retry
 description: Failed work retained in inspectable error queue with retry and removal options
 tags: [requirement, failure, retry, error-queue, resilience, priority:MUST]
-timestamp: 2026-11-18T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-014 — Failed Work Retention and Retry
 
 **Status:** accepted
 **Priority:** MUST
@@ -21,12 +23,14 @@ The system SHALL retain failed work in an inspectable error queue, providing the
 4. The user can remove a failed work item from the queue, accepting that it will not be retried.
 5. The error queue is durable and survives application restarts.
 6. The system distinguishes transient failures (eligible for automatic retry) from permanent failures (requiring user intervention).
+7. Resolving or dismissing an error-queue entry removes it from the active queue but preserves the failure history; the record remains available for historical inspection. (From legacy [Error Queue](../legacy/error-queue.md) Statement and AC5–AC6.)
 
 These criteria govern failed video processing work. A permanent uploads-source error is a distinct read-only Errors entry under [OC-001](../obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md); it does not use these controls or require intervention before the next eligible discovery poll.
 
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC14)
+- [Error Queue](../legacy/error-queue.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC14). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
@@ -35,6 +39,7 @@ These criteria govern failed video processing work. A permanent uploads-source e
 - Unit test: removal prevents further retry.
 - Persistence test: error queue survives restart.
 - Classification test: transient vs permanent failure distinguished.
+- Test (AC1, AC3, AC7): a video that fails API access is added to the error queue with its failure reason; retrying re-attempts processing; resolving removes the item from the active queue while its failure record remains available for historical inspection. (From legacy Error Queue.)
 
 ## Depends on
 

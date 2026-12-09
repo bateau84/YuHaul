@@ -3,10 +3,13 @@ type: requirement
 title: Final Route
 description: A route can be marked as final, terminating further evaluation after a successful match.
 tags: [requirement, routes, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-006](../requirements/br-006-final-route-termination.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL allow a route to be marked as final. When a video matches a final route, the system SHALL NOT evaluate that video against any subsequent routes.
@@ -31,3 +34,7 @@ The system SHALL allow a route to be marked as final. When a video matches a fin
 
 - route-definition.md
 - multi-route-matching.md
+
+## Superseded by
+
+- [BR-006](../requirements/br-006-final-route-termination.md)

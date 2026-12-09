@@ -6,6 +6,8 @@ tags: [obligation-contract, evidence, explainability, backtest, provenance, priv
 timestamp: 2026-11-10T00:00:00Z
 ---
 
+# OC-005 — Decision Evidence Attribution and Availability
+
 **Status:** accepted clarification of cited obligations and delegated ordinary specification detail, amended 2026-11-10 by the user's decisions on historical inputs and configured values. Not implementation acceptance.
 **Priority:** MUST
 

@@ -3,11 +3,13 @@ type: requirement
 title: Decision Evidence
 description: Every meaningful route decision must be explainable from durable evidence.
 tags: [requirement, evidence, MUST]
-timestamp: 2026-11-10T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-015](../requirements/br-015-explainable-route-decisions.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL record sufficient evidence for every meaningful route decision such that the user can inspect the decision and understand why a video was accepted, rejected, deferred, or failed.
@@ -39,3 +41,7 @@ Under the user's 2026-11-10 decision, recorded in [BR-015 AC7](../requirements/b
 
 - processing-state-persistence.md
 - route-conditions-actions.md
+
+## Superseded by
+
+- [BR-015](../requirements/br-015-explainable-route-decisions.md)

@@ -3,8 +3,11 @@ type: reconciliation-report
 title: "YuHaul — Reconciliation: Clean Obligation Baseline vs Designer Output"
 description: Comparison of the 32 ACs + obligation baseline against the Designer output to identify gaps, conflicts, additions, and alignment
 tags: [reconciliation, yuhaul, design, requirements]
-status: proposed
+status: superseded
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+**Superseded on 2026-12-09.** The requirements layout has no place for standalone reports, so this report's full text now lives in the requirements log, in the 2026-09-15 entry, unchanged apart from heading levels. This copy is kept so that existing links still resolve. It was a proposed comparison and is historical; its findings were routed to the Designer and Architect, and their current state is not re-checked here.
 
 **Date:** 2026-09-15
 **Baseline:** `docs/requirements/` (32 BRs + 3 OCs)
@@ -160,3 +163,7 @@ All other ACs show faithful representation in both the clean baseline and the De
 ## Open Questions
 
 - None blocking. All findings are classifiable and routable.
+
+## Where the text now lives
+
+- [YuHaul Requirements Change Log, 2026-09-15 entry](../log.md#2026-09-15)

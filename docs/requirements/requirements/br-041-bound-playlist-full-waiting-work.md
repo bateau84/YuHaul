@@ -6,6 +6,8 @@ tags: [requirement, playlist, capacity, deferred-queue, retry, eviction]
 timestamp: 2026-11-19T00:00:00Z
 ---
 
+# BR-041 — Bound Playlist-Full Waiting Work
+
 **Status:** accepted  
 **Priority:** MUST
 

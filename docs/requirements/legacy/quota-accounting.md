@@ -3,10 +3,13 @@ type: requirement
 title: Quota Accounting
 description: External API resource consumption must be accounted for by operation type, per run, cumulatively, with remaining capacity visible.
 tags: [requirement, quota, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-018](../requirements/br-018-api-consumption-accounting-and-visibility.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 
@@ -35,3 +38,7 @@ The system SHALL account for all external API resource consumption by operation 
 ## Depends on
 
 - None
+
+## Superseded by
+
+- [BR-018](../requirements/br-018-api-consumption-accounting-and-visibility.md)

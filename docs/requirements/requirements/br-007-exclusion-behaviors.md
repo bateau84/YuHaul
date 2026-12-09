@@ -3,7 +3,10 @@ type: requirement
 title: BR-007 — Exclusion Behaviors
 description: Exclusion filters for channels, videos, titles, ignored words/phrases, and duration limits
 tags: [requirement, exclusion, filtering, channels, titles, duration, priority:MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-007 — Exclusion Behaviors
 
 **Status:** accepted
 **Priority:** MUST
@@ -25,11 +28,13 @@ The system SHALL support route-scoped exclusion rules that prevent an excluded v
 9. A channel, title, or ignored-word/phrase exclusion entry must have a non-empty value. A video exclusion must identify a specific video with a non-empty identifier. An invalid entry is not added to the route and the user receives an inline validation error.
 10. Duration exclusion limits are optional. Each supplied limit must be numeric and at least zero; when both minimum and maximum are supplied, the minimum must not exceed the maximum. An empty side means no limit on that side, and two empty sides mean no duration exclusion. Invalid duration values are not accepted and are identified with an inline validation error.
 11. A route must not save an exclusion category outside the supported channel, video, title, word/phrase, and duration categories.
+12. For an exact-title exclusion, a video whose title matches an excluded entry exactly is excluded from that route. Exact match means character-for-character equality after trimming leading and trailing whitespace and normalizing Unicode to NFC form. (From legacy [Exclusion Behaviors](../legacy/exclusion-behaviors.md) AC4.)
 
 ## Derived from
 
 - [Anchor](../../anchors/youtube-discovery-routing.md) (AC7)
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md), §Route Editor — Exclusion semantics, Exclusion list entry states, Exclusion list interaction, and Duration limit interaction
+- [Exclusion Behaviors](../legacy/exclusion-behaviors.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC7). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
@@ -41,6 +46,8 @@ The system SHALL support route-scoped exclusion rules that prevent an excluded v
 - Validation test: empty channel/title/word-or-phrase values and empty video identifiers are rejected when added; invalid duration values (non-numeric, negative, or minimum greater than maximum) are rejected, while empty duration bounds mean no limit.
 - Validation test: an unsupported exclusion category is not accepted as saved route configuration.
 - Persistence test: exclusion configuration survives restart.
+- Test (AC1): a video from a channel excluded from route A is not matched by route A but is matched by route B, which does not exclude that channel. (From legacy Exclusion Behaviors.)
+- Test (AC12): a video whose title exactly matches an excluded entry after whitespace trimming and Unicode NFC normalization is excluded from that route. (From legacy Exclusion Behaviors.)
 
 ## Depends on
 

@@ -3,10 +3,13 @@ type: requirement
 title: Idempotent Execution
 description: Repeated execution must not repeat already completed playlist actions.
 tags: [requirement, state, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-012](../requirements/br-012-idempotent-playlist-actions.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL ensure that repeated execution of a processing run does not duplicate playlist actions that have already been completed.
@@ -30,3 +33,7 @@ The system SHALL ensure that repeated execution of a processing run does not dup
 
 - processing-state-persistence.md
 - route-conditions-actions.md
+
+## Superseded by
+
+- [BR-012](../requirements/br-012-idempotent-playlist-actions.md)

@@ -5,6 +5,8 @@ description: Personal stateful discovery and routing system for YouTube subscrip
 tags: [anchor, youtube, discovery, routing, analytics, music]
 ---
 
+# YuHaul — YouTube Subscription Discovery & Routing
+
 **Status:** accepted
 
 ## Goal

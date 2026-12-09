@@ -3,11 +3,13 @@ type: requirement
 title: Duplicate Detection
 description: The system must detect historical duplicates using exact and configurable fuzzy matching, operating against the corpus of videos that were routed to playlists.
 tags: [requirement, duplicates, MUST]
-timestamp: 2026-10-25T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-008](../requirements/br-008-exact-and-fuzzy-duplicate-detection.md), [BR-009](../requirements/br-009-historical-title-persistence-and-corpus-import.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table. Clauses that conflict with accepted text were not dropped: they are carried word for word in the BR's conflict or awaiting-reconciliation section and remain open for the product owner.
 
 ## Authority reconciliation
 
@@ -42,3 +44,8 @@ The system SHALL detect whether a discovered video is a historical duplicate of 
 ## Depends on
 
 - None
+
+## Superseded by
+
+- [BR-008](../requirements/br-008-exact-and-fuzzy-duplicate-detection.md)
+- [BR-009](../requirements/br-009-historical-title-persistence-and-corpus-import.md)

@@ -3,10 +3,13 @@ type: requirement
 title: Route Definition
 description: The user must be able to define multiple ordered routing rules that evaluate discovered videos.
 tags: [requirement, routes, MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-003](../requirements/br-003-multiple-ordered-route-definition.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL allow the user to define multiple named routes, each with a user-assigned evaluation order, that determine how discovered videos are processed.
@@ -29,3 +32,7 @@ The system SHALL allow the user to define multiple named routes, each with a use
 ## Depends on
 
 - None
+
+## Superseded by
+
+- [BR-003](../requirements/br-003-multiple-ordered-route-definition.md)

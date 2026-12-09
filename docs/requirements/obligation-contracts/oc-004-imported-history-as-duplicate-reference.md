@@ -6,6 +6,8 @@ tags: [obligation-contract, duplicate-detection, corpus, import, provenance]
 timestamp: 2026-10-25T00:00:00Z
 ---
 
+# OC-004 — Imported History as Duplicate References
+
 **Status:** accepted
 
 ## Participants

@@ -3,11 +3,13 @@ type: requirement
 title: Account Connection Security
 description: The system must protect account credentials and restrict API access to the authorized account.
 tags: [requirement, account, security, MUST]
-timestamp: 2026-11-07T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** superseded
 **Priority:** MUST
+
+**Superseded on 2026-12-09.** This legacy requirement was merged into [BR-001](../requirements/br-001-secure-youtube-account-connection.md) at the user's direction. Its text below is unchanged and kept so that existing links still resolve; the BR is now the normative home. The clause-by-clause mapping is in the requirements log, 2026-12-09 merge table.
 
 ## Statement
 The system SHALL protect stored account credentials from unauthorized access and SHALL NOT permit API calls on behalf of an account that has not completed the authorization flow.
@@ -32,3 +34,7 @@ The system SHALL protect stored account credentials from unauthorized access and
 ## Depends on
 
 - account-connection.md
+
+## Superseded by
+
+- [BR-001](../requirements/br-001-secure-youtube-account-connection.md)

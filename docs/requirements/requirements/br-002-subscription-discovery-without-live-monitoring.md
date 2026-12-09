@@ -3,8 +3,10 @@ type: requirement
 title: BR-002 — Subscription-Based Discovery Without Live Monitoring
 description: System discovers newly published videos from subscribed channels via scheduled polling, not continuous monitoring
 tags: [requirement, discovery, subscriptions, polling, lookback, coverage, priority:MUST]
-timestamp: 2026-12-01T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-002 — Subscription-Based Discovery Without Live Monitoring
 
 **Status:** accepted
 **Priority:** MUST
@@ -52,6 +54,7 @@ AC12–AC16 are the accepted requirement. The first release that applies them is
 - AC9: the user's “yes, route that runs videos, even though 3rd page failed.” decision on 2026-11-18, relayed in dispatcher answer `ef036798-666f-44b1-99ec-a2df45d8f5d6` to Loom question `d7262a85-ccf4-44c7-b1b5-f2a27c8e2448` on the same Action. This distinguishes stopping a source's scan from routing its saved videos; it does not relax normal processing safeguards.
 - AC10: the user's “your recommendation sounds good, yes.” decision on 2026-11-18, relayed in dispatcher answer `f190b26f-3e88-49b0-a1c2-5d62992c2479` to Loom question `d69a1aba-447b-4dc0-bbf8-517b913219e7` on the same Action. Completion follows durable handoff so a restart cannot leave a completed run with its saved work unaccounted for.
 - AC12–AC16: the user's prioritized decision, relayed in the specification assignment of 2026-11-24 (Loom Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`; requirements handoff `1cc50fcd-1957-4cfd-b188-0dd44407be9b`): first scan of a channel with no saved coverage imports at most the configured lookback by publication date, default one year (“1 year” and “30 days and 24 hours” must work); a complete scan with nothing eligible still remembers where it got to; a scan that stops partway must not lose the unsaved work. The original human conversation was not inspected. Specification choices, not separately quoted user decisions: the UTC calendar and elapsed calculation, the grammar, the inclusive first-use and modern tied boundaries, applying edits only to later first-use windows, and continuity on re-subscribe. The clarifications to AC13, AC14 and AC16 (seal as start; inclusive publication-time comparison; a sealed target is preserved across a same-run resume) are the specifier's dispositions `e25053ac-644e-4dbd-a8c8-84d2f4519ce9` and `22ea5144-8936-4c8d-be17-08ad1eb282b0`. They record no new user decision.
+- [Subscription Discovery](../legacy/subscription-discovery.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC2). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
 
@@ -64,6 +67,7 @@ AC12–AC16 are the accepted requirement. The first release that applies them is
 - Controlled-provider runs through the authorized Settings and the manual and scheduled production paths, with a restart between steps: no prior scan with a video exactly at the first-use bound, one second older, and an eligible video behind an old page; a video whose publication and playlist-insertion dates differ across the bound in both directions; leap-day and mixed-unit calculations; an invalid save keeps the effective value; an edit before a first scan applies, an edit during a protected interval does not.
 - Controlled-provider runs: a source with a carried legacy floor and one with modern coverage, each older and newer than the setting; empty, all-known and all-old complete scans advance coverage with no channel row; a later-page failure, a refused read and a commit failure in one source while another completes; after a failed first scan and a changed setting, the next fresh scan still finds an eligible upload that a rolling bound would have passed over, once and without a duplicate origin or action; a source that leaves the roster and returns keeps its coverage; completed coverage does not regress after a restart or an older resume; an upload published after the scan's cutoff and not seen on the earlier scan is found by the next one.
 - Verify BR-002 AC7–AC11 original incident assignment and outcomes, saved and handoff ownership, safe Run Detail and Errors, no change to Deferred items, no re-route or re-send, and no change to simulations or Backtest's date selector.
+- Test (AC1–AC2): after a subscribed channel publishes a new video, the system discovers it within the next scheduled or manual run, and no persistent YouTube API connection exists between runs. (From legacy Subscription Discovery.)
 
 ## Depends on
 

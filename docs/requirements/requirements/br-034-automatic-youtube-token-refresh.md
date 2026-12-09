@@ -6,6 +6,8 @@ tags: [requirement, authentication, youtube, token-refresh]
 timestamp: 2026-11-07T00:00:00Z
 ---
 
+# BR-034 — Automatic YouTube Token Refresh
+
 **Status:** accepted
 **Priority:** MUST
 

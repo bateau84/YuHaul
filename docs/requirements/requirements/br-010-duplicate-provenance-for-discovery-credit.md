@@ -3,8 +3,10 @@ type: requirement
 title: BR-010 — Duplicate Provenance for Discovery Credit
 description: Duplicate provenance retained to distinguish discovery credit from other source relevance
 tags: [requirement, duplicate, provenance, discovery-credit, priority:MUST]
-timestamp: 2026-10-25T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-010 — Duplicate Provenance for Discovery Credit
 
 **Status:** accepted
 **Priority:** MUST
@@ -23,12 +25,14 @@ The system SHALL retain provenance for each observed duplicate match so that dis
 6. Importing a corpus record does not establish which channel first discovered the content or confer discovery credit. A supplied channel identifier is an association only; any credit requires independent native discovery evidence under AC2. The shared import/reference boundary is specified in [OC-004](../obligation-contracts/oc-004-imported-history-as-duplicate-reference.md).
 7. If either member lacks native discovery evidence, or their discovery times are equal, unavailable, or cannot be ordered reliably, chronology-based discovery and relevance attribution for that match remain unknown. Reference direction and imported associations are not substitutes for that evidence.
 8. Attribution covers the observed selected match. It does not require enumerating or crediting every eligible candidate, constructing a canonical fuzzy-equivalence group, or assigning one global group origin. Fuzzy similarity is not assumed transitive: matches A–B and B–C do not establish an A–C match or transfer A's credit to the B–C event.
+9. Each duplicate detection record identifies which route or processing path flagged the duplicate. (From legacy [Duplicate Provenance](../legacy/duplicate-provenance.md) AC2. Duplicate detection runs before route evaluation under BR-008 AC7, so the processing path identifies a match that no route flagged.)
 
 ## Derived from
 
 - [Anchor](../../anchors/youtube-discovery-routing.md) (AC10).
 - Explicit user decision, 2026-10-25: “Ok. i will follow your recommendation” accepted the recommendation to retain attribution per observed match, keep copies/channel associations, and not assert a global fuzzy-cluster origin. This resolves the previously open pairwise-versus-group-global meaning; it does not select duplicate skip/continue behavior or an excluded-video evidence policy. The preceding A/B/C exchange was a feasibility question, not those policy decisions.
 - Subsequent explicit user decision, 2026-10-25: “Continue, yes” settles duplicate route/action continuation in [BR-008 AC9–AC11](br-008-exact-and-fuzzy-duplicate-detection.md). It leaves this pairwise provenance requirement in force; a matching copy may itself be routed without erasing either identity or changing evidence-based credit. It does not decide fully excluded-video evidence or native-reference eligibility.
+- [Duplicate Provenance](../legacy/duplicate-provenance.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC10). Its AC2 becomes AC9, its AC3 maps to AC4–AC5 and its AC4 to the Statement. Its AC1 conflicts with accepted text and is kept under Unresolved legacy conflicts below.
 
 ## Verified by
 
@@ -38,8 +42,16 @@ The system SHALL retain provenance for each observed duplicate match so that dis
 - Provenance test: importing a row with or without a channel identifier does not by itself assign that channel discovery credit; verify the reference identity and attribution boundary in [OC-004](../obligation-contracts/oc-004-imported-history-as-duplicate-reference.md).
 - History test: provenance data available in evaluation records.
 - Persistence test: provenance survives restart.
+- Test (AC9): inspecting a duplicate record shows which route or processing path flagged it, and provenance data persists across application restarts. (From legacy Duplicate Provenance.)
 
 ## Depends on
 
 - BR-008 (duplicate detection identifies originals and duplicates)
 - BR-009 (historical corpus provides matching baseline)
+
+## Unresolved legacy conflicts
+
+These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+
+- **Always naming the original source.** Legacy Duplicate Provenance AC1: “Each duplicate detection record identifies the original source that first discovered the video.” Its test: “inspection of a duplicate record reveals which source first discovered the video.” AC2 here assigns discovery credit only when native evidence orders the pair; AC7 leaves attribution unknown otherwise, and AC8 rules out a global group origin, following the user's 2026-10-25 pairwise decision. That decision was not recorded as superseding this legacy clause, so the owner must confirm that the pairwise reading replaces it.
+

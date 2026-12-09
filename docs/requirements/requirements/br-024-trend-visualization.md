@@ -3,7 +3,10 @@ type: requirement
 title: BR-024 — Trend Visualization
 description: Useful trends rendered graphically
 tags: [requirement, statistics, visualization, trends, priority:MUST]
+timestamp: 2026-12-09T00:00:00Z
 ---
+
+# BR-024 — Trend Visualization
 
 **Status:** accepted
 **Priority:** MUST
@@ -21,6 +24,7 @@ The system SHALL present useful historical statistical trends graphically in the
 ## Derived from
 
 - Anchor: youtube-discovery-routing.md (AC24; v1 Scope states that the acceptance criteria above define v1)
+- [Trend Visualization](../legacy/trend-visualization.md), merged into this requirement on 2026-12-09 and superseded by it (Anchor AC24). Its AC1–AC2 map to AC1–AC2. Its AC3–AC4 conflict with AC3 and are kept under Unresolved legacy conflicts below.
 
 ## Verified by
 
@@ -29,3 +33,10 @@ The system SHALL present useful historical statistical trends graphically in the
 ## Depends on
 
 - [BR-023](br-023-historical-statistics-over-time.md) (historical statistics provide data for visualization)
+
+## Unresolved legacy conflicts
+
+These clauses come from a superseded legacy requirement that was accepted. They are kept word for word because they conflict with accepted text named beside them. The 2026-12-09 merge does not choose between the two; each conflict stays open for the product owner in the [index](../index.md#open-questions).
+
+- **Refresh and interaction.** Legacy Trend Visualization AC3: “Visualizations update to reflect newly processed data.” AC4: “The user can interact with visualizations to explore specific time ranges or data points.” Its test: “the visualizations update after new runs complete.” AC3 here, corrected on 2026-10-24 to match Anchor AC24, says this requirement prescribes no interaction controls and no refresh cadence. That correction did not record superseding the legacy clauses.
+

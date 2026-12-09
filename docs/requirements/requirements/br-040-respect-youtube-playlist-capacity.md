@@ -6,6 +6,8 @@ tags: [requirement, playlist, capacity, deferral, run-evidence]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
+# BR-040 — Respect YouTube Playlist Capacity
+
 **Status:** accepted  
 **Priority:** MUST
 
