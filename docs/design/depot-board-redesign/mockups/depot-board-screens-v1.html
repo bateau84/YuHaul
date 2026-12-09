@@ -1,0 +1,251 @@
+<style>
+  .dz *{box-sizing:border-box}
+  .dz{font-family:ui-sans-serif,system-ui;color:#2b1a05}
+  @keyframes dz-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+  @keyframes dz-blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+  @keyframes dz-pom{0%,100%{transform:rotate(0)}50%{transform:rotate(8deg)}}
+  @keyframes dz-flame{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.18)}}
+  @keyframes dz-twinkle{0%,100%{opacity:1}50%{opacity:.3}}
+  .dz .breathe{animation:dz-breathe 3.2s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .dz .eye{animation:dz-blink 4.5s infinite;transform-origin:center;transform-box:fill-box}
+  .dz .pom{animation:dz-pom 3.2s ease-in-out infinite;transform-origin:0% 100%;transform-box:fill-box}
+  .dz .flame{animation:dz-flame .9s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .dz .star{animation:dz-twinkle 2.5s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.dz *{animation:none!important}}
+  .dz .frame{background:#fffaf2;border-radius:14px;overflow:hidden;margin-bottom:8px}
+  .dz .top{display:flex;align-items:center;gap:16px;padding:10px 16px;font-size:13px;font-weight:700;border-bottom:1px solid #f0dcbb}
+  .dz .logo{background:#ff6b1a;color:#fff;font-weight:900;padding:3px 9px;border-radius:7px;box-shadow:0 2px 0 #b8430a}
+  .dz .nav{color:#7a5523}.dz .on{border-bottom:3px solid #ff6b1a;padding-bottom:2px}
+  .dz .panel{background:#fff;border-radius:14px;padding:14px;box-shadow:0 2px 0 #f0dcbb}
+  .dz .h{font-size:11.5px;font-weight:800;letter-spacing:.1em;color:#7a5523;margin-bottom:8px}
+  .dz .field{display:inline-block;border:1.5px solid #e6cfa6;background:#fffaf2;border-radius:8px;padding:4px 9px;font-size:13px;font-weight:600}
+  .dz .chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+  .dz .btn{display:inline-block;background:#2b1a05;color:#fff;padding:7px 13px;border-radius:10px;font-size:13px;font-weight:800}
+  .dz .btn2{display:inline-block;border:2px solid #2b1a05;padding:5px 12px;border-radius:10px;font-size:13px;font-weight:800}
+  .dz .switch{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+  .dz .sw{width:34px;height:20px;border-radius:999px;background:#22a35a;position:relative;display:inline-block}
+  .dz .sw::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+  .dz .sw.off{background:#c9b79a}.dz .sw.off::after{right:auto;left:3px}
+  .dz .note{font-size:13px;color:#7a5523}
+  .dz .stop{display:grid;grid-template-columns:28px 1fr;gap:10px;position:relative}
+  .dz .dot{width:18px;height:18px;border-radius:50%;margin-top:2px;border:3px solid #fffaf2;box-shadow:0 0 0 2px currentColor}
+</style>
+
+<div class="dz">
+<h2>The rest of the depot</h2>
+<p class="subtitle">Calendar updated with your changes. Below are the four main screens in the same world: a route's delivery sheet, a haul, a parcel's journey, and Settings. At the end are two honest notes about things I promised earlier that YuHaul can't do yet.</p>
+
+<!-- ================= CALENDAR ================= -->
+<h3 style="margin:16px 0 8px">0 · Yu's year (updated)</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:8px;background:#fffaf2;padding:12px;border-radius:14px;font-size:12px;text-align:center">
+  <div class="panel" style="padding:8px"><div style="font-size:24px">🥳</div><b>New Year</b><div class="note">29 Dec – 2 Jan</div></div>
+  <div class="panel" style="padding:8px"><div style="font-size:24px">🧣</div><b>Deep winter</b><div class="note">3 Jan – Feb</div></div>
+  <div class="panel" style="padding:8px"><div style="font-size:24px">🌷</div><b>Spring</b><div class="note">Mar – May</div></div>
+  <div class="panel" style="padding:8px"><div style="font-size:24px">🐣</div><b>Easter</b><div class="note">Palm Sunday – Easter Monday</div></div>
+  <div class="panel" style="padding:8px"><div style="font-size:24px">🇳🇴</div><b>17. mai</b><div class="note">17 May</div></div>
+  <div class="panel" style="padding:8px;outline:2px solid #e0a54a"><div style="font-size:24px">🔥</div><b>Midsummer's Eve</b><div class="note">23 June · new</div></div>
+  <div class="panel" style="padding:8px"><div style="font-size:24px">😎</div><b>Summer</b><div class="note">Jun – Aug</div></div>
+  <div class="panel" style="padding:8px"><div style="font-size:24px">🍂</div><b>Autumn</b><div class="note">Sep – Oct</div></div>
+  <div class="panel" style="padding:8px"><div style="font-size:24px">🎃</div><b>Halloween</b><div class="note">25 – 31 Oct</div></div>
+  <div class="panel" style="padding:8px"><div style="font-size:24px">🎅</div><b>Christmas</b><div class="note">1 – 28 Dec</div></div>
+  <div class="panel" style="padding:8px;outline:2px solid #e0a54a"><div style="font-size:24px">🕯️</div><b>Winter solstice</b><div class="note">≈ 21 Dec · new</div></div>
+</div>
+<p style="font-size:13.5px;margin:10px 0 0">Holidays sit on top of the season they fall in. The winter solstice lands inside Christmas, so Yu keeps the Santa hat and the <i>scene</i> marks the day instead. Midsummer's Eve likewise sits inside summer.</p>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px">
+  <!-- Midsummer -->
+  <div style="position:relative;height:200px;border-radius:14px;overflow:hidden;background:linear-gradient(#ffb36b,#ffd8a8 50%,#fff0d6)">
+    <span style="position:absolute;left:12px;top:10px;font:800 11px ui-sans-serif;letter-spacing:.12em;background:rgba(255,255,255,.75);padding:3px 8px;border-radius:6px;color:#7a3b1d">MIDSUMMER'S EVE · 22:45 · STILL LIGHT</span>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:40px;background:#8cc46c"></div>
+    <svg viewBox="0 0 60 70" width="54" height="64" style="position:absolute;right:40px;bottom:26px" aria-hidden="true">
+      <path d="M8 66 L30 50 L52 66 M14 66 L46 52" stroke="#6b3d1a" stroke-width="5" stroke-linecap="round"/>
+      <g class="flame"><path d="M30 6 C44 24 46 40 30 52 C14 40 16 24 30 6Z" fill="#ff8a1a"/><path d="M30 22 C38 32 38 42 30 50 C22 42 22 32 30 22Z" fill="#ffd166"/></g>
+    </svg>
+    <svg viewBox="0 0 140 110" width="124" height="98" style="position:absolute;left:40px;bottom:16px" aria-hidden="true">
+      <g class="breathe">
+        <rect x="24" y="30" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="24" y="74" width="92" height="12" rx="6" fill="#d85f05"/>
+        <rect x="38" y="40" width="64" height="28" rx="11" fill="#fff"/>
+        <path d="M53 52 q5 -7 10 0 M77 52 q5 -7 10 0" stroke="#2b1a05" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <path d="M62 60 q8 7 16 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <g><circle cx="36" cy="30" r="6" fill="#fff"/><circle cx="50" cy="25" r="6" fill="#ffd166"/><circle cx="64" cy="23" r="6" fill="#c084fc"/><circle cx="78" cy="23" r="6" fill="#fff"/><circle cx="92" cy="25" r="6" fill="#7cc4ff"/><circle cx="105" cy="30" r="6" fill="#ffd166"/>
+        <path d="M30 32 q40 -18 82 0" stroke="#3f8f3a" stroke-width="3" fill="none"/></g>
+      </g>
+      <circle cx="45" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="95" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/>
+    </svg>
+    <div style="position:absolute;right:12px;top:40px;max-width:46%;background:#fff;border-radius:12px 12px 4px 12px;padding:7px 10px;font-size:12px">Happy Midsummer! The bonfire's lit and the sun won't set. 🔥</div>
+  </div>
+  <!-- Solstice -->
+  <div style="position:relative;height:200px;border-radius:14px;overflow:hidden;background:linear-gradient(#050816,#0e1a3d 70%,#18275a)">
+    <span style="position:absolute;left:12px;top:10px;font:800 11px ui-sans-serif;letter-spacing:.12em;background:rgba(255,255,255,.12);padding:3px 8px;border-radius:6px;color:#dbe4ff">WINTER SOLSTICE · 15:10 · ALREADY DARK</span>
+    <svg viewBox="0 0 300 100" width="100%" height="100" style="position:absolute;left:0;top:0" aria-hidden="true"><circle class="star" cx="30" cy="40" r="1.5" fill="#fff"/><circle class="star" style="animation-delay:.6s" cx="90" cy="26" r="1.3" fill="#fff"/><circle class="star" style="animation-delay:1.2s" cx="160" cy="48" r="1.6" fill="#fff"/><circle class="star" style="animation-delay:1.8s" cx="230" cy="30" r="1.2" fill="#fff"/><circle class="star" style="animation-delay:.3s" cx="275" cy="60" r="1.4" fill="#fff"/></svg>
+    <div style="position:absolute;left:0;right:0;bottom:0;height:40px;background:#c9d3ee"></div>
+    <svg viewBox="0 0 30 50" width="26" height="44" style="position:absolute;right:52px;bottom:30px" aria-hidden="true"><rect x="5" y="16" width="20" height="30" rx="3" fill="#2b1a05"/><rect x="8" y="20" width="14" height="22" rx="2" fill="#ffd98a"/><g class="flame"><path d="M15 24 q5 6 0 12 q-5 -6 0 -12z" fill="#ff8a1a"/></g><path d="M10 16 q5 -10 10 0" stroke="#2b1a05" stroke-width="2.5" fill="none"/></svg>
+    <svg viewBox="0 0 140 110" width="124" height="98" style="position:absolute;left:40px;bottom:16px" aria-hidden="true">
+      <g class="breathe">
+        <rect x="24" y="30" width="92" height="56" rx="18" fill="#c95a12"/><rect x="24" y="74" width="92" height="12" rx="6" fill="#a8480a"/>
+        <rect x="38" y="40" width="64" height="28" rx="11" fill="#f3ead8"/>
+        <rect class="eye" x="54" y="47" width="8" height="12" rx="4" fill="#2b1a05"/><rect class="eye" x="78" y="47" width="8" height="12" rx="4" fill="#2b1a05"/>
+        <path d="M64 63 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M30 34 L74 2 L92 30 Z" fill="#a51b1b"/><g class="pom"><path d="M74 2 q20 -2 26 16" stroke="#a51b1b" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="101" cy="20" r="7" fill="#f3ead8"/></g>
+        <rect x="26" y="26" width="70" height="10" rx="5" fill="#f3ead8" transform="rotate(-8 60 30)"/>
+        <circle cx="32" cy="80" r="4.5" fill="#fff3a8"/><circle cx="108" cy="80" r="4.5" fill="#fff3a8"/>
+      </g>
+      <circle cx="45" cy="92" r="9" fill="#2b1a05" stroke="#8d8fb0" stroke-width="4"/><circle cx="95" cy="92" r="9" fill="#2b1a05" stroke="#8d8fb0" stroke-width="4"/>
+    </svg>
+    <div style="position:absolute;right:12px;top:40px;max-width:46%;background:#fff;border-radius:12px 12px 4px 12px;padding:7px 10px;font-size:12px">Longest night of the year. From tomorrow the light comes back. 🕯️</div>
+  </div>
+</div>
+
+<!-- ================= DELIVERY SHEET ================= -->
+<h3 style="margin:26px 0 8px">1 · A route's delivery sheet (Routes → Ambient)</h3>
+<div class="frame">
+  <div class="top"><span class="logo">YuHaul</span><span class="nav">Board</span><span class="on">Routes</span><span class="nav">Hauls</span><span class="nav">Parcels</span><span class="nav">Channels</span></div>
+  <div style="padding:14px 16px">
+    <div style="display:flex;gap:6px;align-items:center;font-size:12.5px;font-weight:800;margin-bottom:12px;flex-wrap:wrap">
+      <span class="note" style="font-weight:800">ROUTE ORDER</span>
+      <span class="chip" style="background:#fff;border:1.5px solid #e6cfa6">⋮⋮ 01 New Discoveries · last stop</span>→
+      <span class="chip" style="background:#2b1a05;color:#ffd08a">⋮⋮ 02 Ambient</span>→
+      <span class="chip" style="background:#fff;border:1.5px solid #e6cfa6">⋮⋮ 03 Rotation</span>
+      <span class="note">drag, or use the ↑ ↓ buttons, to reorder</span>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 250px;gap:14px">
+      <div style="display:flex;flex-direction:column;gap:12px">
+        <div class="panel" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+          <div style="font-size:20px;font-weight:900">🛻 Ambient</div>
+          <span class="switch"><span class="sw"></span> On the road</span>
+          <span class="switch"><span class="sw off"></span> Last stop <span class="note" style="font-weight:500">(final: later routes are skipped if this one loads it)</span></span>
+        </div>
+        <div class="panel">
+          <div class="h">LOAD A PARCEL WHEN <span class="field" style="font-size:11.5px">ALL ▾</span> OF THESE ARE TRUE</div>
+          <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+            <div><span class="field">Duration</span> <span class="field">longer than</span> <span class="field">10 min</span> <span class="note">✕</span></div>
+            <div><span class="field">Channel name</span> <span class="field">equals</span> <span class="field">Focus Sounds</span> <span class="note">✕</span></div>
+            <div class="note" style="font-weight:700">+ Add a condition</div>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="h">NEVER LOAD (THIS ROUTE'S NO-ENTRY LIST)</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12.5px">
+            <span class="chip" style="background:#fdecea;color:#9b1c1c">Word: "reaction" ✕</span>
+            <span class="chip" style="background:#fdecea;color:#9b1c1c">Channel: Pop Central Shorts ✕</span>
+            <span class="note" style="font-weight:700">+ Add</span>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="h">DELIVER TO</div>
+          <span class="field">📼 Ambient (YouTube playlist) ▾</span>
+        </div>
+        <div style="display:flex;gap:10px"><span class="btn" style="background:#ff6b1a;box-shadow:0 2px 0 #b8430a">Save sheet</span><span class="btn2">Cancel</span><span class="note" style="margin-left:auto;align-self:center;color:#b42318;font-weight:700">Retire this route…</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <svg viewBox="0 0 140 110" width="74" height="58" aria-hidden="true"><g class="breathe">
+            <rect x="24" y="30" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="24" y="74" width="92" height="12" rx="6" fill="#d85f05"/>
+            <rect x="38" y="40" width="64" height="28" rx="11" fill="#fff"/>
+            <rect class="eye" x="54" y="47" width="8" height="12" rx="4" fill="#2b1a05"/><rect class="eye" x="78" y="47" width="8" height="12" rx="4" fill="#2b1a05"/>
+            <path d="M64 63 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <path d="M30 34 L74 2 L92 30 Z" fill="#d62828"/><g class="pom"><path d="M74 2 q20 -2 26 16" stroke="#d62828" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="101" cy="20" r="7" fill="#fff"/></g>
+            <rect x="26" y="26" width="70" height="10" rx="5" fill="#fff" transform="rotate(-8 60 30)"/></g>
+            <circle cx="45" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="95" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/></svg>
+          <span class="note" style="font-weight:800;padding-bottom:4px">Yu · ready</span>
+        </div>
+        <div class="panel" style="border-radius:14px 14px 14px 4px;font-size:13.5px">This route has loaded <b>0 parcels so far</b>. After you change it, a test drive shows what it <i>would</i> do without touching your playlists.</div>
+        <span class="btn2" style="text-align:center">Test-drive all routes (dry run)</span>
+        <span class="note" style="text-align:center">History of this sheet ›</span>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="note" style="margin:0 0 6px">The form uses plain words (Duration / longer than / 10 min), but every field is a normal labelled control, so it works with a keyboard and a screen reader. The depot only adds the truck name, the switches and Yu.</p>
+
+<!-- ================= HAUL ================= -->
+<h3 style="margin:26px 0 8px">2 · A haul (Hauls → Haul #42)</h3>
+<div class="frame">
+  <div class="top"><span class="logo">YuHaul</span><span class="nav">Board</span><span class="nav">Routes</span><span class="on">Hauls</span><span class="nav">Parcels</span><span class="nav">Channels</span></div>
+  <div style="padding:14px 16px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:10px">
+      <div><div style="font-size:22px;font-weight:900">Haul #42</div><div class="note">Scheduled · 06:00 → 06:02 (2 min) · used 870 fuel (YouTube quota) · finished</div></div>
+      <span class="chip" style="background:#e3f6ea;color:#14532d">● Finished</span>
+    </div>
+    <div style="margin-top:12px;background:#1b1a17;border-radius:12px;padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;color:#ffd08a;font-family:ui-monospace,Menlo,monospace">
+      <div><div style="font-size:10.5px;color:#a8916b;letter-spacing:.1em">PICKED UP</div><div style="font-size:22px;font-weight:800">42</div></div>
+      <div><div style="font-size:10.5px;color:#a8916b;letter-spacing:.1em">DELIVERED</div><div style="font-size:22px;font-weight:800;color:#6ee7a0">3</div></div>
+      <div><div style="font-size:10.5px;color:#a8916b;letter-spacing:.1em">TURNED AWAY</div><div style="font-size:22px;font-weight:800">18</div></div>
+      <div><div style="font-size:10.5px;color:#a8916b;letter-spacing:.1em">NO ENTRY</div><div style="font-size:22px;font-weight:800">9</div></div>
+      <div><div style="font-size:10.5px;color:#a8916b;letter-spacing:.1em">HOLDING BAY</div><div style="font-size:22px;font-weight:800;color:#fbbf24">12</div></div>
+      <div><div style="font-size:10.5px;color:#a8916b;letter-spacing:.1em">RETURNED</div><div style="font-size:22px;font-weight:800">0</div></div>
+    </div>
+    <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap">
+      <span class="chip" style="background:#2b1a05;color:#fff">All 42</span><span class="chip" style="background:#fff;border:1.5px solid #e6cfa6">Delivered 3</span><span class="chip" style="background:#fff;border:1.5px solid #e6cfa6">Turned away 18</span><span class="chip" style="background:#fff;border:1.5px solid #e6cfa6">No entry 9</span><span class="chip" style="background:#fff;border:1.5px solid #e6cfa6">Holding bay 12</span>
+    </div>
+    <div class="panel" style="margin-top:10px;padding:4px 12px">
+      <div style="display:grid;grid-template-columns:64px 1fr 150px 90px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f4e6cc;font-size:13px"><span style="height:36px;border-radius:6px;background:linear-gradient(135deg,#1e3a5f,#7c2d12)"></span><span><b>Late Night Jazz Mix</b><br><span class="note">Jazz Club · 58:12</span></span><span class="chip" style="background:#e3f6ea;color:#14532d">✓ Delivered → 01</span><span class="note" style="font-weight:700">Journey ›</span></div>
+      <div style="display:grid;grid-template-columns:64px 1fr 150px 90px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f4e6cc;font-size:13px"><span style="height:36px;border-radius:6px;background:linear-gradient(135deg,#334155,#64748b)"></span><span><b>Lo-fi Drift</b><br><span class="note">Focus Sounds · 6:40</span></span><span class="chip" style="background:#f3efe8;color:#5b4a33">✕ Turned away</span><span class="note" style="font-weight:700">Journey ›</span></div>
+      <div style="display:grid;grid-template-columns:64px 1fr 150px 90px;gap:10px;align-items:center;padding:8px 0;font-size:13px"><span style="height:36px;border-radius:6px;background:linear-gradient(135deg,#78350f,#f59e0b)"></span><span><b>Sunday Brunch Bossa</b><br><span class="note">Jazz Club · 41:03</span></span><span class="chip" style="background:#fff4d6;color:#7a4b00">◷ Holding bay · fuel</span><span class="note" style="font-weight:700">Journey ›</span></div>
+    </div>
+  </div>
+</div>
+<p class="note" style="margin:0 0 6px">While a haul is running, the page header shows the live phase list from the phone mock-up and the "Stop this haul…" button. A haul that can't continue shows Yu "stuck", with the existing Discard or Mark-as-ended actions, each explained in one sentence.</p>
+
+<!-- ================= JOURNEY ================= -->
+<h3 style="margin:26px 0 8px">3 · A parcel's journey (why was "Lo-fi Drift" turned away?)</h3>
+<div class="frame">
+  <div class="top"><span class="logo">YuHaul</span><span class="nav">Board</span><span class="nav">Routes</span><span class="on">Hauls</span><span class="nav">Parcels</span><span class="nav">Channels</span></div>
+  <div style="padding:16px;display:grid;grid-template-columns:1fr 220px;gap:16px">
+    <div>
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:14px"><span style="width:96px;height:54px;border-radius:8px;background:linear-gradient(135deg,#334155,#64748b)"></span><div><div style="font-size:18px;font-weight:900">Lo-fi Drift</div><div class="note">Focus Sounds · 6:40 · Haul #42</div><span class="chip" style="background:#f3efe8;color:#5b4a33;margin-top:4px">✕ Turned away: no route loaded it</span></div></div>
+      <div style="position:relative;padding-left:4px">
+        <div style="position:absolute;left:12px;top:10px;bottom:10px;width:3px;background:repeating-linear-gradient(#e6cfa6 0 8px,transparent 8px 14px)"></div>
+        <div class="stop" style="color:#7a5523;margin-bottom:14px"><span class="dot" style="background:#7a5523"></span><div style="color:#2b1a05;font-size:13.5px"><b>Picked up</b> from Focus Sounds' new uploads <span class="note">· published 8 Dec 21:14</span></div></div>
+        <div class="stop" style="color:#b42318;margin-bottom:14px"><span class="dot" style="background:#fff"></span><div style="color:#2b1a05;font-size:13.5px"><b>Route 01 · New Discoveries</b>: didn't match<div class="panel" style="margin-top:6px;padding:8px 10px;font-size:12.5px">Title contains "music" → <b>no</b> (title: "Lo-fi Drift")</div></div></div>
+        <div class="stop" style="color:#b42318;margin-bottom:14px"><span class="dot" style="background:#fff"></span><div style="color:#2b1a05;font-size:13.5px"><b>Route 02 · Ambient</b>: didn't match<div class="panel" style="margin-top:6px;padding:8px 10px;font-size:12.5px">Duration longer than 10 min → <b>no</b> (6:40)<br>Channel name equals "Focus Sounds" → yes</div></div></div>
+        <div class="stop" style="color:#b42318;margin-bottom:14px"><span class="dot" style="background:#fff"></span><div style="color:#2b1a05;font-size:13.5px"><b>Route 03 · Rotation</b>: didn't match<div class="panel" style="margin-top:6px;padding:8px 10px;font-size:12.5px">Channel name equals "Pop Central" → <b>no</b></div></div></div>
+        <div class="stop" style="color:#5b4a33"><span class="dot" style="background:#5b4a33"></span><div style="font-size:13.5px"><b>End of the road:</b> turned away. Nothing was added to any playlist.</div></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="panel" style="border-radius:14px 14px 14px 4px;font-size:13.5px">It came closest on <b>Ambient</b>: one of two conditions failed. It was 6:40 and the route wants more than 10 minutes.</div>
+      <span class="btn2" style="text-align:center">Open Ambient's sheet</span>
+      <span class="note" style="text-align:center">Watch on YouTube ↗</span>
+    </div>
+  </div>
+</div>
+<p class="note" style="margin:0 0 6px">Each stop is one real route decision, in the order it was evaluated. Other kinds of stop use the same road: "No entry" (an exclusion matched, with the rule shown), "Skipped: an earlier last-stop route already loaded it", "Duplicate of …", "Waiting for fuel", and "Returned to sender" (the action failed, with the safe reason). Yu's sentence on the right only repeats facts that are on the road.</p>
+
+<!-- ================= SETTINGS ================= -->
+<h3 style="margin:26px 0 8px">4 · Settings (⚙)</h3>
+<div class="frame">
+  <div class="top"><span class="logo">YuHaul</span><span class="nav">Board</span><span class="nav">Routes</span><span class="nav">Hauls</span><span class="nav">Parcels</span><span class="nav">Channels</span><span style="margin-left:auto" class="on">⚙ Settings</span></div>
+  <div style="padding:16px;display:grid;grid-template-columns:170px 1fr;gap:16px">
+    <div style="font-size:13.5px;font-weight:700;line-height:2.2;color:#7a5523">
+      <div style="color:#2b1a05;background:#fff;border-radius:8px;padding:0 10px;box-shadow:0 2px 0 #f0dcbb">🧡 Yu &amp; looks</div>
+      <div style="padding:0 10px">YouTube account</div><div style="padding:0 10px">Schedule</div><div style="padding:0 10px">Fuel (quota)</div><div style="padding:0 10px">Duplicate scanner</div><div style="padding:0 10px">Import old titles</div><div style="padding:0 10px">Keeper playlists</div><div style="padding:0 10px">Test runs &amp; backtest</div><div style="padding:0 10px">Change history</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="panel">
+        <div class="h">YU &amp; LOOKS</div>
+        <div style="display:flex;flex-direction:column;gap:12px;font-size:13.5px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span><b>Seasonal outfits</b><br><span class="note">Santa hat now, then New Year from 29 Dec</span></span><span class="sw"></span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span><b>Time-of-day sky</b><br><span class="note">Morning, day, dusk and night, from this device's clock</span></span><span class="sw"></span></div>
+          <div><b>Motion</b><div style="display:flex;gap:0;margin-top:6px;border:2px solid #2b1a05;border-radius:10px;overflow:hidden;width:max-content;font-size:13px;font-weight:700"><span style="padding:6px 12px">Still</span><span style="padding:6px 12px;background:#2b1a05;color:#fff">Yu only</span><span style="padding:6px 12px">Lively</span></div><div class="note" style="margin-top:4px">Your system's "reduce motion" setting always wins.</div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><span><b>Yu's chattiness</b><br><span class="note">Chatty: a greeting and the news. Brief: only the news.</span></span><span class="field">Chatty ▾</span></div>
+        </div>
+      </div>
+      <div class="panel" style="font-size:13.5px">
+        <div class="h">YOUTUBE ACCOUNT</div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><span>✓ Connected as <b>mats@…</b><br><span class="note">Access renews automatically.</span></span><span class="btn2">Reconnect</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= NOTES ================= -->
+<div style="background:var(--bg-secondary);border-radius:12px;padding:16px 20px;margin:22px 0;font-size:14px;line-height:1.6">
+  <strong>Two honest notes. Things in my earlier sketches that YuHaul can't do yet:</strong>
+  <ol style="margin:8px 0 0;padding-left:20px">
+    <li><b>"Ambient: all 11 were just under 10 minutes."</b> YuHaul records why each video failed each route, but nothing summarises that per route over 14 days. Until that exists, Yu says only what is known ("Ambient hasn't loaded anything in 14 days") and links to its parcels. The summary would be a new capability. I'll record it as a suggestion, not as part of this redesign.</li>
+    <li><b>"Try 5 minutes and 8 would match."</b> Today a dry run tests your <i>saved</i> routes. Testing an <i>unsaved</i> sheet would be new. So the sheet offers "Test-drive all routes" for now. The per-sheet test drive is a second suggestion.</li>
+  </ol>
+  <p style="margin:10px 0 0">Also noted for later: a <b>Language</b> setting (English only for now).</p>
+</div>
+</div>

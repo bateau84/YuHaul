@@ -3,6 +3,7 @@
 ## Current design
 
 - [YuHaul admin interface design specification](design-spec/yuhaul-admin-ui-design.md): the single current human-facing design for the web admin interface. It holds the experience context, lists the user stories (US-001 to US-022) and scenarios (SC-001 to SC-007) kept in their own files below, every view, the detailed behavior of each feature, accessibility requirements, visual semantics and design decisions. Since 2026-12-09 it also contains the four amendments listed below.
+- [Depot Board redesign](depot-board-redesign/index.md): the accepted visual, navigation and vocabulary redesign (departures board, the mascot Yu with state-driven moods, seasonal outfits and time-of-day sky; "run" becomes "haul" on screen; nine navigation items become five). It amends presentation only. Design only; not implemented.
 
 ### Topics in the admin interface design
 

@@ -1,0 +1,273 @@
+<style>
+  .db *{box-sizing:border-box}
+  .db{--paper:#fffaf2;--ink:#2b1a05;--muted:#7a5523;--orange:#ff6b1a;--board:#1b1a17;--board2:#2c2a25;--amber:#ffd08a;--dim:#a8916b;--ok:#6ee7a0;--warn:#fbbf24;--bad:#ff8a7a}
+  /* Yu animations */
+  @keyframes db-breathe{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-1.5px) scaleY(1.015)}}
+  @keyframes db-blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+  @keyframes db-drive{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-3px) rotate(-1.5deg)}75%{transform:translateY(-1px) rotate(1deg)}}
+  @keyframes db-spin{to{transform:rotate(360deg)}}
+  @keyframes db-hop{0%,60%,100%{transform:translateY(0)}70%{transform:translateY(-14px) rotate(-4deg)}80%{transform:translateY(0) scaleY(.92)}88%{transform:translateY(-4px)}}
+  @keyframes db-spark{0%,55%{opacity:0;transform:scale(.4)}70%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(.8) translateY(-8px)}}
+  @keyframes db-sleep{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(1px) scaleY(.97)}}
+  @keyframes db-z{0%{opacity:0;transform:translate(0,0) scale(.6)}30%{opacity:1}100%{opacity:0;transform:translate(14px,-22px) scale(1.1)}}
+  @keyframes db-wobble{0%,100%{transform:rotate(0)}20%{transform:rotate(-3deg)}40%{transform:rotate(3deg)}60%{transform:rotate(-2deg)}80%{transform:rotate(1deg)}}
+  @keyframes db-drop{0%,40%{opacity:0;transform:translateY(0)}55%{opacity:1}100%{opacity:0;transform:translateY(10px)}}
+  @keyframes db-tilt{0%,100%{transform:rotate(0)}50%{transform:rotate(-6deg)}}
+  @keyframes db-q{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  @keyframes db-flip{0%,85%,100%{transform:rotateX(0)}90%{transform:rotateX(90deg)}95%{transform:rotateX(0)}}
+  @keyframes db-dot{0%,100%{opacity:.25}50%{opacity:1}}
+  .db .breathe{animation:db-breathe 3.2s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .db .eye{animation:db-blink 4.5s infinite;transform-origin:center;transform-box:fill-box}
+  .db .drive{animation:db-drive .7s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .db .wheel-spin{animation:db-spin .6s linear infinite;transform-origin:center;transform-box:fill-box}
+  .db .hop{animation:db-hop 2.6s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .db .spark{animation:db-spark 2.6s ease-out infinite;transform-origin:center;transform-box:fill-box}
+  .db .sleep{animation:db-sleep 4s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .db .z{animation:db-z 3s ease-out infinite}
+  .db .wobble{animation:db-wobble 2.2s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .db .drop{animation:db-drop 2.2s ease-in infinite}
+  .db .tilt{animation:db-tilt 3s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .db .q{animation:db-q 1.6s ease-in-out infinite}
+  .db .flip{display:inline-block;animation:db-flip 6s ease-in-out infinite}
+  .db .live{animation:db-dot 1.2s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){.db *{animation:none!important}}
+  .db .mood{background:#fff;border-radius:16px;padding:12px;text-align:center;box-shadow:0 2px 0 #f0dcbb}
+  .db .mood b{display:block;font-size:14px;margin-top:4px}
+  .db .mood .when{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .db .mood .says{font-size:12.5px;margin-top:8px;background:#fff7ea;border-radius:10px;padding:7px 9px;text-align:left}
+  .db .row{display:grid;grid-template-columns:34px 1fr 110px 120px;gap:10px;align-items:center;padding:8px 10px;border-radius:8px}
+  .db .row:hover{background:#25231f}
+  .db .tile{background:var(--board2);padding:1px 7px;border-radius:3px;color:#fff}
+</style>
+
+<div class="db">
+<h2>Depot Board, with Yu brought to life</h2>
+<p class="subtitle">The board stays calm and readable. <b>Yu is where the life is</b>: always gently animated, and acting out what YuHaul is actually doing. Below: Yu's moods, then the home screen on desktop and on a phone.</p>
+
+<!-- ================= YU MOODS ================= -->
+<h3 style="margin:18px 0 6px">1 · Yu's moods, each one is a real system state</h3>
+<p style="margin:0 0 12px;font-size:14px;color:var(--text-secondary,#666)">Yu never makes anything up. Each mood is chosen from the real state, and the mood is always written out in words next to it, so colour and animation are never the only signal.</p>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;background:#fffaf2;padding:14px;border-radius:14px;color:#2b1a05;font-family:ui-rounded,'SF Pro Rounded',ui-sans-serif,system-ui">
+
+  <!-- idle -->
+  <div class="mood">
+    <svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><g class="breathe">
+      <rect x="14" y="14" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#d85f05"/>
+      <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+      <rect class="eye" x="44" y="31" width="8" height="12" rx="4" fill="#2b1a05"/><rect class="eye" x="68" y="31" width="8" height="12" rx="4" fill="#2b1a05"/>
+      <path d="M54 47 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>
+      <circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/></svg>
+    <b>Ready</b><div class="when">Nothing running, all fine</div>
+    <div class="says">"All quiet. Next haul at 14:00."</div>
+  </div>
+
+  <!-- hauling -->
+  <div class="mood">
+    <svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><g class="drive">
+      <rect x="14" y="14" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#d85f05"/>
+      <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+      <rect x="44" y="33" width="8" height="9" rx="4" fill="#2b1a05"/><rect x="68" y="33" width="8" height="9" rx="4" fill="#2b1a05"/>
+      <path d="M44 30 l8 2 M76 30 l-8 2" stroke="#2b1a05" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M53 46 h14" stroke="#2b1a05" stroke-width="2.5" stroke-linecap="round"/></g>
+      <g class="wheel-spin"><circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><path d="M35 67 v14" stroke="#c9b79a" stroke-width="2"/></g>
+      <g class="wheel-spin"><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><path d="M85 67 v14" stroke="#c9b79a" stroke-width="2"/></g>
+      <path d="M2 40 h8 M0 50 h10 M4 60 h7" stroke="#e0a54a" stroke-width="3" stroke-linecap="round"/></svg>
+    <b>Hauling</b><div class="when">A run is in progress</div>
+    <div class="says">"On the road! Checking for duplicates…"</div>
+  </div>
+
+  <!-- proud -->
+  <div class="mood">
+    <svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><g class="hop">
+      <rect x="14" y="14" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#d85f05"/>
+      <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+      <path d="M43 38 q5 -7 10 0 M67 38 q5 -7 10 0" stroke="#2b1a05" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="M50 44 q10 9 20 0" stroke="#2b1a05" stroke-width="2.5" fill="#ff9a8a" stroke-linecap="round"/>
+      <circle cx="36" cy="44" r="3.5" fill="#ffb3a1"/><circle cx="84" cy="44" r="3.5" fill="#ffb3a1"/>
+      <circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/></g>
+      <path class="spark" d="M10 14 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#fbbf24"/>
+      <path class="spark" style="animation-delay:.25s" d="M108 6 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" fill="#fbbf24"/></svg>
+    <b>Proud</b><div class="when">New keepers since your last visit</div>
+    <div class="says">"I brought 3 keepers! 🎷"</div>
+  </div>
+
+  <!-- sleepy -->
+  <div class="mood">
+    <svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><g class="sleep">
+      <rect x="14" y="14" width="92" height="56" rx="18" fill="#e86a14"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#c45a0a"/>
+      <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+      <path d="M43 37 q5 4 10 0 M67 37 q5 4 10 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="60" cy="46" rx="3" ry="2.5" fill="#2b1a05"/></g>
+      <circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/>
+      <text class="z" x="96" y="20" font-size="13" font-weight="900" fill="#6b7cc7" font-family="ui-sans-serif">z</text>
+      <text class="z" style="animation-delay:1.5s" x="96" y="20" font-size="10" font-weight="900" fill="#6b7cc7" font-family="ui-sans-serif">z</text></svg>
+    <b>Out of fuel</b><div class="when">Daily YouTube quota is used up</div>
+    <div class="says">"12 parcels wait in the bay. I'll go again after 09:00."</div>
+  </div>
+
+  <!-- worried -->
+  <div class="mood">
+    <svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><g class="wobble">
+      <rect x="14" y="14" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#d85f05"/>
+      <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+      <path d="M42 30 l9 -3 M78 30 l-9 -3" stroke="#2b1a05" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="48" cy="37" r="4" fill="#2b1a05"/><circle cx="72" cy="37" r="4" fill="#2b1a05"/>
+      <path d="M52 48 q8 -6 16 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/></g>
+      <path class="drop" d="M96 18 q4 6 0 9 q-4 -3 0 -9z" fill="#7cc4ff"/></svg>
+    <b>Needs you</b><div class="when">Something only you can fix</div>
+    <div class="says">"YouTube stopped accepting my access. Can you reconnect me?"</div>
+  </div>
+
+  <!-- stuck -->
+  <div class="mood">
+    <svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><g class="tilt">
+      <rect x="14" y="14" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#d85f05"/>
+      <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+      <circle cx="48" cy="37" r="4" fill="#2b1a05"/><rect x="67" y="34" width="10" height="5" rx="2.5" fill="#2b1a05"/>
+      <path d="M53 47 q4 -2 7 0 q4 2 7 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      <circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/></g>
+      <text class="q" x="100" y="24" font-size="20" font-weight="900" fill="#2b1a05" font-family="ui-sans-serif">?</text></svg>
+    <b>Stuck</b><div class="when">A run can't continue safely</div>
+    <div class="says">"Haul #41 stopped halfway and I can't safely pick it up again. Discard it?"</div>
+  </div>
+
+  <!-- offline -->
+  <div class="mood">
+    <svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><g class="breathe" style="animation-duration:5s">
+      <rect x="14" y="14" width="92" height="56" rx="18" fill="#b8aa96"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#9a8b76"/>
+      <rect x="28" y="24" width="64" height="28" rx="11" fill="#f3efe8"/>
+      <path d="M44 33 l8 8 M52 33 l-8 8 M68 33 l8 8 M76 33 l-8 8" stroke="#5b4a33" stroke-width="2.5" stroke-linecap="round"/></g>
+      <circle cx="35" cy="74" r="9" fill="#5b4a33" stroke="#d6cbb9" stroke-width="4"/><circle cx="85" cy="74" r="9" fill="#5b4a33" stroke="#d6cbb9" stroke-width="4"/></svg>
+    <b>Can't reach the depot</b><div class="when">The page can't load data</div>
+    <div class="says">"I can't reach the depot right now. Try again?"</div>
+  </div>
+</div>
+
+<!-- ================= DESKTOP HOME ================= -->
+<h3 style="margin:26px 0 6px">2 · Home on desktop: the departures board</h3>
+<div style="background:#fffaf2;border-radius:14px;overflow:hidden;color:#2b1a05;font-family:ui-sans-serif,system-ui">
+  <div style="display:flex;align-items:center;gap:18px;padding:11px 18px;font-size:13.5px;font-weight:700;border-bottom:1px solid #f0dcbb">
+    <span style="background:#ff6b1a;color:#fff;font-weight:900;padding:4px 10px;border-radius:8px;box-shadow:0 2px 0 #b8430a;font-family:ui-rounded,ui-sans-serif">YuHaul</span>
+    <span style="border-bottom:3px solid #ff6b1a;padding-bottom:2px">Board</span><span style="color:#7a5523">Routes</span><span style="color:#7a5523">Hauls</span><span style="color:#7a5523">Parcels</span><span style="color:#7a5523">Channels</span>
+    <span style="margin-left:auto;color:#7a5523;font-weight:600">⛽ Fuel 69 % · refills 09:00</span><span style="color:#7a5523">⚙</span>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 260px;gap:18px;padding:18px">
+    <div style="background:#1b1a17;border-radius:14px;padding:14px 8px 10px;color:#ffd08a;font-family:ui-monospace,'SF Mono',Menlo,monospace;box-shadow:0 4px 0 #0e0d0b">
+      <div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:.14em;color:#a8916b;padding:0 10px 8px"><span>DEPARTURES · HAUL #42 · 06:00–06:02</span><span>NEXT HAUL 14:00</span></div>
+      <div class="row" style="font-size:11px;color:#a8916b;letter-spacing:.1em"><span>#</span><span>ROUTE → PLAYLIST</span><span>LOADED</span><span>STATUS</span></div>
+      <div class="row" style="font-size:14px;font-weight:700"><span style="color:#a8916b">01</span><span>NEW DISCOVERIES <span style="font-size:10px;border:1px solid #ffd08a;padding:0 4px;border-radius:3px;margin-left:4px">LAST STOP</span></span><span><span class="tile flip">+2</span></span><span style="color:#6ee7a0">● ON TIME</span></div>
+      <div class="row" style="font-size:14px;font-weight:700;background:#2a2419;outline:1px solid #5c4a1f"><span style="color:#a8916b">02</span><span>AMBIENT</span><span><span class="tile">0</span></span><span style="color:#fbbf24">▲ EMPTY 14 DAYS</span></div>
+      <div class="row" style="font-size:14px;font-weight:700"><span style="color:#a8916b">03</span><span>ROTATION</span><span><span class="tile flip" style="animation-delay:.4s">+1</span></span><span style="color:#6ee7a0">● ON TIME</span></div>
+      <div style="height:1px;background:#3a362e;margin:6px 10px"></div>
+      <div class="row" style="font-size:13px;font-weight:700"><span style="color:#a8916b">📦</span><span>HOLDING BAY <span style="color:#a8916b;font-weight:500">waiting for fuel</span></span><span><span class="tile">12</span></span><span style="color:#fbbf24">◷ AFTER 09:00</span></div>
+      <div class="row" style="font-size:13px;font-weight:700"><span style="color:#a8916b">↩</span><span>RETURNED TO SENDER <span style="color:#a8916b;font-weight:500">failed actions</span></span><span><span class="tile">0</span></span><span style="color:#6ee7a0">● CLEAR</span></div>
+      <div class="row" style="font-size:13px;font-weight:700"><span style="color:#a8916b">✕</span><span>TURNED AWAY <span style="color:#a8916b;font-weight:500">excluded 9 · duplicate 6 · no route 12</span></span><span><span class="tile">27</span></span><span style="color:#a8916b">see why →</span></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;gap:10px;align-items:flex-end">
+        <svg viewBox="0 0 120 90" width="96" height="72" aria-hidden="true"><g class="hop">
+          <rect x="14" y="14" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#d85f05"/>
+          <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+          <path d="M43 38 q5 -7 10 0 M67 38 q5 -7 10 0" stroke="#2b1a05" stroke-width="3" fill="none" stroke-linecap="round"/>
+          <path d="M50 44 q10 9 20 0" stroke="#2b1a05" stroke-width="2.5" fill="#ff9a8a" stroke-linecap="round"/>
+          <circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/></g>
+          <path class="spark" d="M8 12 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#fbbf24"/></svg>
+        <span style="font-size:12px;font-weight:800;color:#7a5523;padding-bottom:6px">Yu · proud</span>
+      </div>
+      <div style="background:#fff;border-radius:16px 16px 16px 4px;padding:11px 14px;font-size:14.5px;box-shadow:0 2px 0 #f0dcbb">I brought <b>3 keepers</b> this morning. The jazz one is a 58-minute mix. 🎷</div>
+      <div style="background:#fff;border-radius:16px 16px 16px 4px;padding:11px 14px;font-size:14.5px;box-shadow:0 2px 0 #f0dcbb">Route 02 has left empty for two weeks. All 11 were just under 10 minutes.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <span style="background:#2b1a05;color:#fff;padding:7px 13px;border-radius:999px;font-size:13px;font-weight:700">Show route 02</span>
+        <span style="border:2px solid #2b1a05;padding:5px 13px;border-radius:999px;font-size:13px;font-weight:700">See the 3 keepers</span>
+      </div>
+      <span style="margin-top:4px;background:#ff6b1a;color:#fff;padding:10px 14px;border-radius:12px;font-size:14px;font-weight:800;box-shadow:0 3px 0 #b8430a;text-align:center">▶ Dispatch a haul now</span>
+      <span style="text-align:center;font-size:13px;color:#7a5523;font-weight:700">Test-drive (dry run)</span>
+    </div>
+  </div>
+  <div style="padding:0 18px 18px">
+    <div style="font-size:12px;font-weight:800;color:#7a5523;letter-spacing:.08em;margin-bottom:8px">JUST DELIVERED</div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+      <div style="background:#fff;border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 0 #f0dcbb"><span style="width:64px;height:36px;border-radius:6px;background:linear-gradient(135deg,#1e3a5f,#7c2d12);flex:none"></span><span style="font-size:13px;font-weight:700">Late Night Jazz Mix<br><span style="font-weight:500;color:#7a5523;font-size:12px">Jazz Club → 01 · journey ›</span></span></div>
+      <div style="background:#fff;border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 0 #f0dcbb"><span style="width:64px;height:36px;border-radius:6px;background:linear-gradient(135deg,#14532d,#a3e635);flex:none"></span><span style="font-size:13px;font-weight:700">Ambient Study Session<br><span style="font-weight:500;color:#7a5523;font-size:12px">Focus Sounds → 01 · journey ›</span></span></div>
+      <div style="background:#fff;border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;box-shadow:0 2px 0 #f0dcbb"><span style="width:64px;height:36px;border-radius:6px;background:linear-gradient(135deg,#581c87,#f472b6);flex:none"></span><span style="font-size:13px;font-weight:700">Pop Hit 2026 (Live)<br><span style="font-weight:500;color:#7a5523;font-size:12px">Pop Central → 03 · journey ›</span></span></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= PHONE ================= -->
+<h3 style="margin:26px 0 6px">3 · Home on a phone, and during a live haul</h3>
+<div style="display:flex;gap:22px;flex-wrap:wrap;justify-content:center;padding:18px;background:#efe6d6;border-radius:14px">
+
+  <div style="width:280px;border-radius:30px;background:#111;padding:9px">
+  <div style="border-radius:22px;background:#fffaf2;overflow:hidden;color:#2b1a05;font-family:ui-sans-serif,system-ui;height:560px;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px"><span style="background:#ff6b1a;color:#fff;font-weight:900;padding:3px 9px;border-radius:7px;font-size:13px">YuHaul</span><span style="font-size:12px;font-weight:700;color:#7a5523">⛽ 69 %</span></div>
+    <div style="display:flex;gap:8px;align-items:flex-end;padding:4px 14px">
+      <svg viewBox="0 0 120 90" width="64" height="48" aria-hidden="true" style="flex:none"><g class="breathe">
+        <rect x="14" y="14" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#d85f05"/>
+        <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+        <rect class="eye" x="44" y="31" width="8" height="12" rx="4" fill="#2b1a05"/><rect class="eye" x="68" y="31" width="8" height="12" rx="4" fill="#2b1a05"/>
+        <path d="M54 47 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>
+        <circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/></svg>
+      <div style="background:#fff;border-radius:14px 14px 14px 4px;padding:8px 10px;font-size:13px;box-shadow:0 2px 0 #f0dcbb">3 keepers this morning. Route 02 needs a look.</div>
+    </div>
+    <div style="margin:10px 12px;background:#1b1a17;border-radius:12px;padding:10px;color:#ffd08a;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;font-weight:700">
+      <div style="font-size:10px;letter-spacing:.12em;color:#a8916b;margin-bottom:6px">HAUL #42 · NEXT 14:00</div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2c2a25"><span>01 NEW DISCOVERIES</span><span><span class="tile">+2</span></span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2c2a25;color:#fbbf24"><span>02 AMBIENT ▲ 14 D</span><span><span class="tile" style="color:#fbbf24">0</span></span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2c2a25"><span>03 ROTATION</span><span><span class="tile">+1</span></span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 0;color:#fbbf24"><span>📦 BAY · after 09:00</span><span><span class="tile" style="color:#fbbf24">12</span></span></div>
+    </div>
+    <div style="padding:0 12px;font-size:11px;font-weight:800;color:#7a5523;letter-spacing:.08em">JUST DELIVERED</div>
+    <div style="padding:6px 12px;display:flex;flex-direction:column;gap:6px">
+      <div style="background:#fff;border-radius:10px;padding:7px;display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:700"><span style="width:46px;height:26px;border-radius:5px;background:linear-gradient(135deg,#1e3a5f,#7c2d12);flex:none"></span>Late Night Jazz Mix</div>
+      <div style="background:#fff;border-radius:10px;padding:7px;display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:700"><span style="width:46px;height:26px;border-radius:5px;background:linear-gradient(135deg,#14532d,#a3e635);flex:none"></span>Ambient Study Session</div>
+    </div>
+    <div style="margin-top:auto;display:flex;justify-content:space-around;padding:10px 6px 12px;border-top:1px solid #f0dcbb;font-size:10.5px;font-weight:700;color:#7a5523;text-align:center">
+      <span style="color:#ff6b1a">▦<br>Board</span><span>⇶<br>Routes</span><span>⛟<br>Hauls</span><span>▣<br>Parcels</span><span>⚙<br>More</span>
+    </div>
+  </div></div>
+
+  <div style="width:280px;border-radius:30px;background:#111;padding:9px">
+  <div style="border-radius:22px;background:#fffaf2;overflow:hidden;color:#2b1a05;font-family:ui-sans-serif,system-ui;height:560px;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px 6px"><span style="background:#ff6b1a;color:#fff;font-weight:900;padding:3px 9px;border-radius:7px;font-size:13px">YuHaul</span><span style="font-size:12px;font-weight:700;color:#7a5523">⛽ 64 %</span></div>
+    <div style="display:flex;flex-direction:column;align-items:center;padding:10px 14px 0">
+      <svg viewBox="0 0 120 90" width="140" height="105" aria-hidden="true"><g class="drive">
+        <rect x="14" y="14" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="14" y="58" width="92" height="12" rx="6" fill="#d85f05"/>
+        <rect x="28" y="24" width="64" height="28" rx="11" fill="#fff"/>
+        <rect x="44" y="33" width="8" height="9" rx="4" fill="#2b1a05"/><rect x="68" y="33" width="8" height="9" rx="4" fill="#2b1a05"/>
+        <path d="M44 30 l8 2 M76 30 l-8 2" stroke="#2b1a05" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M53 46 h14" stroke="#2b1a05" stroke-width="2.5" stroke-linecap="round"/></g>
+        <g class="wheel-spin"><circle cx="35" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><path d="M35 67 v14" stroke="#c9b79a" stroke-width="2"/></g>
+        <g class="wheel-spin"><circle cx="85" cy="74" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><path d="M85 67 v14" stroke="#c9b79a" stroke-width="2"/></g>
+        <path d="M2 40 h8 M0 50 h10 M4 60 h7" stroke="#e0a54a" stroke-width="3" stroke-linecap="round"/></svg>
+      <div style="font-weight:900;font-size:17px;margin-top:4px">Haul #43 is on the road</div>
+      <div style="font-size:12.5px;color:#7a5523">Checked at 14:01:12 · updates every 5 s</div>
+    </div>
+    <div style="margin:14px 14px 0;font-size:13px">
+      <div style="display:flex;gap:8px;align-items:center;padding:5px 0;color:#7a5523">✓ Picking up new uploads</div>
+      <div style="display:flex;gap:8px;align-items:center;padding:5px 0;color:#7a5523">✓ No-entry list</div>
+      <div style="display:flex;gap:8px;align-items:center;padding:5px 0;font-weight:800"><span class="live" style="width:9px;height:9px;border-radius:50%;background:#ff6b1a;display:inline-block"></span> Duplicate scanner</div>
+      <div style="display:flex;gap:8px;align-items:center;padding:5px 0;color:#8a6d45">○ Sorting onto routes</div>
+      <div style="display:flex;gap:8px;align-items:center;padding:5px 0;color:#8a6d45">○ Loading playlists</div>
+    </div>
+    <div style="margin:auto 14px 16px;display:flex;flex-direction:column;gap:8px">
+      <span style="border:2px solid #2b1a05;padding:8px;border-radius:12px;text-align:center;font-weight:800;font-size:13.5px">Open the haul</span>
+      <span style="text-align:center;font-size:13px;color:#b42318;font-weight:700">Stop this haul…</span>
+    </div>
+  </div></div>
+</div>
+
+<!-- ================= DECISIONS ================= -->
+<div style="background:var(--bg-secondary);border-radius:12px;padding:16px 20px;margin:22px 0;font-size:14px;line-height:1.6">
+  <strong>Decisions I've made in this version (push back on any of them):</strong>
+  <ul style="margin:8px 0 0;padding-left:20px">
+    <li><b>Yu is the only thing that moves all the time</b>, gently. The board only flips a number when it changes. That should keep it alive without becoming tiring.</li>
+    <li><b>Words of the world:</b> a run is a <i>Haul</i>, a video is a <i>Parcel</i>, quota is <i>Fuel</i>, deferred work is the <i>Holding bay</i>, failed actions are <i>Returned to sender</i>, rejected videos are <i>Turned away</i>. The real term always appears once as a hint (for example "Fuel (YouTube quota)"), so nothing becomes a riddle.</li>
+    <li><b>Menu goes from 9 to 5:</b> Board, Routes, Hauls, Parcels (video search) and Channels. Settings, History and Backtest move under ⚙ / More. The Errors page disappears into the board's Holding bay and Returned-to-sender rows.</li>
+    <li><b>The live haul is honest:</b> it shows the real phase YuHaul reports and the time it last checked, never a fake progress bar.</li>
+    <li><b>Accessibility:</b> Yu is decoration with the mood written beside it. All animation stops under reduced motion. The board's text colours all pass WCAG AA contrast on the dark board.</li>
+  </ul>
+</div>
+</div>
