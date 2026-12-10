@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Trash2, Plus, GripVertical, ArrowUp, ArrowDown, Loader2, AlertCircle, Copy, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Trash2, Plus, GripVertical, ArrowUp, ArrowDown, Copy, X } from 'lucide-react'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
 import { ConfirmDialog } from './ConfirmDialog'
 import { Button, Chip, Panel, SegmentedControl, Switch } from './ui'
 import { ModalDialog } from './ModalDialog'
-import { listPlaylists } from '../api/client'
+import { usePlaylistList, type PlaylistListState } from '../hooks/usePlaylistList'
+import { MissingTargetNote, PlaylistListLine } from './PlaylistListLine'
+import { loadedPlaylists, pickerPlaceholder, savedTargetLabel } from '../lib/playlist-list'
 import { blankRoute, normalizeRoute, routeLabel } from '../lib/route'
-import type { Route, RouteCondition, RouteAction, RouteActionType, Composition, ConditionField, ConditionOperator, ExclusionType, Playlist } from '../types'
+import type { Route, RouteCondition, RouteAction, RouteActionType, Composition, ConditionField, ConditionOperator, ExclusionType } from '../types'
 
 // BR-004 AC8: v1 supports exactly one action type. The selector exists so the
 // user sees and can confirm the action type; unsupported types cannot be chosen
@@ -64,9 +66,15 @@ interface RouteEditorProps {
   draft?: Route
   /** The save button's label: "Save sheet" on the delivery sheet; Backtest's draft editor keeps "Save route". */
   saveLabel?: string
+  /**
+   * A saved playlist list shared by several editors on one page (Backtest).
+   * When given, the page shows the list line; otherwise this editor reads the
+   * list itself and shows the line under "Deliver to".
+   */
+  playlistList?: PlaylistListState
 }
 
-export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, draft, saveLabel = 'Save sheet' }: RouteEditorProps) {
+export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, draft, saveLabel = 'Save sheet', playlistList }: RouteEditorProps) {
   const [form, setForm] = useState<Route>(() =>
     draft ? normalizeRoute(draft) : route ? normalizeRoute(route) : blankRoute()
   )
@@ -80,28 +88,9 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
   const [showDiscardDialog, setShowDiscardDialog] = useState(false)
   const [copyStatus, setCopyStatus] = useState<'copied' | 'failed' | null>(null)
   const keepEditingRef = useRef<HTMLButtonElement>(null)
-  const [playlists, setPlaylists] = useState<Playlist[]>([])
-  const [playlistsLoading, setPlaylistsLoading] = useState(true)
-  const [playlistsError, setPlaylistsError] = useState<string | null>(null)
-
-  const loadPlaylists = useCallback(async () => {
-    setPlaylistsLoading(true)
-    setPlaylistsError(null)
-    try {
-      const data = await listPlaylists()
-      setPlaylists(data)
-    } catch (err) {
-      setPlaylistsError(err instanceof Error ? err.message : 'Failed to load playlists')
-    } finally {
-      setPlaylistsLoading(false)
-    }
-  }, [])
-
-  /* eslint-disable react/set-state-in-effect */
-  useEffect(() => {
-    loadPlaylists()
-  }, [loadPlaylists])
-  /* eslint-enable react/set-state-in-effect */
+  const ownPlaylistList = usePlaylistList(!playlistList)
+  const list = playlistList ?? ownPlaylistList
+  const playlists = loadedPlaylists(list)
 
   useEffect(() => {
     function onBeforeUnload(e: BeforeUnloadEvent) {
@@ -380,6 +369,11 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
     addExclusion(type)
     updateExclusion(form.exclusions.length, value)
     input.value = ''
+  }
+
+  function target(i: number): { label: string; missingFrom?: string } {
+    const id = form.actions[i]?.target_playlist_id
+    return id ? savedTargetLabel(list, id) : { label: '' }
   }
 
   return (
@@ -680,6 +674,7 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
       </Panel>
 
       <Panel title="Deliver to" className="route-sheet__section">
+        {!playlistList && <PlaylistListLine state={list} />}
         {form.actions.map((a, i) => (
           <div key={i} className="route-sheet__action">
             <div className="route-sheet__action-row">
@@ -712,52 +707,36 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
                   className="form-select"
                   value={a.target_playlist_id}
                   onChange={(e) => updateAction(i, { target_playlist_id: e.target.value })}
-                  disabled={playlistsLoading || playlistsError !== null}
-                  aria-busy={playlistsLoading}
+                  disabled={list.read.phase === 'reading' || (playlists.length === 0 && !a.target_playlist_id)}
                   aria-invalid={!!errors[`action-${i}-playlist`]}
-                  aria-describedby={errors[`action-${i}-playlist`] ? `action-${i}-playlist-error` : undefined}
+                  aria-describedby={
+                    [
+                      target(i).missingFrom ? `action-${i}-playlist-note` : '',
+                      errors[`action-${i}-playlist`] ? `action-${i}-playlist-error` : '',
+                    ].filter(Boolean).join(' ') || undefined
+                  }
                 >
-                  <option value="">{playlistsLoading ? 'Loading playlists...' : 'Select a playlist'}</option>
+                  <option value="">{pickerPlaceholder(list)}</option>
                   {playlists.map((p) => (
                     <option key={p.playlist_id} value={p.playlist_id}>
                       {p.playlist_name}
                     </option>
                   ))}
                   {a.target_playlist_id && !playlists.some((p) => p.playlist_id === a.target_playlist_id) && (
-                    <option value={a.target_playlist_id}>{a.target_playlist_id} (unavailable)</option>
+                    <option value={a.target_playlist_id}>{target(i).label}</option>
                   )}
                 </select>
               </div>
-              {playlistsLoading && <Loader2 size={16} className="spinner route-sheet__end" aria-hidden="true" />}
               <button type="button" className="icon-button route-sheet__remove" onClick={() => removeAction(i)} aria-label={`Remove action ${i + 1}`}>
                 <Trash2 size={16} aria-hidden="true" />
               </button>
             </div>
+            {target(i).missingFrom && (
+              <MissingTargetNote id={`action-${i}-playlist-note`} fetchedAt={target(i).missingFrom!} />
+            )}
             {errors[`action-${i}-type`] && (
               <div id={`action-${i}-type-error`} className="form-error" aria-live="polite">
                 {errors[`action-${i}-type`]}
-              </div>
-            )}
-            {playlistsLoading && (
-              <div aria-live="polite" className="route-sheet__muted">
-                Loading playlists
-              </div>
-            )}
-            {!playlistsLoading && playlists.length === 0 && playlistsError === null && (
-              <div aria-live="polite" className="route-sheet__muted">
-                No playlists found.{' '}
-                <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">
-                  Create a playlist on YouTube first.
-                </a>
-              </div>
-            )}
-            {playlistsError && (
-              <div className="form-error route-sheet__row" role="alert">
-                <AlertCircle size={14} aria-hidden="true" />
-                {playlistsError}
-                <Button small onClick={loadPlaylists}>
-                  Retry
-                </Button>
               </div>
             )}
             {errors[`action-${i}-playlist`] && (

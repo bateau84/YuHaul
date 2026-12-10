@@ -134,7 +134,11 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     }
   }
   if (path === '/api/playlists' && method === 'GET') {
-    return jsonResponse({ playlists: await mock.listPlaylists() })
+    return jsonResponse(await mock.getSavedPlaylists())
+  }
+  if (path === '/api/playlists/refresh' && method === 'POST') {
+    const { status, body } = await mock.refreshPlaylists()
+    return jsonResponse(body, status)
   }
 
   // Queue

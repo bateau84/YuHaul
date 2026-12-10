@@ -388,10 +388,17 @@ let mockRetentionPlaylists: RetentionPlaylist[] = [
   { id: 1, playlist_id: 'PLrotation', playlist_name: 'Rotation', designated_at: '2026-08-01T10:00:00Z', is_active: true },
 ]
 
-let mockPlaylists: Playlist[] = [
+const mockPlaylists: Playlist[] = [
   { playlist_id: 'PLmusic', playlist_name: 'Music Discovery' },
   { playlist_id: 'PLambient', playlist_name: 'Ambient' },
 ]
+
+// The saved playlist list in ARS-001 wire form (ADR-039).
+export interface MockSavedPlaylists {
+  status: 'loaded' | 'not_loaded' | 'not_connected'
+  fetched_at: string | null
+  playlists: Playlist[]
+}
 
 let nextId = 10000
 
@@ -475,9 +482,17 @@ export async function reorderRoutes(ids: string[]): Promise<void> {
   })
 }
 
-export async function listPlaylists(): Promise<Playlist[]> {
+// GET /api/playlists: the saved copy; never asks YouTube.
+export async function getSavedPlaylists(): Promise<MockSavedPlaylists> {
   await delay()
-  return [...mockPlaylists]
+  return { status: 'loaded', fetched_at: '2026-12-10T08:40:00Z', playlists: [...mockPlaylists] }
+}
+
+// POST /api/playlists/refresh: the only fetch from YouTube. Returns the
+// HTTP status and body the server would send.
+export async function refreshPlaylists(): Promise<{ status: number; body: unknown }> {
+  await delay()
+  return { status: 200, body: { status: 'loaded', fetched_at: new Date().toISOString(), playlists: [...mockPlaylists] } }
 }
 
 export async function listRuns(): Promise<Run[]> {

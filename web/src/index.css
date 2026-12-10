@@ -1350,3 +1350,44 @@ button.bottom-nav-link:focus-visible {
 .history-diff--removed { background: var(--bad-chip-bg); color: var(--bad-chip-fg); }
 .history-diff--changed { background: var(--warn-chip-bg); color: var(--warn-chip-fg); }
 .ui-tabs__tab:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Playlist list line (design "Playlist Pickers — Saved List and Explicit
+   Refresh"): one per editing surface; wraps beneath the sentence below 480px. */
+.playlist-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+.playlist-line__text {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--ink-muted);
+}
+.playlist-line__text--bad { color: var(--bad-text); }
+.playlist-line__outcome { flex-basis: 100%; order: 1; }
+.playlist-line__outcome:empty { display: none; }
+.playlist-line__message { margin: 0; }
+.playlist-line__message--ok { color: var(--ok-text); }
+.playlist-line__message--warn { color: var(--warn-text); }
+.playlist-line__message--bad { color: var(--bad-text); }
+.playlist-line__message--progress { color: var(--ink-muted); }
+.playlist-line__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  order: 2;
+}
+.playlist-line__actions a { min-height: 24px; display: inline-flex; align-items: center; gap: 4px; }
+.playlist-line__note { margin: 4px 0 0; color: var(--ink-muted); }
+@media (max-width: 1023px) {
+  .playlist-line__button { min-height: 44px; }
+}
+@media (max-width: 479px) {
+  .playlist-line__actions { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playlist-line__button .spinner { animation: none; }
+}

@@ -4,6 +4,7 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { RouteEditorView } from './RouteEditorView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
+import { loadedList } from '../test/playlists'
 import type { Route as RouteModel } from '../types'
 
 const ROUTE_A = '11111111-2222-4333-8444-555555555555'
@@ -55,10 +56,10 @@ describe('RouteEditorView', () => {
     vi.clearAllMocks()
     HTMLDialogElement.prototype.showModal = vi.fn()
     HTMLDialogElement.prototype.close = vi.fn()
-    vi.spyOn(mock, 'listPlaylists').mockResolvedValue([
+    vi.spyOn(mock, 'getSavedPlaylists').mockResolvedValue(loadedList([
       { playlist_id: 'PLmusic', playlist_name: 'Music Discovery' },
       { playlist_id: 'PLambient', playlist_name: 'Ambient' },
-    ])
+    ]))
   })
 
   it('creates a new route with the next evaluation order and opens it for editing', async () => {

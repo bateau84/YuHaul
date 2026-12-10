@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, Loader2 } from 'lucide-react'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
+import { usePlaylistList } from '../hooks/usePlaylistList'
+import { PlaylistListLine } from '../components/PlaylistListLine'
+import { loadedPlaylists, pickerPlaceholder } from '../lib/playlist-list'
 import { useToast } from '../hooks/useToast'
 import { Link, useLocation } from 'react-router-dom'
 import { Panel, YuStage } from '../components/ui'
@@ -12,7 +14,6 @@ import { isPreviewing, previewStageProps, todaysLook, type WardrobePreview } fro
 import type {
   Settings,
   RetentionPlaylist,
-  Playlist,
   CorpusImportJobStatus,
   CorpusImportMetadata,
   CorpusImportPreview,
@@ -138,11 +139,6 @@ export function SettingsView() {
   const [settings, setSettings] = useState<GeneralSettings | null>(null)
   const [lookbackSaved, setLookbackSaved] = useState<SavedLookback>(undefined)
   const [playlists, setPlaylists] = useState<RetentionPlaylist[]>([])
-  // User's own YouTube playlists (GET /api/playlists) backing the retention
-  // selector, mirroring the RouteEditor picker's loading/empty/error contract.
-  const [userPlaylists, setUserPlaylists] = useState<Playlist[]>([])
-  const [userPlaylistsLoading, setUserPlaylistsLoading] = useState(true)
-  const [userPlaylistsError, setUserPlaylistsError] = useState<string | null>(null)
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -188,29 +184,14 @@ export function SettingsView() {
     }
   }, [retryKey])
 
-  const loadUserPlaylists = useCallback(async () => {
-    setUserPlaylistsLoading(true)
-    setUserPlaylistsError(null)
-    try {
-      const data = await api.listPlaylists()
-      setUserPlaylists(data)
-    } catch (err) {
-      setUserPlaylistsError(err instanceof Error ? err.message : 'Failed to load playlists')
-    } finally {
-      setUserPlaylistsLoading(false)
-    }
-  }, [])
-
-  // Fetch the user's playlists only once the account connection state is known;
-  // when disconnected the API would only answer "not authenticated", so the
-  // selector shows a connect hint instead of a guaranteed-failing request.
+  // The saved playlist list backing the retention selector (ADR-039). It is
+  // read (free) only while the account is connected; only the line's button
+  // asks YouTube.
   const accountConnected = settings?.account_connected ?? false
-  /* eslint-disable react/set-state-in-effect */
-  useEffect(() => {
-    if (!accountConnected) return
-    loadUserPlaylists()
-  }, [accountConnected, loadUserPlaylists])
-  /* eslint-enable react/set-state-in-effect */
+  const userPlaylistList = usePlaylistList(accountConnected)
+  const userPlaylists = loadedPlaylists(userPlaylistList)
+  const addablePlaylists = userPlaylists.filter((p) => !playlists.some((r) => r.playlist_id === p.playlist_id))
+  const allChosen = userPlaylists.length > 0 && addablePlaylists.length === 0
 
   function retry() {
     setLoading(true)
@@ -765,6 +746,7 @@ export function SettingsView() {
         </ul>
         {settings.account_connected ? (
           <>
+            <PlaylistListLine state={userPlaylistList} connectLink={false} />
             <label className="form-label" htmlFor="retention-playlist-select">
               Add a retention playlist
             </label>
@@ -774,19 +756,17 @@ export function SettingsView() {
                 className="form-select"
                 value={selectedPlaylistId}
                 onChange={(e) => setSelectedPlaylistId(e.target.value)}
-                disabled={userPlaylistsLoading || userPlaylistsError !== null}
-                aria-busy={userPlaylistsLoading}
+                disabled={addablePlaylists.length === 0}
               >
-                <option value="">{userPlaylistsLoading ? 'Loading playlists...' : 'Select a playlist'}</option>
-                {userPlaylists
-                  .filter((p) => !playlists.some((r) => r.playlist_id === p.playlist_id))
-                  .map((p) => (
-                    <option key={p.playlist_id} value={p.playlist_id}>
-                      {p.playlist_name}
-                    </option>
-                  ))}
+                <option value="">
+                  {allChosen ? 'All listed playlists are already retention playlists' : pickerPlaceholder(userPlaylistList)}
+                </option>
+                {addablePlaylists.map((p) => (
+                  <option key={p.playlist_id} value={p.playlist_id}>
+                    {p.playlist_name}
+                  </option>
+                ))}
               </select>
-              {userPlaylistsLoading && <Loader2 size={16} className="spinner" aria-hidden="true" style={{ alignSelf: 'center' }} />}
               <button
                 type="button"
                 className="button button--primary"
@@ -796,32 +776,6 @@ export function SettingsView() {
                 Add
               </button>
             </div>
-            {userPlaylistsLoading && (
-              <div aria-live="polite" style={MUTED_STYLE}>
-                Loading playlists
-              </div>
-            )}
-            {!userPlaylistsLoading && userPlaylistsError === null && userPlaylists.length === 0 && (
-              <div aria-live="polite" style={MUTED_STYLE}>
-                No playlists found.{ ' ' }
-                <a
-                  href="https://www.youtube.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Create a playlist on YouTube first.
-                </a>
-              </div>
-            )}
-            {userPlaylistsError && (
-              <div className="form-error" role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <AlertCircle size={14} aria-hidden="true" />
-                {userPlaylistsError}
-                <button type="button" className="button" style={{ marginLeft: 8 }} onClick={loadUserPlaylists}>
-                  Retry
-                </button>
-              </div>
-            )}
           </>
         ) : (
           <p style={MUTED_STYLE}>
