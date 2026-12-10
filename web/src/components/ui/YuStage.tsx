@@ -31,6 +31,11 @@ export interface YuStageProps {
   // face). The mood label still comes from `mood` or the depot.
   face?: Mood
   bubbles?: BubbleData[]
+  // With a page mood: the bubble that explains that mood (Settings' account
+  // problem). It leads like a depot mood's sentence: first on desktop, hidden
+  // on phones where the page bubble wins, and its action becomes the phone
+  // mood-label link (§7).
+  moodLead?: BubbleData[]
   prop?: YuProp | null
   // Chatty greeting in front of the first bubble (default true).
   greet?: boolean
@@ -54,7 +59,7 @@ export interface YuStageProps {
   ownHaulPage?: boolean
 }
 
-export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false, ownHaulPage = false }: YuStageProps) {
+export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false, ownHaulPage = false }: YuStageProps) {
   const prefs = useYuPrefs()
   const reduced = usePrefersReducedMotion()
   const paused = useAnimationPaused()
@@ -74,7 +79,7 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
   const resolvedMood: Mood | null = offline ? 'offline' : mood ?? depotMood
   // A depot mood that is not calm leads with its Board sentence (§6.3), so the
   // first bubble always says why Yu looks the way it does.
-  const lead: BubbleData[] = offline || mood !== undefined ? [] : depotLead(depotMood, depot, account, speaksForErrors)
+  const lead: BubbleData[] = offline ? [] : mood !== undefined ? moodLead ?? [] : depotLead(depotMood, depot, account, speaksForErrors)
   const allBubbles = offline ? [offlineBubble(onRetry)] : [...lead, ...bubbles]
   // On phones the stage shows one bubble and the page's own bubble wins
   // (§7). Needs you, stuck and offline then make the mood label a link (or

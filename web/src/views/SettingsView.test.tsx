@@ -195,6 +195,32 @@ describe('SettingsView', () => {
     expect(screen.queryByText(/Connected as/)).not.toBeInTheDocument()
   })
 
+  // Decision by General (§7, §9.5): on phones the page's own bubble wins.
+  // During a wardrobe preview that is the preview notice; the account problem
+  // is the mood lead (shown first on desktop, hidden on phones) and is reached
+  // through the mood-label link. jsdom applies no CSS, so the split is
+  // asserted through the classes the stylesheet keys on.
+  it('on phones a wardrobe preview wins over the account bubble; the label links to Reconnect', async () => {
+    vi.spyOn(mock, 'getSettings').mockResolvedValueOnce({
+      schedule: '0 6 * * *', quota_limit: 10000, duplicate_threshold: 0.5, duplicate_behavior: 'skip',
+      account_connected: false, authorization_state: 'reconnect_required', authorization_reason: 'refresh_rejected',
+    })
+    renderWithToast(<SettingsView />)
+    fireEvent.change(await screen.findByLabelText('Preview sky'), { target: { value: 'dusk' } })
+    const stage = screen.getByRole('region', { name: "Yu's summary" })
+    const account = within(stage).getByText(/Can you reconnect me\?/).closest('.ui-bubble')!
+    const preview = within(stage).getByText(/Preview only\. Nothing is saved\./).closest('.ui-bubble')!
+    expect(account).toHaveClass('yu-stage__lead')
+    expect(preview).not.toHaveClass('yu-stage__lead')
+    expect(stage.querySelector('.yu-stage__bubbles')).toHaveClass('yu-stage__bubbles--paged')
+    // Desktop order: the account problem first.
+    expect(account.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const link = within(stage).getByRole('link', { name: 'Yu · needs you (Reconnect)' })
+    expect(link).toHaveAttribute('href', '/settings#youtube-account')
+    expect(link).toHaveClass('yu-stage__label--phone')
+    expect(within(preview).getByRole('button', { name: 'Back to today' })).toBeInTheDocument()
+  })
+
   it('asks for a reconnect only when authorization_state is reconnect_required', async () => {
     vi.spyOn(mock, 'getSettings').mockResolvedValueOnce({
       schedule: '0 6 * * *',

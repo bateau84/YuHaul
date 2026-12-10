@@ -603,8 +603,8 @@ export function SettingsView() {
         prop="mirror"
         mood={need ? 'needs-you' : undefined}
         {...previewStageProps(wardrobe)}
+        moodLead={need ? [accountBubble(need)] : undefined}
         bubbles={[
-          ...(need ? [accountBubble(need)] : []),
           isPreviewing(wardrobe)
             ? { text: 'Preview only. Nothing is saved.', actions: [{ label: 'Back to today', onClick: backToToday }] }
             : { text: 'This is how I look today.' },
