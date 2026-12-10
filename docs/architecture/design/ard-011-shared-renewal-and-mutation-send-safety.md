@@ -31,7 +31,7 @@ The design supports one application process and one SQLite writer, not overlappi
 |---|---|
 | BR-034 AC1–2 | Satisfied by this design: production request adapter resolves current access before every send, including restart/between calls, and handles recognized access rejection through shared renewal. |
 | BR-034 AC3–4; OC-006 G1–2 | Satisfied by this design: auth.Service owns renewal, one flight per current authorization, revision-fenced results, encrypted atomic credential/state commit before use. |
-| BR-034 AC5–6; OC-006 G6 | Satisfied by this design and exact ARS: safe status distinguishes usable, needs renewal, renewing, unavailable and reconnect-required. Status reads themselves do not renew. Designer owns rendering; implementation remains outstanding. |
+| BR-034 AC5–6; OC-006 G6 | Satisfied by this design and exact ARS: safe status distinguishes usable, needs renewal, renewing, unavailable and reconnect-required. Status reads themselves do not renew. Designer owns rendering. |
 | BR-034 AC7; OC-006 G4–5 | Satisfied by this design: renewal is separate from operation retry; exact-target durable send guard vetoes uncertain repeats. Existing queues retain work; original terminal evidence stays unchanged. |
 | OC-006 G3; BR-001 AC3 | Satisfied by this design: disconnect/replacement fences credentials, callback completion, dispatch and late results. Already issued external calls are not promised cancellable. |
 | BR-034 AC8; BR-001 AC4/6; security requirement | Satisfied by this design: existing AES-GCM custody, no plaintext fallback, typed safe diagnostic facts on auth as well as run paths. Ingress/access control remains satisfied elsewhere by ADR-010/ARS-003, not certified here. |

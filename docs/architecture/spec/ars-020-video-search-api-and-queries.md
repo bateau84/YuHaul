@@ -700,7 +700,7 @@ END;
 
 Rules:
 
-- **Why there is an insert trigger.** `INSERT OR REPLACE` and `REPLACE INTO` remove the old row with an implicit delete. With `recursive_triggers` off (the default, and YuHaul's setting), that delete fires **no** delete trigger. Without the insert trigger, a replaced title would keep its old entry. The critic's probe (`/tmp/ftsprobe`) showed this.
+- **Why there is an insert trigger.** `INSERT OR REPLACE` and `REPLACE INTO` remove the old row with an implicit delete. With `recursive_triggers` off (the default, and YuHaul's setting), that delete fires **no** delete trigger. Without the insert trigger, a replaced title would keep its old entry.
   - The `BEFORE INSERT` trigger fires for every insert form: plain, `OR REPLACE`, `OR IGNORE` and `… ON CONFLICT DO UPDATE` (an upsert). It purges by `NEW.video_id` before the row is written. For a new ID it deletes nothing.
   - An upsert that updates an existing row also fires the update trigger, because all six columns are in its `SET` list. Purging twice is harmless.
   - `INSERT OR IGNORE` on an existing row purges the entry but leaves the row unchanged. That is a recall gap until the next reconcile, never a retention breach. No production writer uses `OR IGNORE`.
@@ -975,7 +975,7 @@ Search on the indexed path answers `500` (§10.7). This is a new availability de
 
 ### 10.10 Write cost and batching (F3)
 
-**Decision O5 (2026-11-16): option S1.** `secure-delete` is off, and an incremental FTS5 optimize runs after each sweep and after each reconcile that removes entries. The user chose S1 on 2026-11-16, after the spike below failed with secure-delete on. The choice was relayed to the architect by the coordinating session, and the spike evidence is commit `acf141b`. History: the critic measured about 3 ms per secure-delete purge in a dense test index; the spike then measured 5–7 ms on realistic titles. The rest of this section keeps that history and specifies the chosen design.
+**Decision O5 (2026-11-16): option S1.** `secure-delete` is off, and an incremental FTS5 optimize runs after each sweep and after each reconcile that removes entries. The user chose S1 on 2026-11-16, after the spike below failed with secure-delete on: it measured 5–7 ms per secure-delete purge on realistic titles (spike evidence: commit `acf141b`). The rest of this section keeps that evidence and specifies the chosen design.
 
 - **Batch constant.** `metadata.IndexWriteBatch = 200`. It is the most rows that one transaction may purge or add in:
   - `ExpireStale`;

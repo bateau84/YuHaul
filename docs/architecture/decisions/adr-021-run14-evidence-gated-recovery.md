@@ -23,7 +23,7 @@ Subject to evidence confirming an abandoned discovery-phase failure, the smalles
 - Incident assignment: reported live start at 22:21:22, discovery `begin transaction: context deadline exceeded` at 22:51:22, subsequent failure-status write reporting `loading run 14: context deadline exceeded`, and a supplied database aggregate of 19,615 videos with `discovered_in_run_id=14`, `processing_state='not_yet_evaluated'`, `final_outcome='not_yet_evaluated'`. The date/timezone, deployed revision and current live state were not independently verified.
 - [ADR-002 — Failed terminal status](adr-002-run-status-failed-terminal-state.md), especially phase error versus resumable interruption.
 - [Run-owned production authority](../design/ard-007-run-owned-production-action-authority.md) and [ARS-006 — Run-attributed outcomes](../spec/ars-006-run-attributed-production-outcomes.md).
-- [Proposed discovery/processing coordinator](../design/ard-005-discovery-processing-budget-coordinator.md). Its independent processing controls are not implemented or approved by this assessment.
+- [Proposed discovery/processing coordinator](../design/ard-005-discovery-processing-budget-coordinator.md). Its independent processing controls are not built and not approved by this assessment.
 
 ## Satisfies
 

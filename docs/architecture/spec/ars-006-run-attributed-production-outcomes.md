@@ -53,7 +53,7 @@ Migration `015_run_video_outcome.up.sql` creates the empty run/video relation wi
 
 `TestProductionRunVideoOutcomesAreRunLocal` in `internal/state/inspection_test.go` covers separate A-deferred/B-accepted projections, reason/completion separation, uncaptured legacy unavailability and receiving-run acceptance counting. The verification matrix below is the conformance target.
 
-Retry admission inserts a null `final_outcome` (`internal/queue/retry.go`), as invariant 2 requires, and the outcome writer's upsert replaces the stored classification, including with null (`internal/state/store.go`).
+Retry admission inserts a null `final_outcome` (`internal/queue/retry.go`), as invariant 2 requires, and the outcome writer's upsert replaces a provisional classification, including with null; it refuses to replace a terminal outcome (`internal/state/store.go`).
 
 First-use focus is subscription → playlist. [BR-027 AC5](../../requirements/requirements/br-027-historical-backtesting.md) defers same-app production-versus-simulation comparison while retaining it as accepted future scope; simulation isolation remains mandatory. No selected comparison baseline is currently available from this implementation. Own-server deployment is postponed/unverified; no live-provider, deployment or new assembled-product acceptance proof is claimed here.
 
