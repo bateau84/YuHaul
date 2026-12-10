@@ -7,7 +7,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { Panel, YuStage } from '../components/ui'
 import { accountNeed } from '../yu/board'
 import { accountBubble } from '../yu/speech'
-import { isPreviewing, previewStageProps, todaysLook, YuLooksSettings, type WardrobePreview } from '../yu/YuLooksSettings'
+import { YuLooksSettings } from '../yu/YuLooksSettings'
+import { isPreviewing, previewStageProps, todaysLook, type WardrobePreview } from '../yu/wardrobe'
 import type {
   Settings,
   RetentionPlaylist,

@@ -2,40 +2,11 @@
 // that apply immediately; each change is confirmed by its control's state.
 import { useId, type Ref } from 'react'
 import { Panel, SegmentedControl, Switch } from '../components/ui'
-import { outfitLabels, outfits, type Outfit } from './calendar'
+import { outfitLabels, outfits } from './calendar'
 import { setYuPrefs, usePrefersReducedMotion, useYuPrefs, type MotionLevel } from './prefs'
-import { skyLabels, skies, type SkyState } from './sky'
+import { skyLabels, skies } from './sky'
+import type { OutfitChoice, SkyChoice, WardrobePreview } from './wardrobe'
 import type { Chattiness } from './speech'
-
-type SkyChoice = 'today' | 'morning' | 'day' | 'dusk' | 'night' | 'light-night'
-type OutfitChoice = 'today' | 'none' | Outfit
-
-// The wardrobe's choice. Settings owns it and shows it on its one Yu stage
-// (decision by General, §7, §9.5); it is never saved.
-export interface WardrobePreview {
-  outfit: OutfitChoice
-  sky: SkyChoice
-}
-
-export const todaysLook: WardrobePreview = { outfit: 'today', sky: 'today' }
-
-export function isPreviewing(p: WardrobePreview): boolean {
-  return p.outfit !== 'today' || p.sky !== 'today'
-}
-
-// YuStage preview props for a choice: undefined means "today's".
-export function previewStageProps(p: WardrobePreview): { previewOutfit?: Outfit | null; previewSky?: SkyState } {
-  return {
-    previewOutfit: p.outfit === 'today' ? undefined : p.outfit === 'none' ? null : p.outfit,
-    previewSky: skyFromChoice(p.sky),
-  }
-}
-
-function skyFromChoice(c: SkyChoice): SkyState | undefined {
-  if (c === 'today') return undefined
-  if (c === 'light-night') return { sky: 'night', lightNight: true }
-  return { sky: c, lightNight: false }
-}
 
 export interface YuLooksSettingsProps {
   preview: WardrobePreview
