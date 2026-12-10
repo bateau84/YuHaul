@@ -355,7 +355,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
           Back to haul
         </Link>
       </div>
-      <YuStage bubbles={journeyBubbles(detail, { simulation: !!mode, title })} />
+      <YuStage ownHaulPage bubbles={journeyBubbles(detail, { simulation: !!mode, title })} />
       {mode && <><p>Haul {id}</p><p role="status">{simulationExplanation}</p></>}
 
       <Panel as="div" className="journey-header">

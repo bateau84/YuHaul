@@ -47,9 +47,10 @@ export interface YuStageProps {
   // The page's own bubbles already state the error count (the Errors page), so
   // a "needs you" for errors adds no lead bubble.
   speaksForErrors?: boolean
-  // A haul's own page (§7, decision by General): Yu describes that haul, so
-  // another haul on the road elsewhere neither makes Yu "hauling" nor adds
-  // its bubble here. Needs you, stuck and offline still apply.
+  // A haul's own page or one of its journeys (§7, decision by General): Yu
+  // describes that haul, so another haul on the road elsewhere neither makes
+  // Yu "hauling" nor adds its bubble here. Needs you, stuck and offline (and
+  // out of fuel, which is system state) still apply.
   ownHaulPage?: boolean
 }
 

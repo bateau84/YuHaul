@@ -4,6 +4,8 @@ import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
 import { DecisionDetailView } from './DecisionDetailView'
 import { ToastProvider } from '../components/ToastProvider'
 import type { DecisionDetail } from '../types'
+import { DepotContext, type DepotState } from '../yu/depot'
+import type { Overview } from '../api/overview'
 
 const mockGetDecisionDetail = vi.fn()
 const mockGetRun = vi.fn()
@@ -67,17 +69,48 @@ describe('DecisionDetailView', () => {
     mockGetRun.mockReset().mockResolvedValue({ id: 1, run_type: 'manual' })
     mockGetDecisionDetail.mockReset()
   })
-  function renderView(runId: string, videoId: string) {
+  function renderView(runId: string, videoId: string, depot: DepotState = { overview: null, account: null }) {
     return render(
-      <MemoryRouter initialEntries={[`/runs/${runId}/video/${videoId}`]}>
-        <ToastProvider>
-          <Routes>
-            <Route path="/runs/:id/video/:videoId" element={<DecisionDetailView />} />
-          </Routes>
-        </ToastProvider>
-      </MemoryRouter>,
+      <DepotContext.Provider value={depot}>
+        <MemoryRouter initialEntries={[`/runs/${runId}/video/${videoId}`]}>
+          <ToastProvider>
+            <Routes>
+              <Route path="/runs/:id/video/:videoId" element={<DecisionDetailView />} />
+            </Routes>
+          </ToastProvider>
+        </MemoryRouter>
+      </DepotContext.Provider>,
     )
   }
+
+  // Decision by General (§7): a journey belongs to one haul, so another haul
+  // on the road elsewhere changes neither Yu's mood nor its bubbles here.
+  // Needs you, stuck and offline still apply.
+  const otherHaulOnTheRoad = (over: Partial<Overview> = {}): DepotState => ({
+    account: null,
+    overview: {
+      last_run: { id: 108, started_at: '', run_type: 'scheduled', status: 'running', endable: false } as Overview['last_run'],
+      runs_today: 2, error_count: 0, deferred_count: 0,
+      quota: { daily_limit: 100, consumed_today: 10, remaining: 90 }, ...over,
+    },
+  })
+
+  it('Yu on a journey is not "hauling" because another haul is on the road', async () => {
+    mockGetDecisionDetail.mockResolvedValue(baseDetail)
+    renderView('1', 'dQw4w9WgXcQ', otherHaulOnTheRoad())
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    await within(stage).findByText(/Late Night Jazz Mix/)
+    expect(within(stage).queryByText(/Yu · hauling/)).toBeNull()
+    expect(within(stage).queryByText(/Haul 108/)).toBeNull()
+  })
+
+  it('needs you still applies on a journey', async () => {
+    mockGetDecisionDetail.mockResolvedValue(baseDetail)
+    renderView('1', 'dQw4w9WgXcQ', otherHaulOnTheRoad({ error_count: 2 }))
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText('Yu · needs you', { selector: 'p' })).toBeInTheDocument()
+    expect(within(stage).getByText(/2 things went wrong and are waiting in Errors\./)).toBeInTheDocument()
+  })
 
   it('shows plain evidence rows and ends the road with the playlists the video was added to (§9.4, SC-101)', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
