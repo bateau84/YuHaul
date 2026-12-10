@@ -255,7 +255,7 @@ func (p *Pipeline) createClaimedRunLocked(ctx context.Context, run *state.Run) e
 	// the deferred rows stay exactly as they were (ARS-012 section 1.4). The
 	// check carries no run scope: this run does not exist yet.
 	var items []queue.DeferredItem
-	if afford, err := p.canAffordMinimum(ctx); err != nil {
+	if afford, err := p.CanAffordMinimum(ctx); err != nil {
 		return fmt.Errorf("pipeline: check quota before claiming: %w", err)
 	} else if afford {
 		items, err = qs.ListDeferredRetryCandidatesForRun(ctx, time.Now(), 0, retryClaimBatch)
@@ -285,9 +285,9 @@ func (p *Pipeline) createClaimedRunLocked(ctx context.Context, run *state.Run) e
 	return nil
 }
 
-// canAffordMinimum reports whether one provider unit can be spent now. Without
+// CanAffordMinimum reports whether one provider unit can be spent now. Without
 // a ledger there is no local quota knowledge, so work is claimed as before.
-func (p *Pipeline) canAffordMinimum(ctx context.Context) (bool, error) {
+func (p *Pipeline) CanAffordMinimum(ctx context.Context) (bool, error) {
 	if p.ledger == nil {
 		return true, nil
 	}
@@ -1406,7 +1406,7 @@ func (p *Pipeline) processRetryBatches(ctx context.Context, runID int64, receipt
 		if stop == quota.StopQuota || stop == quota.StopAccountingOrIntegrity {
 			return nil
 		}
-		afford, err := p.canAffordMinimum(ctx)
+		afford, err := p.CanAffordMinimum(ctx)
 		if err != nil {
 			return p.failClosed(ctx, qs, runID, fmt.Errorf("check quota before claiming: %w", err))
 		}
