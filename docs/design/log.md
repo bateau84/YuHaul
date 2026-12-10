@@ -9,6 +9,7 @@ timestamp: 2026-12-09T00:00:00Z
 ## 2026-12-10
 
 - **Depot Board redesign: owner's rendering report on the deployed build** ([experience design](/docs/design/design-spec/depot-board-redesign.md)):
+  - **Settings has one Yu** (decision by General): the wardrobe no longer draws a second stage; "Preview outfit" and "Preview sky" dress the page's own stage, whose bubble then says "Preview only. Nothing is saved." with [Back to today] (§7 page table, §9.5).
   - **A haul's own page describes that haul** (decision by General): another haul on the road elsewhere no longer makes Yu "hauling" on a finished haul's page or adds its bubble there; needs you, stuck and offline still apply (§7 and its page table).
 - **Depot Board redesign: re-review corrections and General's decisions recorded** in the [experience design](/docs/design/design-spec/depot-board-redesign.md), [SC-101](/docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md) step 4 and [SC-103](/docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md) step 2:
   - **No YouTube quota to label a page.** The Journey no longer reads playlist names; a delivered journey ends "Added to the playlist of route {nn} · {name} ({short id})." (§9.4, §12, SC-101 step 4).

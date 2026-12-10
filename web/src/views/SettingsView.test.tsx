@@ -80,6 +80,38 @@ describe('SettingsView', () => {
     sessionStorage.clear()
   })
 
+  // Decision by General (§7, §9.5): Settings has exactly one Yu, the page's
+  // stage. The wardrobe drives it; nothing is saved.
+  it('has one Yu: the wardrobe previews on the page stage and Back to today resets it', async () => {
+    localStorage.clear()
+    renderWithToast(<SettingsView />)
+    await screen.findByLabelText('Preview outfit')
+    const stages = screen.getAllByRole('region', { name: "Yu's summary" })
+    expect(stages).toHaveLength(1)
+    expect(document.querySelectorAll('.yu-stage')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /animation/ })).toHaveLength(1)
+    const stage = stages[0]
+    const label = within(stage).getByText(/^Yu/, { selector: 'p' }).textContent
+
+    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'midsummer' } })
+    fireEvent.change(screen.getByLabelText('Preview sky'), { target: { value: 'dusk' } })
+    expect(stage.querySelector('svg.yu')).toHaveAttribute('data-outfit', 'midsummer')
+    expect(stage.querySelector('.yu-scene')).toHaveAttribute('data-sky', 'dusk')
+    expect(within(stage).getByText(/Preview only\. Nothing is saved\./)).toBeInTheDocument()
+    expect(within(stage).queryByText(/This is how I look today\./)).toBeNull()
+    // The mood label still reflects real state.
+    expect(within(stage).getByText(/^Yu/, { selector: 'p' }).textContent).toBe(label)
+    expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
+
+    fireEvent.click(within(stage).getByRole('button', { name: 'Back to today' }))
+    expect(screen.getByLabelText('Preview outfit')).toHaveValue('today')
+    expect(screen.getByLabelText('Preview sky')).toHaveValue('today')
+    expect(within(stage).getByText(/This is how I look today\./)).toBeInTheDocument()
+    expect(within(stage).queryByText(/Preview only/)).toBeNull()
+    // The button that had focus is gone; focus lands on the wardrobe.
+    expect(screen.getByLabelText('Preview outfit')).toHaveFocus()
+  })
+
   it('explains historical-corpus duplicate matching without implying video ID self-matches', async () => {
     renderWithToast(<SettingsView />)
 

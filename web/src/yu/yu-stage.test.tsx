@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { YuStage } from '../components/ui'
 import { Yu } from './Yu'
-import { YuLooksSettings } from './YuLooksSettings'
+import { todaysLook, YuLooksSettings } from './YuLooksSettings'
 import { setYuPrefs } from './prefs'
 import { DepotContext, type DepotState } from './depot'
 import type { Overview } from '../api/overview'
@@ -180,7 +180,7 @@ describe('Settings → Yu & looks (design §9.5)', () => {
   it('stores each choice in this browser and applies it at once', () => {
     render(
       <MemoryRouter>
-        <YuLooksSettings />
+        <YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} />
         <YuStage mood="ready" />
       </MemoryRouter>,
     )
@@ -203,29 +203,16 @@ describe('Settings → Yu & looks (design §9.5)', () => {
   it('says when the system reduced-motion setting is in effect (SC-103 step 4)', () => {
     localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'lively' }))
     mockReducedMotion(true)
-    const { unmount } = render(<MemoryRouter><YuLooksSettings /></MemoryRouter>)
+    const { unmount } = render(<MemoryRouter><YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} /></MemoryRouter>)
     const motion = screen.getByRole('group', { name: 'Motion' })
     expect(within(motion).getByRole('radio', { name: 'Lively' })).toBeChecked()
     expect(motion).toHaveAccessibleDescription("Your device's reduced-motion setting is on, so Yu stays still whatever you choose here.")
     unmount()
     mockReducedMotion(false)
-    render(<MemoryRouter><YuLooksSettings /></MemoryRouter>)
+    render(<MemoryRouter><YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} /></MemoryRouter>)
     expect(screen.queryByText(/reduced-motion setting is on/)).toBeNull()
   })
-
-  it('the wardrobe previews any outfit and sky without saving', () => {
-    render(
-      <MemoryRouter>
-        <YuLooksSettings />
-      </MemoryRouter>,
-    )
-    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'midsummer' } })
-    fireEvent.change(screen.getByLabelText('Preview sky'), { target: { value: 'dusk' } })
-    const preview = screen.getByRole('region', { name: 'Wardrobe preview' })
-    expect(preview.querySelector('svg.yu')).toHaveAttribute('data-outfit', 'midsummer')
-    expect(preview.querySelector('.yu-scene')).toHaveAttribute('data-sky', 'dusk')
-    expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
-  })
+  // The wardrobe preview on the page's one stage: SettingsView.test.tsx.
 })
 
 // On pages without their own mood, the depot decides the mood and Yu's first

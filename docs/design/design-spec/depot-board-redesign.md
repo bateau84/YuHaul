@@ -208,7 +208,7 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 | Videos | Magnifying glass | "Search by title, video ID or YouTube link." |
 | Insights | Binoculars | "Your most useful channel over 90 days is {channel} ({retained} kept)." Only when the channel statistics provide it. |
 | Errors | Mood from §6.2 | "Needs you" or "all clear" sentence from the counts |
-| Settings | A mirror. On "Yu & looks" a **wardrobe** preview: Yu in the current outfit and sky, with "Preview: {outfit} ▾" and "Preview: {sky} ▾" to try any outfit or sky. Preview only; nothing is saved. | "This is how I look today." |
+| Settings | A mirror. **Settings has exactly one Yu: this stage** (decision by General, 2026-12-10). The "Yu & looks" **wardrobe** controls, "Preview outfit" and "Preview sky", dress this stage in any outfit and sky (§9.5). | "This is how I look today." While a preview is chosen: "Preview only. Nothing is saved." [Back to today]. |
 | Not found (404) | Unfolded map, confused face (the Stuck face) | "I can't find that address." [Back to the board] |
 | Loading | Hauling animation at small size | No bubble. The text "Loading {page}…" stays as today. |
 
@@ -286,10 +286,12 @@ The regions, in reading order:
 
 There is a section list on the left (desktop) or as stacked sections (phone):
 
-- **Yu & looks:** the wardrobe preview, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
+- **Yu & looks:** the wardrobe, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
 - **YouTube account**, **Schedule**, **Discovery** (initial lookback), **Quota**, **Duplicate scanner**, **Import old titles**, **Keeper playlists**: existing content, restyled only.
 - **Test drives & backtest:** links to `/backtest`.
 - **Change history:** links to `/history`.
+
+**The wardrobe drives the page's one Yu stage** (decision by General, 2026-12-10); it has no stage of its own. "Preview outfit" (Today's outfit, No outfit, each outfit) and "Preview sky" (Today's sky, each sky, Light night) change the stage's outfit and sky. While either is not "Today's", the stage's page bubble is "Preview only. Nothing is saved." with [Back to today], which resets both choices and moves focus to "Preview outfit" (the button disappears with the bubble). The mood label still reflects real state, and there is one Pause animation control. The preview is page state only: leaving Settings drops it.
 
 The "Yu & looks" settings are stored per browser (local storage). No server setting is added. They apply immediately, without a save button. Each change is confirmed by its control's state and is not announced separately.
 
