@@ -4,7 +4,7 @@ title: Depot Board Redesign — Experience Design
 description: "Accepted visual and navigation redesign of the YuHaul admin interface: a moving-company world built around a departures board and an animated mascot, Yu, whose mood shows real system state, whose outfit follows the calendar and whose sky follows the time of day. Presentation, navigation and vocabulary only; behavior defined in the admin interface design is unchanged."
 tags: [design-spec, web-ui, redesign, visual-design, mascot, accessibility, motion]
 status: accepted
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 authorities:
   - docs/design/design-spec/yuhaul-admin-ui-design.md
   - docs/requirements/requirements/br-029-responsive-administration-interface.md
@@ -254,7 +254,7 @@ The regions, in reading order:
   - Truck name and the switches **On the road** (enabled) and **Last stop** (final, with its explanation).
   - **"Add a video when {ALL|ANY} of these are true"** (composition and conditions), with field, operator and value as labelled controls.
   - **"Never add (this route's no-entry list)"** (exclusions) as removable chips plus Add.
-  - **"Deliver to"** (playlist picker).
+  - **"Deliver to"** (playlist picker). Its saved-list line ("Playlists from YouTube as of {time}" with "Refresh from YouTube", or "Load playlists from YouTube") sits under the panel title, once per sheet; behavior and copy are in the admin interface design, “Playlist Pickers — Saved List and Explicit Refresh” (2026-12-10).
   - **Save sheet** (primary), **Cancel**, and **Delete this route…** (keeping today's confirmation). The Routes list uses the same words: each row's delete button is named "Delete this route: {name}…", adding the short ID only when another route has the same name ("Delete this route: Ambient (11111111)…"), as the duplicate-name rule requires. Toasts keep the admin design's copy: "Route created", "Route saved", "Route deleted". The ALL/ANY control keeps its accessible name "Condition composition"; the visible heading "Add a video when ALL of these are true" stays.
 - **Test drive this sheet:** starts a dry run with the draft configuration, including the unsaved edits to this sheet. This uses the existing `POST /api/runs/dry-run` `draft_configuration`. On success it navigates to the new test-drive haul, labelled as a simulation as today. It does not save the sheet. Unsaved edits are kept when the person comes back (the existing unsaved-changes behavior applies).
 
@@ -277,7 +277,7 @@ The regions, in reading order:
   - Skipped: an earlier last-stop route added it.
   - Skipped: route parked.
   - Waiting (deferred, with its reason).
-- **The end of the road:** a final stop with the plain outcome sentence. For a delivered video in a production haul it names each route whose playlist action added it, as on the stop headings: "Added to the playlist of route 01 · New Discoveries (11111111)." (several routes are joined in road order). **Viewing a page never spends YouTube quota just to label something** (decision by General, 2026-12-10), so playlist names, which only YouTube knows (`GET /api/playlists` is a `playlists.list` call), are not shown. Simulations and videos with no successful addition keep the general sentence.
+- **The end of the road:** a final stop with the plain outcome sentence. For a delivered video in a production haul it names each route whose playlist action added it, as on the stop headings: "Added to the playlist of route 01 · New Discoveries (11111111)." (several routes are joined in road order). **Viewing a page never spends YouTube quota just to label something** (decision by General, 2026-12-10), so playlist names, which only YouTube knows, are not shown. (When this was decided, `GET /api/playlists` called `playlists.list`. Under [ADR-039](/docs/architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) it reads a saved copy that costs nothing but can be missing or up to 30 days old, so the Journey still names the route, which the recorded decision always has.) Simulations and videos with no successful addition keep the general sentence.
 - **Evidence rows** use plain words, never raw field or operator names: "{Condition} → yes|no ({recorded value})", for example "Duration longer than 10 min → no (6:40)" and 'Title contains "music" → yes ("Late Night Jazz Mix")'.
 - Continued actions from an earlier haul's decision appear as a stop titled "Continues haul {n}'s decision".
 - Semantics: an ordered list (`ol`). Each stop is a list item with a heading (`h2`). The decorative line and dots are hidden from assistive technology.
@@ -287,7 +287,7 @@ The regions, in reading order:
 There is a section list on the left (desktop) or as stacked sections (phone):
 
 - **Yu & looks:** the wardrobe, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
-- **YouTube account**, **Schedule**, **Discovery** (initial lookback), **Quota**, **Duplicate scanner**, **Import old titles**, **Keeper playlists**: existing content, restyled only.
+- **YouTube account**, **Schedule**, **Discovery** (initial lookback), **Quota**, **Duplicate scanner**, **Import old titles**, **Keeper playlists**: existing content, restyled only. (The implemented heading is "Retention playlists". Its picker's saved-list line is defined in the admin interface design, “Playlist Pickers — Saved List and Explicit Refresh”, 2026-12-10.)
 - **Test drives & backtest:** links to `/backtest`.
 - **Change history:** links to `/history`.
 
@@ -374,6 +374,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 | Just delivered | Same request, first page, up to 6; title and channel from each video's `current_local_metadata` (the API sends no top-level title, channel, thumbnail or published time) |
 | Journey | `GET /api/runs/{id}/videos/{videoId}` (decisions, condition audits, actions, causal exclusion, continued actions). No YouTube-backed request: "Added to the playlist of route {nn} · {name}" comes from the recorded decision |
 | Test drive this sheet | `POST /api/runs/dry-run` with `draft_configuration` |
+| Playlist pickers (delivery sheet, Backtest, Settings) | The saved list from `GET /api/playlists` (free; ADR-039). YouTube is asked only by `POST /api/playlists/refresh` when the person presses "Load playlists from YouTube" or "Refresh from YouTube" (2026-12-10) |
 | Proud "seen" marker, Yu & looks settings | Browser local storage |
 | Outfit and sky | Device local date and time, the §6.4 calendar, the §6.5 table, computed Easter |
 

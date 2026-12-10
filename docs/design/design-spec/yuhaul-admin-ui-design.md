@@ -4,14 +4,14 @@ title: YuHaul Admin Interface Design Specification
 description: "Human-centered design specification for the YuHaul web administration interface — a responsive, device-aware operational dashboard for managing YouTube subscription routing, inspecting processing decisions, and analyzing content discovery performance."
 tags: [design-spec, web-ui, admin-dashboard, youtube]
 status: accepted
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 ---
 
 ## Design Spec: YuHaul Admin Interface
 
 **Presentation amended 2026-12-09:** the [Depot Board redesign](depot-board-redesign.md) replaces this interface's navigation, layout and visual semantics, and applies a defined vocabulary substitution to its copy (for example "run" becomes "haul" and "Run Now" becomes "Haul Now"). Behavior, states, refusals, confirmations, recovery and all other copy in this document remain authoritative.
 
-**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-022) and Scenarios (SC-001 to SC-007) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-20), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
+**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-022) and Scenarios (SC-001 to SC-008) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-21), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
 
 ### Experience Context
 
@@ -138,6 +138,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - [SC-005: Backtest Before Adding a Route (Desktop, 10 minutes)](../scenarios/sc-005-backtest-before-adding-a-route.md)
 - [SC-006: Quota Exhaustion During a Run (Desktop, observed passively)](../scenarios/sc-006-quota-exhaustion-during-a-run.md)
 - [SC-007: Automatic Access Renewal and Account Recovery (Desktop or Mobile)](../scenarios/sc-007-automatic-access-renewal-and-account-recovery.md)
+- [SC-008: Choosing a playlist from the saved list (Desktop and phone)](../scenarios/sc-008-choosing-a-playlist-from-the-saved-list.md)
 
 ---
 
@@ -226,9 +227,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - **Action type options (v1):**
   - `add_to_playlist` — Add matching video to a YouTube playlist
 - **`add_to_playlist` parameters:**
-  - Playlist selector: dropdown populated from user's YouTube playlists (fetched via `GET /api/playlists`). Shows playlist title. If playlists fail to load, shows error state with "Retry" link.
-  - Playlist selector loading state: skeleton dropdown with "Loading playlists..." text.
-  - Playlist selector empty state: "No playlists found. Create a playlist on YouTube first." with link to YouTube.
+  - Playlist selector: dropdown of the user's YouTube playlists from YuHaul's saved playlist list (`GET /api/playlists`, which never calls YouTube). Shows playlist title. *Amended 2026-12-10:* its loading, read-failure, not-connected, not-loaded, empty, load/refresh and unknown-target states, and the one playlist list line above the action rows, are defined in “Playlist Pickers — Saved List and Explicit Refresh”. The earlier loading, error-with-Retry and "No playlists found. Create a playlist on YouTube first." bullets are replaced by that section.
 - **Add action button:** Appears below the last action row. Label: "+ Add action". Click appends a new action row with type defaulting to `add_to_playlist`.
 - **Remove action:** Click × button on an action row. Removes the row immediately (undo via "Discard changes"). If last action is removed, actions list becomes empty.
 
@@ -371,7 +370,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
   - Discovery region: initial upload lookback (see Initial Upload Lookback — Settings)
   - Quota region: API quota limits, current usage, and quota ledger
   - Account region: usable access, renewal and recovery status; connect/reconnect when appropriate (see Account Access — Automatic Renewal and Safe Recovery)
-  - Retention playlists region: designate which playlists represent the user's actual keep signal
+  - Retention playlists region: designate which playlists represent the user's actual keep signal. Its picker uses the saved playlist list and its load/refresh line (see “Playlist Pickers — Saved List and Explicit Refresh”, amended 2026-12-10)
   - Duplicate detection region: fuzzy matching threshold configuration
   - Data region: historical corpus import, data management, and the last corpus import time (see “Historical Corpus Import and Recency — Settings”)
   - Danger zone region: disconnect account
@@ -451,6 +450,109 @@ For every one of these views the error region uses the same structure as Route L
 6. The empty state ("No routes yet…", "No runs yet…") appears ONLY when the fetch succeeds and returns an empty array, never when the fetch fails.
 
 Design decisions DD-15 and DD-16 record why the error is inline and why Retry sits in the error region.
+
+#### Playlist Pickers — Saved List and Explicit Refresh
+
+**Status and scope (accepted design, 2026-12-10; not implemented).** Owner direction of 2026-12-10: viewing a page must never spend YouTube quota, and this fix ships as its own change after the Depot Board redesign. [ADR-039](/docs/architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) and [ARS-001](/docs/architecture/spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists) realize it: YuHaul keeps a saved copy of the connected account's playlist list for at most 30 days; `GET /api/playlists` reads that copy for free and answers `loaded`, `not_loaded` or `not_connected` with `fetched_at`; only `POST /api/playlists/refresh` asks YouTube, and only when the person presses a load or refresh button. This section answers the ADR's designer questions D1–D5 for the three pickers: the delivery sheet's "Deliver to" (the Route Editor), the same editor inside Backtest's "Proposed configuration", and Settings → Retention playlists (the Depot Board redesign §9.5 calls this section "Keeper playlists"; the visible heading is unchanged by this section). It replaces the playlist selector's loading, empty and error bullets in “Route Editor — Action configuration UI” and the playlist selector entry in Accessibility Requirements. Route validation, saving and retention-playlist add/remove are unchanged. Copy below is shown after the Depot Board §4 substitutions; none of its words are affected by them.
+
+**Walkthrough.** The day this change is deployed, Mats opens route 01's delivery sheet. Under "Deliver to" a short line says *"Your playlist list isn't loaded yet. YuHaul keeps a saved copy for 30 days, so opening pages uses no YouTube quota."* next to the button **Load playlists from YouTube**. The route's Playlist picker still shows its saved choice as "Playlist PLa1b2…", and he could change a condition and save the sheet without loading anything. He presses the button. It reads "Loading…" for a moment; then the line reads *"Playlists from YouTube as of today at 08:40."* with the button **Refresh from YouTube**, the picker shows "New Discoveries", and a screen reader hears "Loaded 42 playlists from YouTube." He opens Settings → Retention playlists and the Backtest editor: both show the same 42 playlists at once, and YouTube is not asked. In the afternoon the quota is used up. He creates "Winter Jazz" on YouTube and presses Refresh from YouTube. The line says *"YouTube quota is used up for today, so the list wasn't refreshed. Try again after 09:00. The list from today at 08:40 still works."* Every one of the 42 playlists is still selectable. The next morning he refreshes and Winter Jazz appears. If YouTube had been unreachable instead, the line would say so and offer "View account status"; the saved list would still work.
+
+**The person and what matters.** The owner, editing routes or retention playlists now and then, usually on a desktop, sometimes on a phone. They care about quota and must never be surprised by a spend. Success: they can choose any playlist in the saved list at any quota level; they know how old the list is; they are never told a playlist is gone when YuHaul simply hasn't looked; and every YouTube request comes from a button they pressed.
+
+##### Where the load and refresh button lives (D1)
+
+- **One playlist list line per editing surface, not one per action row.** The line holds a short status sentence, an outcome message after a load or refresh, and one button or link.
+  - **Delivery sheet** (`/routes/new`, `/routes/:id`): directly under the "Deliver to" panel title, above the first action row. The per-row "Loading playlists", "No playlists found" and error lines are removed; the row keeps only its own validation error.
+  - **Backtest, Hypothetical, "Edit config":** once, inside the "Proposed configuration" card, after its explanatory paragraph and the input-method tabs and before the first route. The route editors below it show no line of their own. Not shown in "Upload config file" mode, which has no picker.
+  - **Settings → Retention playlists:** after the list of current retention playlists and before the "Add a retention playlist" label, only while the account is connected. When it is not, the existing sentence "Connect your YouTube account to choose your playlists for retention." stays as the only content below the list, because the Account section sits directly above.
+- **All pickers on a page share one list.** A load or refresh from the line updates every picker on that page (every action row, every Backtest route) at once. Each page reads the saved list when it opens; that read is free.
+- **Button wording.** "Load playlists from YouTube" when no list is saved; "Refresh from YouTube" when one is. The visible text is the accessible name. Naming YouTube tells the person this is the step that asks YouTube, which is what spends quota. The cost itself is stated once, in the not-loaded sentence; there is no tooltip.
+
+##### States of the list line and the picker
+
+The picker is always present and keeps its visible label "Playlist" (delivery sheet and Backtest) or "Add a retention playlist" (Settings), so the layout and the label association never change. "Saved target" means the playlist ID already stored on an action row; its option label follows D3 below.
+
+| List state | Line text | Button or link | Picker options | Picker enabled? |
+|---|---|---|---|---|
+| **Reading** (the free read is in flight) | "Loading playlists…" | none | placeholder "Loading playlists…", plus the saved target | No (the read is local and brief) |
+| **Read failed** (`500`, no response, or a malformed body; ARS-001 says a malformed body is a failure, never an empty list) | ⚠ "Couldn't load your saved playlist list." | **Try again**: repeats the free read only, never asks YouTube. While it runs: "Trying again…", `aria-disabled` | placeholder "Playlists unavailable", plus the saved target | Only if there is a saved target to keep |
+| **Not connected** (`not_connected`) | "YouTube isn't connected, so there are no playlists to choose from." | Link **Connect YouTube account** to `/settings#youtube-account` (focus moves to the Account section, as in the Depot Board §7). Not shown in Settings (see above) | placeholder "No playlists", plus the saved target | Only if there is a saved target |
+| **Not loaded** (`not_loaded`) | "Your playlist list isn't loaded yet. YuHaul keeps a saved copy for 30 days, so opening pages uses no YouTube quota." | **Load playlists from YouTube** | placeholder "No playlists loaded", plus the saved target | Only if there is a saved target |
+| **Loaded, one or more** (`loaded`) | "Playlists from YouTube as of {when}." | **Refresh from YouTube** | placeholder "Select a playlist", the playlists in saved order, plus a saved target that is not in the list | Yes |
+| **Loaded, none** (`loaded`, empty array; D5) | "Your YouTube account had no playlists as of {when}. Create one on YouTube, then refresh this list." | Link **Create a playlist on YouTube** (existing YouTube link, opens a new tab, says so) and **Refresh from YouTube** | placeholder "No playlists", plus the saved target | Only if there is a saved target |
+| **Loaded, all already chosen** (Settings only: every listed playlist is already a retention playlist) | "Playlists from YouTube as of {when}." | **Refresh from YouTube** | placeholder "All listed playlists are already retention playlists" | No |
+| **Loading or refreshing** (the refresh request is in flight) | Unchanged | The same button reads "Loading…" (first load) or "Refreshing…", shows the existing spinner, stays focusable and is `aria-disabled="true"`; a second press does nothing | Unchanged: the current list stays selectable | As before the press |
+
+- Every "plus the saved target" is per action row: a row with no saved target has only the placeholder.
+- A load or refresh never changes any row's selection, saved or unsaved. If the selected ID is in the new list it shows that name; if not, it keeps its D3 label.
+- Disconnect in Settings re-reads the list (free), so the section and every picker show "Not connected". Returning from Connect reads the list again and shows "Not loaded".
+- **Nothing else asks YouTube.** Opening a page, returning to the browser tab (for example after creating a playlist on YouTube), a timer, "Try again" on a failed read, and a failed refresh never send a refresh. Only the two buttons do.
+
+##### How old the list is (D2)
+
+- Show the absolute time of the saved copy, from `fetched_at`, in the device's time zone and locale: "today at 08:40", "yesterday at 21:15", or "3 Dec at 08:40" (the year is added only if it differs from the current year). Mark it up as a `time` element with the `fetched_at` value in `datetime`.
+- No relative age ("3 days ago"), no colour or warning for an old list, and no countdown to the 30-day expiry. An old list is not a problem in itself: the time tells the person what the list can and cannot know, D3 explains a missing playlist, and expiry costs one press. When the copy expires, the line simply shows "Not loaded" with its 30-day sentence.
+
+##### A saved playlist that isn't in the list (D3)
+
+| List state | Option label for the saved target | Extra text under the picker |
+|---|---|---|
+| Loaded, and the ID is in the list | The playlist's name | none |
+| Loaded, and the ID is not in the list | "Playlist {id} (not in the list)" | "This playlist isn't in the list from {when}. If you created it on YouTube after that, refresh the list. If it no longer exists on YouTube, choose another playlist." |
+| Reading, read failed, not loaded, not connected, loaded with none | "Playlist {id}" | none |
+
+- "Unavailable" is never used: neither a missing list nor an old list proves that a playlist is gone. "Playlist {id}" is the same fallback the playlist-capacity design uses when a name is missing.
+- Saving keeps the saved target unless the person picks another option. Validation is unchanged ("Select a playlist" only when nothing is selected).
+- Retention playlists already chosen in Settings keep showing their stored name and ID; this rule does not apply to them.
+
+##### Load and refresh outcomes (D4)
+
+The outcome message appears under the line text, replaces any earlier outcome message, and stays until the next load or refresh or until the person leaves the page. Each message starts with a symbol and is real text in a status colour token, so colour is never the only signal. "{loaded|refreshed}" is "loaded" for the "Load playlists from YouTube" button and "refreshed" for "Refresh from YouTube". "The list from {when} still works." is added only when a list was loaded before the press.
+
+| Response (ARS-001) | Message | Line afterwards |
+|---|---|---|
+| `200` | ✓ "Loaded {n} playlist(s) from YouTube." (`ok-text`) | Loaded state with the new `fetched_at`; or "Loaded, none" when `n` is 0 |
+| `429 quota_exhausted` | ◷ "YouTube quota is used up for today, so the list wasn't {loaded\|refreshed}. Try again after {reset time}." + "The list from {when} still works." (`warn-text`). `{reset time}` is the local clock time of `quota.reset_at` from `GET /api/overview`, the same source as Yu's out-of-fuel sentence. If it is unknown: "Try again after the quota resets." | Unchanged |
+| `409 not_connected` | ⚠ "YouTube isn't connected, so the list can't be loaded." (`bad-text`) | Not connected (the server has dropped the saved copy) |
+| `502` | ⚠ "Couldn't get the list from YouTube. Try again later." + "The list from {when} still works." + link **View account status** to `/settings#youtube-account` (`bad-text`) | Unchanged |
+| `500` | ⚠ "YuHaul couldn't save the new list. Try again later; the server log has details." + "The list from {when} still works." (`bad-text`) | Unchanged |
+| No response, or a response the client does not recognise | ⚠ "Couldn't confirm whether the list was refreshed. Showing the saved list as YuHaul has it now." (`bad-text`). The client then performs one free read and shows its result | Whatever the read returns; if that read fails, "Read failed" |
+
+- Quota used up is an operational state, not an error: it uses the warning style, not the error style.
+- "View account status" names a place to check, not a cause: the `502` does not say whether the account, the network or YouTube failed, and the message must not claim one. It uses the link name already used by the Errors presentation. In Settings it moves focus to the Account section on the same page.
+- No message says that no quota was used. Some refused or failed refreshes are charged (ARS-001), and the Quota view shows the real usage.
+- **Yu says nothing new.** No new mood or bubble: the outcome stays next to the button that has focus, and Yu's bubbles are not live regions. Yu's existing out-of-fuel and needs-you sentences already cover quota and account state on every page.
+
+##### First use, the empty account and the "press once" cost (D5)
+
+- **After connecting:** Settings returns to the Account section; the Retention playlists section, further down the same page, shows the not-loaded line with its button. Every delivery sheet shows the same. One press anywhere fills every picker for 30 days.
+- **After this change is deployed, after reconnecting (even the same Google account) and after 30 days:** every picker shows "Not loaded" and existing routes show their saved target as "Playlist {id}". Editing and saving the rest of a sheet works without loading. A new route's action still needs a playlist, so a new route can be saved only after a successful load; at zero quota that means after the reset. The not-loaded sentence does not name the reason, because the free read cannot tell these cases apart.
+- **An account with no playlists:** the "Loaded, none" line gives both next steps in order: create one on YouTube (new tab), then refresh here. Coming back to the tab does not refresh automatically; the Refresh from YouTube button is right there.
+- **Connect does not load the list automatically** (ADR-039 option E is not adopted). It would spend quota the person did not ask for, against the owner's rule, and a refusal at connect time would still need this path. Revisit only if the owner finds the one press a real burden.
+
+##### Focus, keyboard, announcements and phone
+
+- **Reading order and tab order:** line text, outcome message, then its button or links, then the action rows (delivery sheet), the route editors (Backtest) or the "Add a retention playlist" picker and Add (Settings).
+- **Focus:** the button keeps focus through the whole load or refresh. It is never set to `disabled` while busy, because that would drop focus; it uses `aria-disabled="true"` and ignores activation. The first-load button becomes the refresh button as the same element, so focus stays on it. Nothing moves focus automatically except following a link.
+- **Announcements:** the outcome message is in a polite live region (`role="status"`). Starting a load or refresh announces "Loading playlists from YouTube…" there. The "Read failed" line keeps the existing load-error pattern (`role="alert"`). Line text changes that come with an outcome message are not announced separately.
+- **Descriptions:** the load or refresh button is described by the line text (`aria-describedby`), so "Refresh from YouTube" is heard with "Playlists from YouTube as of today at 08:40". Each picker is described by its D3 text when shown, and by its validation error when shown.
+- **External link:** "Create a playlist on YouTube" carries a visible new-tab icon (hidden from assistive technology) and the visually hidden text "(opens in a new tab)".
+- **Target size and phone:** the button and links are at least 24 × 24 CSS px; below 1024 px the load and refresh buttons are at least 44 px tall. Below 480 px the button wraps beneath the sentence, left-aligned. The time is never truncated. Usable at 320 px with no horizontal scroll and at 200 % text size.
+- **Motion:** the spinner in a busy button is progress, not decoration; under Still or reduced motion it does not rotate, and the button text ("Loading…", "Refreshing…") carries the meaning.
+- **Visual:** the line text uses `ink-muted` on the panel; the button is the shared secondary button (small when a list is loaded, regular in "Not loaded", where it is the next step). It is never the orange primary button: "Save sheet" stays the sheet's primary action.
+
+##### Checks for the implemented experience
+
+These extend ADR-039's W1–W5, which the coder owns; the reviewer checks them in the browser.
+
+1. On the delivery sheet, the Backtest editor and Settings, with a saved list, not loaded and not connected: no request to `POST /api/playlists/refresh` is sent on opening the page, returning to the tab or pressing "Try again" after a failed read.
+2. Not loaded with a saved target: the row shows "Playlist {id}" with no "unavailable" or "not in the list"; changing a condition and saving keeps the target.
+3. Loaded without the saved target: "Playlist {id} (not in the list)" and the D3 sentence with the time.
+4. Pressing Load once on a sheet with two action rows, and once in Backtest with three routes, fills every picker; focus stays on the button, which now reads "Refresh from YouTube".
+5. A `429` with a list keeps every playlist selectable and shows the quota message with the reset time; with no `reset_at`, "Try again after the quota resets."
+6. `409`, `502`, `500` and a dropped connection each show their message; after the dropped connection the client makes one free read and nothing else.
+7. Keyboard only, then a screen reader: the start and the outcome are announced once each; double activation sends one request.
+8. At 320 px and 200 % text the line wraps with no horizontal scroll; under reduced motion the busy spinner does not rotate.
 
 #### Incomplete channel scans — Run Detail and Errors
 
@@ -2142,8 +2244,8 @@ Advisories are system-generated suggestions based on channel and route performan
 
 **Component/interaction: Playlist selector**
 - Standard: WCAG 2.2 SC 4.1.2 Name, Role, Value (A), SC 3.3.2 Labels or Instructions (A)
-- Requirement: Playlist selector must have `aria-label="Select target playlist"`. Loading state must use `aria-busy="true"` and announce "Loading playlists" via `aria-live="polite"`. Empty state must be announced via `aria-live="polite"`. Error state must use `role="alert"`.
-- Verification: Manual: trigger loading state, confirm screen reader announces loading. Trigger error, confirm error is announced.
+- Requirement: Playlist selector must have `aria-label="Select target playlist"`. *Amended 2026-12-10:* the state announcements are those of “Playlist Pickers — Saved List and Explicit Refresh” (§Focus, keyboard, announcements and phone): the load or refresh start and its outcome are announced once in a polite status region; a failed read of the saved list uses `role="alert"`; the busy load/refresh button keeps focus with `aria-disabled="true"`; the button is described by the list line, and the picker by its "not in the list" text when shown. Additional standards: SC 4.1.3 Status Messages (AA), SC 1.4.1 Use of Color (A), SC 2.5.8 Target Size (AA).
+- Verification: Manual: with a screen reader, load and refresh the list; confirm one announcement for the start and one for each outcome, and that focus stays on the button. Make the saved-list read fail; confirm the alert is announced.
 
 **Component/interaction: Route name input**
 - Standard: WCAG 2.2 SC 3.3.1 Error Identification (A), SC 3.3.2 Labels or Instructions (A)
@@ -2363,6 +2465,11 @@ Advisories are system-generated suggestions based on channel and route performan
 - Rationale: Without this clarification, implementers and reviewers could read the example as a general formula (total = inserted + already-present) and build incorrect UI math. The destination is append-only and may accumulate rows from prior imports, programmatic insertions, or other sources; the total must reflect what the destination actually contains.
 - Scope: This clarification does not re-open the SQLite source decision, the no-export decision, or the BR-009 reconciliation semantics. It only clarifies how to read and produce the total corpus size figure.
 
+**DD-21: Saved playlist list with one load/refresh line per editing surface** *(2026-12-10; see “Playlist Pickers — Saved List and Explicit Refresh”)*
+- Decision: Every playlist picker reads YuHaul's saved list for free. One line per editing surface (the "Deliver to" panel, Backtest's "Proposed configuration", Settings → Retention playlists) shows the list's time and the only control that asks YouTube: "Load playlists from YouTube" or "Refresh from YouTube". The picker stays in place in every state and shows a saved target it cannot name as "Playlist {id}", adding "(not in the list)" only when a loaded list lacks it.
+- Rationale: The owner's rule is that viewing never spends quota and every spend is requested. One line per surface gives one obvious place to ask, and one press fills every picker on the page. Keeping the picker in place lets an existing route keep, show and save its playlist while no list is loaded. Showing the absolute time states what the list can know without inventing urgency.
+- Alternatives considered: A button in every action row or every Backtest route — rejected: identical repeated controls and messages. Replacing the empty picker with the load button (ADR-039's suggestion) — rejected: it hides an existing route's saved playlist. The cost in a tooltip — rejected: hover-only and hidden on touch; the cost is one sentence in the not-loaded line. Relative age or a staleness warning — rejected: age alone requires no action. "(unavailable)" or "(not in your loaded list)" for every unmatched ID — rejected: false or meaningless when nothing is loaded. Refresh outcomes in Yu's bubble — rejected: away from focus and not a live region. Loading automatically after Connect (ADR-039 option E) — rejected: an unrequested spend; revisit only if the owner finds the one press a burden.
+
 ### Open Design Questions
 
 **OQ-1: Chart library selection**
@@ -2404,6 +2511,7 @@ Each entry names the accepted authority and the part of this specification that 
 - [BR-039 — Final Outcomes Are Never Reprocessed or Overwritten](/docs/requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md): “Final Outcomes Are Never Reprocessed — Run Detail, Queue and Statistics Copy”.
 - [BR-040 — Respect YouTube Playlist Capacity](/docs/requirements/requirements/br-040-respect-youtube-playlist-capacity.md), [BR-041 — Bound Playlist-Full Waiting Work](/docs/requirements/requirements/br-041-bound-playlist-full-waiting-work.md) and [OC-007 — Playlist Capacity Deferral Handoff](/docs/requirements/obligation-contracts/oc-007-playlist-capacity-deferral-handoff.md): “Playlist Capacity — Run Evidence and Deferred Work”.
 - [BR-042 — Skip Live and Upcoming Videos Until They Have Ended](/docs/requirements/requirements/br-042-skip-live-and-upcoming-videos-until-ended.md): “Live and Upcoming Videos — Skipped Until Ended”.
+- [ADR-039 — Saved Playlist List With Explicit Refresh](/docs/architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) and [ARS-001 — Route, Playlist, and Run-Outcome API Contracts](/docs/architecture/spec/ars-001-route-and-playlist-api-contracts.md) (§`GET /api/playlists`, §`POST /api/playlists/refresh`), realizing the owner's direction of 2026-12-10 that viewing never spends YouTube quota: “Playlist Pickers — Saved List and Explicit Refresh”, SC-008 and DD-21.
 - [ADR-015 — Persist One Durable Corpus Import Completion Timestamp](/docs/architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md) and [ARS-002 — Web Corpus Import API Contract](/docs/architecture/spec/ars-002-web-corpus-import-api.md) (§Durable corpus import metadata): the recency display in “Historical Corpus Import and Recency — Settings” (carried over from the source authorities of the folded recency amendment).
 
 ---

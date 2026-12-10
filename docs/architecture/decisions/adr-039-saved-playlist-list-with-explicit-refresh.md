@@ -6,7 +6,7 @@ tags: [architecture, decision, yuhaul, playlists, quota, api, route-editor, sett
 timestamp: 2026-12-10T00:00:00Z
 ---
 
-**Status:** accepted technical decision (owner direction, 2026-12-10: fix after the Depot Board redesign). Not implemented. The API contract is in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists). The backend and API client can be built now. The picker's wording and freshness display wait for the designer questions D1–D5 below. Independent critique is recommended before implementation.
+**Status:** accepted technical decision (owner direction, 2026-12-10: fix after the Depot Board redesign). Not implemented. The API contract is in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists). The backend and API client can be built now. The picker's wording and freshness display are settled by the designer's answers to D1–D5 (2026-12-10; see [Designer questions](#designer-questions)). Independent critique is recommended before implementation.
 
 ## Decision
 
@@ -92,6 +92,8 @@ These rules are normative. Exact wire shapes are in [ARS-001](../spec/ars-001-ro
 
 ## Designer questions
 
+**Answered 2026-12-10 by the designer** in the admin interface design, “Playlist Pickers — Saved List and Explicit Refresh” (DD-21, [SC-008](../../design/scenarios/sc-008-choosing-a-playlist-from-the-saved-list.md)): one load/refresh line per editing surface; the absolute "as of" time; "Playlist {id}" with "(not in the list)" only when a loaded list lacks it; outcome copy for every refresh response; option E not adopted. Where that design differs from the recommendations below (the picker stays in place in "not loaded" instead of being replaced by the button; no tooltip), the design governs. The questions are kept as asked.
+
 These change what the person sees. The architecture does not depend on their answers, but the picker changes in `RouteEditor.tsx` (delivery sheet and Backtest editor) and `SettingsView.tsx` (Keeper playlists) should not ship with invented copy. Recommendations are the architect's, not decisions.
 
 - **D1. The load/refresh control.** Wording and placement in the delivery sheet, the Backtest editor and Keeper playlists. Is it one control per picker or one per sheet? Should it mention the quota cost? *Recommendation:* in `not_loaded`, replace the empty select with a button "Load my playlists from YouTube". In `loaded`, put a small "Refresh from YouTube" control beside the picker label. Mention the cost only in the tooltip or help text.
@@ -137,7 +139,7 @@ Nothing below has run; these are the implementation's obligations. The coder own
 
 - **Retention playlists store titles indefinitely.** The existing `retention_playlist.playlist_name` column (migration 001) keeps a YouTube playlist title with no 30-day limit. This predates this decision and is outside it. Route to the owner of ARD-002's compliance questions. Not blocking.
 - **Deletion happens on the next touch.** If the process runs for a long time after a copy expires and nobody opens a picker, the expired row stays in the database until the next GET, refresh or restart. It is never served. This matches ARD-002's handling of expired Store A metadata (not used after expiry). If the compliance owner requires deletion within a fixed time, add the check to an existing periodic job.
-- **The designer questions block the UI wording, not the backend.**
+- **The designer questions block the UI wording, not the backend.** Answered 2026-12-10 (see [Designer questions](#designer-questions)).
 
 ## Depends on
 
