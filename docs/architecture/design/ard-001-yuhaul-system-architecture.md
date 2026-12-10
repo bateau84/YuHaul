@@ -3,7 +3,7 @@ type: design
 title: ARD-001 — YuHaul System Architecture
 description: "System architecture for YuHaul — a personal, stateful discovery and routing system for YouTube subscription content with compliance-aware storage, quota management, and decision explainability. Imported duplicate-reference eligibility survives same-ID native fingerprint upserts."
 tags: [architecture, design, yuhaul, youtube, routing]
-timestamp: 2026-11-10T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 ---
 
 **Status:** accepted
@@ -1072,7 +1072,8 @@ Diffs are computed as structural JSON comparison of the snapshot objects, highli
 | `PUT` | `/api/routes/:route_uuid` | Update route by UUID (creates ConfigVersion) |
 | `DELETE` | `/api/routes/:route_uuid` | Soft-delete route by UUID (preserves history; ADR-003/011) |
 | `PUT` | `/api/routes/reorder` | Update evaluation order using UUID `route_ids` (active routes only) |
-| `GET` | `/api/playlists` | List all user's YouTube playlists across API pages (ADR-005) |
+| `GET` | `/api/playlists` | Saved copy of the user's YouTube playlists; never calls YouTube (ADR-039; ADR-005) |
+| `POST` | `/api/playlists/refresh` | Fetch all playlist pages from YouTube on explicit user request and replace the saved copy (ADR-039) |
 | `GET` | `/api/analytics/trends` | Temporal trend data |
 | `GET` | `/api/analytics/channels` | Channel statistics |
 | `GET` | `/api/analytics/channels/:id` | Channel detail with advisories and per-route UUID/name/production match-count objects |
@@ -1122,7 +1123,7 @@ Route `id` values, route path identifiers, and every public route-reference fiel
 
 `GET /api/analytics/channels/:id` returns `matched_routes` as objects containing `route_id` (UUID), `name` (display label), and `match_count` (distinct channel videos matched in scheduled/manual runs). It keeps same-named routes separate and excludes dry-run, replay, and backtest decisions from this operational statistic (ARS-001, BR-027 AC7).
 
-`GET /api/playlists` follows every YouTube `playlists.list` continuation token and returns the complete list in one `{"playlists":[...]}` response. It returns `200` with `[]` only when the complete list is empty, and `502` on authentication or page/API failure; a later-page failure does not return a partial list. Each successful page costs and records one quota unit. The endpoint does not expose pagination to the browser (ADR-005, ARS-001).
+**Amended 2026-12-10 ([ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md); not implemented):** `GET /api/playlists` returns a saved copy of the connected account's playlists with `status` (`loaded`, `not_loaded`, `not_connected`) and `fetched_at`, and never calls YouTube or records quota. The copy belongs to one authorization and is served for at most 30 days. Only `POST /api/playlists/refresh`, sent when the person activates a load or refresh control, calls YouTube: it follows every `playlists.list` continuation token, replaces the copy only when every page succeeds, and records one ledger row per admitted page; quota refusal is `429 quota_exhausted`, not an error. The endpoint does not expose pagination to the browser (ADR-005, ADR-039, ARS-001).
 
 `GET /api/routes` returns active routes ordered by `evaluation_order`, with each route identified by a UUID and independently addressable when names repeat. Each list item has an integer `match_count`, including explicit zero. The count is the number of distinct `route_decision.video_id` values matched by that route over its lifetime, joined to `scheduled` or `manual` production runs; repeated matches of the same video/route pair count once, and dry-run, replay, and backtest decisions are excluded. It is a list-only projection; `GET /api/routes/:route_uuid` returns configuration without `match_count`. Route loading or count aggregation failure returns `500 {"error":"failed to list routes"}` for the whole response. The unused per-route `/stats` endpoint is not part of the supported API contract (ADR-006, ARS-001, ARS-004).
 

@@ -3,10 +3,14 @@ type: Log
 title: Architecture Change Log
 description: Chronological record of changes to the docs/architecture/ bundle.
 tags: [changelog, log, okf, architecture]
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 ---
 
 # Architecture Update Log
+
+## 2026-12-10
+
+**Viewing a playlist picker never spends quota (decision; owner direction 2026-12-10, after the Depot Board redesign merged at `197c300`).** Review on the real backend with fake YouTube showed that opening Settings, a route's delivery sheet or the Backtest editor called `playlists.list` live through `GET /api/playlists`, and that at zero quota each refused call logged an ERROR. New [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md): one saved copy of the playlist list per authorization in SQLite, served for at most 30 days (ARD-002's Authorized Data limit); `GET /api/playlists` reads only that copy and local authorization state and never calls YouTube; the new `POST /api/playlists/refresh`, sent only when the person activates a load or refresh control, fetches every page with unchanged ADR-032/033 accounting and replaces the copy only on full success; one refresh at a time; quota refusal is `429 quota_exhausted` with at most an INFO line. Rejected: automatic fill on a miss, an in-memory cache, a browser cache, fill on Connect (kept as a revisit option) and refresh during runs. [ARS-001](spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists) is amended with the new GET envelope (`status`, `fetched_at`), the refresh endpoint, invariant 4a and the verification pointer; [ADR-005](decisions/adr-005-playlist-listing-endpoint.md) is marked partly superseded (its GET table and "fetched live on editor open"); [ARD-001](design/ard-001-yuhaul-system-architecture.md)'s endpoint table and playlist paragraph are updated. The [index](index.md) gains the ADR-039 entry and ID-table row. Not implemented. Open: designer questions D1–D5 on the picker's load/refresh control, freshness line, unknown-target label, refresh-outcome copy and first use; the `retention_playlist.playlist_name` column's 30-day compliance is routed to the ARD-002 owner. Independent critique is recommended before implementation.
 
 ## 2026-12-09
 

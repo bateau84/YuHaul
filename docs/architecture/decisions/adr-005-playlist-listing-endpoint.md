@@ -5,7 +5,7 @@ description: Provide the Route Editor's playlist picker with the authenticated u
 tags: [architecture, decision, yuhaul, playlists, api, route-editor]
 ---
 
-**Status:** accepted
+**Status:** accepted. **Partly superseded 2026-12-10 by [ADR-039](adr-039-saved-playlist-list-with-explicit-refresh.md) (not implemented):** the page aggregation, complete-or-nothing rule and per-page accounting below still hold, but they now apply to `POST /api/playlists/refresh`. `GET /api/playlists` serves a saved copy and never calls YouTube, so the endpoint table below and the consequence "fetched live on editor open" no longer describe the accepted contract; [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists) has the current one.
 
 **In brief:** `GET /api/playlists` gives the Route Editor's playlist picker the user's complete playlist list. The provider follows every `playlists.list` page behind a `PlaylistProvider` seam and records one quota unit per successful page; a failure on any page returns an error, never a partial list. The price is that a multi-page collection waits for every page and costs one unit per page each time the editor loads it.
 
@@ -15,6 +15,10 @@ tags: [architecture, decision, yuhaul, playlists, api, route-editor]
 - [Admin Interface Design Specification](../../design/design-spec/yuhaul-admin-ui-design.md)
 - [ADR-001 — YouTube Provider Seam via Base URL Override](adr-001-youtube-provider-seam.md)
 - [ADR-007 — Canonical Route Action Type at the API Boundary](adr-007-canonical-route-action-type-api-boundary.md)
+
+## Superseded by
+
+- [ADR-039 — Saved Playlist List With Explicit Refresh](adr-039-saved-playlist-list-with-explicit-refresh.md) — supersedes the GET endpoint contract only; page aggregation and accounting carry over to refresh.
 
 ## Satisfies
 
@@ -85,7 +89,7 @@ This decision defines accounting for successful listing pages. Failure-category 
 ## Consequences
 
 - **Positive:** the action config selects from the complete real playlist set; successful page costs are visible in the ledger; ADR-001's base-URL seam keeps the endpoint fakeable for Product Acceptance.
-- **Negative:** a multi-page playlist collection waits for every page and incurs one quota unit per successful page; the list is still fetched live on editor open and is not cached.
+- **Negative:** a multi-page playlist collection waits for every page and incurs one quota unit per successful page; the list is still fetched live on editor open and is not cached. *(Superseded 2026-12-10 by ADR-039: the list is saved and fetched only on an explicit refresh.)*
 - **Neutral:** API action-type spelling is settled by ADR-007; this ADR supplies the endpoint used by that action.
 - **Neutral:** the no-op provider default returns an error → `502`, so a missing `WithPlaylistProvider` wire fails loud rather than faking the spec's "No playlists found" empty state.
 
