@@ -42,6 +42,6 @@ The system SHALL provide evidence-backed recommendations and statistics to the u
 
 - BR-021 (channel usefulness statistics provide recommendation basis)
 - BR-022 (retention signals provide recommendation basis)
-- [BR-044](br-044-truthful-channel-figures-and-advice.md) and [BR-045](br-045-channel-keep-funnel-and-trend.md) (channel figures shown without judgement; Low usefulness and Declining yield retired; any remaining advisory truthful and current; added 2026-12-10, revised 2026-12-11)
+- [BR-044](br-044-truthful-channel-figures-and-advice.md) and [BR-045](br-045-channel-keep-funnel-and-trend.md) (channel figures shown without judgement; all channel advisories retired; added 2026-12-10, revised 2026-12-11)
 - BR-015 (decision evidence; from legacy User Authority)
 - BR-004 (route conditions and actions; from legacy User Authority)
