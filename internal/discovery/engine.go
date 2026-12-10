@@ -346,9 +346,8 @@ const preScanQuotaDeferredReason = "discovery stopped: the daily YouTube quota w
 // cut_short and discovery returns no videos (ARS-012 section 4.2). Any other
 // error is returned unchanged.
 //
-// The terminal status for this case (completed + cut_short) is the dispatcher's
-// assumption, pending the user's decision (ARS-012 Q-1). To change it, change
-// only this function's return value and the Run Detail condition.
+// A quota stop before the scan ends the run as completed with scan outcome
+// cut_short (ARS-012 section 5.1).
 func (e *Engine) preScanOutcome(ctx context.Context, runID int64, result *Result, op quota.Operation, err error) (*Result, error) {
 	if !quotaStop(err) {
 		return nil, err
