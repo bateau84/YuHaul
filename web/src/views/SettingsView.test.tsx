@@ -80,6 +80,38 @@ describe('SettingsView', () => {
     sessionStorage.clear()
   })
 
+  // Decision by General (§7, §9.5): Settings has exactly one Yu, the page's
+  // stage. The wardrobe drives it; nothing is saved.
+  it('has one Yu: the wardrobe previews on the page stage and Back to today resets it', async () => {
+    localStorage.clear()
+    renderWithToast(<SettingsView />)
+    await screen.findByLabelText('Preview outfit')
+    const stages = screen.getAllByRole('region', { name: "Yu's summary" })
+    expect(stages).toHaveLength(1)
+    expect(document.querySelectorAll('.yu-stage')).toHaveLength(1)
+    expect(screen.getAllByRole('button', { name: /animation/ })).toHaveLength(1)
+    const stage = stages[0]
+    const label = within(stage).getByText(/^Yu/, { selector: 'p' }).textContent
+
+    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'midsummer' } })
+    fireEvent.change(screen.getByLabelText('Preview sky'), { target: { value: 'dusk' } })
+    expect(stage.querySelector('svg.yu')).toHaveAttribute('data-outfit', 'midsummer')
+    expect(stage.querySelector('.yu-scene')).toHaveAttribute('data-sky', 'dusk')
+    expect(within(stage).getByText(/Preview only\. Nothing is saved\./)).toBeInTheDocument()
+    expect(within(stage).queryByText(/This is how I look today\./)).toBeNull()
+    // The mood label still reflects real state.
+    expect(within(stage).getByText(/^Yu/, { selector: 'p' }).textContent).toBe(label)
+    expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
+
+    fireEvent.click(within(stage).getByRole('button', { name: 'Back to today' }))
+    expect(screen.getByLabelText('Preview outfit')).toHaveValue('today')
+    expect(screen.getByLabelText('Preview sky')).toHaveValue('today')
+    expect(within(stage).getByText(/This is how I look today\./)).toBeInTheDocument()
+    expect(within(stage).queryByText(/Preview only/)).toBeNull()
+    // The button that had focus is gone; focus lands on the wardrobe.
+    expect(screen.getByLabelText('Preview outfit')).toHaveFocus()
+  })
+
   it('explains historical-corpus duplicate matching without implying video ID self-matches', async () => {
     renderWithToast(<SettingsView />)
 
@@ -161,6 +193,32 @@ describe('SettingsView', () => {
     renderWithToast(<SettingsView />)
     await waitFor(() => expect(screen.getByText('Connected')).toBeInTheDocument())
     expect(screen.queryByText(/Connected as/)).not.toBeInTheDocument()
+  })
+
+  // Decision by General (§7, §9.5): on phones the page's own bubble wins.
+  // During a wardrobe preview that is the preview notice; the account problem
+  // is the mood lead (shown first on desktop, hidden on phones) and is reached
+  // through the mood-label link. jsdom applies no CSS, so the split is
+  // asserted through the classes the stylesheet keys on.
+  it('on phones a wardrobe preview wins over the account bubble; the label links to Reconnect', async () => {
+    vi.spyOn(mock, 'getSettings').mockResolvedValueOnce({
+      schedule: '0 6 * * *', quota_limit: 10000, duplicate_threshold: 0.5, duplicate_behavior: 'skip',
+      account_connected: false, authorization_state: 'reconnect_required', authorization_reason: 'refresh_rejected',
+    })
+    renderWithToast(<SettingsView />)
+    fireEvent.change(await screen.findByLabelText('Preview sky'), { target: { value: 'dusk' } })
+    const stage = screen.getByRole('region', { name: "Yu's summary" })
+    const account = within(stage).getByText(/Can you reconnect me\?/).closest('.ui-bubble')!
+    const preview = within(stage).getByText(/Preview only\. Nothing is saved\./).closest('.ui-bubble')!
+    expect(account).toHaveClass('yu-stage__lead')
+    expect(preview).not.toHaveClass('yu-stage__lead')
+    expect(stage.querySelector('.yu-stage__bubbles')).toHaveClass('yu-stage__bubbles--paged')
+    // Desktop order: the account problem first.
+    expect(account.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const link = within(stage).getByRole('link', { name: 'Yu · needs you (Reconnect)' })
+    expect(link).toHaveAttribute('href', '/settings#youtube-account')
+    expect(link).toHaveClass('yu-stage__label--phone')
+    expect(within(preview).getByRole('button', { name: 'Back to today' })).toBeInTheDocument()
   })
 
   it('asks for a reconnect only when authorization_state is reconnect_required', async () => {

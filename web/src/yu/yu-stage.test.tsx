@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { YuStage } from '../components/ui'
 import { Yu } from './Yu'
 import { YuLooksSettings } from './YuLooksSettings'
+import { todaysLook } from './wardrobe'
 import { setYuPrefs } from './prefs'
 import { DepotContext, type DepotState } from './depot'
 import type { Overview } from '../api/overview'
@@ -49,7 +50,7 @@ describe('YuStage text and semantics (design §6.2, §6.3, §11.1)', () => {
   it('the only focusable elements are reply buttons and Pause animation', () => {
     renderStage(<YuStage mood="needs-you" bubbles={[{ text: 'x', actions: [{ label: 'Open errors', to: '/errors' }] }]} />)
     const focusable = stage().querySelectorAll('a[href],button,input,select,[tabindex]')
-    expect([...focusable].map((e) => e.textContent)).toEqual(['Pause animation', 'Open errors'])
+    expect([...focusable].map((e) => e.getAttribute('aria-label') ?? e.textContent)).toEqual(['Pause animation', 'Open errors'])
   })
 
   it('with no mood and no depot state, Yu claims no state', () => {
@@ -156,12 +157,54 @@ describe('motion (design §8, §11.4)', () => {
     const pause = within(stage()).getByRole('button', { name: 'Pause animation' })
     expect(pause).toHaveAttribute('aria-pressed', 'false')
     act(() => fireEvent.click(pause))
-    const play = within(stage()).getByRole('button', { name: 'Play animation' })
+    // One stable name; the pressed state says it is paused (decision by General).
+    const play = within(stage()).getByRole('button', { name: 'Pause animation' })
     expect(play).toHaveAttribute('aria-pressed', 'true')
     expect(stage()).toHaveAttribute('data-motion', 'still')
     expect(animatedNodes()).toHaveLength(0)
     expect(sessionStorage.getItem('yuhaul.yu-paused')).toBe('1')
     expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
+  })
+
+  // Decision by General: a small icon-only toggle, ⏸ while animating and ▶
+  // while paused, with a visible tooltip carrying its name.
+  it('the toggle is an icon with a visible tooltip, not a text label', () => {
+    renderStage(<YuStage mood="ready" />)
+    const toggle = within(stage()).getByRole('button', { name: 'Pause animation' })
+    const icon = toggle.querySelector('svg')!
+    expect(icon).toHaveAttribute('aria-hidden', 'true')
+    expect(icon).toHaveAttribute('data-icon', 'pause')
+    const tip = toggle.querySelector('.yu-stage__tip')!
+    expect(tip).toHaveTextContent('Pause animation')
+    expect(tip).toHaveAttribute('aria-hidden', 'true')
+    // No visible text beside the icon apart from the tooltip.
+    expect([...toggle.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())).toHaveLength(0)
+    act(() => fireEvent.click(toggle))
+    expect(toggle.querySelector('svg')).toHaveAttribute('data-icon', 'play')
+  })
+
+  it('Escape hides the tooltip until the pointer or focus leaves (WCAG 1.4.13)', () => {
+    renderStage(<YuStage mood="ready" />)
+    const toggle = within(stage()).getByRole('button', { name: 'Pause animation' })
+    fireEvent.focus(toggle)
+    fireEvent.keyDown(toggle, { key: 'Escape' })
+    expect(toggle).toHaveAttribute('data-tip', 'dismissed')
+    fireEvent.blur(toggle)
+    expect(toggle).not.toHaveAttribute('data-tip')
+  })
+
+  it('Escape anywhere hides a hover-shown tooltip until the pointer leaves (WCAG 1.4.13)', () => {
+    renderStage(<YuStage mood="ready" />)
+    const toggle = within(stage()).getByRole('button', { name: 'Pause animation' })
+    fireEvent.mouseEnter(toggle)
+    // Focus is elsewhere: the key reaches the document, not the button.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(toggle).toHaveAttribute('data-tip', 'dismissed')
+    fireEvent.mouseLeave(toggle)
+    expect(toggle).not.toHaveAttribute('data-tip')
+    // Without hover or focus, Escape is none of the tooltip's business.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(toggle).not.toHaveAttribute('data-tip')
   })
 
   it('every animation is gated on the animated class, and no cycle is under 1.2 s', () => {
@@ -180,7 +223,7 @@ describe('Settings → Yu & looks (design §9.5)', () => {
   it('stores each choice in this browser and applies it at once', () => {
     render(
       <MemoryRouter>
-        <YuLooksSettings />
+        <YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} />
         <YuStage mood="ready" />
       </MemoryRouter>,
     )
@@ -203,29 +246,16 @@ describe('Settings → Yu & looks (design §9.5)', () => {
   it('says when the system reduced-motion setting is in effect (SC-103 step 4)', () => {
     localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'lively' }))
     mockReducedMotion(true)
-    const { unmount } = render(<MemoryRouter><YuLooksSettings /></MemoryRouter>)
+    const { unmount } = render(<MemoryRouter><YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} /></MemoryRouter>)
     const motion = screen.getByRole('group', { name: 'Motion' })
     expect(within(motion).getByRole('radio', { name: 'Lively' })).toBeChecked()
     expect(motion).toHaveAccessibleDescription("Your device's reduced-motion setting is on, so Yu stays still whatever you choose here.")
     unmount()
     mockReducedMotion(false)
-    render(<MemoryRouter><YuLooksSettings /></MemoryRouter>)
+    render(<MemoryRouter><YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} /></MemoryRouter>)
     expect(screen.queryByText(/reduced-motion setting is on/)).toBeNull()
   })
-
-  it('the wardrobe previews any outfit and sky without saving', () => {
-    render(
-      <MemoryRouter>
-        <YuLooksSettings />
-      </MemoryRouter>,
-    )
-    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'midsummer' } })
-    fireEvent.change(screen.getByLabelText('Preview sky'), { target: { value: 'dusk' } })
-    const preview = screen.getByRole('region', { name: 'Wardrobe preview' })
-    expect(preview.querySelector('svg.yu')).toHaveAttribute('data-outfit', 'midsummer')
-    expect(preview.querySelector('.yu-scene')).toHaveAttribute('data-sky', 'dusk')
-    expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
-  })
+  // The wardrobe preview on the page's one stage: SettingsView.test.tsx.
 })
 
 // On pages without their own mood, the depot decides the mood and Yu's first

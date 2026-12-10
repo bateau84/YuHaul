@@ -28,3 +28,25 @@ describe('phone bottom bar never covers the focused element (2.4.11)', () => {
     expect(px(desktop, '  .layout', 'padding-bottom')).toBe(0)
   })
 })
+
+const rule = (selector: string) =>
+  css.match(new RegExp(`\\n${selector.replace(/[.>*]/g, (c) => `\\${c}`)}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+
+describe('one scroll area and one page column', () => {
+  // Absolutely positioned descendants (visually hidden radios, .sr-only text)
+  // whose containing block is the document escape the scroll area's clip and
+  // make the document scroll too: a second scrollbar. The scroll area must be
+  // their containing block.
+  it('the scroll area is the containing block of everything inside it', () => {
+    expect(rule('.main-scroll')).toMatch(/position:\s*relative/)
+  })
+
+  // Centring each page child with auto margins breaks as soon as a child sets
+  // its own margin shorthand (the haul header line, the count strip). One
+  // wrapper owns the column; children keep their own margins.
+  it('a single page column wrapper owns the width and centring', () => {
+    expect(css).not.toMatch(/\.main-scroll\s*>\s*\*/)
+    expect(rule('.page-column')).toMatch(/max-width:\s*1200px/)
+    expect(rule('.page-column')).toMatch(/margin:\s*0 auto/)
+  })
+})

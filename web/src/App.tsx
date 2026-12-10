@@ -84,7 +84,7 @@ function Layout({ children }: { children: React.ReactNode }) {
           </div>
         )}
         <main id="main-content" className="main-scroll" ref={mainRef} tabIndex={-1}>
-          {children}
+          <div className="page-column">{children}</div>
         </main>
       </div>
     </div>

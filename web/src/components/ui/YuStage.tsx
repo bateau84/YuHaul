@@ -17,6 +17,8 @@ import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, withGr
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
 import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Pause, Play } from 'lucide-react'
 import { Bubble } from './Bubble'
 import type { Overview } from '../../api/overview'
 import type { AccountNeed } from '../../yu/board'
@@ -29,6 +31,11 @@ export interface YuStageProps {
   // face). The mood label still comes from `mood` or the depot.
   face?: Mood
   bubbles?: BubbleData[]
+  // With a page mood: the bubble that explains that mood (Settings' account
+  // problem). It leads like a depot mood's sentence: first on desktop, hidden
+  // on phones where the page bubble wins, and its action becomes the phone
+  // mood-label link (§7).
+  moodLead?: BubbleData[]
   prop?: YuProp | null
   // Chatty greeting in front of the first bubble (default true).
   greet?: boolean
@@ -45,9 +52,14 @@ export interface YuStageProps {
   // The page's own bubbles already state the error count (the Errors page), so
   // a "needs you" for errors adds no lead bubble.
   speaksForErrors?: boolean
+  // A haul's own page or one of its journeys (§7, decision by General): Yu
+  // describes that haul, so another haul on the road elsewhere neither makes
+  // Yu "hauling" nor adds its bubble here. Needs you, stuck and offline (and
+  // out of fuel, which is system state) still apply.
+  ownHaulPage?: boolean
 }
 
-export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false }: YuStageProps) {
+export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false, ownHaulPage = false }: YuStageProps) {
   const prefs = useYuPrefs()
   const reduced = usePrefersReducedMotion()
   const paused = useAnimationPaused()
@@ -58,12 +70,16 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
   const account = useDepotAccountNeed()
   // Without a page mood, the depot decides, including the account (§6.2).
   const depotMood: Mood | null = depot
-    ? selectMood({ ...moodInputFromOverview(depot), accountNeedsYou: account !== null })
+    ? selectMood({
+        ...moodInputFromOverview(depot),
+        accountNeedsYou: account !== null,
+        ...(ownHaulPage ? { productionRunExecuting: false } : {}),
+      })
     : account ? 'needs-you' : null
   const resolvedMood: Mood | null = offline ? 'offline' : mood ?? depotMood
   // A depot mood that is not calm leads with its Board sentence (§6.3), so the
   // first bubble always says why Yu looks the way it does.
-  const lead: BubbleData[] = offline || mood !== undefined ? [] : depotLead(depotMood, depot, account, speaksForErrors)
+  const lead: BubbleData[] = offline ? [] : mood !== undefined ? moodLead ?? [] : depotLead(depotMood, depot, account, speaksForErrors)
   const allBubbles = offline ? [offlineBubble(onRetry)] : [...lead, ...bubbles]
   // On phones the stage shows one bubble and the page's own bubble wins
   // (§7). Needs you, stuck and offline then make the mood label a link (or
@@ -111,11 +127,7 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
               Yu · {moodLabels[resolvedMood]}{' '}<span className="sr-only">({labelAction.label})</span>
             </button>
           ))}
-          {canPause && (
-            <button type="button" className="yu-stage__pause" aria-pressed={paused} onClick={() => setAnimationPaused(!paused)}>
-              {paused ? 'Play' : 'Pause'}{' '}<span className="yu-stage__pause-long">animation</span>
-            </button>
-          )}
+          {canPause && <PauseToggle paused={paused} />}
         </div>
         {shown.length > 0 && (
           <div className={`yu-stage__bubbles${lead.length > 0 && bubbles.length > 0 ? ' yu-stage__bubbles--paged' : ''}`}>
@@ -140,4 +152,45 @@ function depotLead(mood: Mood | null, depot: Overview | null, account: AccountNe
     deferredCount: depot.deferred_count,
     quotaResetTime: clockTime(depot.quota.reset_at),
   })
+}
+
+// Pause animation (§8, decision by General): a small icon toggle with one
+// stable name; aria-pressed says whether it is paused. The tooltip repeats the
+// name visibly on hover and keyboard focus. While it can show, Escape anywhere
+// hides it until the pointer and focus have left (WCAG 1.4.13): a hovered
+// tooltip must be dismissable without moving focus to the button.
+function PauseToggle({ paused }: { paused: boolean }) {
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [tipDismissed, setTipDismissed] = useState(false)
+  const tipCanShow = hovered || focused
+  useEffect(() => {
+    if (!tipCanShow) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTipDismissed(true)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [tipCanShow])
+  const leave = (still: boolean) => {
+    if (!still) setTipDismissed(false)
+  }
+  const Icon = paused ? Play : Pause
+  return (
+    <button
+      type="button"
+      className="yu-stage__pause"
+      aria-label="Pause animation"
+      aria-pressed={paused}
+      data-tip={tipDismissed ? 'dismissed' : undefined}
+      onClick={() => setAnimationPaused(!paused)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => { setHovered(false); leave(focused) }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => { setFocused(false); leave(hovered) }}
+    >
+      <Icon aria-hidden="true" data-icon={paused ? 'play' : 'pause'} size={14} strokeWidth={2.5} />
+      <span className="yu-stage__tip" aria-hidden="true">Pause animation</span>
+    </button>
+  )
 }

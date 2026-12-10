@@ -65,7 +65,8 @@
 .yu-ground--melt { background: linear-gradient(90deg, #fbfdff 0 40%, #cfe7b0 40% 55%, #fbfdff 55%); }
 .yu-ground--night { filter: brightness(0.75); }
 
-.yu-celestial { position: absolute; top: 12%; right: 8%; width: 28px; height: 28px; border-radius: 50%; }
+/* Left of the Pause animation toggle in the top-right corner (§7). */
+.yu-celestial { position: absolute; top: 12%; right: 64px; width: 28px; height: 28px; border-radius: 50%; }
 .yu-celestial--sun { background: #ffcf7a; box-shadow: 0 0 20px #ffcf7a; }
 .yu-celestial--moon { background: #fff3c4; box-shadow: -6px -4px 0 0 #12204a inset; }
 
@@ -125,8 +126,9 @@
   justify-content: space-between;
 }
 .yu-stage__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
-.yu-stage__label,
-.yu-stage__pause {
+/* The toggle sits in the top-right corner; the top row keeps clear of it. */
+.yu-stage__top:has(.yu-stage__pause) { padding-right: 36px; min-height: 28px; }
+.yu-stage__label {
   font: 700 0.8125rem/1.2 var(--font-rounded);
   background: var(--panel);
   color: var(--ink);
@@ -134,9 +136,49 @@
   padding: 4px 10px;
   min-height: 24px;
 }
+/* Pause animation (§8): a small icon toggle. Fixed colours, not theme tokens:
+   the skies are the same in both themes, and the dark fill or the white ring
+   reaches 3:1 against every sky (1.4.11). */
 .yu-stage__pause {
-  border: 1px solid var(--ink-faint);
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: #1b1a17;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #ffffff;
   cursor: pointer;
+}
+/* Forced colours keep the transparent outline as the focus ring. */
+.yu-stage__pause:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #1b1a17;
+}
+.yu-stage__tip {
+  /* Beside the toggle in the top row, never over the bubbles below. */
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
+  display: none;
+  white-space: nowrap;
+  font: 700 0.75rem/1.2 var(--font-rounded);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: #1b1a17;
+  color: #ffffff;
+  z-index: 1;
+}
+.yu-stage__pause:hover:not([data-tip='dismissed']) .yu-stage__tip,
+.yu-stage__pause:focus-visible:not([data-tip='dismissed']) .yu-stage__tip {
+  display: block;
 }
 .yu-stage__bubbles { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .yu-stage__extra { position: relative; font: 600 0.8125rem/1.2 var(--font-rounded); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 3px 10px; align-self: flex-start; }
@@ -144,14 +186,11 @@
 @media (max-width: 1023px) {
   .yu-stage { min-height: 96px; padding: 8px; gap: 8px; }
   .yu-stage__yu svg { width: 72px; height: auto; }
-  /* About 96 px high (§7): compact label, pause and bubble on phones. */
+  /* About 96 px high (§7): compact label and bubble on phones. */
   .yu-stage__talk { gap: 4px; }
-  .yu-stage__label,
-  .yu-stage__pause { font-size: 0.75rem; padding: 3px 8px; }
+  .yu-stage__label { font-size: 0.75rem; padding: 3px 8px; }
   .yu-stage .ui-bubble { padding: 4px 8px; }
   .yu-stage .ui-bubble__text { font-size: 0.8125rem; line-height: 1.3; }
-  /* "Pause" fits beside the mood label; it is contained in the full name (2.5.3). */
-  .yu-stage__pause-long { display: none; }
   .yu-stage__label { margin: 0; }
   /* One bubble on phones: the page's own bubble wins over the mood lead (§7). */
   .yu-stage .yu-stage__bubbles:not(.yu-stage__bubbles--paged) > :not(:first-child) { display: none; }

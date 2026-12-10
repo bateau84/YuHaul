@@ -8,6 +8,7 @@ import { Panel, YuStage } from '../components/ui'
 import { accountNeed } from '../yu/board'
 import { accountBubble } from '../yu/speech'
 import { YuLooksSettings } from '../yu/YuLooksSettings'
+import { isPreviewing, previewStageProps, todaysLook, type WardrobePreview } from '../yu/wardrobe'
 import type {
   Settings,
   RetentionPlaylist,
@@ -125,6 +126,15 @@ function formatCorpusRecency(iso: string): string | null {
 }
 
 export function SettingsView() {
+  // The wardrobe preview shown on this page's one Yu stage. Page state only:
+  // leaving Settings drops it.
+  const [wardrobe, setWardrobe] = useState<WardrobePreview>(todaysLook)
+  const outfitSelectRef = useRef<HTMLSelectElement>(null)
+  const backToToday = () => {
+    setWardrobe(todaysLook)
+    // The Back to today button disappears with the preview bubble.
+    outfitSelectRef.current?.focus()
+  }
   const [settings, setSettings] = useState<GeneralSettings | null>(null)
   const [lookbackSaved, setLookbackSaved] = useState<SavedLookback>(undefined)
   const [playlists, setPlaylists] = useState<RetentionPlaylist[]>([])
@@ -592,10 +602,16 @@ export function SettingsView() {
       <YuStage
         prop="mirror"
         mood={need ? 'needs-you' : undefined}
-        bubbles={[...(need ? [accountBubble(need)] : []), { text: 'This is how I look today.' }]}
+        {...previewStageProps(wardrobe)}
+        moodLead={need ? [accountBubble(need)] : undefined}
+        bubbles={[
+          isPreviewing(wardrobe)
+            ? { text: 'Preview only. Nothing is saved.', actions: [{ label: 'Back to today', onClick: backToToday }] }
+            : { text: 'This is how I look today.' },
+        ]}
       />
 
-      <YuLooksSettings />
+      <YuLooksSettings preview={wardrobe} onPreviewChange={setWardrobe} outfitSelectRef={outfitSelectRef} />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h2 className="section-title">Schedule</h2>

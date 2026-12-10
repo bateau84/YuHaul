@@ -151,16 +151,20 @@ a {
   overflow: hidden;
 }
 
+/* The only vertical scroll area. Positioned so that absolutely positioned
+   descendants (visually hidden inputs, .sr-only text) are contained and
+   clipped here instead of growing the document into a second scrollbar. */
 .main-scroll {
+  position: relative;
   flex: 1;
   overflow-y: auto;
   padding: 16px;
 }
 
-.main-scroll > * {
+/* One column for every page; page children keep their own margins. */
+.page-column {
   max-width: 1200px;
-  margin-left: auto;
-  margin-right: auto;
+  margin: 0 auto;
 }
 
 /* ---- Desktop top bar (design §5) ---- */

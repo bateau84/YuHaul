@@ -4,6 +4,8 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { RunDetailView, RUN_POLL_INTERVAL_MS } from './RunDetailView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as sourceApi from '../api/source-failures'
+import { DepotContext, type DepotState } from '../yu/depot'
+import type { Overview } from '../api/overview'
 
 // The outcome filter is a group of chips (radios) over the same server filter.
 function chooseOutcome(group: string, value: string) {
@@ -89,14 +91,16 @@ function serveVideos(videos: VideoOutcome[], pageSize = 100) {
   )
 }
 
-function renderView(entry = '/runs/7') {
+function renderView(entry = '/runs/7', depot: DepotState = { overview: null, account: null }) {
   return render(
     <ToastProvider>
-      <MemoryRouter initialEntries={[entry]}>
-        <Routes>
-          <Route path="/runs/:id" element={<RunDetailView />} />
-        </Routes>
-      </MemoryRouter>
+      <DepotContext.Provider value={depot}>
+        <MemoryRouter initialEntries={[entry]}>
+          <Routes>
+            <Route path="/runs/:id" element={<RunDetailView />} />
+          </Routes>
+        </MemoryRouter>
+      </DepotContext.Provider>
     </ToastProvider>,
   )
 }
@@ -964,6 +968,13 @@ describe('Haul detail layout (Depot Board §9.3)', () => {
     expect(screen.getByTestId('haul-meta')).toHaveTextContent(`used ${runFixture.quota_cost} quota`)
   })
 
+  it('states how long the haul took in whole minutes and seconds', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, duration_seconds: 1432.63881967499992 })
+    serveVideos([])
+    renderView()
+    expect(await screen.findByTestId('haul-meta')).toHaveTextContent('took 23 min 53 s ·')
+  })
+
   it('shows Yu hauling with the live phase while this haul executes', async () => {
     mockGetRun.mockResolvedValue({ ...runFixture, status: 'running', executing: true, current_phase: 'routing' })
     serveVideos([])
@@ -971,5 +982,34 @@ describe('Haul detail layout (Depot Board §9.3)', () => {
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
     expect(await within(stage).findByText('Yu · hauling')).toBeInTheDocument()
     expect(within(stage).getByText(/Haul 7 is on the road: .+\./)).toBeInTheDocument()
+  })
+
+  // Decision by General (§7): on a haul's own page Yu describes that haul.
+  // Another haul on the road elsewhere changes neither the mood nor the
+  // bubbles here; needs you, stuck and offline still apply everywhere.
+  const otherHaulOnTheRoad = (over: Partial<Overview> = {}): DepotState => ({
+    account: null,
+    overview: {
+      last_run: { ...runFixture, id: 108, run_type: 'scheduled', status: 'running', endable: false } as Overview['last_run'],
+      runs_today: 2, error_count: 0, deferred_count: 0,
+      quota: { daily_limit: 100, consumed_today: 10, remaining: 90 }, ...over,
+    },
+  })
+
+  it('a finished haul is not "hauling" because another haul is on the road', async () => {
+    serveVideos([])
+    renderView('/runs/7', otherHaulOnTheRoad())
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText(/Haul 7: 6 picked up/)).toBeInTheDocument()
+    expect(within(stage).queryByText(/Yu · hauling/)).not.toBeInTheDocument()
+    expect(within(stage).queryByText(/Haul 108/)).not.toBeInTheDocument()
+  })
+
+  it('needs you still applies on a haul page', async () => {
+    serveVideos([])
+    renderView('/runs/7', otherHaulOnTheRoad({ error_count: 2 }))
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText('Yu · needs you', { selector: 'p' })).toBeInTheDocument()
+    expect(within(stage).getByText(/2 things went wrong and are waiting in Errors\./)).toBeInTheDocument()
   })
 })

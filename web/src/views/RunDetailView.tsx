@@ -13,7 +13,7 @@ import { useToast } from '../hooks/useToast'
 import { FailureReason } from '../components/FailureReason'
 import { ChannelCoverage } from '../components/ChannelCoverage'
 import { parseDiag } from '../lib/failure-reason'
-import { formatDuration, simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
+import { formatElapsed, simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
 import { currentLocalObservedAt, currentLocalText } from '../lib/current-local-metadata'
 import { canOfferStop, isStopping, type PublishedRange, type Run, type RunStatus, type VideoFinalOutcome, type VideoOutcome } from '../types'
 import { Chip, CountStrip, YuStage, type ChipTone } from '../components/ui'
@@ -177,7 +177,7 @@ function HaulHeaderMeta({ run }: { run: Run }) {
   const parts = [
     haulTypeWords[run.run_type] ?? run.run_type,
     started && (ended ? `${started} – ${ended}` : `started ${started}`),
-    run.duration_seconds != null ? `took ${formatDuration(run.duration_seconds)}` : null,
+    run.duration_seconds != null ? `took ${formatElapsed(run.duration_seconds)}` : null,
     `used ${run.quota_cost} quota`,
   ].filter(Boolean)
   return (
@@ -511,6 +511,7 @@ function RunDetailContent({ id }: { id?: string }) {
       </div>
       <YuStage
         prop="parcels"
+        ownHaulPage
         mood={executingNow ? 'hauling' : undefined}
         bubbles={haulDetailBubbles(run, executingNow, livePhase)}
       />

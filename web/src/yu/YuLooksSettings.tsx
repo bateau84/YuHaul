@@ -1,26 +1,23 @@
 // Settings → "Yu & looks" (Depot Board design §9.5). Per-browser settings
 // that apply immediately; each change is confirmed by its control's state.
-import { useId, useState } from 'react'
-import { Panel, SegmentedControl, Switch, YuStage } from '../components/ui'
-import { outfitLabels, outfits, type Outfit } from './calendar'
+import { useId, type Ref } from 'react'
+import { Panel, SegmentedControl, Switch } from '../components/ui'
+import { outfitLabels, outfits } from './calendar'
 import { setYuPrefs, usePrefersReducedMotion, useYuPrefs, type MotionLevel } from './prefs'
-import { skyLabels, skies, type SkyState } from './sky'
+import { skyLabels, skies } from './sky'
+import type { OutfitChoice, SkyChoice, WardrobePreview } from './wardrobe'
 import type { Chattiness } from './speech'
 
-type SkyChoice = 'today' | 'morning' | 'day' | 'dusk' | 'night' | 'light-night'
-type OutfitChoice = 'today' | 'none' | Outfit
-
-function skyFromChoice(c: SkyChoice): SkyState | undefined {
-  if (c === 'today') return undefined
-  if (c === 'light-night') return { sky: 'night', lightNight: true }
-  return { sky: c, lightNight: false }
+export interface YuLooksSettingsProps {
+  preview: WardrobePreview
+  onPreviewChange: (p: WardrobePreview) => void
+  // Focus target when the preview is reset from the stage.
+  outfitSelectRef?: Ref<HTMLSelectElement>
 }
 
-export function YuLooksSettings() {
+export function YuLooksSettings({ preview, onPreviewChange, outfitSelectRef }: YuLooksSettingsProps) {
   const prefs = useYuPrefs()
   const reduced = usePrefersReducedMotion()
-  const [outfit, setOutfit] = useState<OutfitChoice>('today')
-  const [sky, setSky] = useState<SkyChoice>('today')
   const outfitId = useId()
   const skyId = useId()
 
@@ -30,7 +27,7 @@ export function YuLooksSettings() {
       <div className="settings-yu-preview">
         <div>
           <label className="form-label" htmlFor={outfitId}>Preview outfit</label>
-          <select id={outfitId} className="form-select" value={outfit} onChange={(e) => setOutfit(e.target.value as OutfitChoice)}>
+          <select id={outfitId} ref={outfitSelectRef} className="form-select" value={preview.outfit} onChange={(e) => onPreviewChange({ ...preview, outfit: e.target.value as OutfitChoice })}>
             <option value="today">Today's outfit</option>
             <option value="none">No outfit</option>
             {outfits.map((o) => (
@@ -40,7 +37,7 @@ export function YuLooksSettings() {
         </div>
         <div>
           <label className="form-label" htmlFor={skyId}>Preview sky</label>
-          <select id={skyId} className="form-select" value={sky} onChange={(e) => setSky(e.target.value as SkyChoice)}>
+          <select id={skyId} className="form-select" value={preview.sky} onChange={(e) => onPreviewChange({ ...preview, sky: e.target.value as SkyChoice })}>
             <option value="today">Today's sky</option>
             {skies.map((s) => (
               <option key={s} value={s}>{skyLabels[s]}</option>
@@ -49,14 +46,6 @@ export function YuLooksSettings() {
           </select>
         </div>
       </div>
-      <YuStage
-        label="Wardrobe preview"
-        greet={false}
-        mood="ready"
-        previewOutfit={outfit === 'today' ? undefined : outfit === 'none' ? null : outfit}
-        previewSky={skyFromChoice(sky)}
-        bubbles={[{ text: 'Preview only. Nothing is saved.' }]}
-      />
       <Switch
         label="Seasonal outfits"
         description="Yu dresses for the season and holidays, with matching scenery."
