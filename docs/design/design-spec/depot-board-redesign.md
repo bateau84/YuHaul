@@ -93,6 +93,7 @@ The number of top-level items goes from 9 to 5 plus Settings. All paths are unch
 | **⚙ Settings** | `/settings`, `/backtest`, `/history` | Settings sections, plus "Test drives & backtest" and "Change history" as Settings sections that link to the existing pages |
 
 - **Errors** (`/errors`, `/errors/deferred/requeue`) is no longer a navigation item. Its entry points are the board's **Holding bay** row (opens `/errors` on the Holding bay tab), its **Returned** and **Errors** rows (open the Errors tab), and Yu's "needs you" button. Its page title stays "Errors" and its tabs become "Errors" and "Holding bay (deferred)".
+- **Terms of use and Privacy policy** (`/terms`, `/privacy`; 2026-12-11, [BR-047](/docs/requirements/requirements/br-047-terms-of-use-and-privacy-policy.md)) are not navigation items. They are linked from a footer after the main content of every page, from the phone More sheet (under Insights and Settings, after a divider) and from Settings → Terms and privacy. Until the current privacy policy is agreed, every other path shows the agreement screen in place, without the top bar or bottom bar (admin interface design, “Terms of Use, Privacy Policy and Agreement”).
 - **Desktop (≥ 1024 px):** a top bar holds the logo, the five items, the fuel gauge and ⚙. The current item is marked by text weight and a 3 px orange underline, and by `aria-current="page"`.
 - **Phone (< 1024 px):** a bottom bar with Board, Routes, Hauls, Videos and More. More opens a sheet holding Insights and Settings. The fuel gauge moves into the page header as "⛽ 69 %" (accessible name "YouTube quota: 69 % left").
 
@@ -233,10 +234,14 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 | Haul detail | Parcels; while this haul is executing, the Hauling mood overrides. Another haul on the road elsewhere is not shown here | "Haul {id}: {picked up} picked up, {delivered} delivered." While running: the live phase sentence. When the haul failed: the Ill bubbles (§6.3), instead of the counts, which the count strip shows. |
 | Journey | Yu shown small, driving along the road to the final stop on page entry, then parked | "{title} {outcome phrase}." For example "…was turned away: no route matched." The "came closest" sentence only when exactly one route had two or more conditions and failed exactly one of them (all its others passed); a route with a single failed condition does not count. "It came closest on {route}: {condition} was not met.", where {condition} uses plain field, operator and value labels ("duration longer than 10 min"), never raw names such as `duration_seconds gt 600`. |
 | Videos | Magnifying glass | "Search by title, video ID or YouTube link." |
-| Insights | Binoculars | "Your most useful channel over 90 days is {channel} ({retained} kept)." Only when the channel statistics provide it. |
+| Insights · Channels | Binoculars | "{Period}: I picked up {P} videos from {c} channels, delivered {D}, and you kept {K}." While kept is not measured: "{Period}: I picked up {P} videos from {c} channels and delivered {D}. I don't know yet which ones you kept." with [Choose keeper playlists] when no keeper playlist is chosen. With no channels: "Nothing picked up yet." *(2026-12-11: replaces "Your most useful channel over 90 days is …", which ranked channels, used a false 90-day period and the retired retained count; BR-044 AC1 and AC5.)* |
+| Insights · Channel {name} | Binoculars | "{name}, {period}: {P} picked up, {D} delivered, {K} kept." While kept is not measured: "…{D} delivered. I don't know yet which you kept." |
+| Insights · Trends and Quota | Binoculars | No page bubble. |
 | Errors | Mood from §6.2 | "Needs you" or "all clear" sentence from the counts |
 | Settings | A mirror. **Settings has exactly one Yu: this stage** (decision by General, 2026-12-10). The "Yu & looks" **wardrobe** controls, "Preview outfit" and "Preview sky", dress this stage in any outfit and sky (§9.5). | "This is how I look today." While a preview is chosen: "Preview only. Nothing is saved." [Back to today]. |
 | Not found (404) | Unfolded map, confused face (the Stuck face) | "I can't find that address." [Back to the board] |
+| Agreement ("Before you start" / "The privacy policy has changed"; 2026-12-11) | Clipboard. The mood is always Ready: no depot data is read before agreement, so no lead bubble | "Hi, I'm Yu. Before I haul anything for you, here's how I handle your data." / "Something changed in how I handle your data. Please have a look." |
+| Terms of use, Privacy policy | **No Yu stage** (2026-12-11; the documents stay calm reading pages; owner taste, admin design OQ-6) | — |
 | Loading | Hauling animation at small size | No bubble. The text "Loading {page}…" stays as today. |
 
 Props are a decoration layer. The Yu stage on every page also offers a small **Pause animation** toggle (§8) in its top-right corner, except when there is nothing to pause: the Motion setting is Still or the system asks for reduced motion. The moon and sun sit to its left, and the mood label and bubbles keep clear of it, so it never covers Yu, the label, a bubble or the moon/sun.
@@ -315,7 +320,10 @@ The regions, in reading order:
 There is a section list on the left (desktop) or as stacked sections (phone):
 
 - **Yu & looks:** the wardrobe, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
-- **YouTube account**, **Schedule**, **Discovery** (initial lookback), **Quota**, **Duplicate scanner**, **Import old titles**, **Keeper playlists**: existing content, restyled only. (The implemented heading is "Retention playlists". Its picker's saved-list line is defined in the admin interface design, “Playlist Pickers — Saved List and Explicit Refresh”, 2026-12-10.)
+- **YouTube account**, **Schedule**, **Discovery** (initial lookback), **Quota**, **Duplicate scanner**, **Import old titles**: existing content, restyled only.
+- **Keeper playlists** (2026-12-11; the implemented heading "Retention playlists" becomes "Keeper playlists"): the keeper list with Counting / Not counting and last-checked lines, the "Add a keeper playlist" picker with its option groups, and the daily limit for keeper checks. Defined in the admin interface design, “Keeper Playlists — Settings, Delivery Sheet and Quota”; its picker's saved-list line in “Playlist Pickers — Saved List and Explicit Refresh”.
+- **Channel trend** (2026-12-11): the recent and earlier period lengths of the Insights trend (same admin design section).
+- **Terms and privacy** (2026-12-11): the agreed version and date, and links to the two documents, the YouTube Terms of Service and Google security settings (admin design, “Terms of Use, Privacy Policy and Agreement”).
 - **Test drives & backtest:** links to `/backtest`.
 - **Change history:** links to `/history`.
 
@@ -327,22 +335,29 @@ The "Yu & looks" settings are stored per browser (local storage). No server sett
 
 Same content and behavior as today, restyled with shared components, with the Yu stage and the §4 vocabulary. Page headings match the navigation: the Board's `h1` is "Board", and the Insights sections are "Insights · Channels", "Insights · Trends" and "Insights · Quota".
 
-**Sorting the Insights · Channels table** (realizes the admin design's "sortable table of channels"). Items marked *(owner)* were decided by the owner on 2026-12-10. Items marked *(review)* were proposed by the implementation and accepted by General on review on 2026-12-11.
+**Sorting the Insights · Channels table** (realizes the admin design's "sortable table of channels"). Items marked *(owner)* were decided by the owner on 2026-12-10. Items marked *(review)* were proposed by the implementation and accepted by General on review on 2026-12-11. Items marked *(figures)* change the earlier items for the channel figures of [BR-045](/docs/requirements/requirements/br-045-channel-keep-funnel-and-trend.md) (2026-12-11; the columns and everything else on the page are in the admin interface design, “Channel Figures — Insights · Channels and Channel Detail”). Where a *(figures)* item and an earlier item disagree, the *(figures)* item wins.
 
-- *(owner)* The column headers Channel, Discovered, Routed, Retained and Usefulness are sort controls: a native `<button>` inside each `<th>`. Activating a header sorts by that column; activating the active column again reverses the direction.
+- *(figures)* The sortable columns are Channel, Picked up, Delivered, Kept, Kept of picked up, Kept of delivered, Duplicates, Duplicate share and Trend (Delivery trend or Keep trend). Discovered, Routed, Retained and Usefulness are gone.
+- *(figures)* Default: **Picked up, highest first**.
+- *(figures)* Rates and the trend sort by their exact value (the trend by recent rate minus earlier rate); rows with equal exact values fall back to channel name A → Z. This replaces the Usefulness rule of sorting by the displayed, rounded value: every rate cell shows its counts, and `<0.1%` is shown for small non-zero rates, so a rounded value is not a good tie key.
+- *(figures)* *Not measured* and *no data* are the unknown group and sort last in both directions.
+- *(figures)* URL keys: `?sort={channel|picked_up|delivered|kept|kept_of_picked_up|kept_of_delivered|duplicates|duplicate_share|trend}`; the old keys are invalid and show the default. The query also carries `period`, `from`, `to` and `trend`, which are kept on the way to a channel and back.
+- *(figures)* The table becomes cards below **1024 px** (not 768 px): nine columns don't fit a tablet. The phone sort row has nine chips and wraps.
+
+- *(owner)* The column headers (now the nine *figures* columns above; originally Channel, Discovered, Routed, Retained and Usefulness) are sort controls: a native `<button>` inside each `<th>`. Activating a header sorts by that column; activating the active column again reverses the direction.
 - *(review)* A newly chosen column starts A → Z for Channel and highest first for the numbers.
 - *(owner)* The active column shows ▲ (ascending) or ▼ (descending). The arrow is decorative (`aria-hidden`); the active `<th>` carries `aria-sort="ascending"` or `"descending"` and the other headers carry no `aria-sort`. The arrow sits in a fixed-width slot, so the column does not shift when it appears.
 - *(review)* The action is explained to screen readers by a visually hidden table caption: "Column headers are buttons that sort the table."
-- *(owner)* Default: Usefulness, highest first.
+- ~~*(owner)* Default: Usefulness, highest first.~~ Replaced by *(figures)*: Picked up, highest first.
 - *(owner)* Channel names sort case-insensitively with the browser's locale collation; numbers sort numerically. A row whose value for the sorted column is unknown or unavailable sorts last in both directions. Each column has its own comparator, so a later "not measured" or "not assessed" state can join the unknown group. Ties fall back to channel name.
 - *(review)* Ties are ordered by channel name A → Z in both directions.
-- *(review)* Usefulness sorts by the value as displayed, a percentage rounded to one decimal, so rows that look equal tie and fall back to name order.
-- *(review)* Where the server sends no Usefulness value, the table and the channel page show "—" rather than "0.0%", so the display and the sort agree.
-- *(owner)* The sort is kept in the URL as `?sort={channel|discovered|routed|retained|usefulness}&dir={asc|desc}`, beside any other query parameters, so reload and bookmarks keep it. A missing or invalid value shows the default sort.
+- ~~*(review)*~~ Retired with the Usefulness column (2026-12-11): Usefulness sorted by the value as displayed, a percentage rounded to one decimal, so rows that look equal tie and fall back to name order.
+- ~~*(review)*~~ Retired with the Usefulness column (2026-12-11): where the server sent no Usefulness value, the table and the channel page show "—" rather than "0.0%", so the display and the sort agree.
+- *(owner)* The sort is kept in the URL as `?sort={key}&dir={asc|desc}` (keys: see *(figures)*), beside any other query parameters, so reload and bookmarks keep it. A missing or invalid value shows the default sort.
 - *(review)* Changing the sort replaces the current history entry rather than adding one.
 - *(review)* Opening a channel carries the list's query string to the channel page, and "Back to channels" returns to the list with the sort it had.
 - *(owner)* It works at 320 px with targets of at least 24 px.
-- *(review)* On phones (below 768 px), where the table becomes cards, a visible "Sort by" label introduces a wrapped row of the same sort buttons above the cards. The buttons are chips in the Insights tab styling (§10.2 tokens, both themes), at least 36 px high; the active one is filled (ink background, paper text) as well as showing its arrow. The label is hidden from screen readers because the caption already says it.
+- *(review)* On phones (below 1024 px since the *figures* change; 768 px before), where the table becomes cards, a visible "Sort by" label introduces a wrapped row of the same sort buttons above the cards. The buttons are chips in the Insights tab styling (§10.2 tokens, both themes), at least 36 px high; the active one is filled (ink background, paper text) as well as showing its arrow. The label is hidden from screen readers because the caption already says it.
 
 ## 10. Visual system
 
@@ -420,6 +435,9 @@ These are HTML fragments made for the design companion. Opened directly they ren
 | Just delivered | Same request, first page, up to 6; title and channel from each video's `current_local_metadata` (the API sends no top-level title, channel, thumbnail or published time) |
 | Journey | `GET /api/runs/{id}/videos/{videoId}` (decisions, condition audits, actions, causal exclusion, continued actions). No YouTube-backed request: "Added to the playlist of route {nn} · {name}" comes from the recorded decision |
 | Test drive this sheet | `POST /api/runs/dry-run` with `draft_configuration` |
+| Insights · Channels figures and channel detail (2026-12-11) | A channel-figures read for a period and the trend lengths, owned by the architect (fields listed in the design log, 2026-12-11). No YouTube request |
+| Keeper playlists, keeper-check limit, channel trend lengths (2026-12-11) | Settings reads and writes owned by the architect (BR-046); keeper names come from the saved playlist list |
+| Agreement gate (2026-12-11) | The agreement state and policy version from the server (BR-047); before agreement no other read is made |
 | Playlist pickers (delivery sheet, Backtest, Settings) | The saved list from `GET /api/playlists` (free; ADR-039). YouTube is asked only by `POST /api/playlists/refresh` when the person presses "Load playlists from YouTube" or "Refresh from YouTube" (2026-12-10) |
 | Proud "seen" marker, Yu & looks settings | Browser local storage |
 | Outfit and sky | Device local date and time, the §6.4 calendar, the §6.5 table, computed Easter |
@@ -430,6 +448,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 - **Next scheduled haul time:** the server would report its next firing time (it alone knows its time zone and last firing), so the Board header and Yu's Ready bubble could say "Next haul {time}" (§9.1). Owner: architect.
 - **Thumbnails for run videos:** `GET /api/runs/{id}/videos` and its detail send no `thumbnail_url`, so the Board, haul detail and Journey show a parcel placeholder. Owner: architect.
 - **Published time for run videos:** the same endpoints send no published time, so the Journey's "Picked up" stop has none. Owner: architect.
+- **Kept videos on the channel detail:** a list of a channel's videos counted as kept, with their counted-at dates (BR-046 stores the marks). Not designed; owner: product owner, then architect.
 - **Duplicate count per haul:** the haul summary has no separate duplicate count, so the board shows only Turned away and No entry.
 - **Language setting:** English only for now (owner's decision, 2026-12-09).
 

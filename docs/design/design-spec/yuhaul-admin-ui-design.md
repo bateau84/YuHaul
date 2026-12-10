@@ -11,7 +11,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 **Presentation amended 2026-12-09:** the [Depot Board redesign](depot-board-redesign.md) replaces this interface's navigation, layout and visual semantics, and applies a defined vocabulary substitution to its copy (for example "run" becomes "haul" and "Run Now" becomes "Haul Now"). Behavior, states, refusals, confirmations, recovery and all other copy in this document remain authoritative.
 
-**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-022) and Scenarios (SC-001 to SC-008) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-21), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
+**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-024; US-017 superseded on 2026-12-11) and Scenarios (SC-001 to SC-011) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-25), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
 
 ### Experience Context
 
@@ -40,8 +40,8 @@ The user checks the Errors view. One item needs account reconnection because sto
 
 The user wants to add a new route for a niche genre. Before committing, they open Backtest, apply the proposed route configuration to 30 days of historical observations, and see: the new route would have caught 23 videos, 15 of which overlap with existing routes (already caught), 8 are new catches. They're satisfied and create the route.
 
-**Scenario 6 — Channel advisory review (3 minutes):**
-The user notices a "Low usefulness" advisory on the Analytics page for a channel they subscribed to months ago. The advisory notes: "This channel has produced 45 discoveries in the last 90 days, but only 2 were retained in designated rotation playlists. Consider whether this subscription still serves your interests." The user reviews the channel's recent videos, agrees, and unsubscribes directly from YouTube.
+**Scenario 6 — Is this channel worth it? (3 minutes; replaces the retired "Channel advisory review" on 2026-12-11):**
+The user wonders whether a channel they subscribed to months ago still earns its place. In Insights → Channels its row reads 2,269 picked up, 2 delivered, 0 kept, 0.0% kept of picked up (0 of 2,269), 1,904 duplicates (83.9%) and a delivery trend of ↓ 0.3% → 0.0%, all time, kept as of this morning, labelled as YuHaul's own figures. Nothing is flagged; the numbers speak. The user opens the channel, checks the two trend periods, and unsubscribes directly on YouTube. YuHaul changes nothing ([SC-009](../scenarios/sc-009-is-this-channel-worth-it.md)). *Retired 2026-12-11:* the earlier scenario reviewed a "Low usefulness" advisory; channel advisories no longer exist ([BR-044](/docs/requirements/requirements/br-044-truthful-channel-figures-and-advice.md) AC6).
 
 ### Workflow Map
 
@@ -57,19 +57,19 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 | 6 | **Run Scheduling** — Configurable cron schedule + manual runs | Settings > Schedule, Overview (next run), `GET/PUT /api/settings` | AC 16, 17 | None |
 | 7 | **Quota Management** — Quota visibility, quota-aware processing, deferred work | Overview (quota bar), Analytics (quota ledger), Errors (deferred tab) | AC 18, 19, 30 | None |
 | 8 | **Run Inspection** — Decision evidence, run detail, video outcome detail | Runs (list + detail), `GET /api/runs/:id/videos/:videoId` | AC 15, 28 | None |
-| 9 | **Analytics & Statistics** — Run/route statistics, channel analysis, retention signals | Analytics (dashboard + channels tab) | AC 20, 21, 22 | None |
+| 9 | **Analytics & Statistics** — Run/route statistics, channel figures (picked up → delivered → kept, keep rates, duplicates, trend), keeper playlists | Analytics (dashboard + channels tab) | AC 20, 21, 22 | None |
 | 10 | **Temporal Analytics** — Historical statistics, trend visualization, config-history attribution | Analytics (trends), History (config versions) | AC 23, 24, 25 | None |
 | 11 | **Dry-Run & Backtest** — Dry-run evaluation, historical backtesting, replay | Backtest (dual-mode), `POST /api/runs/dry-run`, `POST /api/backtest`, `POST /api/runs/replay` | AC 26, 27 | None |
 | 12 | **Configuration History** — Version snapshots, diffs, linked runs | History (list + detail), `GET /api/config-versions` | AC 25 | None |
 | 13 | **Error & Deferred Queue** — Inspectable error queue with retry/remove, deferred work queue | Errors (tabs + actions), `GET/POST/DELETE /api/errors` | AC 14, 30 | None |
 | 14 | **Responsive UI** — Desktop sidebar + mobile bottom nav, card layout for tables | All views | AC 29 | None |
-| 15 | **User Authority** — Evidence-backed advisories, no autonomous policy changes | Analytics > Channels (advisory cards), `GET /api/analytics/channels/:id` | AC 31 | None |
+| 15 | **User Authority** — Evidence shown as figures, no flags, no autonomous policy changes (channel advisories retired 2026-12-11) | Insights > Channels (figures only) | AC 31 | None |
 | 16 | **Outcome Distinction** — Distinguish rejected, deferred, failed, not-yet-evaluated | Decision Detail (three-layer model), Run Detail (summary badges) | AC 32 | None |
 
 **Joint views (workflows that share a surface):**
 - **Run Detail** serves workflows 2 (processing), 8 (inspection), 7 (quota cost), and 16 (outcome distinction)
 - **Route Editor** serves workflows 3 (management) and 4 (exclusions)
-- **Analytics Dashboard** serves workflows 9 (statistics), 10 (temporal), and 15 (advisories)
+- **Analytics Dashboard** serves workflows 9 (statistics), 10 (temporal), and 15 (figures without judgement)
 - **Settings** serves workflows 1 (account), 5 (duplicate threshold), 6 (schedule), and data import
 
 **Workflow-map qualification:** The original endpoint mapping is intended-design coverage, not proof of implemented capability. Earlier same-YuHaul production-outcome comparison in workflow 11 is a retained future target deferred from first-use launch; see the Simulation Inspection capability boundary below. No old-application comparison baseline is implied.
@@ -111,7 +111,8 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 - [US-015: View Trend Analytics](../user-stories/us-015-view-trend-analytics.md)
 - [US-016: Evaluate Channel Usefulness](../user-stories/us-016-evaluate-channel-usefulness.md)
-- [US-017: Review Channel Advisory](../user-stories/us-017-review-channel-advisory.md)
+- [US-017: Review Channel Advisory](../user-stories/us-017-review-channel-advisory.md) (superseded 2026-12-11: no channel advisory remains)
+- [US-023: Tell YuHaul where I keep the videos I like](../user-stories/us-023-tell-yuhaul-where-i-keep-videos.md) (2026-12-11)
 
 #### Quota & Error Management
 
@@ -122,6 +123,10 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 #### Configuration History
 
 - [US-021: Review Configuration Changes](../user-stories/us-021-review-configuration-changes.md)
+
+#### Privacy and Terms
+
+- [US-024: Know and agree to what YuHaul does with my data](../user-stories/us-024-know-and-agree-to-what-yuhaul-does-with-my-data.md) (2026-12-11)
 
 #### Responsive Access
 
@@ -139,6 +144,9 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - [SC-006: Quota Exhaustion During a Run (Desktop, observed passively)](../scenarios/sc-006-quota-exhaustion-during-a-run.md)
 - [SC-007: Automatic Access Renewal and Account Recovery (Desktop or Mobile)](../scenarios/sc-007-automatic-access-renewal-and-account-recovery.md)
 - [SC-008: Choosing a playlist from the saved list (Desktop and phone)](../scenarios/sc-008-choosing-a-playlist-from-the-saved-list.md)
+- [SC-009: Is this channel worth it? (Desktop and phone)](../scenarios/sc-009-is-this-channel-worth-it.md)
+- [SC-010: Choosing a keeper playlist (Desktop)](../scenarios/sc-010-choosing-a-keeper-playlist.md)
+- [SC-011: Agreeing before first use and after a change (Phone and desktop)](../scenarios/sc-011-agreeing-before-first-use-and-after-a-change.md)
 
 ---
 
@@ -326,14 +334,12 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 *Accessibility.* Target WCAG 2.2 AA. The notes are persistent text in reading order before their chart or table; the table's accessible description is the second note. Header text stays short enough to wrap at 320 CSS px and 200% zoom without clipping (SC 1.4.10). Meaning is in text, not color (SC 1.4.1). *Check:* a range whose runs include a failed run that did not finish discovery shows both notes, the revised headers and a summary whose numbers match BR-023 (for example 197 of 1,281, 15.4%, with 394 accepted across all runs); a range with no run that finished discovery shows `No data` and the no-rate summary; keyboard and screen-reader pass.
 
-**View: Channel Analysis** — Per-channel performance and advisories; user job: evaluate which channels produce valuable content and act on system suggestions.
+**View: Channel Analysis** (Insights · Channels) — Per-channel figures without judgement; user job: see, for any period, how much each channel sends, how much YuHaul delivered and how much the owner kept, and decide for themselves. *Rewritten 2026-12-11:* the usefulness columns, retention-signal provenance and the advisory region and badges are retired; the full design is “Channel Figures — Insights · Channels and Channel Detail”.
 - **Regions:**
-  - Channel list region: sortable table of channels with usefulness metrics and advisory badges (sort behavior: [Depot Board redesign §9.6](/docs/design/design-spec/depot-board-redesign.md))
-  - Channel detail region (on selection): deep-dive into one channel
-  - Duplicate provenance region (within channel detail): discovery credit vs. relevance credit breakdown
-  - Retention signal provenance region (within channel detail): user-driven vs. YuHaul-routed membership breakdown
-  - Advisory region (within channel detail): system-generated suggestions with evidence
-- **Components:** Channel row (name, discovered count, routed count, retained count, usefulness rate, time since last useful discovery, advisory badge), channel detail (video list, usefulness chart, route match breakdown — per-route match counts show route name and short UUID suffix, for example `Route Name (a3f5b2c1): 23 matches`, so same-named routes are not merged — duplicate provenance breakdown, retention signal provenance breakdown, advisory card with take-action/dismiss/ignore actions)
+  - Figures header: the statement that these are YuHaul's own figures, not YouTube's; the period control (default all time); the period sentence; the keep line ("kept as of …" or *not measured* with its reason); the trend line and its Delivery rate | Keep rate switch
+  - Channel list region: sortable table (cards below 1024 px) with Channel and flow bar, Picked up, Delivered, Kept, Kept of picked up, Kept of delivered, Duplicates, Duplicate share and Trend (sort behavior: [Depot Board redesign §9.6](/docs/design/design-spec/depot-board-redesign.md) as amended by the figures section)
+  - Channel detail region (on selection): the same figures for one channel, the trend's two periods with dates and counts, matched routes, discovery and relevance credit, recent videos
+- **Components:** Channel row (name with flow bar, the eight figures with counts beside each rate), channel detail (flow bars with text, keep rates and duplicates list, trend table and sentence, route match breakdown — per-route match counts show route name and short UUID suffix, for example `Route Name (a3f5b2c1): 23 matches`, so same-named routes are not merged — duplicate provenance breakdown, recent videos)
 
 **View: Configuration History** — Route and configuration version history; user job: understand what changed, when, and which configuration governed each historical run.
 - **Regions:**
@@ -364,17 +370,19 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
   - Results region: comparison view
 - **Components:** Mode tab selector, route editor (same as Route Editor but in draft mode for hypothetical mode), configuration version selector (for replay mode), date picker, comparison cards (new catches, lost catches, net change), replay results list (reprocessed outcomes), video comparison list
 
-**View: Settings** — System configuration; user job: configure scheduling, quota limits, account, data management, and retention playlists.
+**View: Settings** — System configuration; user job: configure scheduling, quota limits, account, data management, keeper playlists, the channel trend, and see the terms and privacy agreement.
 - **Regions:**
   - Schedule region: cron-like schedule configuration
   - Discovery region: initial upload lookback (see Initial Upload Lookback — Settings)
   - Quota region: API quota limits, current usage, and quota ledger
   - Account region: usable access, renewal and recovery status; connect/reconnect when appropriate (see Account Access — Automatic Renewal and Safe Recovery)
-  - Retention playlists region: designate which playlists represent the user's actual keep signal. Its picker uses the saved playlist list and its load/refresh line (see “Playlist Pickers — Saved List and Explicit Refresh”, amended 2026-12-10)
+  - Keeper playlists region (heading "Keeper playlists", formerly "Retention playlists"; 2026-12-11): designate the playlists that hold the videos the owner keeps, see whether each is counted and when it was last checked, and set the daily limit for keeper checks (see “Keeper Playlists — Settings, Delivery Sheet and Quota”). Its picker uses the saved playlist list and its load/refresh line (see “Playlist Pickers — Saved List and Explicit Refresh”, amended 2026-12-10)
+  - Channel trend region (2026-12-11): the recent and earlier period lengths of the Insights trend
+  - Terms and privacy region (2026-12-11): the agreed policy version and date, and links to the terms of use, privacy policy, YouTube Terms of Service and Google security settings (see “Terms of Use, Privacy Policy and Agreement”)
   - Duplicate detection region: fuzzy matching threshold configuration
   - Data region: historical corpus import, data management, and the last corpus import time (see “Historical Corpus Import and Recency — Settings”)
   - Danger zone region: disconnect account
-- **Components:** Schedule form, initial upload lookback field with its own Save button, quota display with ledger breakdown, account status card, retention playlist selector (multi-select from user's YouTube playlists), threshold slider with numeric display and explanation, import controls, danger action buttons
+- **Components:** Schedule form, initial upload lookback field with its own Save button, quota display with ledger breakdown, account status card, keeper playlist list and picker with the keeper-check limit, channel trend period inputs, terms and privacy links, threshold slider with numeric display and explanation, import controls, danger action buttons
 
 #### Route Identity — Short UUID Beside Every Route Name
 
@@ -453,24 +461,24 @@ Design decisions DD-15 and DD-16 record why the error is inline and why Retry si
 
 #### Playlist Pickers — Saved List and Explicit Refresh
 
-**Status and scope (accepted design, 2026-12-10; implemented on branch `fix/playlist-list-quota` (`dc6de61` backend, `972b6e9` web; not merged; independent review pending); the eight browser checks below are the reviewer's).** Owner direction of 2026-12-10: viewing a page must never spend YouTube quota, and this fix ships as its own change after the Depot Board redesign. [ADR-039](/docs/architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) and [ARS-001](/docs/architecture/spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists) realize it: YuHaul keeps a saved copy of the connected account's playlist list for at most 30 days; `GET /api/playlists` reads that copy for free and answers `loaded`, `not_loaded` or `not_connected` with `fetched_at`; only `POST /api/playlists/refresh` asks YouTube, and only when the person presses a load or refresh button. This section answers the ADR's designer questions D1–D5 for the three pickers: the delivery sheet's "Deliver to" (the Route Editor), the same editor inside Backtest's "Proposed configuration", and Settings → Retention playlists (the Depot Board redesign §9.5 calls this section "Keeper playlists"; the visible heading is unchanged by this section). It replaces the playlist selector's loading, empty and error bullets in “Route Editor — Action configuration UI” and the playlist selector entry in Accessibility Requirements. Route validation, saving and retention-playlist add/remove are unchanged. Copy below is shown after the Depot Board §4 substitutions; none of its words are affected by them.
+**Status and scope (accepted design, 2026-12-10; implemented on branch `fix/playlist-list-quota` (`dc6de61` backend, `972b6e9` web; not merged; independent review pending); the eight browser checks below are the reviewer's).** Owner direction of 2026-12-10: viewing a page must never spend YouTube quota, and this fix ships as its own change after the Depot Board redesign. [ADR-039](/docs/architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) and [ARS-001](/docs/architecture/spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists) realize it: YuHaul keeps a saved copy of the connected account's playlist list for at most 30 days; `GET /api/playlists` reads that copy for free and answers `loaded`, `not_loaded` or `not_connected` with `fetched_at`; only `POST /api/playlists/refresh` asks YouTube, and only when the person presses a load or refresh button. This section answers the ADR's designer questions D1–D5 for the three pickers: the delivery sheet's "Deliver to" (the Route Editor), the same editor inside Backtest's "Proposed configuration", and Settings → Keeper playlists (called "Retention playlists" until 2026-12-11, when “Keeper Playlists — Settings, Delivery Sheet and Quota” renamed it and added option groups that keep keeper and delivery playlists apart). It replaces the playlist selector's loading, empty and error bullets in “Route Editor — Action configuration UI” and the playlist selector entry in Accessibility Requirements. Route validation, saving and keeper-playlist add/remove are unchanged here; the keeper rules are in the keeper section. Copy below is shown after the Depot Board §4 substitutions; none of its words are affected by them.
 
-**Walkthrough.** The day this change is deployed, Mats opens route 01's delivery sheet. Under "Deliver to" a short line says *"Your playlist list isn't loaded yet. YuHaul keeps a saved copy for 30 days, so opening pages uses no YouTube quota."* next to the button **Load playlists from YouTube**. The route's Playlist picker still shows its saved choice as "Playlist PLa1b2…", and he could change a condition and save the sheet without loading anything. He presses the button. It reads "Loading…" for a moment; then the line reads *"Playlists from YouTube as of today at 08:40."* with the button **Refresh from YouTube**, the picker shows "New Discoveries", and a screen reader hears "Loaded 42 playlists from YouTube." He opens Settings → Retention playlists and the Backtest editor: both show the same 42 playlists at once, and YouTube is not asked. In the afternoon the quota is used up. He creates "Winter Jazz" on YouTube and presses Refresh from YouTube. The line says *"YouTube quota is used up for today, so the list wasn't refreshed. Try again after 09:00. The list from today at 08:40 still works."* Every one of the 42 playlists is still selectable. The next morning he refreshes and Winter Jazz appears. If YouTube had been unreachable instead, the line would say so and offer "View account status"; the saved list would still work.
+**Walkthrough.** The day this change is deployed, Mats opens route 01's delivery sheet. Under "Deliver to" a short line says *"Your playlist list isn't loaded yet. YuHaul keeps a saved copy for 30 days, so opening pages uses no YouTube quota."* next to the button **Load playlists from YouTube**. The route's Playlist picker still shows its saved choice as "Playlist PLa1b2…", and he could change a condition and save the sheet without loading anything. He presses the button. It reads "Loading…" for a moment; then the line reads *"Playlists from YouTube as of today at 08:40."* with the button **Refresh from YouTube**, the picker shows "New Discoveries", and a screen reader hears "Loaded 42 playlists from YouTube." He opens Settings → Keeper playlists and the Backtest editor: both show the same 42 playlists at once, and YouTube is not asked. In the afternoon the quota is used up. He creates "Winter Jazz" on YouTube and presses Refresh from YouTube. The line says *"YouTube quota is used up for today, so the list wasn't refreshed. Try again after 09:00. The list from today at 08:40 still works."* Every one of the 42 playlists is still selectable. The next morning he refreshes and Winter Jazz appears. If YouTube had been unreachable instead, the line would say so and offer "View account status"; the saved list would still work.
 
-**The person and what matters.** The owner, editing routes or retention playlists now and then, usually on a desktop, sometimes on a phone. They care about quota and must never be surprised by a spend. Success: they can choose any playlist in the saved list at any quota level; they know how old the list is; they are never told a playlist is gone when YuHaul simply hasn't looked; and every YouTube request comes from a button they pressed.
+**The person and what matters.** The owner, editing routes or keeper playlists now and then, usually on a desktop, sometimes on a phone. They care about quota and must never be surprised by a spend. Success: they can choose any playlist in the saved list at any quota level; they know how old the list is; they are never told a playlist is gone when YuHaul simply hasn't looked; and every YouTube request comes from a button they pressed.
 
 ##### Where the load and refresh button lives (D1)
 
 - **One playlist list line per editing surface, not one per action row.** The line holds a short status sentence, an outcome message after a load or refresh, and one button or link.
   - **Delivery sheet** (`/routes/new`, `/routes/:id`): directly under the "Deliver to" panel title, above the first action row. The per-row "Loading playlists", "No playlists found" and error lines are removed; the row keeps only its own validation error.
   - **Backtest, Hypothetical, "Edit config":** once, inside the "Proposed configuration" card, after its explanatory paragraph and the input-method tabs and before the first route. The route editors below it show no line of their own. Not shown in "Upload config file" mode, which has no picker.
-  - **Settings → Retention playlists:** after the list of current retention playlists and before the "Add a retention playlist" label, only while the account is connected. When it is not, the existing sentence "Connect your YouTube account to choose your playlists for retention." stays as the only content below the list, because the Account section sits directly above.
+  - **Settings → Keeper playlists:** after the list of current keeper playlists and before the "Add a keeper playlist" label, only while the account is connected. When it is not, the sentence "Connect your YouTube account to choose keeper playlists." stays as the only content below the list, because the Account section sits directly above.
 - **All pickers on a page share one list.** A load or refresh from the line updates every picker on that page (every action row, every Backtest route) at once. Each page reads the saved list when it opens; that read is free.
 - **Button wording.** "Load playlists from YouTube" when no list is saved; "Refresh from YouTube" when one is. The visible text is the accessible name. Naming YouTube tells the person this is the step that asks YouTube, which is what spends quota. The cost itself is stated once, in the not-loaded sentence; there is no tooltip.
 
 ##### States of the list line and the picker
 
-The picker is always present and keeps its visible label "Playlist" (delivery sheet and Backtest) or "Add a retention playlist" (Settings), so the layout and the label association never change. "Saved target" means the playlist ID already stored on an action row; its option label follows D3 below.
+The picker is always present and keeps its visible label "Playlist" (delivery sheet and Backtest) or "Add a keeper playlist" (Settings), so the layout and the label association never change. "Saved target" means the playlist ID already stored on an action row; its option label follows D3 below.
 
 | List state | Line text | Button or link | Picker options | Picker enabled? |
 |---|---|---|---|---|
@@ -480,7 +488,7 @@ The picker is always present and keeps its visible label "Playlist" (delivery sh
 | **Not loaded** (`not_loaded`) | "Your playlist list isn't loaded yet. YuHaul keeps a saved copy for 30 days, so opening pages uses no YouTube quota." | **Load playlists from YouTube** | placeholder "No playlists loaded", plus the saved target | Only if there is a saved target |
 | **Loaded, one or more** (`loaded`) | "Playlists from YouTube as of {when}." | **Refresh from YouTube** | placeholder "Select a playlist", the playlists in saved order, plus a saved target that is not in the list | Yes |
 | **Loaded, none** (`loaded`, empty array; D5) | "Your YouTube account had no playlists as of {when}. Create one on YouTube, then refresh this list." | Link **Create a playlist on YouTube** (existing YouTube link, opens a new tab, says so) and **Refresh from YouTube** | placeholder "No playlists", plus the saved target | Only if there is a saved target |
-| **Loaded, all already chosen** (Settings only: every listed playlist is already a retention playlist) | "Playlists from YouTube as of {when}." | **Refresh from YouTube** | placeholder "All listed playlists are already retention playlists" | No |
+| **Loaded, all already chosen** (Settings only: every listed playlist is already a keeper or a route's delivery playlist) | "Playlists from YouTube as of {when}." | **Refresh from YouTube** | placeholder "Every listed playlist is already a keeper or a route's delivery playlist" | No |
 | **Loading or refreshing** (the refresh request is in flight) | Unchanged | The same button reads "Loading…" (first load) or "Refreshing…", shows the existing spinner, stays focusable and is `aria-disabled="true"`; a second press does nothing | Unchanged: the current list stays selectable | As before the press |
 
 - Every "plus the saved target" is per action row: a row with no saved target has only the placeholder.
@@ -503,7 +511,7 @@ The picker is always present and keeps its visible label "Playlist" (delivery sh
 
 - "Unavailable" is never used: neither a missing list nor an old list proves that a playlist is gone. "Playlist {id}" is the same fallback the playlist-capacity design uses when a name is missing.
 - Saving keeps the saved target unless the person picks another option. Validation is unchanged ("Select a playlist" only when nothing is selected).
-- Retention playlists already chosen in Settings keep showing their stored name and ID; this rule does not apply to them.
+- Keeper playlists already chosen in Settings show their name from the saved list, or "Playlist {id}" (2026-12-11, replacing the rule that they keep showing a stored name, which BR-046 AC8 does not allow beyond 30 days); see the keeper section.
 
 ##### Load and refresh outcomes (D4)
 
@@ -525,14 +533,14 @@ The outcome message appears under the line text, replaces any earlier outcome me
 
 ##### First use, the empty account and the "press once" cost (D5)
 
-- **After connecting:** Settings returns to the Account section; the Retention playlists section, further down the same page, shows the not-loaded line with its button. Every delivery sheet shows the same. One press anywhere fills every picker for 30 days.
+- **After connecting:** Settings returns to the Account section; the Keeper playlists section, further down the same page, shows the not-loaded line with its button. Every delivery sheet shows the same. One press anywhere fills every picker for 30 days.
 - **After this change is deployed, after reconnecting (even the same Google account) and after 30 days:** every picker shows "Not loaded" and existing routes show their saved target as "Playlist {id}". Editing and saving the rest of a sheet works without loading. A new route's action still needs a playlist, so a new route can be saved only after a successful load; at zero quota that means after the reset. The not-loaded sentence does not name the reason, because the free read cannot tell these cases apart.
 - **An account with no playlists:** the "Loaded, none" line gives both next steps in order: create one on YouTube (new tab), then refresh here. Coming back to the tab does not refresh automatically; the Refresh from YouTube button is right there.
 - **Connect does not load the list automatically** (ADR-039 option E is not adopted). It would spend quota the person did not ask for, against the owner's rule, and a refusal at connect time would still need this path. Revisit only if the owner finds the one press a real burden.
 
 ##### Focus, keyboard, announcements and phone
 
-- **Reading order and tab order:** line text, outcome message, then its button or links, then the action rows (delivery sheet), the route editors (Backtest) or the "Add a retention playlist" picker and Add (Settings).
+- **Reading order and tab order:** line text, outcome message, then its button or links, then the action rows (delivery sheet), the route editors (Backtest) or the "Add a keeper playlist" picker and Add (Settings).
 - **Focus:** the button keeps focus through the whole load or refresh, including the free read that follows an unconfirmed refresh (the line, button and status region stay in place during that read; "Read failed" appears only if it fails). *Added 2026-12-10 (General's decision after review):* after a `409`, the button is replaced by the **Connect YouTube account** link, and focus moves to that link. In Settings, which shows no link, focus is not moved. It is never set to `disabled` while busy, because that would drop focus; it uses `aria-disabled="true"` and ignores activation. The first-load button becomes the refresh button as the same element, so focus stays on it. Nothing moves focus automatically except following a link.
 - **Announcements:** the outcome message is in a polite live region (`role="status"`). Starting a load or refresh announces "Loading playlists from YouTube…" there. The "Read failed" line keeps the existing load-error pattern (`role="alert"`). Line text changes that come with an outcome message are not announced separately.
 - **Descriptions:** the load or refresh button is described by the line text (`aria-describedby`), so "Refresh from YouTube" is heard with "Playlists from YouTube as of today at 08:40". Each picker is described by its D3 text when shown, and by its validation error when shown.
@@ -1997,6 +2005,7 @@ The quota ledger provides visibility into API consumption, fulfilling AC 18.
 | Metadata reads | YouTube Data API quota units consumed reading video/channel metadata |
 | Playlist additions | Units consumed adding videos to playlists |
 | Discovery calls | Units consumed discovering new videos from subscriptions |
+| Keeper checks | Units consumed reading keeper playlists ([BR-046](/docs/requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC9; its own category, 2026-12-11). Today's figure is also shown beside the keeper-check limit in Settings |
 | Total this run | Sum of all quota units for the current/selected run |
 | Total today | Sum of all quota units consumed today (resets per provider-documented schedule) |
 | Estimated remaining | Quota remaining in current bucket (if known) or "Unknown" |
@@ -2005,18 +2014,288 @@ The quota ledger provides visibility into API consumption, fulfilling AC 18.
 
 **Quota state on Overview:** Shows a compact summary: "X/Y units used today (Z%)" with a visual bar. If quota is exhausted, the bar turns the deferred color (amber) and shows "Quota exhausted — work deferred."
 
-#### Advisory System
+#### Advisory System — retired 2026-12-11
 
-Advisories are system-generated suggestions based on channel and route performance data. The system advises; the user decides. No advisory auto-acts.
+**Retired.** YuHaul raises no channel advisory of any type ([BR-044](/docs/requirements/requirements/br-044-truthful-channel-figures-and-advice.md) AC5–AC6; owner decisions D-2, D-3 and Q-5 of 2026-12-11). Removed from this specification: the three advisory types (Low usefulness, Declining yield, High duplicate rate), the advisory badges on channel rows, the advisory card and region on the channel detail, the Take action, Dismiss and Ignore 30 days actions and their interactions, the "Channel advisories empty" copy, the `color.advisory.suggestion` token, the advisory icon, the advisory accessibility entry, Experience Context Scenario 6 (replaced) and US-017 (superseded). Advisories created earlier are not shown anywhere, are not counted, and their stored evidence is not presented as evidence of anything. The text of the retired section is in git history (this file before 2026-12-11). Its replacement is “Channel Figures — Insights · Channels and Channel Detail” below: numbers per channel, no flags. The authority model it stated still holds for everything that replaced it: nothing on these pages changes a subscription, route, setting or playlist ([BR-031](/docs/requirements/requirements/br-031-user-authority-over-policy-decisions.md), BR-044 AC8).
 
-**Advisory types (v1):**
-- **Low usefulness:** Channel has many discoveries but few retentions in designated rotation playlists. The advisory references retention in playlists the user has explicitly designated as retention/rotation targets — not just any playlist membership. Suggested action: consider unsubscribing.
-- **Declining yield:** Channel's acceptance rate has dropped significantly over time. Suggested action: review route conditions for this channel's content.
-- **High duplicate rate:** Channel's discoveries are mostly duplicates of content from other channels. Suggested action: evaluate whether this channel adds unique value.
+#### Channel Figures — Insights · Channels and Channel Detail
 
-**Advisory display:** Advisory badges appear on channel rows in Channel Analysis. Clicking a channel shows the advisory detail with supporting evidence (metrics, trend). User can take action (opens the specific action described, e.g., YouTube unsubscribe page), dismiss (acknowledge, don't act), or ignore (hide for 30 days).
+**Status and scope (accepted design, 2026-12-11; design only, not implemented).** Realizes [BR-044](/docs/requirements/requirements/br-044-truthful-channel-figures-and-advice.md) and [BR-045](/docs/requirements/requirements/br-045-channel-keep-funnel-and-trend.md), with "kept" from [BR-046](/docs/requirements/requirements/br-046-keeper-playlists-as-keep-signal.md). The owner's intent (2026-12-11): no warnings or thresholds — "just visualize it, that a channel produces a lot of videos, and I only keep 1 % of it"; picked up → delivered → kept with both keep rates; a small trend per channel; no minimum sample, counts visible; duplicates as a sortable figure. This section replaces the Channel Analysis columns Discovered, Routed, Retained and Usefulness, the channel detail's summary metrics (Routed, Retained, Usefulness, Yield) and its retention-signal provenance region, and the retired Advisory System. Column sorting extends the [Depot Board redesign §9.6](/docs/design/design-spec/depot-board-redesign.md) (owner request, PR #19). Copy is shown after the Depot Board §4 substitutions. Stories and scenarios: US-016 (revised), [SC-009](../scenarios/sc-009-is-this-channel-worth-it.md).
 
-**Advisory authority model:** Advisories never auto-unsubscribe or auto-modify routes. Taking action on an advisory opens the specific action described (e.g., "open YouTube to unsubscribe" or "highlight the route condition for review"). The user retains full authority over all policy decisions (per Anchor AC 31).
+**Walkthrough.** Mats opens Insights. Yu, holding binoculars, says *"All time: I picked up 14,906 videos from 61 channels and delivered 1,212. I don't know yet which ones you kept."* with the button **Choose keeper playlists**. Under the tabs, one sentence says what these numbers are: *"These are YuHaul's own figures, counted from its own hauls and keeper checks. They don't come from YouTube."* The period reads **All time**. The table lists every channel, biggest producer first. The top row is Proximity: **2,269** picked up, **2** delivered, kept *not measured*, both keep rates *not measured*, **1,904** duplicates (**83.9%**), trend **↓ 0.3% → 0.0%**. Under the name, a thin bar shows how little of what came in got through. Nothing is red and nothing is flagged. He chooses his "Keepers" playlist in Settings → Keeper playlists. After YuHaul's first complete check, the line above the table reads *"Kept as of today at 06:12."* and Proximity shows 0 kept, 0.0% of 2,269 picked up and 0.0% of 2 delivered. He sorts by **Kept of picked up** to see which channels he really keeps from, opens Proximity, sees the same numbers and the trend's two periods with their dates and counts, and decides on YouTube whether to unsubscribe. YuHaul changes nothing.
+
+**The person and what matters.** The owner, deciding now and then whether a subscription earns its place: on a desktop when comparing, on a phone for a glance. Success: for any channel and any period they name, they see how many videos it sent, how many YuHaul delivered and how many they kept, both keep shares with the counts behind them, how many were duplicates, and whether delivery is going up or down lately. They are never shown a number YuHaul doesn't have, and nothing on the page judges a channel for them.
+
+##### Words used
+
+| On screen | Meaning ([BR-045](/docs/requirements/requirements/br-045-channel-keep-funnel-and-trend.md)) |
+|---|---|
+| **Picked up** | Distinct videos YuHaul picked up from the channel in the period, counting only production hauls that count for Analytics (BR-044 AC2). |
+| **Delivered** | Of those videos, the ones added to at least one playlist by a production haul, whenever that happened. |
+| **Kept** | Of those videos, the ones counted as kept from a keeper playlist (BR-046), as of the latest complete check. |
+| **Kept of picked up** | Kept ÷ picked up. |
+| **Kept of delivered** | Videos both delivered and kept ÷ delivered. A video kept without YuHaul delivering it counts only in the first rate. |
+| **Duplicates** / **Duplicate share** | Of the picked-up videos, the ones duplicate detection matched with an earlier video; and that number as a share of picked up. |
+| **Delivery trend** | Delivered ÷ picked up in the last {30} days next to the {90} days before. |
+| **Keep trend** | Videos counted as kept in each period ÷ videos picked up in that period. It can be above 100%. |
+| *not measured* | YuHaul doesn't have this signal. The reason is stated once, above the table. Never shown as 0. |
+| *no data* | The rate has nothing to divide by (0 picked up, or 0 delivered). Never shown as 0%. |
+
+"Delivered" here is a little wider than the haul pages' **Delivered** badge, which needs every playlist addition of a video to succeed. The figures header says "added to at least one playlist", so the difference is visible where the figure is. The owner's word is kept because it is the owner's (D-2).
+
+##### Insights · Channels (`/analytics/channels`), in reading order
+
+1. `h1` "Insights · Channels".
+2. **Yu stage** (binoculars). Page bubble, from the same response as the table, for the shown period: *"{Period}: I picked up {P} videos from {c} channels, delivered {D}, and you kept {K}."* When kept is not measured: *"{Period}: I picked up {P} videos from {c} channels and delivered {D}. I don't know yet which ones you kept."* plus **Choose keeper playlists** (to `/settings#keeper-playlists`) only when no keeper playlist is chosen. With no channels: *"Nothing picked up yet."* {Period} is "All time", "Last 30 days" (or 90, 365) or "From 1 Sep to 30 Nov". Counts are sums over the rows shown, never a ranking or a "best channel".
+3. **Insights tabs.**
+4. **Figures header**, a region labelled "About these figures":
+   - **Own-figures statement** (BR-045 AC11), in `ink`, not muted, first in the region: *"These are YuHaul's own figures, counted from its own hauls and keeper checks. They don't come from YouTube."*
+   - **Period control**: the label "Picked up in" and the buttons **All time** (default), **Last 30 days**, **Last 90 days**, **Last 365 days** and **Custom**. Custom shows "From" and "To" date inputs with the same behavior, validation and messages as Insights · Trends' custom range.
+   - **Period sentence**: *"All time: videos picked up by production hauls so far. Delivered and kept count those same videos, whenever it happened."* For a dated period: *"Videos picked up by production hauls from 12 Sep 2026 to 11 Dec 2026. Delivered (added to at least one playlist) and kept count those same videos, whenever it happened."* (BR-044 AC1, BR-045 AC1). The "Last N days" buttons show their real dates here.
+   - **Keep line** (one of the states below).
+   - **Trend line**: *"Trend: delivery rate in the last 30 days next to the 90 days before."* with the link **Change in Settings** (to `/settings#channel-trend`) and the switch "Trend shows" **Delivery rate** | **Keep rate**. With Keep rate: *"Trend: kept in the last 30 days next to the 90 days before, out of videos picked up in each period. A video counts as kept on the day YuHaul first saw it in a keeper playlist, so this can be above 100%. Videos found by a keeper playlist's first check are left out."*
+5. **The table** (≥ 1024 px) or **cards** (< 1024 px), below.
+6. **Closing statement** after the last row: *"YuHaul's own figures, not from YouTube."* So the statement is on screen at the start and at the end of a long table.
+
+**Keep line states** ([BR-044](/docs/requirements/requirements/br-044-truthful-channel-figures-and-advice.md) AC3, [BR-046](/docs/requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC7). One line, above the table, so each *not measured* cell needs no reason of its own. Times use the playlist pickers' format ("today at 06:12", "3 Dec at 06:12") in a `time` element.
+
+| State | Text | Link |
+|---|---|---|
+| No keeper playlist chosen | "Kept: not measured. No keeper playlist is chosen, so YuHaul doesn't know which videos you kept." | **Choose keeper playlists** |
+| Keeper playlists chosen, none counts (every one is a route's delivery playlist, BR-046 AC2) | "Kept: not measured. Your keeper playlists aren't counted, because routes deliver to them." | **Review keeper playlists** |
+| Counting, no check complete yet | "Kept: not measured yet. YuHaul hasn't finished its first check of your keeper playlists." | **Keeper playlists** |
+| Measured | "Kept as of {time}." ({time} is the oldest of the counting playlists' last complete checks) | **Keeper playlists** |
+| Measured, some keeper playlists not counted | "Kept as of {time}. {n} keeper playlist(s) aren't counted, because routes deliver to them." | **Review keeper playlists** |
+| Measured, the latest check of a playlist didn't finish | ⚠ "Kept as of {time}. The latest check of {playlist} didn't finish ({short reason}); its counts are as of {its time}." in `warn-text` | **Keeper playlists** |
+
+All links go to `/settings#keeper-playlists`. {playlist} follows the Keeper Playlists naming rule (name from the saved list, else "Playlist {id}"). {short reason} comes from the reasons listed in “Keeper Playlists — Settings, Delivery Sheet and Quota”.
+
+##### The table (≥ 1024 px)
+
+Nine columns, every header a sort button:
+
+| # | Header | Cell | Align |
+|---|---|---|---|
+| 1 | Channel | The channel name as a link to its detail, then its **flow bar** | left |
+| 2 | Picked up | `2,269` | right |
+| 3 | Delivered | `2` | right |
+| 4 | Kept | `0`, or *not measured* | right |
+| 5 | Kept of picked up | `0.0%` and below it, muted, `0 of 2,269` | right |
+| 6 | Kept of delivered | `0.0%` and below it, muted, `0 of 2` (delivered-and-kept of delivered) | right |
+| 7 | Duplicates | `1,904` | right |
+| 8 | Duplicate share | `83.9%` | right |
+| 9 | Delivery trend (or Keep trend) | `↓ 0.3% → 0.0%` and below it, muted, `7 of 2,100 → 0 of 169` | left |
+
+- **Numbers** use the device locale's grouping and tabular figures. **Rates** have one decimal (`12.0%`, `0.3%`). A rate above 0 that would round to `0.0%` shows `<0.1%`, so a kept video never looks like none. Rates are never coloured.
+- **Every rate shows its counts** beside it (BR-044 AC4): the two keep rates in their own cell, the duplicate share next to its count in column 7.
+- **Unknown values:** *not measured* (kept and both keep rates while kept is not measured; a keep-trend period before the first complete check) and *no data* (a rate whose denominator is 0). A *no data* cell's second line names the empty side: `0 picked up` or `0 delivered`. Both words are text in `ink-muted`, never 0, never a dash.
+- **Rows with nothing picked up** in the chosen period are still listed (BR-044 AC4): `0`, `0`, `0` (or *not measured*), *no data* rates, duplicates `0`, share *no data*. If no channel picked up anything in the period, a sentence above the table says *"No videos were picked up in this period."*
+- **Trend cell.** Earlier period first, then recent, so it reads forward in time: `{arrow} {earlier rate} → {recent rate}`, the counts below. The arrow is ↑ (up), ↓ (down) or = (unchanged), from the plain comparison of the two rates (BR-045 AC7). The visible symbols are hidden from assistive technology and a visually hidden sentence is read instead: "Down from 0.3% (7 of 2,100) in the 90 days before to 0.0% (0 of 169) in the last 30 days." In neutral `ink`: an arrow is a fact about two numbers, not good or bad (BR-044 AC5).
+  - Either period with nothing picked up: *no data*, with the second line `nothing picked up in the last 30 days` (or `in the 90 days before`, or `in either period`).
+  - Keep trend, a period not measured: `not measured → 12.0%` (or the reverse) with no arrow; its sort value is unknown.
+  - Keep trend with first-check videos left out of either period for this channel: a third muted line `{n} found by a first check left out` (BR-045 AC7).
+- **Flow bar** (decorative, `aria-hidden`): under the channel name, three thin bars stacked 2 px apart, each 4 px high: picked up at the full width of 96 px in `ink-faint`, delivered at its share of picked up in `ink-muted`, kept at its share of picked up in `orange`. A value above 0 is at least 2 px wide, so 2 of 2,269 is a visible sliver. No kept bar while kept is not measured, and no bars at all for a row with nothing picked up. The bars repeat what the numbers say; they show proportion within the channel, and the Picked up column shows size. (Owner taste, see OQ-3.)
+- **Sorting** follows the Depot Board §9.6 rules with these changes (BR-045 AC9): sort keys `channel`, `picked_up`, `delivered`, `kept`, `kept_of_picked_up`, `kept_of_delivered`, `duplicates`, `duplicate_share`, `trend`; default **Picked up, highest first** (OQ-5); rates and the trend sort by their exact value (the trend by recent rate minus earlier rate), and rows with equal exact values fall back to channel name A → Z; *not measured* and *no data* rows come last in both directions. The old keys `discovered`, `routed`, `retained` and `usefulness` are invalid and fall back to the default.
+- **URL:** `?period=all|30d|90d|365d|custom&from=YYYY-MM-DD&to=YYYY-MM-DD&trend=delivery|keep&sort=…&dir=…`, beside any other parameters. Missing or invalid values fall back to the defaults (all time, delivery, picked up descending). Changing the period, the trend switch or the sort replaces the current history entry, as sorting does. Opening a channel carries the query string to the detail, and "Back to channels" returns with it.
+- **Changing the period or the trend switch** keeps focus on the pressed button. While the new figures load, the table region shows "Loading figures…" and the header keeps the newly chosen period. When they arrive, a polite status says "Showing {n} channels, picked up {period}." A failed reload shows the existing fetch-error region in place of the table, with focus on its Retry button, and the period stays chosen.
+
+##### Phones and narrow windows (< 1024 px)
+
+- The table becomes **cards** below 1024 px (the Depot Board phone breakpoint), not 768 px as in §9.6: nine columns don't fit a tablet. It stays one table with explicit table roles, restyled with each cell's `data-label`, as today.
+- **Card**, top to bottom: the channel name (link) with its flow bar; one line `2,269 picked up → 2 delivered → 0 kept` (or `→ kept not measured`); then label and value lines: Kept of picked up, Kept of delivered, Duplicates (`1,904 · 83.9%`), Delivery trend.
+- **Sort row**: the visible "Sort by" label and nine chips, wrapping (Channel, Picked up, Delivered, Kept, Kept of picked up, Kept of delivered, Duplicates, Duplicate share, Trend), at least 36 px high, the active one filled and showing its arrow (§9.6).
+- The period buttons wrap; the custom dates stack. The figures header's statement, period sentence, keep line and trend line wrap as text. Usable at 320 px with no horizontal scroll and at 200% text size.
+
+##### States of the list
+
+| State | Shows |
+|---|---|
+| Loading | "Loading channels…" (existing) |
+| Read failed | Existing fetch-error region ("Failed to load channels. Check your connection and try again." with Retry); Yu offline |
+| No channels at all (read succeeded, empty) | *"No channel figures yet. They appear once a production haul has picked up videos."* No period, keep or trend controls |
+| Channels, none picked up in the period | The table with zero rows' figures and *"No videos were picked up in this period."* |
+| Normal | As above |
+
+##### Channel detail (`/analytics/channels/:id`)
+
+Same figures for one channel, the same values as its table row for the same period (BR-045 AC10). Reading order:
+
+1. `h1` "Insights · Channel {name}" (channel ID when no name is held).
+2. **Yu stage**: *"{name}, {period}: {P} picked up, {D} delivered, {K} kept."* or, while kept is not measured, *"…{D} delivered. I don't know yet which you kept."*
+3. **Back to channels** (keeps the list's query string).
+4. **Figures header**: the own-figures statement, the same period control (the same URL parameters), the period sentence and the keep line.
+5. **"Picked up, delivered, kept"** (`h2`): three labelled bars on one scale where picked up is the full width, each with real text: "Picked up 2,269", "Delivered 2 · 0.1% of picked up", "Kept 0 · 0.0% of picked up" (or "Kept not measured"). The bars are `aria-hidden`; the text carries everything.
+6. **"Keep rates and duplicates"** (`h2`), a description list: "Kept of picked up: 0.0% (0 of 2,269)", "Kept of delivered: 0.0% (0 of 2)", "Duplicates: 1,904 (83.9% of picked up)".
+7. **"Trend"** (`h2`): the "Trend shows" switch; a small table with columns Period, Dates, Picked up, Delivered (Kept in the period, for Keep rate) and Rate, and the rows "90 days before" and "Last 30 days" (real lengths and dates); then one sentence: "Down from 0.3% to 0.0%.", "Up from 22.0% to 31.0%.", "Unchanged at 5.0%." or "No data: nothing was picked up in the last 30 days."; the left-out note when it applies; and **Change trend periods in Settings**. (A small two-bar picture is OQ-4.)
+8. **Matched routes**, **Discovery and relevance credit** and **Recent videos**: unchanged, except that recent videos no longer carry the "User-added" and "YuHaul-routed" badges, which belonged to the retired retention model.
+9. **Closing statement**: *"YuHaul's own figures, not from YouTube."*
+
+Removed from the detail: the Summary card (Discovered, Routed, Usefulness, Yield and its "Retained … user-driven … YuHaul-routed" line), the "Retention Signal Provenance" region and the "Advisories" region. Loading, read-failure and "YuHaul has no statistics for this channel." stay as they are.
+
+##### Accessibility (WCAG 2.2 AA)
+
+- **Table semantics (1.3.1):** semantic table; the visually hidden caption names the period: "Channels, picked up {period}. Column headers are buttons that sort the table." `aria-sort` on the active header only (§9.6). Header text is real text; the decorative arrow is hidden.
+- **Unknown values and trend (1.3.1, 1.4.1):** *not measured*, *no data*, the direction word and every count are text. No figure, arrow or bar uses colour to carry meaning, and no colour is used for good or bad.
+- **Controls (4.1.2):** the period buttons and the trend switch are groups of buttons with `aria-pressed`, labelled "Picked up in" and "Trend shows", like Insights · Trends' range buttons. The custom date inputs have visible labels.
+- **Status (4.1.3):** the result of a period or trend change is announced once, politely. The own-figures statement and the keep line are ordinary text, not live regions.
+- **Focus (2.4.3, 2.4.7, 2.4.11):** focus stays on the pressed control after a change; nothing moves focus except navigation and the existing fetch-error pattern.
+- **Reflow and targets (1.4.10, 2.5.8):** cards below 1024 px, usable at 320 px; sort buttons ≥ 24 × 24 px, chips ≥ 36 px high, period buttons ≥ 44 px high on phones.
+- **Contrast (1.4.3):** counts and words in `ink-muted` (6.4:1 on paper); the statement in `ink`.
+- *Checks:* a screen reader on Proximity's row reads its name, "2,269", "2", "not measured", the keep-rate cells as "not measured", "1,904", "83.9%" and the full trend sentence; in a greyscale screenshot, no row looks marked; the statement is on the page at the top and after the last row on desktop and at 320 px.
+
+#### Keeper Playlists — Settings, Delivery Sheet and Quota
+
+**Status and scope (accepted design, 2026-12-11; design only, not implemented).** Realizes the human side of [BR-046](/docs/requirements/requirements/br-046-keeper-playlists-as-keep-signal.md): designating keeper playlists from the saved playlist list ([ADR-039](/docs/architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)), the refusal when a playlist is a route's delivery playlist (AC2), how an existing overlap is shown, "last checked" (AC7), the keeper-check quota limit (AC9) and the delivery sheet's refusal when an action targets a keeper. It replaces Settings → Retention playlists (the section's heading becomes **Keeper playlists**, as the Depot Board redesign §9.5 already named it) and adds **Channel trend** to Settings for BR-045 AC7's period lengths. The fetch mechanism, cadence and what is stored are the architect's (BR-046); this design names only what the person sees. Story and scenario: [US-023](../user-stories/us-023-tell-yuhaul-where-i-keep-videos.md), [SC-010](../scenarios/sc-010-choosing-a-keeper-playlist.md).
+
+**Walkthrough.** Mats opens Settings → Keeper playlists. Two sentences explain what a keeper playlist is. The playlist list line says *"Playlists from YouTube as of today at 08:40."* He opens **Add a keeper playlist**: "Keepers" and "Favourites 2026" are at the top; "New Discoveries" and "Ambient" are further down under **Delivery playlists of routes (can't be keepers)** and can't be chosen. He adds Keepers. The new row reads **Keepers · Counting · Not checked yet**. Below the list: *"Daily limit for keeper checks: 500 units a day (5% of your 10,000-unit daily quota limit). Used today: 0 of 500."* The next morning the row reads **Checked today at 06:12** and Insights shows kept figures. A week later, on route 03's delivery sheet, Keepers is greyed out in the Deliver to picker under **Keeper playlists (can't be delivery playlists)**.
+
+**The person and what matters.** The owner, setting this up once and glancing at it now and then. Success: they can tell YuHaul which playlists hold what they keep, see whether each one is being counted and when it was last checked, know that YuHaul only reads these playlists, and cap what checking may spend. They are never allowed to create the forbidden overlap by accident, and when one already exists they see it and how to fix it.
+
+##### Settings → Keeper playlists (`/settings#keeper-playlists`), in reading order
+
+1. `h2` **Keeper playlists**.
+2. **Explanation** (two short paragraphs): *"Keep the videos you like in a few playlists of your own, and list them here. When YuHaul finds a video it picked up in one of them, and YuHaul didn't add it there itself, it counts that video once as kept for its channel. It stays counted, even if you remove it from the playlist later. YuHaul only reads these playlists; it never changes them."* and *"A route can't deliver to a keeper playlist, so a playlist is either a route's delivery playlist or a keeper, never both."*
+3. **Summary line** (only when at least one keeper playlist is chosen): "Kept counts are as of {time}." (the oldest last complete check of the counting playlists), or "Not checked yet." Plus, when any is not counting, "{n} of your keeper playlists aren't counted. See below."
+4. **The list** (`ul`, one item per keeper playlist):
+   - **Name**: the playlist's name from the saved playlist list, otherwise "Playlist {id}". A keeper's title is never shown from a copy older than 30 days (BR-046 AC8); the saved list is at most 30 days old, so this rule is met by using it. (This replaces the Playlist Pickers rule that chosen retention playlists keep showing their stored name.)
+   - **Status**: ✓ "Counting" (`ok-text`), or ⚠ "Not counting: route {nn} · {route name} ({short id}) delivers to this playlist." (`warn-text`; one sentence per route, enabled or parked) with the link **Open route {nn}** to its delivery sheet. Shown for overlaps that existed before this change (AC2) and for any that arise.
+   - **Check**: one of
+     - "Not checked yet."
+     - "Checked {time}." (last complete check)
+     - ⚠ "The check on {time} didn't finish: {reason}. Counts from this playlist are as of {last complete time}." (or "…This playlist hasn't been checked completely yet.")
+     - ◷ "Paused: today's keeper-check limit is used up. Checking continues after {reset time}." (`warn-text`; not an error)
+   - **Remove** (secondary button; accessible name "Remove keeper playlist: {name}"). No confirmation: it is reversible, and videos already counted stay counted (AC4). Toast "Keeper playlist removed. Videos already counted stay kept." Focus moves to the next row's Remove, or to the picker when no row is left.
+   - With no keeper playlist chosen: "No keeper playlists yet." (no health claim).
+5. **Playlist list line** (ADR-039, unchanged behavior) and the picker **Add a keeper playlist** with **Add**, only while the account is connected; otherwise "Connect your YouTube account to choose keeper playlists." The list above stays visible either way.
+6. **Daily limit for keeper checks** (below).
+
+**Check reasons** ({reason} above and {short reason} in the Insights keep line), from safe, registered reason codes only (the architect supplies them): "YouTube's quota was used up" · "YouTube couldn't be reached" · "YouTube says this playlist doesn't exist or YuHaul can't read it" · "YouTube isn't connected" · otherwise "the reason is unavailable". No raw provider text.
+
+**The "Add a keeper playlist" picker.**
+
+| Option group | Options | Selectable |
+|---|---|---|
+| (none) | Playlists in the saved list that are neither keepers nor any route's delivery playlist, in saved order | Yes |
+| **Delivery playlists of routes (can't be keepers)** | "{playlist name} — route {nn}" for each playlist any route delivers to, enabled or parked | No (disabled options) |
+
+- Playlists already chosen as keepers are not offered. When nothing is selectable: placeholder "Every listed playlist is already a keeper or a route's delivery playlist", picker and Add disabled.
+- The other list states (reading, read failed, not connected, not loaded, loaded with none) are the Playlist Pickers table's, with this picker's label.
+- **Add**: "Adding…" while busy (`aria-disabled`, stays focusable). Success: toast "Keeper playlist added", the new row appears as "Counting · Not checked yet", the picker resets and receives focus.
+- **Refused because a route delivers to it** (a route changed elsewhere since the page loaded): under the picker, ⚠ "{playlist} can't be a keeper playlist: route {nn} · {route name} ({short id}) delivers to it. Choose another playlist, or give that route another playlist first." with **Open route {nn}** (`bad-text`, `role="alert"`). The selection stays, focus stays on Add, and the page re-reads routes so the option moves to the disabled group.
+- **Other failure**: ⚠ "Couldn't add the keeper playlist. Nothing was changed. Try again." Focus stays on Add.
+
+**Daily limit for keeper checks** (BR-046 AC9).
+
+- Label "Daily limit for keeper checks", a whole-number input with the visible suffix "units a day", and **Save limit**.
+- Description (`aria-describedby`): *"Keeper checks stop for the day when they reach this and never use more. Default: {5% of the limit} units, 5% of your daily quota limit of {limit}. 0 pauses keeper checks."* With no keeper playlist chosen, add: *"No keeper playlist is chosen, so no checks run."*
+- Today: "Used today: {u} of {limit} units." When reached: ◷ "Today's limit is reached. Keeper checks continue after {reset time}." (`warn-text`).
+- Validation (on Save, inline, focus to the field): "Enter a whole number from 0 to {daily quota limit}." Success toast "Keeper-check limit saved." Failure: "Couldn't save the limit. Nothing was changed."
+- The quota breakdown in Insights · Quota and in Settings → Quota shows the category **Keeper checks** with today's units (see “Quota Ledger”).
+
+##### Settings → Channel trend (`/settings#channel-trend`)
+
+- `h2` **Channel trend**. Text: *"Insights compares each channel's recent period with the period just before it."*
+- Two whole-number inputs: **Recent period** "days" (default 30) and **Earlier period** "days" (default 90), and **Save trend periods**. Description: *"YuHaul never changes these by itself."*
+- Validation: "Enter a whole number of days from 1 to {max}." per field (the architect sets the bounds; design proposes 365 for recent and 730 for earlier). Toast "Trend periods saved." Insights uses the new lengths on its next read; nothing else changes (BR-045 AC7).
+
+##### Delivery sheet and Backtest: a keeper is never a delivery playlist
+
+- **Deliver to picker** (delivery sheet, Backtest's proposed configuration): keeper playlists are listed last under **Keeper playlists (can't be delivery playlists)** as disabled options "{playlist name} — keeper". Everything else in the Playlist Pickers design is unchanged.
+- **A saved action that already targets a keeper** (an overlap from before this change): the option label is "{playlist name} (keeper playlist)" and, under the picker, ⚠ *"This playlist is also a keeper playlist. YuHaul doesn't count it for keeping, and this route can't be saved while it delivers here. Choose another playlist, or remove it from your keeper playlists in Settings."* with the link **Keeper playlists in Settings** (`warn-text`; the picker is described by it). It appears when the sheet opens, before any Save.
+- **Save refused** (BR-046 AC2): the row's validation error, ⚠ "{playlist} is a keeper playlist, so a route can't deliver to it. Choose another playlist." Focus follows the existing validation rule (the first invalid field, here that row's picker). Nothing is saved. In Backtest the same text appears as a warning only, because a backtest saves nothing.
+
+##### Accessibility (WCAG 2.2 AA)
+
+- The option groups are native `optgroup` elements, so the reason a playlist can't be chosen is in the group's label (1.3.1, 3.3.2); disabled options are announced as unavailable.
+- Status words (Counting, Not counting, Paused, didn't finish) are text with a symbol; colour is never the only signal (1.4.1).
+- Refusals use `role="alert"`; toasts are polite (4.1.3). Remove buttons name their playlist (2.4.6, 4.1.2). Busy buttons use `aria-disabled` and keep focus.
+- Targets ≥ 24 × 24 px, ≥ 44 px high on phones; usable at 320 px (2.5.8, 1.4.10).
+
+#### Terms of Use, Privacy Policy and Agreement
+
+**Status and scope (accepted design, 2026-12-11; design only, not implemented; the policy and terms text need the owner's contact address and approval).** Realizes [BR-047](/docs/requirements/requirements/br-047-terms-of-use-and-privacy-policy.md) (YouTube API Services Developer Policies §III.A, a mandatory obligation). The architect owns the agreement gate (including scheduled runs), how the agreement and the policy version are recorded, and where the documents' text lives. Story and scenario: [US-024](../user-stories/us-024-know-and-agree-to-what-yuhaul-does-with-my-data.md), [SC-011](../scenarios/sc-011-agreeing-before-first-use-and-after-a-change.md).
+
+**Walkthrough.** The day this ships, Mats opens YuHaul. Instead of the Board he sees **Before you start**, with Yu holding a clipboard: *"Hi, I'm Yu. Before I haul anything for you, here's how I handle your data."* Five short lines sum it up, with links to the privacy policy and the terms of use. Below: *"Until you agree, YuHaul does nothing for you, and scheduled hauls don't start. Your routes and settings stay as they are."* He opens the privacy policy, reads it, and presses **Agree and continue** at its end. He lands on the Board, where he was going. In January the policy is updated to cover keeper checks; the next time he opens YuHaul he sees **The privacy policy has changed** with that one change in plain words, and keeper checks begin only after he agrees again.
+
+**The person and what matters.** The owner, once at first use and again after each policy change. They want it short and calm, and to get back to the depot. Success: they know in under a minute what YuHaul reads, changes, keeps and shares; can read the full documents at any time; agree with one deliberate action; and are never surprised by a new use of their data.
+
+##### The gate
+
+| Agreement state (from the server) | What every page except `/terms` and `/privacy` shows |
+|---|---|
+| Being read | "Loading…" on a plain page (no navigation) |
+| Read failed | Yu offline, "I can't reach the depot right now." with **Try again**; nothing else (neither the agreement nor the app, because YuHaul can't tell which applies) |
+| No agreement recorded | The agreement screen, **Before you start** |
+| Agreed to an earlier version | The agreement screen, **The privacy policy has changed** |
+| Agreed to the current version | The app as usual |
+
+- The agreement screen replaces the page **in place, at the requested URL** (no redirect), with the document title "Before you start — YuHaul". After agreeing, the requested page renders and focus moves to its `h1`. A bookmark or deep link therefore still works.
+- Before agreement the top bar and the phone bottom bar are not shown (nothing behind them is usable); a minimal header shows the logo, and the footer shows the two document links.
+- If any request is refused because agreement is missing (for example the policy changed while a page was open), the page shows the agreement screen in place the same way. Unsaved input on that page is lost; this is acceptable because it can happen only when the policy changes.
+- Scheduled hauls: the interface can show nothing but the agreement screen until the owner agrees, so that screen says why no scheduled haul starts (BR-047 AC2).
+
+##### The agreement screen, in reading order
+
+1. `h1` **Before you start** (first time) or **The privacy policy has changed** (new version).
+2. **Yu stage**: mood Ready (no depot data is read before agreement), prop clipboard. Bubble: *"Hi, I'm Yu. Before I haul anything for you, here's how I handle your data."* or, for a new version, *"Something changed in how I handle your data. Please have a look."* Pause animation as on every stage.
+3. For a new version only: `h2` **What changed in version {v}**, the policy's change notes as a short list, for example "YuHaul now reads your keeper playlists to count the videos you keep, and stores a kept count per channel."
+4. `h2` **In short** (the summary is part of the policy version and must match it; draft):
+   - "YuHaul uses YouTube API Services. It reads your subscriptions, their new videos and your playlists, and adds videos to the playlists your routes name."
+   - "It reads the keeper playlists you choose, to count the videos you keep. It never changes them." (only in versions that cover keeper checks)
+   - "It keeps what it needs on this server, for as long as the privacy policy says, and shares nothing with anyone except Google and YouTube through the YouTube API." [Owner to confirm "shares nothing".]
+   - "It shows no ads and lets no one else put content here."
+   - "Your browser stores your Yu & looks settings and a few page states."
+   - "You can remove YuHaul's access to your Google account at any time."
+5. Links: **Read the privacy policy** (`/privacy`) and **Read the terms of use** (`/terms`), with "Privacy policy version {v}, effective {date}."
+6. **Waiting note**: *"Until you agree, YuHaul does nothing for you, and scheduled hauls don't start. Your routes and settings stay as they are."*
+7. **Consent sentence**: *"By choosing Agree and continue, you agree to YuHaul's terms of use, which bind you to the YouTube Terms of Service, and to its privacy policy, version {v}."* ("YouTube Terms of Service" links to <https://www.youtube.com/t/terms>, new tab.)
+8. **Agree and continue** (primary, ≥ 44 px high). There is no decline button: not agreeing means closing the page, and the waiting note says what that means.
+
+**Agree interaction.** Press → the button reads "Saving…" (`aria-disabled`, keeps focus) → on success the requested page renders with focus on its `h1` (no toast; the page change is the confirmation). On failure: under the button, ⚠ *"Couldn't record your agreement. Nothing was changed. Try again."* (`role="alert"`), focus stays on the button. A second press while saving does nothing. If the server answers that the policy is no longer the version shown (it was updated while the screen was open), the screen reloads the texts and shows **The privacy policy has changed** with focus on its `h1` and the polite status "The privacy policy was updated while you were reading. Please look at the new version."; nothing is recorded.
+
+**Version label and change notes.** The server identifies a policy version by a hash of the texts ([ADR-041](/docs/architecture/decisions/adr-041-terms-and-privacy-agreement-gate.md), proposed). People never see the hash. Each text carries, at its top, a human label and date ("Version 2 · effective 15 Jan 2027") and, from version 2 on, short change notes; {v} and {date} above are that label and date, and "What changed" lists those notes. Because any text change asks for agreement again, a version whose notes say only that the wording changed shows "Only the wording changed. YuHaul does nothing new with your data." as its single change.
+
+##### The documents (`/terms`, `/privacy`)
+
+- Always reachable, before and after agreement (BR-047 AC3). Before agreement: the minimal header, a link **Back to the agreement** at the top and, at the end, the consent sentence with **Agree and continue**, so reading to the end leads straight on. After agreement: the normal layout with navigation, and under the `h1` "You agreed to version {v} on {date}."
+- No Yu stage on the documents: they are reading material and stay calm (an exception to the Depot Board §7 "every main page"; owner taste, OQ-6).
+- `h1` "Terms of use" / "Privacy policy", a line "Version {v} · effective {date}", `h2` per section, a reading measure of about 70 characters, links underlined, external links opening in a new tab with visible and spoken notice.
+- **Always-reachable links**: a footer on every page, after the main content, with **Terms of use** and **Privacy policy** (`ink-muted`, underlined, ≥ 24 px targets); on phones also in the **More** sheet under Insights and Settings, after a divider; and a Settings section **Terms and privacy** with "You agreed to the privacy policy version {v} on {date}.", both links, **YouTube Terms of Service** and **Google security settings** (<https://security.google.com/settings/security/permissions>, new tab).
+
+##### What the documents must say (draft structure for the owner)
+
+The owner writes the final text and supplies the contact address; the architect confirms every data fact against the real inventory (BR-047 AC4.3, AC5). Placeholders are in square brackets. Keep each document short, in the plain style of this interface.
+
+*Terms of use* (BR-047 AC1):
+
+1. **What YuHaul is.** "YuHaul is a personal tool, run by [owner], that sorts new videos from your YouTube subscriptions into your playlists. It uses YouTube API Services."
+2. **YouTube's terms apply.** "By using YuHaul you agree to be bound by the YouTube Terms of Service: https://www.youtube.com/t/terms."
+3. **Privacy.** "How YuHaul handles your data is described in its privacy policy, which you agree to before using YuHaul."
+4. **What YuHaul does for you.** "It acts only as your routes and settings say. It never subscribes or unsubscribes you, and it never removes videos from playlists."
+5. **No guarantee.** [Owner: wording for "provided as it is".]
+6. **Changes.** "If these terms or the privacy policy change, YuHaul asks you to agree again before you continue."
+7. **Contact.** [Owner's contact address.]
+
+*Privacy policy* (each heading names the BR-047 AC4 item it satisfies):
+
+1. **Who we are and how to reach us** (AC4.8): [owner], [contact address], for questions or complaints about YuHaul's privacy practices.
+2. **YouTube API Services** (AC4.1, AC4.2): "YuHaul uses YouTube API Services." Link to the YouTube Terms of Service and to the Google Privacy Policy, <http://www.google.com/policies/privacy>.
+3. **What YuHaul reads from YouTube, and why** (AC4.3): your subscriptions and their channels; the channels' new videos and their details (title, channel, duration, publication date, live status); your playlists (names and IDs); the contents of the keeper playlists you choose [from the version that adds keeper checks]. [Architect: complete from the actual calls.]
+4. **What YuHaul changes on YouTube**: it adds videos to the playlists your routes name. Nothing else.
+5. **What YuHaul stores, and for how long** (AC4.3): a table with one row per kind of data, its purpose and how long it is kept. Kinds to cover at least: authorization tokens; subscriptions and channel IDs and names; video IDs and details; titles and title fingerprints; playlist IDs and the saved playlist list (at most 30 days, ADR-039); haul and decision history; quota accounting; per-channel kept counts and counted marks with their dates [the long-term storage of these is an open compliance question, BR-046 AC10: the policy must state what YuHaul actually does once that is decided]. [Architect: every row and period from the real inventory.]
+6. **How YuHaul uses and shares it** (AC4.4): to route videos, explain decisions and show figures to you. [Owner to confirm:] "YuHaul shares it with no one, except that it sends requests to Google and YouTube through the YouTube API."
+7. **Third-party content and advertising** (AC4.5): [Owner to confirm:] "YuHaul shows no advertising and lets no third party serve content in it." [Architect to confirm: whether any page loads images or other content from YouTube or another site.]
+8. **What your browser stores** (AC4.6): local storage holds your Yu & looks settings and which delivery celebrations you've already seen; session storage holds whether animation is paused and an import in progress. [Architect to confirm the full list, and whether YuHaul or a third party sets any cookie.]
+9. **Deleting your data and removing access** (AC4.7): YuHaul's own way to delete stored data [not yet specified: see the requirement defect reported with this design], and "You can also remove YuHaul's access at any time in your Google security settings: https://security.google.com/settings/security/permissions."
+10. **Changes to this policy** (AC5): "When YuHaul is about to use your data in a new way, this policy is updated first, and YuHaul asks you to agree again before the new use starts." Version and effective date at the top; each version's change notes feed the agreement screen.
+
+##### Accessibility (WCAG 2.2 AA)
+
+- The agreement screen and the documents each have one `h1`, `main`, and headings in order (1.3.1, 2.4.6); focus goes to the `h1` on arrival (2.4.3).
+- No time limit, no pre-checked box, no hidden consent (2.2.1, 3.3.2); the consent sentence is next to the button and names what is agreed.
+- New-tab links say so visibly and to screen readers (good practice; WCAG 3.2.5 itself is AAA); in-app links stay in the same tab.
+- Text at 200% and 320 px reflows (1.4.4, 1.4.10); the button and footer links meet target sizes (2.5.8).
+- The failure message is an alert; nothing else is announced (4.1.3).
 
 #### States and Interactions
 
@@ -2114,17 +2393,7 @@ Advisories are system-generated suggestions based on channel and route performan
   - On confirm: item dismissed from active queue, toast "Deferred item dismissed"
   - On cancel: dialog closes, item unchanged
 
-**Advisory interaction — take action:**
-- System: opens the specific action described in the advisory (e.g., opens YouTube unsubscribe page, highlights route condition for review)
-- Logs the action for reference
-
-**Advisory interaction — dismiss:**
-- System: marks advisory as acknowledged, removes badge from channel row
-- Advisory does not reappear for this specific finding
-
-**Advisory interaction — ignore:**
-- System: hides advisory badge for this channel for 30 days
-- Advisory reappears after 30 days if conditions persist
+**Advisory interactions (take action, dismiss, ignore):** retired 2026-12-11 with the Advisory System; no advisory action is offered anywhere ([BR-044](/docs/requirements/requirements/br-044-truthful-channel-figures-and-advice.md) AC6).
 
 **Manual run trigger interaction:**
 - System: "Run" button in header always visible
@@ -2166,7 +2435,8 @@ Advisories are system-generated suggestions based on channel and route performan
 - Error queue (video errors) empty: "No video errors in the queue." with no icon and no health claim (2026-11-20: the Errors tab also lists channel scan errors; see “Errors page empty states” under the channel scan history section)
 - Deferred queue empty: "No deferred work. All pending items have been processed." + checkmark icon
 - Analytics empty: "Not enough data yet. Analytics will appear after a few processing runs."
-- Channel advisories empty: "No advisories. All channels are performing within expected ranges."
+- Channel figures empty: "No channel figures yet. They appear once a production haul has picked up videos." (2026-12-11; replaces the retired "Channel advisories empty" copy, whose "performing within expected ranges" was a judgement BR-044 AC5 forbids)
+- Keeper playlists empty: "No keeper playlists yet."
 - Configuration history empty: "No configuration changes yet. History will appear as you create and modify routes."
 
 #### Transitions
@@ -2343,10 +2613,20 @@ Advisories are system-generated suggestions based on channel and route performan
 - Requirement: Tables must use semantic `<table>` elements with `<th>` for column headers. Sortable columns must indicate sort state (ascending/descending) via `aria-sort`. Row hover/selection must not be the only way to access row actions — action buttons must be visible or keyboard-reachable.
 - Verification: Automated: axe-core confirms table structure. Manual: screen reader reads column headers and row data.
 
-**Component/interaction: Advisory actions (take action/dismiss/ignore)**
-- Standard: WCAG 2.2 SC 3.2.2 On Input (A), SC 4.1.3 Status Messages (AA)
-- Requirement: Advisory action buttons must have clear accessible labels describing their effect ("Take action: open YouTube to unsubscribe", "Dismiss advisory", "Ignore advisory for 30 days"). Action results must be communicated via `role="status"` toast — not by modifying content the user is currently focused on.
-- Verification: Manual: activate screen reader, navigate to advisory actions, confirm each button's accessible name describes its consequence. Confirm toast announces result after action.
+**Component/interaction: Channel figures (Insights · Channels and channel detail)** *(2026-12-11; replaces the retired advisory-actions entry)*
+- Standard: WCAG 2.2 SC 1.3.1 Info and Relationships (A), SC 1.4.1 Use of Color (A), SC 4.1.3 Status Messages (AA)
+- Requirement: *not measured*, *no data*, every count, every rate and the trend direction are text; no colour, badge or bar carries meaning or judgement; the trend cell has a full visually hidden sentence; the period and trend controls are labelled button groups with `aria-pressed`; a period or trend change is announced once, politely. Details in “Channel Figures — Insights · Channels and Channel Detail” → Accessibility.
+- Verification: Manual: screen reader on a row with unmeasured kept figures and a falling trend; greyscale screenshot; period change announced once with focus kept on the button.
+
+**Component/interaction: Keeper and delivery playlist pickers** *(2026-12-11)*
+- Standard: WCAG 2.2 SC 1.3.1 (A), SC 3.3.1 Error Identification (A), SC 4.1.3 (AA)
+- Requirement: playlists that can't be chosen are disabled options inside an `optgroup` whose label says why; a refusal names the playlist and the route in an alert. Details in “Keeper Playlists — Settings, Delivery Sheet and Quota”.
+- Verification: Manual: screen reader reads the group label and "unavailable" on a route's delivery playlist in Add a keeper playlist; a forced refusal is announced once.
+
+**Component/interaction: Agreement screen and the terms and privacy documents** *(2026-12-11)*
+- Standard: WCAG 2.2 SC 2.4.3 Focus Order (A), SC 3.3.2 Labels or Instructions (A), SC 2.5.8 Target Size (AA)
+- Requirement: one `h1` with focus on arrival; the consent sentence directly before the single Agree and continue button; no time limit or pre-checked control; the documents reachable from every page's footer and, on phones, the More sheet. Details in “Terms of Use, Privacy Policy and Agreement”.
+- Verification: Manual: keyboard-only first use from a deep link to agreement and back to that page with focus on its `h1`; footer links on every page at 320 px.
 
 ### Visual Semantics
 
@@ -2368,7 +2648,6 @@ Advisories are system-generated suggestions based on channel and route performan
 | `color.interactive.destructive` | Destructive actions | Red-tinted for delete, remove, disconnect |
 | `color.border.default` | Structural borders | Low contrast, 1px, used for table borders, input borders |
 | `color.border.focus` | Focus indicators | High contrast (3:1 minimum), visible on keyboard focus |
-| `color.advisory.suggestion` | Advisory badge | Blue-tinted: advisory indicators on channel rows |
 
 **Typography hierarchy:**
 
@@ -2382,7 +2661,7 @@ Advisories are system-generated suggestions based on channel and route performan
 | Monospace | Code, file paths, error messages, data values | Regular | 13–14px |
 
 **Iconography:**
-- Use universal icons: checkmark (accepted/success), X (rejected/error), clock (deferred/pending), alert triangle (warning), magnifying glass (search — if retained as enhancement), plus (create), trash (delete), chevron (navigation), drag handle (reorder), play (run), stop (stop run), dash (not evaluated), info (advisory), spinner (in-progress/transient)
+- Use universal icons: checkmark (accepted/success), X (rejected/error), clock (deferred/pending), alert triangle (warning), magnifying glass (search — if retained as enhancement), plus (create), trash (delete), chevron (navigation), drag handle (reorder), play (run), stop (stop run), dash (not evaluated), spinner (in-progress/transient)
 - Every icon-only button must have an `aria-label`
 - Icons must have minimum 16×16px touch target; interactive icons minimum 24×24px
 
@@ -2473,7 +2752,7 @@ Advisories are system-generated suggestions based on channel and route performan
 - Alternatives considered: Per-route threshold — rejected because duplicate detection is a corpus-level operation.
 - Trade-off accepted: User cannot tune duplicate sensitivity per genre. Acceptable because a single threshold covers the common case.
 
-**DD-12: Retention provenance as progressive disclosure, not a filter**
+**DD-12: Retention provenance as progressive disclosure, not a filter** *(superseded 2026-12-11: the retention-provenance model is retired; a kept video is counted only when YuHaul did not add it to that keeper playlist (BR-046 AC3), so there is no provenance breakdown to show. See DD-22.)*
 - Decision: Retention signal provenance (user-driven vs. YuHaul-routed) is shown as a summary line and per-video badges in the channel detail view, not as a filter on the channel list.
 - Rationale: The channel list needs to remain scannable — the retained count is the primary signal. Provenance breakdown is investigative detail needed during channel evaluation, not during scanning.
 - Alternatives considered: Filter by provenance on channel list — rejected because it adds UI complexity to the primary scan view.
@@ -2522,9 +2801,29 @@ Advisories are system-generated suggestions based on channel and route performan
 - Scope: This clarification does not re-open the SQLite source decision, the no-export decision, or the BR-009 reconciliation semantics. It only clarifies how to read and produce the total corpus size figure.
 
 **DD-21: Saved playlist list with one load/refresh line per editing surface** *(2026-12-10; see “Playlist Pickers — Saved List and Explicit Refresh”)*
-- Decision: Every playlist picker reads YuHaul's saved list for free. One line per editing surface (the "Deliver to" panel, Backtest's "Proposed configuration", Settings → Retention playlists) shows the list's time and the only control that asks YouTube: "Load playlists from YouTube" or "Refresh from YouTube". The picker stays in place in every state and shows a saved target it cannot name as "Playlist {id}", adding "(not in the list)" only when a loaded list lacks it.
+- Decision: Every playlist picker reads YuHaul's saved list for free. One line per editing surface (the "Deliver to" panel, Backtest's "Proposed configuration", Settings → Keeper playlists) shows the list's time and the only control that asks YouTube: "Load playlists from YouTube" or "Refresh from YouTube". The picker stays in place in every state and shows a saved target it cannot name as "Playlist {id}", adding "(not in the list)" only when a loaded list lacks it.
 - Rationale: The owner's rule is that viewing never spends quota and every spend is requested. One line per surface gives one obvious place to ask, and one press fills every picker on the page. Keeping the picker in place lets an existing route keep, show and save its playlist while no list is loaded. Showing the absolute time states what the list can know without inventing urgency.
 - Alternatives considered: A button in every action row or every Backtest route — rejected: identical repeated controls and messages. Replacing the empty picker with the load button (ADR-039's suggestion) — rejected: it hides an existing route's saved playlist. The cost in a tooltip — rejected: hover-only and hidden on touch; the cost is one sentence in the not-loaded line. Relative age or a staleness warning — rejected: age alone requires no action. "(unavailable)" or "(not in your loaded list)" for every unmatched ID — rejected: false or meaningless when nothing is loaded. Refresh outcomes in Yu's bubble — rejected: away from focus and not a live region. Loading automatically after Connect (ADR-039 option E) — rejected: an unrequested spend; revisit only if the owner finds the one press a burden.
+
+**DD-22: Channel figures as plain numbers, counts beside every rate, nothing flagged** *(2026-12-11; see “Channel Figures — Insights · Channels and Channel Detail”)*
+- Decision: The channel table shows picked up, delivered, kept, both keep rates with their counts, duplicates and duplicate share, and a two-period trend as text ("↓ 0.3% → 0.0%" with counts). A decorative three-line flow bar under each name shows proportion within the channel. No colour, badge or wording judges a channel. Default sort Picked up, highest first. Cards below 1024 px.
+- Rationale: The owner wants to see the numbers and judge ("just visualize it … I only keep 1 %"); BR-044 forbids judgement and requires counts. Text carries the facts for every reader; the flow bar makes "a lot came in, a sliver was kept" visible at a glance without becoming the source of truth. Sorting by Picked up puts the biggest producers, where the owner's question is sharpest, first.
+- Alternatives considered: A per-row sparkline over weekly buckets — rejected: BR-045's trend is two periods; weekly buckets are not specified and would add a second, competing trend. Red/green trend arrows — rejected: colour reads as good/bad (BR-044 AC5). A funnel chart instead of the table — rejected: not sortable, and nine figures per channel need a table. A shared absolute scale for the flow bars — rejected: small channels would become dots; the Picked up column already shows size. Keeping a "Usefulness" column — rejected: a judgement word for a retired metric.
+
+**DD-23: One reason line for *not measured*, not one per cell** *(2026-12-11)*
+- Decision: Kept and the keep rates read *not measured* in each cell, and a single keep line above the table gives the reason and the link to fix it. *No data* cells name their empty side in their own second line.
+- Rationale: The not-measured reason is the same for every channel (it depends on keeper playlists and checks, BR-046 AC7), so one line states it once, in reading order before the table. *No data* depends on the row, so it is explained in the row.
+- Alternatives considered: A tooltip per cell — rejected: hover-only and invisible on touch. The reason in every cell — rejected: the same sentence 60 times.
+
+**DD-24: Prevent the keeper/delivery overlap in both pickers, refuse only on races** *(2026-12-11; see “Keeper Playlists — Settings, Delivery Sheet and Quota”)*
+- Decision: Each picker lists the playlists it can't accept in a disabled option group whose label gives the reason ("Delivery playlists of routes (can't be keepers)", "Keeper playlists (can't be delivery playlists)"). Server refusals name the playlist and route. An overlap that already exists shows "Not counting" on the keeper and a warning on the delivery sheet, before any Save.
+- Rationale: BR-046 AC2 forbids the overlap; preventing it is cheaper than refusing it. Listing the playlists, rather than hiding them, answers "where is my playlist?" in place.
+- Alternatives considered: Hiding conflicting playlists — rejected: the person can't tell why a playlist is missing. Allowing the choice and refusing on Add or Save — rejected: an avoidable error. Changing either setting automatically — rejected: BR-031.
+
+**DD-25: An in-place agreement gate with one deliberate action** *(2026-12-11; see “Terms of Use, Privacy Policy and Agreement”)*
+- Decision: Until the current policy version is agreed, every page except the two documents shows the agreement screen at the requested URL, with Yu, a short summary, the waiting note for scheduled hauls, the consent sentence and one **Agree and continue** button. The documents have no Yu stage and are linked from every page's footer, the phone More sheet and Settings.
+- Rationale: BR-047 AC2 forbids showing any feature before agreement, so a dialog over the app is out. Rendering in place keeps deep links. One labelled button with the consent sentence beside it is a clear, deliberate act without a redundant checkbox. Calm documents suit reading; Yu keeps the gate friendly.
+- Alternatives considered: A modal over the Board — rejected: shows the app before agreement. A redirect to `/welcome` — rejected: loses the requested page. A checkbox plus a button — rejected: two controls for one decision. A Decline button — rejected: it would lead nowhere; the waiting note says what not agreeing means.
 
 ### Open Design Questions
 
@@ -2544,6 +2843,21 @@ Advisories are system-generated suggestions based on channel and route performan
 - Owner: Architect (after API investigation)
 - Default: Option A (raw numbers) for v1, with Option B as enhancement
 - Blocking: No — design specifies what to display, implementation determines what's available
+
+**OQ-3: Flow bars in the channel table** *(owner taste, 2026-12-11; non-blocking)*
+- Default: show the decorative flow bar under each channel name and on cards (DD-22). Alternative: numbers only. Recommendation: keep the bars; they are the "just visualize it" the owner asked for and cost one 16 px line per row.
+
+**OQ-4: A tiny graph for the trend** *(owner taste; non-blocking)*
+- Default: text only in the table ("↓ 0.3% → 0.0%" with counts); on the channel detail, text and a small two-period table. Option: a two-bar picture on the detail (decorative, beside the table). Recommendation: text in the table, because two numbers make a straight line that adds nothing; add the two-bar picture on the detail only if the owner wants a picture.
+
+**OQ-5: Default sort of the channel table** *(owner taste; non-blocking)*
+- Default: Picked up, highest first. Alternatives: Kept of picked up, lowest first (needs kept to be measured) or channel name. Recommendation: Picked up, because it is always measured and puts the big producers first.
+
+**OQ-6: Yu on the terms and privacy documents** *(owner taste; non-blocking)*
+- Default: Yu on the agreement screen only, not on the two documents. Alternative: a small Yu stage on the documents too. Recommendation: none on the documents, so they read as calm reference text.
+
+**OQ-7: Policy and terms text** *(owner-owned, blocking for BR-047 release, not for implementation of the screens)*
+- The owner supplies the contact address and approves the final text drafted from “What the documents must say”; the architect confirms the data inventory, browser storage and cookie facts.
 
 ### Derived from
 
@@ -2568,6 +2882,9 @@ Each entry names the accepted authority and the part of this specification that 
 - [BR-040 — Respect YouTube Playlist Capacity](/docs/requirements/requirements/br-040-respect-youtube-playlist-capacity.md), [BR-041 — Bound Playlist-Full Waiting Work](/docs/requirements/requirements/br-041-bound-playlist-full-waiting-work.md) and [OC-007 — Playlist Capacity Deferral Handoff](/docs/requirements/obligation-contracts/oc-007-playlist-capacity-deferral-handoff.md): “Playlist Capacity — Run Evidence and Deferred Work”.
 - [BR-042 — Skip Live and Upcoming Videos Until They Have Ended](/docs/requirements/requirements/br-042-skip-live-and-upcoming-videos-until-ended.md): “Live and Upcoming Videos — Skipped Until Ended”.
 - [ADR-039 — Saved Playlist List With Explicit Refresh](/docs/architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) and [ARS-001 — Route, Playlist, and Run-Outcome API Contracts](/docs/architecture/spec/ars-001-route-and-playlist-api-contracts.md) (§`GET /api/playlists`, §`POST /api/playlists/refresh`), realizing the owner's direction of 2026-12-10 that viewing never spends YouTube quota: “Playlist Pickers — Saved List and Explicit Refresh”, SC-008 and DD-21.
+- [BR-044 — Truthful Channel Figures and Advice](/docs/requirements/requirements/br-044-truthful-channel-figures-and-advice.md) and [BR-045 — Channel Keep Funnel and Trend](/docs/requirements/requirements/br-045-channel-keep-funnel-and-trend.md), with [BR-022 — User Retention and Value Signals](/docs/requirements/requirements/br-022-user-retention-and-value-signals.md) AC8–AC9 and [BR-031 — User Authority Over Policy Decisions](/docs/requirements/requirements/br-031-user-authority-over-policy-decisions.md): “Channel Figures — Insights · Channels and Channel Detail”, the retirement of the Advisory System, US-016 (revised), US-017 (superseded), Experience Context Scenario 6, SC-009, DD-22 and DD-23.
+- [BR-046 — Keeper Playlists as the Keep Signal](/docs/requirements/requirements/br-046-keeper-playlists-as-keep-signal.md): “Keeper Playlists — Settings, Delivery Sheet and Quota”, the Keeper checks ledger row, US-023, SC-010 and DD-24.
+- [BR-047 — Terms of Use and Privacy Policy](/docs/requirements/requirements/br-047-terms-of-use-and-privacy-policy.md): “Terms of Use, Privacy Policy and Agreement”, US-024, SC-011 and DD-25.
 - [ADR-015 — Persist One Durable Corpus Import Completion Timestamp](/docs/architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md) and [ARS-002 — Web Corpus Import API Contract](/docs/architecture/spec/ars-002-web-corpus-import-api.md) (§Durable corpus import metadata): the recency display in “Historical Corpus Import and Recency — Settings” (carried over from the source authorities of the folded recency amendment).
 
 ---
