@@ -36,6 +36,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-10
 
+**Version 32 rehearsal scope restored** in the [Upgrade notes](/docs/user-docs/upgrade-notes.md): the rollback refusal and the kept `unavailable on YouTube` rows are again stated as results of one rehearsal on real binaries with synthetic data, not as general guarantees.
+
 **Passing-state notes removed** from the [Upgrade notes](/docs/user-docs/upgrade-notes.md) (user rule: permanent docs state only the current truth; logs and PRs keep process history). Removed **Where these notes come from** (PR, commit and release-check provenance), the "written for the release candidate" openings, **What has been checked** and **Not established** for versions 32 and the initial upload lookback, and Loom record IDs. Kept every step, command, check, warning and rollback instruction; the version-32 direct-upgrade rule and the future-dated-retry precondition (ADR-027 decision 5) are now standalone operator instructions.
 
 **Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md), version 33 rollback: the independent reviewer rehearsed it on 2026-12-10 and it behaved as described; the "Not established" list no longer includes the rehearsal.
