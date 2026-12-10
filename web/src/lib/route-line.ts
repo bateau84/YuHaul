@@ -184,7 +184,7 @@ export function routeLine(d: RouteDecisionSummary): RouteLine {
     case 'skipped':
       if (d.skip_reason === 'exclusion') return { kind: 'excluded', outcome: 'excluded', reason: exclusionReason(d.causal_exclusion) }
       if (d.skip_reason === 'final_route_matched') return { kind: 'skipped', outcome: 'skipped', reason: same('an earlier final route matched') }
-      if (d.skip_reason === 'disabled') return { kind: 'skipped', outcome: 'skipped', reason: same('route disabled') }
+      if (d.skip_reason === 'disabled') return { kind: 'skipped', outcome: 'skipped', reason: same('route parked') }
       return { kind: 'skipped', outcome: 'skipped' }
     default:
       return { kind: 'unknown', outcome: 'outcome unavailable' }

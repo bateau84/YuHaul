@@ -204,7 +204,7 @@ describe('RouteResults', () => {
       expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
         'Route 1 (00000001) — matchedDetails',
         'Route 2 (00000002) — no matchDetails',
-        'Route 3 (00000003) — skipped: route disabledDetails',
+        'Route 3 (00000003) — skipped: route parkedDetails',
       ])
     })
   })

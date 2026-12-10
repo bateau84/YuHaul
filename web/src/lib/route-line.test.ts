@@ -148,7 +148,7 @@ describe('whole line', () => {
     [{ decision: 'not_matched', failed_condition: failed() }, 'no match', 'needs channel name = “Fireship”'],
     [{ decision: 'skipped', skip_reason: 'exclusion', causal_exclusion: cause() }, 'excluded', 'duration < 75 s'],
     [{ decision: 'skipped', skip_reason: 'final_route_matched' }, 'skipped', 'an earlier final route matched'],
-    [{ decision: 'skipped', skip_reason: 'disabled' }, 'skipped', 'route disabled'],
+    [{ decision: 'skipped', skip_reason: 'disabled' }, 'skipped', 'route parked'],
     [{ decision: 'deferred' }, 'deferred', undefined],
   ])('%j', (over, outcome, reason) => {
     const line = routeLine({ ...base, ...over } as RouteDecisionSummary)
