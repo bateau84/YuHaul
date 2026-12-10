@@ -3,7 +3,7 @@ import { AlertCircle, Loader2 } from 'lucide-react'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
 import { useToast } from '../hooks/useToast'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Panel, YuStage } from '../components/ui'
 import { accountNeed } from '../yu/board'
 import { accountBubble } from '../yu/speech'
@@ -145,6 +145,17 @@ export function SettingsView() {
   const [lookbackMessage, setLookbackMessage] = useState<LookbackMessage | null>(null)
   const lookbackInput = useRef<HTMLInputElement>(null)
   const { addToast } = useToast()
+  // Yu's [Connect] / [Reconnect] link here: once the page has loaded, move
+  // focus to the account section so the person lands where they act.
+  const location = useLocation()
+  const accountRef = useRef<HTMLElement>(null)
+  const accountFocusedRef = useRef(false)
+  const loaded = settings !== null
+  useEffect(() => {
+    if (!loaded || location.hash !== '#youtube-account' || accountFocusedRef.current) return
+    accountFocusedRef.current = true
+    accountRef.current?.focus()
+  }, [loaded, location.hash])
 
   useEffect(() => {
     let cancelled = false
@@ -702,8 +713,8 @@ export function SettingsView() {
         </p>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }} id="youtube-account">
-        <h2 className="section-title">Account</h2>
+      <section className="card" style={{ marginBottom: 16 }} id="youtube-account" aria-labelledby="youtube-account-title" tabIndex={-1} ref={accountRef}>
+        <h2 className="section-title" id="youtube-account-title">Account</h2>
         {settings.account_connected ? (
           <>
             <p>{settings.account_email ? `Connected as ${settings.account_email}` : 'Connected'}</p>
@@ -724,7 +735,7 @@ export function SettingsView() {
             <button className="button button--primary" onClick={connectAccount}>Connect YouTube account</button>
           </>
         )}
-      </div>
+      </section>
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h2 className="section-title">Retention playlists</h2>

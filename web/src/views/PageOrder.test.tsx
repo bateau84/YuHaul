@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
 import { ToastProvider } from '../components/ToastProvider'
@@ -55,4 +55,20 @@ it('focuses the channel detail h1 on navigation and keeps it after loading', asy
   const heading = await screen.findByRole('heading', { level: 1, name: /^Insights · Channel .+/ })
   await screen.findByRole('heading', { name: 'Advisories' })
   expect(document.activeElement).toBe(heading)
+})
+
+// Yu's [Connect] / [Reconnect] lead to Settings → YouTube account: the section
+// receives focus once Settings has loaded, so keyboard and screen-reader users
+// land where they act.
+it('/settings#youtube-account moves focus to the account section', async () => {
+  render(
+    <MemoryRouter initialEntries={['/settings#youtube-account']}>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </MemoryRouter>,
+  )
+  const section = await screen.findByRole('region', { name: 'Account' })
+  expect(section).toHaveAttribute('id', 'youtube-account')
+  await waitFor(() => expect(document.activeElement).toBe(section))
 })
