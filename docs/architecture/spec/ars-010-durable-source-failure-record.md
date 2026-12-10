@@ -6,7 +6,7 @@ tags: [architecture, specification, discovery, errors, migration, diagnostics, a
 timestamp: 2026-11-20T00:00:00Z
 ---
 
-**Status:** accepted technical contract, amended 2026-11-20 for review `833a06fb` MAJOR-1 (§4.5, the per-run scan outcome). §1–§4.4 are implemented in `5f849ea` and `1a0bf19` (local candidate on `interim-uploads-isolation`); evidence: review record `833a06fb` ("with fixes", reviewer session `ses_e09c5a500ffepaBHsFYpJCNTXG`), not rerun by the architect. §4.5 and the explicit D1 flag are implemented in `f88ada9`; evidence coder-run on `f88ada9`: `go test -race` on store, state, discovery, pipeline, server, stats and diag, `go test ./...`, and the web suite (865 tests) all pass; see [Implementation evidence](#implementation-evidence).
+**Status:** accepted technical contract, amended 2026-11-20 with §4.5 (the per-run scan outcome) and the explicit D1 flag.
 
 It builds on the channel-granular interim ([ADR-020](../decisions/adr-020-interim-channel-granular-uploads-isolation.md)), and the two ship together. It realizes the source-failure part of [ARD-006](../design/ard-006-isolate-uploads-source-failures.md) and [ARS-009 §5](ars-009-durable-discovery-page-handoff.md#5-authorized-inspection-contract). The page handoff, sealed scope, assessment and floor rows remain with ARS-009 and its later migration.
 
@@ -239,11 +239,11 @@ Work on top of the interim branch (`interim-uploads-isolation`). Allowed changes
 - Remove D6: the `discovery_incomplete` projection in `internal/stats/store.go`, `internal/state/models.go` and the SPA, if present.
 - Web: a new client function and types, the Errors source section, and the Run Detail coverage block, with tests. Reuse `failure-reason.ts`'s reason admission set.
 
-**Amendment 2026-11-20 (§4.5 and the D1 flag), on top of `1a0bf19`:**
+**Amendment 2026-11-20 (§4.5 and the D1 flag):**
 
 - `internal/store/migrations/030_discovery_source_failure.up.sql`: append the `ALTER TABLE run ADD COLUMN discovery_scan_outcome …` statement from §1. Extend the store migration tests to cover the column, its CHECK, `NULL` on existing rows, and a clean install plus the `029 → 030` upgrade.
 - `internal/state`: a writer `SetDiscoveryScanOutcome(ctx, runID, value)` for `cut_short` and `completed`. Add a scan-outcome parameter to the terminal failure write: extend `Store.FailRun` and `Machine.FailRun`, or add a `…WithScanOutcome` variant, so `no_source_scanned` is set in the same UPDATE. Add a `DiscoveryScanOutcome` field to the run read and the public projection `discovery_scan` (`in_progress` mapping, unknown → `null`) in `models.go` and the run select in `internal/stats/store.go`. Plus tests.
-- `internal/discovery/engine.go`: add the explicit `isolateSources` parameter (`RunBound` true, `Run` false), replacing the `byID` reuse at the D1 branch (`engine.go:165,180` in `1a0bf19`). Add write 1 before the first uploads request and write 2 at a normal scan end.
+- `internal/discovery/engine.go`: add the explicit `isolateSources` parameter (`RunBound` true, `Run` false), replacing the `byID` reuse at the D1 branch. Add write 1 before the first uploads request and write 2 at a normal scan end.
 - `internal/pipeline/pipeline.go`: choose the terminal failure write with the `no_source_scanned` parameter when `errors.Is(err, discovery.ErrNoSourceScanned)`.
 - Web: types and the Run Detail coverage-block selection rule from §4.5, using the design copy, with tests.
 
@@ -328,22 +328,9 @@ Unchanged:
    - A zero-row run shows no block for every value.
    - The legacy `Run` path isolates nothing, even with `byID` forced true.
 
-## Implementation evidence
-
-The status above names the implementing commits. Assembled evidence: reviewer recheck `0a9116c4` (PASS, real binary at `fa26c33`) proved:
-- every scan-outcome variant, including budget stop, quota, AC8, Stop and crash-resume;
-- the 029→030 upgrade and the older binary refusing version 30;
-- the Errors page at 320 px.
-Release check `6d65f7ef` (PASS, PR #4 at `2930a2d` over a `debad57` database) proved:
-- upgrade and rollback on real binaries;
-- the A/B/C production run with B's 404 recorded and shown in Errors and Run Detail;
-- Errors, Deferred, Runs, Run Detail, Videos and Settings in a browser at 1280 and 320 px, with no overflow and no new console errors;
-- the full Go, race, integration and web suites, and CI run `44648517615`.
-Still not run: screen-reader and 200% zoom checks. The designer still owes the `in_progress` copy.
-
 ## Release notes
 
-- **Rollback after `030`:** once migration `030` has been applied, any image built before `030` fails at startup, because its embedded migration chain ends at `029` and it refuses the version-30 database. Rolling back the image alone does not work. To roll back, stop the writers, restore a database backup taken before `030` was applied, then start the older image. Take that backup immediately before deploying the first `030` image. This applies to every later migration too. The operator-facing copy is [Upgrade notes](../../user-docs/upgrade-notes.md); the PR body for the `030` release must repeat it.
+- **Rollback after `030`:** once migration `030` has been applied, any image built before `030` fails at startup, because its embedded migration chain ends at `029` and it refuses the version-30 database. Rolling back the image alone does not work. To roll back, stop the writers, restore a database backup taken before `030` was applied, then start the older image. Take that backup immediately before deploying the first `030` image. This applies to every later migration too. The operator-facing copy is [Upgrade notes](../../user-docs/upgrade-notes.md); a release that introduces a migration repeats it.
 
 ## Open questions
 

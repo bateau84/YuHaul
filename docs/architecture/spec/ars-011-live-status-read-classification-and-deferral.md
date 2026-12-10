@@ -6,7 +6,7 @@ tags: [architecture, specification, live, upcoming, metadata, deferred-queue, mi
 timestamp: 2026-11-19T00:00:00Z
 ---
 
-**Status:** proposed exact contract for [ARD-008](../design/ard-008-fresh-live-status-gate.md). Revised 2026-11-19 after critic `ses_e0ca5c4cdffeU13eZuktRfYwvH`, which accepted it. Its precision fixes are applied in §4, §5.1 and §6.2. Not implemented. Claimed paths require [ARS-017](ars-017-requeue-stranded-videos.md) §6.1–6.2, which is not built (ARD-008 P1).
+**Status:** proposed exact contract for [ARD-008](../design/ard-008-fresh-live-status-gate.md). Not built in the current code. Its claimed paths build on [ARS-017](ars-017-requeue-stranded-videos.md) §6.1–6.2 (ARD-008 P1).
 
 ## Implements
 

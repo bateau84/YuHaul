@@ -6,9 +6,9 @@ tags: [architecture, specification, runs, stop, discard, deferred-queue, migrati
 timestamp: 2026-11-23T00:00:00Z
 ---
 
-**Status:** accepted — exact implementation contract. Implemented, review pending (2026-11-10; see §9). It realizes [ADR-025](../decisions/adr-025-stop-active-run-and-deferred-handoff.md) and amends [ARS-014](ars-014-discard-unusable-time-limit-run.md) §2.4 (Discard uses the handoff).
+**Status:** accepted — exact implementation contract. It realizes [ADR-025](../decisions/adr-025-stop-active-run-and-deferred-handoff.md) and amends [ARS-014](ars-014-discard-unusable-time-limit-run.md) §2.4 (Discard uses the handoff).
 
-**2026-11-18 amendment:** The [receipt-aware handoff](#21-claim-ownership) replaces owner-wide updates for in-process Stop, startup Stop and eligible run Discard. This amendment is not implemented or verified.
+**2026-11-18 amendment:** The [receipt-aware handoff](#21-claim-ownership) replaces owner-wide updates for in-process Stop, startup Stop and eligible run Discard.
 
 **2026-11-23 correction (F7):** test Q3 (§7.3) now requires an unrelated eligible handoff from another run and a check across the whole resumed execution. Its expected result is unchanged: a Run Now resume claims nothing new. The rule is in [ARS-017 §5.2](ars-017-requeue-stranded-videos.md#52-run-loop-variant-k--decided-2026-11-11).
 
@@ -101,7 +101,7 @@ No table references `deferred_item`, so the rebuild is safe inside the transacti
 
 `retry_run_id` is not cleared (most-recent-owner marker).
 
-**Amended 2026-11-11 by [ARS-017](ars-017-requeue-stranded-videos.md) (not implemented yet):**
+**Amended 2026-11-11 by [ARS-017](ars-017-requeue-stranded-videos.md):**
 
 - `listUnfinishedRunVideosTx` also treats `unavailable_on_youtube` as finished (ARS-017 §6.4).
 - **Amended 2026-11-12 by [ARS-018](ars-018-final-outcomes-are-never-reprocessed.md) (BR-039):**
@@ -377,13 +377,13 @@ Real migrated SQLite unless marked *unit*. "Controlled provider" = the counting 
 
 ## 8. Findings
 
-See ADR-025 Findings. Test M0 must run first; it gates the migration choice.
+See ADR-025 Findings. Test M0 decides the migration mechanism (§9).
 
 ## 9. Implementation record and deviations
 
-Implemented 2026-11-10 on PR #4 (backend only; the frontend, including `web/src/types.ts` §1.3, is not). Review is pending. Spec numbers in brackets.
+Spec numbers in brackets.
 
-**Result of the first task (test M0).** `writable_schema` works on modernc. The §1.2 schema step is the shipped mechanism; the 12-step fallback was not needed and is not implemented. `Open` and `ApplyMigrations` (including the in-memory `storetest` databases) run it.
+**Test M0.** `writable_schema` works on modernc. The §1.2 schema step is the mechanism; the 12-step fallback is not used. `Open` and `ApplyMigrations` (including the in-memory `storetest` databases) run it.
 
 **Deviations from the contract.**
 

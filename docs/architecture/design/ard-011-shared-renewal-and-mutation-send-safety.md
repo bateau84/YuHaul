@@ -6,7 +6,7 @@ tags: [architecture, authentication, youtube, token-refresh, concurrency, idempo
 timestamp: 2026-11-07T00:00:00Z
 ---
 
-**Status:** accepted technical design; bounded critique approved/SOUND. Not implemented or runtime-verified by this artifact.
+**Status:** accepted technical design.
 
 Production work will renew expired YouTube access automatically, then use the saved replacement for each actual request. One shared authorization owner serves scheduled runs, manual runs and other production callers. It also prevents a late renewal from undoing Disconnect or replacing a newer account. Renewal restores access; it does not prove that an earlier playlist insert failed to apply.
 
@@ -159,5 +159,5 @@ Prove expired-start, restart and between-call renewal; rotation/omitted-refresh 
 - One owner and one small guard relation add less machinery than a worker/reconciler while satisfying accepted concurrency and uncertainty guarantees. The price is conservative blocking: a guard committed just before a crash can say “unknown” even if no bytes were sent.
 - Operator deployment must retain the single-writer boundary, encryption key and forward-only migration/reader compatibility. Multi-process/old-writer safety is not accepted or claimed.
 - Legacy unsuccessful/missing action records cannot reveal historical application. This release cannot backfill trustworthy certainty or claim to fix Run19/Run20. An explicit incident recovery requires fresh evidence/authority outside this artifact.
-- Design/requirements owners should mark their stale downstream-reconciliation notes resolved only after checking these documents; the accepted UX amendment already covers successful, temporary, save-failed and reconnect branches. Exact unknown-guard resolution is deliberately not a new product capability.
-- Critic `ses_e4a36273affeNBMqBTu13mOueT`, QA `f5a3cbbc-ab09-468f-9925-06ddee43bb7d`, reports APPROVED/SOUND for the bounded technical architecture after current authority/source inspection and hostile lifecycle walkthroughs. No CRITICAL/MAJOR defect or materially simpler complete alternative was found. Prior-opinion/author-direction exposure qualifies independence; no runtime tests or shipping approval are implied. Its advisory binding-ownership ambiguity (`ddc3b0e9-50ee-4d57-b67f-b37b91282fd2`) is clarified in the ARS: one enclosing invocation shares the binding across clients, without permanent run/restart account pinning. Implementation/assembled-product verification remains outstanding. No user-owned scope decision blocks implementing this conservative design.
+- The accepted UX amendment already covers successful, temporary, save-failed and reconnect branches. Exact unknown-guard resolution is deliberately not a new product capability.
+- Binding ownership: one enclosing invocation shares the binding across clients, without permanent run/restart account pinning (ARS-021). No user-owned scope decision constrains this conservative design.

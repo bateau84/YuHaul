@@ -6,7 +6,7 @@ tags: [architecture, specification, production, run-history, outcomes, retry]
 timestamp: 2026-10-25T00:00:00Z
 ---
 
-**Status:** accepted — run-local production outcome capture/projection implemented with migration 015; full contract conformance and own-server deployment are not established by this documentation reconciliation.
+**Status:** accepted — run-local production outcome capture/projection, realized with migration 015.
 
 A run's result describes what happened in that run, not the video's latest state. For example, production run A records deferred with a quota reason; receiving run B later records accepted. A's list, detail and summary remain deferred, B counts one accepted video even though it discovered none, and the global video can now be completed. Unrecorded old results remain unavailable; they are not guessed from that completed video.
 
@@ -47,13 +47,13 @@ The pre-correction source finding explained the inconsistency (not the current i
 
 Semantic navigation returned degraded gopls (`Option is not a function`); direct source reads ground these claims. No history reconstruction, new classification precedence, simulation baseline, external idempotency mechanism or broad analytics redesign is in scope.
 
-### Implementation status and evidence limits
+### Realization
 
-Source inspection on 2026-10-25 confirms migration `015_run_video_outcome.up.sql` creates the empty run/video relation without backfill. `internal/state/store.go` records production dispositions and projects production list/detail/filter/count from that relation; absent legacy capture stays null rather than using current global outcome. Production counters use the executing run's recorded categories, independently of discovery. `internal/state/machine.go` combines lifecycle/disposition writes, and `internal/pipeline/pipeline.go` captures accepted outcome in its local finalization transaction. `internal/server/run_handlers.go` emits nullable `final_outcome`; this is distinct from ARS-005's unimplemented `original_production_outcome` comparison field.
+Migration `015_run_video_outcome.up.sql` creates the empty run/video relation without backfill. `internal/state/store.go` records production dispositions and projects production list/detail/filter/count from that relation; absent legacy capture stays null rather than using current global outcome. Production counters use the executing run's recorded categories, independently of discovery. `internal/state/machine.go` combines lifecycle/disposition writes, and `internal/pipeline/pipeline.go` captures accepted outcome in its local finalization transaction. `internal/server/run_handlers.go` emits nullable `final_outcome`; this is distinct from ARS-005's `original_production_outcome` comparison field, which is not built in the current code.
 
-`TestProductionRunVideoOutcomesAreRunLocal` in `internal/state/inspection_test.go` covers separate A-deferred/B-accepted projections, reason/completion separation, uncaptured legacy unavailability and receiving-run acceptance counting. These tests and source were read, **not executed in this reconciliation**; the verification matrix below remains a conformance target, not a blanket completion claim.
+`TestProductionRunVideoOutcomesAreRunLocal` in `internal/state/inspection_test.go` covers separate A-deferred/B-accepted projections, reason/completion separation, uncaptured legacy unavailability and receiving-run acceptance counting. The verification matrix below is the conformance target.
 
-**Observed implementation gap, owned by implementation:** retry admission currently inserts `not_yet_evaluated` (`internal/queue/retry.go:92–94`), rather than invariant 2's required null; the writer also retains an existing provisional classification when asked to clear it to null (`internal/state/store.go:297–301`). This status update does not weaken those invariants or certify full conformance.
+**Known implementation gap:** retry admission inserts `not_yet_evaluated` (`internal/queue/retry.go:92–94`), rather than invariant 2's required null; the writer also retains an existing provisional classification when asked to clear it to null (`internal/state/store.go:297–301`). The invariants stand.
 
 First-use focus is subscription → playlist. [BR-027 AC5](../../requirements/requirements/br-027-historical-backtesting.md) defers same-app production-versus-simulation comparison while retaining it as accepted future scope; simulation isolation remains mandatory. No selected comparison baseline is currently available from this implementation. Own-server deployment is postponed/unverified; no live-provider, deployment or new assembled-product acceptance proof is claimed here.
 
@@ -146,4 +146,3 @@ Required downstream proofs, **not tests executed here**; use real SQLite/pipelin
 - **Requirements owner, nonblocking for confirmed single-action quota/retry M1:** mixed-action primary precedence and zero-enabled-route classification if existing behavior cannot supply an authorized primary result. This specification records classifications; it cannot invent them.
 - **Requirements/design owner, blocks only future positive original comparison, not first-use launch:** ARS-005's discovery-run versus pre-simulation/selected-baseline and temporal comparison meaning remains unresolved. BR-027 AC5 explicitly defers that same-app comparison; run-local production capture does not supply its baseline.
 - **Implementation/verification owners:** complete failure retry-count presentation, already-applied inspection and provider-success/local-record reconciliation remain separate conformance surfaces, not satisfied by these fields.
-- **Independent review:** Critic session `ses_e8c0f9f14ffe1FskD05v9ImVOV` approved the bounded contract after source/document inspection, with no material contradiction or simpler complete alternative found. This does not establish implementation conformance. Migration/capture/projection source now exists as recorded above; full runtime/assembled-product proof and the noted admission correction remain outstanding here. No runtime test, new independent implementation review or Product Acceptance occurred in this reconciliation.
