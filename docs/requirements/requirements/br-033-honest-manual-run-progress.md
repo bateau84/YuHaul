@@ -49,7 +49,7 @@ Verify through the assembled browser and application API against a controlled pr
 
 ## Reconciliation and limits
 
-The baseline above was extracted from the relayed request and accepted BRs before reading downstream design/architecture in this pass. The assignment had already supplied the designer recommendation and a suspected event-shape mismatch; neither supplies new product authority or a confirmed root cause.
+The baseline above comes from the relayed request and accepted BRs, not from downstream design or architecture. The designer recommendation and the suspected event-shape mismatch supplied with the request are neither product authority nor a confirmed root cause.
 
 - **Aligned:** accepted design US-009 already names discovering/evaluating/acting feedback and navigation to the new run. Its accessibility/focus requirements and BR-029 already cover the human-facing quality obligations. No duplicate US, design, or QS is introduced.
 - **Concurrent design reconciliation:** the designer's 2026-11-05 §Run Now — Recorded Progress and Closure amendment became visible during this pass and is aligned on saved-phase readback, unknown/zero distinction, stale observations, and terminal confirmation. Its Overview placement, five-second refresh, exact copy/phase labels, tab-return behavior, and controls are design-owned realization, not additional BR-033 promises derived from implementation. No conflict was found; this pass did not edit or validate that design artifact.
