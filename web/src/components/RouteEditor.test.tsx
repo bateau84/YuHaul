@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { RouteEditor } from './RouteEditor'
 import * as mock from '../api/mock'
+import { loadedList } from '../test/playlists'
 import type { Route } from '../types'
 
 const ROUTE_UUID = '11111111-2222-4333-8444-555555555555'
@@ -25,10 +26,10 @@ const routeFixture = (overrides: Partial<Route> = {}): Route => ({
 describe('RouteEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.spyOn(mock, 'listPlaylists').mockResolvedValue([
+    vi.spyOn(mock, 'getSavedPlaylists').mockResolvedValue(loadedList([
       { playlist_id: 'PLmusic', playlist_name: 'Music Discovery' },
       { playlist_id: 'PLambient', playlist_name: 'Ambient' },
-    ])
+    ]))
   })
 
   it('shows validation errors for empty name, conditions, and actions', async () => {
@@ -233,37 +234,6 @@ describe('RouteEditor', () => {
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(onDelete).not.toHaveBeenCalled()
-  })
-
-  it('shows empty playlist state with link to YouTube', async () => {
-    vi.spyOn(mock, 'listPlaylists').mockResolvedValue([])
-    const onSave = vi.fn()
-    render(
-      <RouteEditor
-        route={routeFixture()}
-        onSave={onSave}
-        onCancel={() => {}}
-      />
-    )
-
-    await waitFor(() => expect(screen.getByText('No playlists found.')).toBeInTheDocument())
-    expect(screen.getByRole('link', { name: /Create a playlist on YouTube first/i })).toHaveAttribute('href', 'https://www.youtube.com')
-  })
-
-  it('shows playlist error with retry button', async () => {
-    vi.spyOn(mock, 'listPlaylists').mockRejectedValueOnce(new Error('network error'))
-    const onSave = vi.fn()
-    render(
-      <RouteEditor
-        route={routeFixture()}
-        onSave={onSave}
-        onCancel={() => {}}
-      />
-    )
-
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/network error/i))
-    fireEvent.click(screen.getByRole('button', { name: /Retry/i }))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
   })
 
   it('cleans the between value when switching to a single-value operator', async () => {

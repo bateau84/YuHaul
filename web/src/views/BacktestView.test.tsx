@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { BacktestView } from './BacktestView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
+import { notLoaded } from '../test/playlists'
 import type { Route, Run } from '../types'
 
 function renderWithProviders(ui: React.ReactElement) {
@@ -60,6 +61,10 @@ function uploadRoutes(routes: Route[]) {
 }
 
 describe('BacktestView', () => {
+  beforeEach(() => {
+    // No saved playlist list, so route names are not repeated as playlist options.
+    vi.spyOn(mock, 'getSavedPlaylists').mockResolvedValue(notLoaded())
+  })
   afterEach(() => {
     vi.restoreAllMocks()
   })

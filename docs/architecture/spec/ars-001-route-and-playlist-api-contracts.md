@@ -3,16 +3,16 @@ type: specification
 title: ARS-001 — Route, Playlist, and Run-Outcome API Contracts
 description: Exact public contracts for route action naming, playlist enumeration, distinct-video route match counts, run-video outcome filtering, and route/run list success and failure responses.
 tags: [architecture, specification, api, routes, playlists, errors, pagination]
-timestamp: 2026-11-07T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 ---
 
 **Status:** accepted
 
-The API-level contracts in this artifact are settled. Route-list `match_count` counts distinct matched videos within its displayed time scope; because the Route List has no period selector, the scope is lifetime. The user-visible route/run list error and retry behavior is defined by the accepted design amendment, not by this API specification. Failed-attempt quota accounting remains explicitly outside this contract.
+The API-level contracts in this artifact are settled. Route-list `match_count` counts distinct matched videos within its displayed time scope; because the Route List has no period selector, the scope is lifetime. The user-visible route/run list error and retry behavior is defined by the accepted design amendment, not by this API specification. Failed-attempt quota accounting remains explicitly outside this contract. **Amended 2026-12-10 ([ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)):** `GET /api/playlists` now serves a saved copy and never calls YouTube; the new `POST /api/playlists/refresh` is the only playlist fetch. The amendment is accepted and implemented on branch `fix/playlist-list-quota` (`dc6de61` backend, `972b6e9` web; not merged; independent review pending).
 
 In everyday use, the Route Editor asks the API for the user's playlists and sends the selected playlist with the action name shown in the accepted design. The route list includes a lifetime count of distinct videos that matched each route in production decisions. If the same video matches a route in multiple production runs, it contributes once. On a run's detail page, the user can select an outcome category; the API filters the run's videos and reports totals for that filtered set. A successful empty route or run list is different from a server failure: an empty list is returned as `[]`; a failed read is an HTTP error and never masquerades as an empty result.
 
-For example, a user with 75 playlists receives all 75 from one successful `GET /api/playlists` response, fetched through two YouTube pages. If the second page fails, the API returns an error rather than a plausible but incomplete list. If the same video matched one route in three production runs, that route's lifetime `match_count` includes it once. Selecting `failed` on a run's detail page returns only failed video outcomes, and its pagination total counts all failed outcomes in that run, not just the current page. If the route-count query fails, `GET /api/routes` fails as a whole instead of showing zero for an unknown count.
+For example, a user with 75 playlists who presses the picker's refresh control gets all 75 from one successful `POST /api/playlists/refresh`, fetched through two YouTube pages; later `GET /api/playlists` calls return the saved 75 without calling YouTube. If the second page fails, the refresh returns an error rather than a plausible but incomplete list, and the previous saved list stays in use. If the same video matched one route in three production runs, that route's lifetime `match_count` includes it once. Selecting `failed` on a run's detail page returns only failed video outcomes, and its pagination total counts all failed outcomes in that run, not just the current page. If the route-count query fails, `GET /api/routes` fails as a whole instead of showing zero for an unknown count.
 
 ## Derived from
 
@@ -34,6 +34,7 @@ For example, a user with 75 playlists receives all 75 from one successful `GET /
 - [ADR-007 — Canonical Route Action Type](../decisions/adr-007-canonical-route-action-type-api-boundary.md)
 - [ADR-011 — Stable UUID Route Identity](../decisions/adr-011-stable-uuid-route-identifiers.md)
 - [ADR-012 — Proposal-Only Routes Use Inactive Identity Anchors](../decisions/adr-012-proposal-route-identity-anchors.md)
+- [ADR-039 — Saved Playlist List With Explicit Refresh](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)
 - [ARS-004 — Route UUID Schema, API, and Migration Contract](ars-004-route-uuid-schema-api-migration.md)
 
 ## Satisfies
@@ -44,6 +45,7 @@ For example, a user with 75 playlists receives all 75 from one successful `GET /
 - BR-015, BR-028, and OC-003: run-scoped route-stat order, when available, is projected from run-specific snapshot or decision evidence, never from mutable current route state.
 - Anchor AC4 and the accepted design spec §Route Editor — Action configuration UI: route actions use the specified playlist action and real user playlists.
 - Anchor AC18: this artifact specifies one quota unit per successful playlist-listing page. Comprehensive accounting of failed attempts is blocked by proposed OC-001 and is not claimed here.
+- Anchor AC19 and the owner's 2026-12-10 direction (ADR-039): viewing a playlist picker never spends quota; only an explicit refresh does.
 - Anchor AC20 and the accepted design spec §Route List: the route list carries the required match-count field.
 - BR-020 AC2 and its clarified AC7: the Route List match count counts distinct matched videos per route within the displayed scope. This API spec realizes that clarified meaning without making unrelated BR-020 status or statistics decisions.
 - BR-021 AC1/AC6 and the accepted Route Identity design amendment: channel detail exposes per-route production match counts and keeps same-named routes distinct by UUID.
@@ -57,6 +59,7 @@ For example, a user with 75 playlists receives all 75 from one successful `GET /
 - [ADR-007 — Canonical Route Action Type](../decisions/adr-007-canonical-route-action-type-api-boundary.md)
 - [ADR-011 — Stable UUID Route Identity](../decisions/adr-011-stable-uuid-route-identifiers.md)
 - [ADR-012 — Proposal-Only Routes Use Inactive Identity Anchors](../decisions/adr-012-proposal-route-identity-anchors.md)
+- [ADR-039 — Saved Playlist List With Explicit Refresh](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)
 
 ## Scope
 
@@ -68,7 +71,8 @@ Later diagnostic/count/action projections and current inspection evidence limits
 
 The following is confirmed against current source and targeted automated tests; it records realization and does not change the accepted contract above:
 
-- **Playlist listing:** `cmd/server/main.go` follows every `nextPageToken`, preserves upstream order, and records one quota unit per successful page through the YouTube client's recorder. A later-page failure returns no partial list while prior successful-page entries remain recorded. The endpoint has no browser pagination; the Route Editor uses the one complete result. Go tests passed for multi-page listing, order, per-page quota, later-page failure, and empty success.
+- **Playlist listing (2026-10-24 record, superseded for GET by ADR-039):** page aggregation, upstream order, one quota unit per successful page and complete-or-nothing now apply to `POST /api/playlists/refresh` (`playlistFetcher` in `cmd/server/main.go`).
+- **Saved playlist list (ADR-039, 2026-12-10, branch `fix/playlist-list-quota`, not merged):** migration `033_saved_playlist_list`, `internal/playlists` (saved copy, 30-day limit, authorization binding, deletion on GET/refresh/startup, single-flight refresh, failure classes), `GET /api/playlists` and `POST /api/playlists/refresh` in `internal/server/server.go`. Go tests P1–P14 in `internal/playlists/service_test.go` and `cmd/server/saved_playlists_test.go`, and status/log-level mapping in `internal/server/server_test.go`, passed; web tests W1–W5 in `web/src/components/PlaylistPickers.test.tsx` passed. The composition check on the real binary with a local fake YouTube passed: opening Settings, a delivery sheet and Backtest sent 0 `playlists.list` requests and added 0 ledger rows; one load sent one request per page (2 pages, 2 rows); with the daily limit used up a refresh sent 0 requests, answered `429` and wrote no ERROR line. Independent review pending.
 - **Action translation:** route CRUD, run decision detail, configuration-history version/diff/restore, dry-run drafts, and backtest proposals use `add_to_playlist` at public input/output boundaries and retain `playlist_insert` in persisted route/action/snapshot representations. Targeted Go tests passed for route round trips, legacy stored values, history serialization, and proposal-input cases.
 - **Route List count:** `GET /api/routes` merges `COUNT(DISTINCT rd.video_id)` from matched decisions in scheduled/manual runs. Each list response carries integer `match_count`; route detail omits it. No `GET /api/routes/{route_uuid}/stats` handler is registered, and the server regression test observes 404 for that path. The `ListRouteMatchCounts` store method remains as the aggregate supporting this list projection; it is not a per-route endpoint. Targeted router/server tests passed.
 - **Route identity (route-management CRUD/reorder, run-video decisions, statistics/analytics, and channel detail realized; other surfaces still integer):** `GET /api/routes` returns UUID `id` values with UUID child `route_id` values and the list-only `match_count`; `GET`/`PUT`/`DELETE /api/routes/{route_uuid}` parse the canonical hyphenated UUID (uppercase hex accepted on input, lowercase on output), return `400 {"error":"invalid route id"}` for malformed/numeric path IDs, and preserve the existing `404 route not found` for valid-but-unknown or soft-deleted UUIDs; `POST /api/routes` rejects any caller-supplied `id` and assigns a server-side UUID in the create transaction, accepting duplicate display names; `PUT` preserves the route UUID across rename and reconfiguration; `PUT /api/routes/reorder` accepts UUID `route_ids` and rejects malformed (`400`), duplicate (`400`), unknown/soft-deleted (`404`), and omitted-active (`400`) entries before persisting order without changing identities. Route detail omits `match_count`, and a serializer that cannot resolve a public identity fails the endpoint instead of emitting an integer. Run-video decision surfaces (`GET /api/runs/{run_id}/videos` and its decision detail) emit UUID `route_decisions[].route_id` resolved through the registry, including soft-deleted and snapshot-only route keys; `route_name` comes from that run's immutable ConfigVersion snapshot, with the current persisted label used only as legacy fallback when no usable snapshot exists (OC-003 incomplete context), and a decision whose route has no registry mapping fails the endpoint instead of emitting an integer or a name-only label. Run-scoped statistics and analytics have shipped: `GET /api/runs/{run_id}/route-stats` and `GET /api/analytics/route-match-rates` emit registry-resolved UUID `route_id` values while internal grouping and enrichment keep the integer route key, run-scoped `route_name` comes from that run's immutable ConfigVersion snapshot with the current persisted label used only as legacy fallback when no usable snapshot exists (OC-003 incomplete context), cross-run analytics keep the current persisted display label, and a missing mapping fails the endpoint instead of emitting an integer or a name. Channel detail has shipped: `GET /api/analytics/channels/{channel_id}` returns `matched_routes` as `{route_id, name, match_count}` objects — one entry per route identity with `COUNT(DISTINCT route_decision.video_id)` evidence from `scheduled`/`manual` runs only, soft-deleted routes included, ordered by name and then canonical UUID — and a missing identity mapping or route label fails the whole request with its existing `500` contract. Dry-run/backtest proposals have shipped: `POST /api/runs/dry-run` `draft_configuration` and `POST /api/backtest` `proposed_configuration` take UUID `routes[].id` values — canonical hyphenated UUIDv4 (uppercase hex accepted on input, lowercase on output), `400 {"error":"invalid route id"}` for missing, malformed, non-v4, numeric-alias, or duplicate-within-one-proposal IDs, and never name-based identity — resolved through the ADR-012 inactive identity-anchor ingest in one transaction with the immutable snapshot and run row, so results for those runs project UUID route references through the run-video, statistics, and configuration-history surfaces above. No route-identity field remains integer on the wire; migration 012 and the startup backfill already assign and validate UUIDv4 mappings for every route before serving. Targeted Go tests cover real store+handler duplicate-name independence, UUID-only responses, numeric-alias rejection, UUID stability across rename/reorder/soft-delete, reorder validation, detail-without-`match_count`, run-video evidence (snapshot labels across rename, soft delete, snapshot-only keys and duplicate names, legacy/corrupt-snapshot fallback, and fail-closed 500 on a missing identity mapping), and statistics/analytics evidence (UUID-only `route_id`, duplicate-name routes kept distinct, production-only distinct-video counts excluding dry-run/replay/backtest, run-snapshot labels surviving a later rename, `matched_routes` empty `[]`, and fail-closed 500s on a missing identity mapping).
@@ -131,18 +135,48 @@ For route actions in `POST /api/routes`, `PUT /api/routes/{route_uuid}`, `GET /a
 
 ### `GET /api/playlists`
 
-The endpoint returns every playlist belonging to the authenticated user. It does not expose page tokens to the browser.
+**Amended 2026-12-10 by [ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md); implemented on branch `fix/playlist-list-quota` (`dc6de61` backend, `972b6e9` web; not merged; independent review pending).** The earlier contract (every GET called YouTube; `502 not authenticated` without an account) is replaced.
+
+In short: the browser reads a saved copy of the playlist list for free, and asks for a new copy from YouTube only when the person presses a load or refresh control. For example, a GET right after connecting returns `{"status":"not_loaded","fetched_at":null,"playlists":[]}`. After a successful refresh the same GET returns `{"status":"loaded","fetched_at":"2026-12-10T08:40:00Z","playlists":[...]}` and makes no YouTube call, even when the quota is used up.
+
+`GET /api/playlists` returns the saved copy of the connected account's playlists. **It never calls YouTube and never records quota.** It reads only local state: the current authorization binding and the saved copy.
 
 | Result | Status | Response |
 |---|---:|---|
-| Complete list, one or more items | `200` | `{"playlists":[{"playlist_id":"PL...","playlist_name":"My Playlist"}, ...]}` |
-| Complete list is empty | `200` | `{"playlists":[]}` |
-| No active token / provider not configured | `502` | `{"error":"not authenticated"}` |
-| Any playlist-page/API/network error | `502` | `{"error":"failed to list playlists"}` |
+| A servable copy exists (one or more items) | `200` | `{"status":"loaded","fetched_at":"<RFC 3339 UTC>","playlists":[{"playlist_id":"PL...","playlist_name":"My Playlist"}, ...]}` |
+| A servable copy exists and the account has no playlists | `200` | `{"status":"loaded","fetched_at":"<RFC 3339 UTC>","playlists":[]}` |
+| An account is connected and no servable copy exists | `200` | `{"status":"not_loaded","fetched_at":null,"playlists":[]}` |
+| No connected account, or authorization is not configured | `200` | `{"status":"not_connected","fetched_at":null,"playlists":[]}` |
+| Local read failure (authorization store or saved copy) | `500` | `{"error":"failed to read playlists"}` |
 
-The server-side provider requests `playlists.list` with `mine=true`, `part=snippet`, and `maxResults=50`; it follows each `nextPageToken` until none remains and concatenates items in upstream page/item order. Each successful page is recorded once as one `playlists.list` quota unit. A failure at any page returns no partial `playlists` array; costs already recorded for prior successful pages are retained. No cache, browser pagination, or automatic retry is introduced by this contract.
+Rules:
 
-The contract covers successful-page quota entries. Whether failed API attempts are also charged/logged with a response category is unresolved in proposed OC-001 and is not inferred here.
+- `status` is required and is exactly one of `loaded`, `not_loaded`, `not_connected`. `playlists` is always an array; it is non-empty only when `status` is `loaded`. `fetched_at` is a string exactly when `status` is `loaded`, otherwise `null`. A client must treat an unknown `status`, a missing field or a non-array `playlists` as a read failure, never as an empty list.
+- **Servable copy.** The saved copy is servable only when its authorization ID equals the current binding's identity (`auth.BindingIdentity`) and `now < fetched_at + 720 h`. `fetched_at` is the server time at which the last page of the refresh that produced it succeeded.
+- **Deletion.** A copy that is not servable (expired, another authorization ID, or no connected account) is deleted when a GET, a refresh or process startup finds it. A deletion failure during GET is logged at ERROR but does not change the response, which is still `not_loaded` or `not_connected`.
+- `playlists` keeps the upstream page and item order of the refresh that produced the copy.
+- Logging: `loaded`, `not_loaded` and `not_connected` write no log line. A `500` writes one ERROR line.
+
+### `POST /api/playlists/refresh`
+
+**Added 2026-12-10 by [ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md); implemented on branch `fix/playlist-list-quota` (`dc6de61` backend, `972b6e9` web; not merged; independent review pending).** This is the only operation that fetches playlists from YouTube. The web client sends it only when the person activates a load or refresh control, never automatically (ADR-039 rule 7). The request has no body.
+
+| Result | Status | Response | Saved copy | Log |
+|---|---:|---|---|---|
+| Every page succeeded and the new copy was saved | `200` | Same body as GET `loaded`, describing the new copy | Replaced atomically | none required |
+| No connected account, or authorization not configured | `409` | `{"error":"not_connected"}` | Deleted (no copy is servable without an account) | none |
+| YuHaul's quota admission refused a page before sending (`auth.ErrQuotaRefused`), or YouTube answered `quotaExceeded` or `dailyLimitExceeded` | `429` | `{"error":"quota_exhausted"}` | Unchanged | at most one INFO line |
+| Any other page, network, authorization or response failure | `502` | `{"error":"failed to refresh playlists"}` | Unchanged | one WARN line |
+| Quota accounting failure (`auth.ErrQuotaAccounting`), or saving the copy failed | `500` | `{"error":"failed to save playlists"}` | Unchanged | one ERROR line |
+
+Rules:
+
+- The provider binds the current authorization, then requests `playlists.list` with `mine=true`, `part=snippet` and `maxResults=50`, following each `nextPageToken` until none remains. It concatenates items in upstream page and item order. It uses the existing ledger-backed read path. Accounting is unchanged: one ledger row per admitted page; a refusal before admission records nothing; a provider quota refusal records 1 unit with category `quota` ([ARS-012](ars-012-provider-quota-stop-pacific-reset.md) §2). The request carries no run scope.
+- **Complete or nothing.** The copy is replaced only when every page succeeded. It is stored with the identity of the binding the refresh used. A failure on any page returns no `playlists` array and leaves the previous copy servable. Units already recorded for successful pages stay recorded.
+- **One at a time.** At most one refresh page sequence runs at a time in the process. A refresh request that arrives while another is running waits for it. If that one returned `200`, the waiting request returns the same body without calling YouTube. Otherwise the waiting request runs its own sequence.
+- No automatic retry and no browser pagination.
+
+The contract covers per-attempt quota entries as ADR-032 defines them. Whether OC-001's failed-attempt categories are complete is still that contract's question and is not inferred here.
 
 ### `GET /api/routes`
 
@@ -251,6 +285,7 @@ This establishes the API distinction consumed by the accepted list-view amendmen
 2. Route counts are derived from evidence and only from production runs.
 3. A route-list count failure fails the entire response; it cannot appear as zero.
 4. Playlist listing never reports a partial page sequence as complete success.
+4a. `GET /api/playlists` never calls YouTube and never records quota; `POST /api/playlists/refresh` is the only playlist fetch (ADR-039).
 5. API action fields always use `add_to_playlist`; internal `playlist_insert` remains a persistence/execution representation.
 6. Previously persisted action rows and configuration snapshots are not rewritten by this contract.
 
@@ -264,8 +299,9 @@ This establishes the API distinction consumed by the accepted list-view amendmen
 
 - API action round trip: send `add_to_playlist`, verify database/internal route value is `playlist_insert`, and verify all public route representations return `add_to_playlist`; reject `playlist_insert` and unknown values with 400.
 - History compatibility: verify a prior config snapshot remains byte-for-byte unchanged in storage, is readable for replay/inspection, and is emitted publicly with canonical action values.
-- Playlist pages: serve at least 51 playlists over two fake-provider pages; verify all entries, stable page order, and exactly one quota unit for each successful page.
-- Playlist partial failure: fail the later page; verify 502, no partial list, and retained earlier successful-page ledger entries.
+- Playlist pages: serve at least 51 playlists over two fake-provider pages through `POST /api/playlists/refresh`; verify all entries, stable page order, and exactly one quota unit for each successful page.
+- Playlist partial failure: fail the later page of a refresh; verify 502, no partial list, the previous saved copy unchanged, and retained earlier successful-page ledger entries.
+- Saved playlist list (ADR-039): the tests P1–P14 and W1–W5 and the composition check listed in [ADR-039 § Confirmation](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md#confirmation).
 - Route-count API shape: verify the list-only integer field, explicit zero, soft-deleted-route exclusion, production-mode filtering, distinct-video behavior across repeated production runs, and count-query failure behavior.
 - Run route-stat order projection: persist a run snapshot with a known route order, then soft-delete the route or use a proposal-only anchor whose current row has `evaluation_order = -id`; verify the response uses the snapshot order, falls back to one consistent positive `route_decision.evaluation_order` only when no usable snapshot order exists, and omits the field when neither source supplies one consistent historical order. Verify no sentinel, current-order fallback, or fabricated ordinal is emitted.
 - Channel matched routes: verify the `matched_routes` object schema, canonical UUID identity, name+UUID ordering, separate same-named entries, distinct-video production count, exclusion of dry-run/replay/backtest decisions, `[]` empty result, and whole-endpoint failure if identity projection is incomplete.

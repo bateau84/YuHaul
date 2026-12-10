@@ -10,11 +10,13 @@ import type { Overview } from '../api/overview'
 const mockGetDecisionDetail = vi.fn()
 const mockGetRun = vi.fn()
 
-const mockListPlaylists = vi.fn(() => Promise.resolve([{ playlist_id: 'PLmusic', playlist_name: 'Music' }]))
+const mockGetSavedPlaylists = vi.fn(() => Promise.resolve({ status: 'loaded', fetched_at: '2026-12-10T08:40:00Z', playlists: [{ playlist_id: 'PLmusic', playlist_name: 'Music' }] }))
+const mockRefreshPlaylists = vi.fn(() => Promise.resolve({ kind: 'unknown' }))
 vi.mock('../api/client', () => ({
   getDecisionDetail: (...args: [number, string]) => mockGetDecisionDetail(...args),
   getRun: (...args: unknown[]) => mockGetRun(...args),
-  listPlaylists: () => mockListPlaylists(),
+  getSavedPlaylists: () => mockGetSavedPlaylists(),
+  refreshPlaylists: () => mockRefreshPlaylists(),
 }))
 
 const ROUTE_A = '3a554e96-47ba-4f3d-a7bb-a61e3f50c1ce'
@@ -121,7 +123,8 @@ describe('DecisionDetailView', () => {
     expect(road.textContent).not.toMatch(/duration_seconds|\bgt\b/)
     expect(await within(road).findByText('Added to the playlist of route 01 · Music Discovery (3a554e96).')).toBeInTheDocument()
     // Viewing a journey never spends YouTube quota on playlist names.
-    expect(mockListPlaylists).not.toHaveBeenCalled()
+    expect(mockGetSavedPlaylists).not.toHaveBeenCalled()
+    expect(mockRefreshPlaylists).not.toHaveBeenCalled()
   })
 
   it('renders the outcome, the road of route stops and the action outcomes for an accepted video', async () => {

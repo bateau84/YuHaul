@@ -20,6 +20,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/diag"
 	"github.com/bateau84/YuHaul/internal/metadata"
 	"github.com/bateau84/YuHaul/internal/pipeline"
+	"github.com/bateau84/YuHaul/internal/playlists"
 	"github.com/bateau84/YuHaul/internal/queue"
 	"github.com/bateau84/YuHaul/internal/router"
 	"github.com/bateau84/YuHaul/internal/state"
@@ -144,9 +145,12 @@ type OverviewProvider interface {
 	Overview(ctx context.Context) (*Overview, error)
 }
 
-// PlaylistProvider returns the authenticated user's YouTube playlists.
-type PlaylistProvider interface {
-	ListPlaylists(ctx context.Context) ([]Playlist, error)
+// PlaylistList serves the saved playlist list (ADR-039). Saved reads only
+// local state; Refresh is the only operation that asks YouTube and returns an
+// error matching one of the playlists.Err* classes.
+type PlaylistList interface {
+	Saved(ctx context.Context) (playlists.List, error)
+	Refresh(ctx context.Context) (playlists.List, error)
 }
 
 // CorpusImportHandler serves the ARS-002 corpus import endpoints under
@@ -154,12 +158,6 @@ type PlaylistProvider interface {
 // the routes.
 type CorpusImportHandler interface {
 	Handler() http.Handler
-}
-
-// Playlist is the shape returned by GET /api/playlists.
-type Playlist struct {
-	PlaylistID   string `json:"playlist_id"`
-	PlaylistName string `json:"playlist_name"`
 }
 
 // Server serves the YuHaul REST API and SSE endpoints.
@@ -179,7 +177,7 @@ type Server struct {
 	}
 	configVersionStore  ConfigVersionStore
 	overviewProvider    OverviewProvider
-	playlistProvider    PlaylistProvider
+	playlistList        PlaylistList
 	corpusImportHandler CorpusImportHandler
 	logger              *slog.Logger
 
@@ -399,11 +397,12 @@ func WithOverviewProvider(provider OverviewProvider) Option {
 	}
 }
 
-// WithPlaylistProvider registers the provider used by GET /api/playlists.
-func WithPlaylistProvider(provider PlaylistProvider) Option {
+// WithPlaylistList registers the saved playlist list behind
+// GET /api/playlists and POST /api/playlists/refresh.
+func WithPlaylistList(list PlaylistList) Option {
 	return func(s *Server) {
-		if provider != nil {
-			s.playlistProvider = provider
+		if list != nil {
+			s.playlistList = list
 		}
 	}
 }
@@ -433,7 +432,7 @@ func NewServer(pipeline Pipeline, broadcast *pipeline.Broadcaster, opts ...Optio
 		videoSearch:         noopVideoSearcher{},
 		configVersionStore:  noopConfigVersionStore{},
 		overviewProvider:    noopOverviewProvider{},
-		playlistProvider:    noopPlaylistProvider{},
+		playlistList:        noopPlaylistList{},
 		corpusImportHandler: noopCorpusImportHandler{},
 		logger:              slog.Default(),
 		runBase:             context.Background(),
@@ -544,10 +543,16 @@ func (noopOverviewProvider) Overview(context.Context) (*Overview, error) {
 	return nil, errors.New("overview provider not configured")
 }
 
-type noopPlaylistProvider struct{}
+// noopPlaylistList behaves like an unconfigured authorization: no account, so
+// no list (ARS-001 not_connected).
+type noopPlaylistList struct{}
 
-func (noopPlaylistProvider) ListPlaylists(context.Context) ([]Playlist, error) {
-	return nil, errors.New("playlist provider not configured")
+func (noopPlaylistList) Saved(context.Context) (playlists.List, error) {
+	return playlists.List{Status: playlists.StatusNotConnected, Playlists: []playlists.Playlist{}}, nil
+}
+
+func (noopPlaylistList) Refresh(context.Context) (playlists.List, error) {
+	return playlists.List{}, playlists.ErrNotConnected
 }
 
 // noopCorpusImportHandler reports "not configured" for every corpus import
@@ -602,6 +607,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/videos/{videoId}", s.handleGetVideo)
 	mux.HandleFunc("GET /api/overview", s.handleOverview)
 	mux.HandleFunc("GET /api/playlists", s.handleListPlaylists)
+	mux.HandleFunc("POST /api/playlists/refresh", s.handleRefreshPlaylists)
 
 	// Route CRUD endpoints.
 	mux.HandleFunc("GET /api/routes", s.handleListRoutes)
@@ -1020,18 +1026,58 @@ func (s *Server) logOverviewSlow(ctx context.Context, outcome string, total, pro
 	s.logger.WarnContext(ctx, "overview slow", attrs...)
 }
 
+// playlistListBody is the ARS-001 body shared by GET /api/playlists and a
+// successful refresh. fetched_at is null unless the status is loaded.
+type playlistListBody struct {
+	Status    playlists.Status     `json:"status"`
+	FetchedAt *string              `json:"fetched_at"`
+	Playlists []playlists.Playlist `json:"playlists"`
+}
+
+func newPlaylistListBody(l playlists.List) playlistListBody {
+	body := playlistListBody{Status: l.Status, Playlists: l.Playlists}
+	if body.Playlists == nil {
+		body.Playlists = []playlists.Playlist{}
+	}
+	if l.FetchedAt != nil {
+		at := l.FetchedAt.UTC().Format(time.RFC3339)
+		body.FetchedAt = &at
+	}
+	return body
+}
+
+// handleListPlaylists serves the saved copy. It never calls YouTube; loaded,
+// not_loaded and not_connected write no log line (ARS-001).
 func (s *Server) handleListPlaylists(w http.ResponseWriter, r *http.Request) {
-	playlists, err := s.playlistProvider.ListPlaylists(r.Context())
+	list, err := s.playlistList.Saved(r.Context())
 	if err != nil {
-		s.logger.ErrorContext(r.Context(), "list playlists failed", "error", err)
-		msg := "failed to list playlists"
-		if err.Error() == "playlist provider not configured" || strings.Contains(err.Error(), "not authenticated") {
-			msg = "not authenticated"
-		}
-		writeError(w, http.StatusBadGateway, msg)
+		s.logger.ErrorContext(r.Context(), "read saved playlist list failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to read playlists")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"playlists": playlists})
+	writeJSON(w, http.StatusOK, newPlaylistListBody(list))
+}
+
+// handleRefreshPlaylists is the only playlist fetch from YouTube; the web
+// client sends it only when the person presses load or refresh (ADR-039).
+func (s *Server) handleRefreshPlaylists(w http.ResponseWriter, r *http.Request) {
+	list, err := s.playlistList.Refresh(r.Context())
+	switch {
+	case err == nil:
+		writeJSON(w, http.StatusOK, newPlaylistListBody(list))
+	case errors.Is(err, playlists.ErrNotConnected):
+		writeError(w, http.StatusConflict, "not_connected")
+	case errors.Is(err, playlists.ErrQuotaExhausted):
+		// Quota exhaustion is operational state, not an error.
+		s.logger.InfoContext(r.Context(), "playlist refresh refused: quota exhausted")
+		writeError(w, http.StatusTooManyRequests, "quota_exhausted")
+	case errors.Is(err, playlists.ErrLocal):
+		s.logger.ErrorContext(r.Context(), "playlist refresh failed locally", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to save playlists")
+	default:
+		s.logger.WarnContext(r.Context(), "playlist refresh failed", "error", err)
+		writeError(w, http.StatusBadGateway, "failed to refresh playlists")
+	}
 }
 
 func (s *Server) handleRunStream(w http.ResponseWriter, r *http.Request) {

@@ -3,7 +3,7 @@ type: guide
 title: Upgrade Notes
 description: Operator steps for releases that change the YuHaul database, including backups and rollback.
 tags: [operations, upgrade, rollback, migration, release-notes]
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 ---
 
 YuHaul upgrades its SQLite database automatically when a new image starts. Some upgrades cannot be undone by starting the older image again. This page lists those upgrades and what to do.
@@ -20,6 +20,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.2.0` (`d1eba51`) to `v1.2.3` (`487eb7e`) | 31 | [Database version 31](#database-version-31-exact-retry-claims) |
 | `v1.3.0` (`41a1423`) | 32 | [Database version 32](#database-version-32-run-dispatch-stop-and-re-queue-of-stranded-videos-v130) |
 | `v1.4.0` (`7fee2be`) and `v1.4.1` (`d69dfc5`) | 32 (no migration) | [Initial upload lookback](#initial-upload-lookback-no-database-change-v140) |
+| Unreleased: branch `fix/playlist-list-quota` (saved playlist list) | 33 | [Database version 33](#database-version-33-saved-playlist-list-unreleased) |
 
 The release-to-version mapping was read from the migration files in each tag on 2026-12-09. Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
@@ -243,3 +244,22 @@ This release shipped as `v1.4.0` (tag on `7fee2be`, PR #11). This section was wr
 **Rollback.** To go back to `v1.3.0` (database version 32, `41a1423`), start that image. The same applies from `v1.4.1`, which adds no migration. This release adds no migration, so the database stays at version 32, `v1.3.0` ignores the `initial_upload_lookback` row, and no restore is needed. After a rollback, a channel with no saved scan point is imported in full again, as before. This applies only to a version 32 database and the `v1.3.0` image. An image older than `v1.3.0` (for example the version 31 image) does not know version 32 and refuses to start; it still needs the restore of a version 31 copy described in the version 32 section.
 
 **Not established (as of 2026-12-01, before the release).** The behavior is tested against a controlled provider and a migrated SQLite database; it was not run against YouTube. Screen-reader, 200% zoom and 320 px checks of the new Settings card were not run. Independent review, hosted CI and the user's approval to merge and deploy had not been recorded. The release was later merged as PR #11 and tagged `v1.4.0`; this page records no further check.
+
+## Database version 33: saved playlist list (unreleased)
+
+Written on 2026-12-10 for the change on branch `fix/playlist-list-quota` ([ADR-039](../architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)). It is not merged, tagged or deployed. Start from a version 32 database (`v1.3.0` to `v1.4.1`).
+
+**What changes.** Migration `033` adds one table, `saved_playlist_list`, that holds at most one saved copy of the connected account's playlist list. Opening Settings, a route's delivery sheet or the Backtest editor now reads that copy and never asks YouTube, so viewing these pages uses no quota. YouTube is asked only when someone presses **Load playlists from YouTube** or **Refresh from YouTube**; that costs one quota unit per 50 playlists. The copy belongs to the connected authorization and is used for at most 30 days.
+
+**What you will see after upgrading.**
+
+- The table starts empty. Until someone presses **Load playlists from YouTube** once, every playlist picker says the list isn't loaded yet, and **existing routes show their saved playlist as "Playlist {id}"** (for example "Playlist PLa1b2…") instead of its name. This is expected: the route still delivers to the same playlist, and you can edit and save the rest of a route without loading the list. One press on any of the three pages fills every picker for 30 days.
+- A new route needs a playlist, so it can be saved only after a successful load. If the daily quota is already used up, the load is refused ("YouTube quota is used up for today…") and works again after the quota resets.
+- The same "not loaded" state comes back after reconnecting the YouTube account (even the same Google account) and 30 days after the last load. A playlist created on YouTube appears only after **Refresh from YouTube**.
+- Nothing else changes: routes, retention playlists, runs and quota records are not touched.
+
+**Upgrade steps.** Stop YuHaul, copy the database as under **Before any upgrade**, deploy the new image. After it starts, open Settings → Retention playlists or any delivery sheet and press **Load playlists from YouTube** once.
+
+**Rollback.** Migration `033` has no down file. An image that does not know version 33 (`v1.4.1` and earlier) refuses to start with `no migration found for version 33`, as older images did for versions 30 to 32. The independent reviewer rehearsed this rollback on 2026-12-10 with real binaries and a disposable database, and it behaved as described here. To roll back, stop YuHaul, restore all three files from the version 32 backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup is not in the restored database. Do not edit `schema_migrations` by hand to make an older image start.
+
+**Checked (2026-12-10, before merge).** Go and web test suites passed on the branch. On the real server binary with a local fake YouTube and a disposable database: opening Settings, a delivery sheet and the Backtest editor sent no request to YouTube and recorded no quota; one load sent one request per page (two pages, two ledger rows); with the daily limit used up, a refresh sent no request, answered `429` and wrote no ERROR log line. Not established: an upgrade of a real production version 32 database, and any run against YouTube or real OAuth.

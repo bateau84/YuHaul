@@ -57,7 +57,7 @@ func TestBoundReadInterruptedRejection(t *testing.T) {
 				<-r.Context().Done()
 			}))
 			defer upstream.Close()
-			p, db := newTestPlaylistProvider(t, upstream.URL)
+			p, db := newTestPlaylistFetcher(t, upstream.URL)
 			p.ledger = quota.New(db, quota.WithDefaultLimit(1))
 			binding, err := p.auth.Bind(context.Background())
 			if err != nil {
@@ -129,7 +129,7 @@ func TestBoundReadRejectionFinalizesBeforeRenewal(t *testing.T) {
 				_, _ = io.WriteString(w, `{"error":{"errors":[{"reason":"authError"}]}}`)
 			}))
 			defer upstream.Close()
-			p, db := newTestPlaylistProvider(t, upstream.URL)
+			p, db := newTestPlaylistFetcher(t, upstream.URL)
 			if tc.failAppend {
 				if _, err := db.Exec(`CREATE TRIGGER reject_bound_read BEFORE INSERT ON quota_ledger BEGIN SELECT RAISE(FAIL, 'append failure'); END`); err != nil {
 					t.Fatal(err)
@@ -221,7 +221,7 @@ func TestBoundReadForbiddenRequiresUnambiguousReasons(t *testing.T) {
 				_, _ = io.WriteString(w, tc.body)
 			}))
 			defer upstream.Close()
-			p, db := newTestPlaylistProvider(t, upstream.URL)
+			p, db := newTestPlaylistFetcher(t, upstream.URL)
 			ctx := context.Background()
 			binding, err := p.auth.Bind(ctx)
 			if err != nil {
@@ -256,7 +256,7 @@ func TestBoundReadQuotaUnavailableIsAccountingFailure(t *testing.T) {
 		calls.Add(1)
 	}))
 	defer upstream.Close()
-	p, _ := newTestPlaylistProvider(t, upstream.URL)
+	p, _ := newTestPlaylistFetcher(t, upstream.URL)
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +329,7 @@ func TestMetadataRenewalLosesFinalQuotaUnit(t *testing.T) {
 		fmt.Fprint(w, `{"items":[]}`)
 	}))
 	defer upstream.Close()
-	p, db := newTestPlaylistProvider(t, upstream.URL)
+	p, db := newTestPlaylistFetcher(t, upstream.URL)
 	key := strings.Repeat("k", 32)
 	tokenStore, err := auth.NewSQLiteTokenStore(db, []byte(key))
 	if err != nil {
@@ -354,9 +354,13 @@ func TestMetadataRenewalLosesFinalQuotaUnit(t *testing.T) {
 	}
 	// A separate active request authority represents another production spender;
 	// both adapters share the same actual ledger and SQLite database for quota.
-	competitor, _ := newTestPlaylistProvider(t, upstream.URL)
+	competitor, _ := newTestPlaylistFetcher(t, upstream.URL)
 	competitor.ledger = p.ledger
-	_, spendErr := competitor.ListPlaylists(ctx)
+	competitorBinding, err := competitor.auth.Bind(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, spendErr := competitor.FetchPlaylists(ctx, competitorBinding)
 	unblock()
 	if spendErr != nil {
 		t.Fatalf("competing playlist read: %v", spendErr)
@@ -390,7 +394,7 @@ func TestMetadataManagerConcurrentFinalQuotaUnit(t *testing.T) {
 		fmt.Fprint(w, `{"items":[{"id":"v1","snippet":{"title":"title","publishedAt":"2024-01-01T00:00:00Z"}}]}`)
 	}))
 	defer upstream.Close()
-	p, db := newTestPlaylistProvider(t, upstream.URL)
+	p, db := newTestPlaylistFetcher(t, upstream.URL)
 	p.ledger = quota.New(db, quota.WithDefaultLimit(1))
 	fetcher := &metadataFetcher{auth: p.auth, baseURL: upstream.URL, ledger: p.ledger}
 	manager := metadata.NewManager(metadata.NewStore(db), fetcher, p.ledger)
@@ -435,7 +439,7 @@ func TestMetadataManagerReadFailureAccounting(t *testing.T) {
 				fmt.Fprint(w, `{"items":[{"id":"v1"}]}`)
 			}))
 			defer upstream.Close()
-			p, db := newTestPlaylistProvider(t, upstream.URL)
+			p, db := newTestPlaylistFetcher(t, upstream.URL)
 			if tc.failRecord {
 				if _, err := db.Exec(`CREATE TRIGGER reject_read BEFORE INSERT ON quota_ledger BEGIN SELECT RAISE(FAIL, 'injected'); END`); err != nil {
 					t.Fatal(err)

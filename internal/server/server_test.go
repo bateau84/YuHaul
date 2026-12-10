@@ -24,6 +24,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/auth"
 	"github.com/bateau84/YuHaul/internal/config"
 	"github.com/bateau84/YuHaul/internal/pipeline"
+	"github.com/bateau84/YuHaul/internal/playlists"
 	"github.com/bateau84/YuHaul/internal/queue"
 	"github.com/bateau84/YuHaul/internal/quota"
 	"github.com/bateau84/YuHaul/internal/router"
@@ -1160,40 +1161,75 @@ func TestHandleGetRouteStats_Removed(t *testing.T) {
 	assert.NotContains(t, rec.Body.String(), "match_count")
 }
 
-type fakePlaylistProvider struct {
-	playlists []Playlist
-	err       error
+type fakePlaylistList struct {
+	saved      playlists.List
+	savedErr   error
+	refreshErr error
 }
 
-func (f *fakePlaylistProvider) ListPlaylists(context.Context) ([]Playlist, error) {
-	return f.playlists, f.err
+func (f *fakePlaylistList) Saved(context.Context) (playlists.List, error) { return f.saved, f.savedErr }
+func (f *fakePlaylistList) Refresh(context.Context) (playlists.List, error) {
+	return f.saved, f.refreshErr
 }
 
-func TestHandleListPlaylists(t *testing.T) {
-	srv := NewServer(&fakePipeline{}, pipeline.NewBroadcaster(),
-		WithPlaylistProvider(&fakePlaylistProvider{
-			playlists: []Playlist{{PlaylistID: "PLx", PlaylistName: "My List"}},
-		}))
-
-	req := httptest.NewRequest(http.MethodGet, "/api/playlists", nil)
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	assert.Equal(t, http.StatusOK, rec.Code)
-	body := rec.Body.String()
-	assert.Contains(t, body, `"playlist_id":"PLx"`)
-	assert.Contains(t, body, `"playlist_name":"My List"`)
+// TestPlaylistHandlers_StatusBodiesAndLogLevels pins the ARS-001 mapping of
+// saved-list results and refresh failure classes to status, body and log level.
+func TestPlaylistHandlers_StatusBodiesAndLogLevels(t *testing.T) {
+	at := time.Date(2026, 12, 10, 8, 40, 0, 0, time.UTC)
+	loaded := playlists.List{Status: playlists.StatusLoaded, FetchedAt: &at, Playlists: []playlists.Playlist{{PlaylistID: "PLx", PlaylistName: "My List"}}}
+	cases := []struct {
+		name      string
+		method    string
+		list      fakePlaylistList
+		wantCode  int
+		wantBody  string
+		wantLevel string // "" means no log line at all
+	}{
+		{"get loaded", http.MethodGet, fakePlaylistList{saved: loaded}, 200,
+			`{"status":"loaded","fetched_at":"2026-12-10T08:40:00Z","playlists":[{"playlist_id":"PLx","playlist_name":"My List"}]}`, ""},
+		{"get not loaded", http.MethodGet, fakePlaylistList{saved: playlists.List{Status: playlists.StatusNotLoaded}}, 200,
+			`{"status":"not_loaded","fetched_at":null,"playlists":[]}`, ""},
+		{"get read failure", http.MethodGet, fakePlaylistList{savedErr: playlists.ErrLocal}, 500,
+			`{"error":"failed to read playlists"}`, "ERROR"},
+		{"refresh ok", http.MethodPost, fakePlaylistList{saved: loaded}, 200,
+			`{"status":"loaded","fetched_at":"2026-12-10T08:40:00Z","playlists":[{"playlist_id":"PLx","playlist_name":"My List"}]}`, ""},
+		{"refresh not connected", http.MethodPost, fakePlaylistList{refreshErr: playlists.ErrNotConnected}, 409, `{"error":"not_connected"}`, ""},
+		{"refresh quota", http.MethodPost, fakePlaylistList{refreshErr: playlists.ErrQuotaExhausted}, 429, `{"error":"quota_exhausted"}`, "INFO"},
+		{"refresh upstream", http.MethodPost, fakePlaylistList{refreshErr: playlists.ErrUpstream}, 502, `{"error":"failed to refresh playlists"}`, "WARN"},
+		{"refresh local", http.MethodPost, fakePlaylistList{refreshErr: playlists.ErrLocal}, 500, `{"error":"failed to save playlists"}`, "ERROR"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			list := tc.list
+			srv := NewServer(&fakePipeline{}, pipeline.NewBroadcaster(),
+				WithServerLogger(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug}))),
+				WithPlaylistList(&list))
+			path := "/api/playlists"
+			if tc.method == http.MethodPost {
+				path = "/api/playlists/refresh"
+			}
+			rec := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(rec, httptest.NewRequest(tc.method, path, nil))
+			assert.Equal(t, tc.wantCode, rec.Code)
+			assert.JSONEq(t, tc.wantBody, rec.Body.String())
+			lines := strings.Split(strings.TrimSpace(logs.String()), "\n")
+			if tc.wantLevel == "" {
+				assert.Empty(t, strings.TrimSpace(logs.String()))
+			} else {
+				assert.Len(t, lines, 1)
+				assert.Contains(t, lines[0], "level="+tc.wantLevel)
+			}
+		})
+	}
 }
 
-func TestHandleListPlaylists_NotConfigured(t *testing.T) {
+func TestPlaylistHandlers_UnconfiguredServerIsNotConnected(t *testing.T) {
 	srv := NewServer(&fakePipeline{}, pipeline.NewBroadcaster())
-
-	req := httptest.NewRequest(http.MethodGet, "/api/playlists", nil)
 	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	assert.Equal(t, http.StatusBadGateway, rec.Code)
-	assert.Contains(t, rec.Body.String(), "not authenticated")
+	srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/playlists", nil))
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.JSONEq(t, `{"status":"not_connected","fetched_at":null,"playlists":[]}`, rec.Body.String())
 }
 
 func TestAnalyticsRoutesReachable(t *testing.T) {

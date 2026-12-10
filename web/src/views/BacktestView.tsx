@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
 import { RouteEditor } from '../components/RouteEditor'
+import { PlaylistListLine } from '../components/PlaylistListLine'
+import { usePlaylistList } from '../hooks/usePlaylistList'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
 import { useToast } from '../hooks/useToast'
 import { shortRouteId } from '../lib/route'
@@ -143,6 +145,8 @@ function ScenarioDiff({ current, proposed }: { current: Route[]; proposed: Route
 export function BacktestView() {
   const [mode, setMode] = useState<'hypothetical' | 'replay'>('hypothetical')
   const [inputMode, setInputMode] = useState<'editor' | 'upload'>('editor')
+  // One saved playlist list for every route editor on this page (DD-21).
+  const playlistList = usePlaylistList()
   const [activeRoutes, setActiveRoutes] = useState<Route[]>([])
   const [draft, setDraft] = useState<Route[]>([])
   const [routesState, setRoutesState] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -448,6 +452,7 @@ export function BacktestView() {
               </button>
             </div>
 
+            {inputMode === 'editor' && <PlaylistListLine state={playlistList} />}
             {inputMode === 'upload' ? (
               <div>
                 <input
@@ -481,6 +486,7 @@ export function BacktestView() {
                     }}
                     onCancel={() => {}}
                     saveLabel="Save route"
+                    playlistList={playlistList}
                   />
                 </div>
               ))

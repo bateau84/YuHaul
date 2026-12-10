@@ -26,7 +26,7 @@ func TestBoundReadQuotaRefusalStopsItsRun(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":{"errors":[{"reason":"quotaExceeded"}]}}`)
 	}))
 	defer upstream.Close()
-	p, db := newTestPlaylistProvider(t, upstream.URL)
+	p, db := newTestPlaylistFetcher(t, upstream.URL)
 	ctx := context.Background()
 	res, err := db.ExecContext(ctx, `INSERT INTO run (started_at, run_type, status) VALUES (?, 'manual', 'running')`, time.Now().UTC())
 	if err != nil {

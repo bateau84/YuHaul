@@ -79,8 +79,8 @@ export {
 // Run video and decision detail endpoints are wired to the real backend.
 export { getRunVideos, getDecisionDetail } from './run-videos'
 
-// Playlist listing is wired to the real backend.
-export { listPlaylists } from './playlists'
+// The saved playlist list and its explicit refresh (ADR-039) use the real backend.
+export { getSavedPlaylists, refreshPlaylists } from './playlists'
 
 // Corpus import follows the ARS-002 contract paths. The backend endpoints are
 // not implemented yet, so failures surface as real errors rather than mocks.

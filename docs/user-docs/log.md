@@ -3,10 +3,16 @@ type: Log
 title: User and Operator Documentation Change Log
 description: Changes to the user and operator documentation bundle.
 tags: [changelog, user-docs, operations]
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 ---
 
 # User and Operator Documentation Change Log
+
+## 2026-12-10
+
+**Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md), version 33 rollback: the independent reviewer rehearsed it on 2026-12-10 and it behaved as described; the "Not established" list no longer includes the rehearsal.
+
+**Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). Added **Database version 33: saved playlist list (unreleased)** and its row in **Which section applies**, for branch `fix/playlist-list-quota` ([ADR-039](/docs/architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)): migration `033` adds the empty `saved_playlist_list` table; after the upgrade every picker is "not loaded" and existing routes show "Playlist {id}" until **Load playlists from YouTube** is pressed once; rollback needs the version 32 backup (expected `no migration found for version 33`, not rehearsed). The [index](/docs/user-docs/index.md) entry mentions it.
 
 ## 2026-12-09
 

@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -191,11 +190,11 @@ func TestSpaFallsBackToIndexForNavigation(t *testing.T) {
 	}
 }
 
-// newTestPlaylistProvider builds the production playlistProvider against a
+// newTestPlaylistFetcher builds the production playlistFetcher against a
 // real SQLite database (store migrations create auth and quota tables), a real
 // auth.Service holding one valid token, and a real quota ledger, so pagination
 // and ledger behavior are exercised end to end through the fake YouTube seam.
-func newTestPlaylistProvider(t *testing.T, baseURL string) (*playlistProvider, *sql.DB) {
+func newTestPlaylistFetcher(t *testing.T, baseURL string) (*playlistFetcher, *sql.DB) {
 	t.Helper()
 	ctx := context.Background()
 
@@ -231,7 +230,7 @@ func newTestPlaylistProvider(t *testing.T, baseURL string) (*playlistProvider, *
 		t.Fatalf("save token: %v", err)
 	}
 
-	return &playlistProvider{auth: authSvc, baseURL: baseURL, ledger: quota.New(db)}, db
+	return &playlistFetcher{auth: authSvc, baseURL: baseURL, ledger: quota.New(db)}, db
 }
 
 func TestStandaloneReadsObserveRejectedAuthorization(t *testing.T) {
@@ -244,11 +243,15 @@ func TestStandaloneReadsObserveRejectedAuthorization(t *testing.T) {
 				_, _ = w.Write([]byte(`{"error":{"code":401,"message":"unauthorized"}}`))
 			}))
 			defer upstream.Close()
-			provider, db := newTestPlaylistProvider(t, upstream.URL)
+			provider, db := newTestPlaylistFetcher(t, upstream.URL)
 			fetcher := &metadataFetcher{auth: provider.auth, baseURL: upstream.URL, ledger: provider.ledger}
 			read := func() error {
 				if kind == "playlists" {
-					_, err := provider.ListPlaylists(context.Background())
+					binding, err := provider.auth.Bind(context.Background())
+					if err != nil {
+						return err
+					}
+					_, err = provider.FetchPlaylists(context.Background(), binding)
 					return err
 				}
 				_, err := fetcher.FetchMetadata(context.Background(), []string{"v1"})
@@ -317,125 +320,4 @@ func playlistsListQuota(t *testing.T, db *sql.DB) (units, calls, rows int) {
 		t.Fatalf("query quota ledger: %v", err)
 	}
 	return units, calls, rows
-}
-
-func TestHandleListPlaylists_AllPagesInOrderAndQuotaPerPage(t *testing.T) {
-	var page1, page2 []string
-	for i := 0; i < 50; i++ {
-		page1 = append(page1, fmt.Sprintf("PL%03d", i))
-	}
-	for i := 50; i < 75; i++ {
-		page2 = append(page2, fmt.Sprintf("PL%03d", i))
-	}
-
-	fake := newFakeYouTubePlaylists(
-		map[string][]string{"": page1, "page-2": page2},
-		map[string]string{"": "page-2"},
-	)
-	defer fake.Close()
-
-	provider, db := newTestPlaylistProvider(t, fake.URL)
-	srv := server.NewServer(&fakePipeline{}, pipeline.NewBroadcaster(),
-		server.WithServerLogger(testLogger(t)),
-		server.WithPlaylistProvider(provider))
-
-	req := httptest.NewRequest(http.MethodGet, "/api/playlists", nil)
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body = %s", rec.Code, rec.Body.String())
-	}
-
-	var body struct {
-		Playlists []struct {
-			PlaylistID   string `json:"playlist_id"`
-			PlaylistName string `json:"playlist_name"`
-		} `json:"playlists"`
-	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode body: %v", err)
-	}
-	if len(body.Playlists) != 75 {
-		t.Fatalf("got %d playlists, want all 75 across both pages", len(body.Playlists))
-	}
-	for i, pl := range body.Playlists {
-		want := fmt.Sprintf("PL%03d", i)
-		if pl.PlaylistID != want {
-			t.Fatalf("playlist[%d].id = %q, want %q (upstream page/item order)", i, pl.PlaylistID, want)
-		}
-		if wantName := "Title " + want; pl.PlaylistName != wantName {
-			t.Fatalf("playlist[%d].name = %q, want %q", i, pl.PlaylistName, wantName)
-		}
-	}
-
-	if units, calls, rows := playlistsListQuota(t, db); units != 2 || calls != 2 || rows != 2 {
-		t.Fatalf("quota ledger = %d units, %d calls, %d rows; want 2/2/2 (one unit per successful page)", units, calls, rows)
-	}
-}
-
-func TestHandleListPlaylists_LaterPageFailureNoPartialList(t *testing.T) {
-	var page1 []string
-	for i := 0; i < 50; i++ {
-		page1 = append(page1, fmt.Sprintf("PL%03d", i))
-	}
-
-	// Page 2 is requested (nextPageToken "page-2") but not served, so the fake
-	// returns 400 for the second page — a later-page failure.
-	fake := newFakeYouTubePlaylists(
-		map[string][]string{"": page1},
-		map[string]string{"": "page-2"},
-	)
-	defer fake.Close()
-
-	provider, db := newTestPlaylistProvider(t, fake.URL)
-	srv := server.NewServer(&fakePipeline{}, pipeline.NewBroadcaster(),
-		server.WithServerLogger(testLogger(t)),
-		server.WithPlaylistProvider(provider))
-
-	req := httptest.NewRequest(http.MethodGet, "/api/playlists", nil)
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusBadGateway {
-		t.Fatalf("status = %d, want 502; body = %s", rec.Code, rec.Body.String())
-	}
-	body := rec.Body.String()
-	if !strings.Contains(body, `"error":"failed to list playlists"`) {
-		t.Fatalf("body = %q, want failed-to-list error object", body)
-	}
-	if strings.Contains(body, `"playlists"`) {
-		t.Fatalf("partial playlist list leaked on later-page failure: %s", body)
-	}
-
-	// Both requests reached the provider, including the failed second page.
-	if units, calls, rows := playlistsListQuota(t, db); units != 2 || calls != 2 || rows != 2 {
-		t.Fatalf("quota ledger = %d units, %d calls, %d rows; want 2/2/2 for both pages", units, calls, rows)
-	}
-}
-
-func TestHandleListPlaylists_EmptyCompleteList(t *testing.T) {
-	fake := newFakeYouTubePlaylists(map[string][]string{"": {}}, nil)
-	defer fake.Close()
-
-	provider, db := newTestPlaylistProvider(t, fake.URL)
-	srv := server.NewServer(&fakePipeline{}, pipeline.NewBroadcaster(),
-		server.WithServerLogger(testLogger(t)),
-		server.WithPlaylistProvider(provider))
-
-	req := httptest.NewRequest(http.MethodGet, "/api/playlists", nil)
-	rec := httptest.NewRecorder()
-	srv.Handler().ServeHTTP(rec, req)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200; body = %s", rec.Code, rec.Body.String())
-	}
-	if !strings.Contains(rec.Body.String(), `"playlists":[]`) {
-		t.Fatalf("body = %q, want explicit empty playlists array", rec.Body.String())
-	}
-
-	// A successful empty page still costs one unit.
-	if units, calls, rows := playlistsListQuota(t, db); units != 1 || calls != 1 || rows != 1 {
-		t.Fatalf("quota ledger = %d units, %d calls, %d rows; want 1/1/1 for the successful empty page", units, calls, rows)
-	}
 }
