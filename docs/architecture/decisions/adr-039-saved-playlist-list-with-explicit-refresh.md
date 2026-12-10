@@ -139,7 +139,7 @@ These are the implementation's obligations; as of 2026-12-10 all of them have pa
 
 ## Open risks
 
-- **Retention playlists store titles indefinitely.** The existing `retention_playlist.playlist_name` column (migration 001) keeps a YouTube playlist title with no 30-day limit. This predates this decision and is outside it. Route to the owner of ARD-002's compliance questions. Not blocking.
+- **Retention playlists store titles indefinitely.** The existing `retention_playlist.playlist_name` column (migration 001) keeps a YouTube playlist title with no 30-day limit. This predates this decision and is outside it. Route to the owner of ARD-002's compliance questions. Not blocking. *Addressed 2026-12-11 (proposed, not implemented):* [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) and [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §2.2 move the designations to `keeper_playlist`, which has no title column, and drop `retention_playlist`. Keeper names are shown from this saved list.
 - **Deletion happens on the next touch.** If the process runs for a long time after a copy expires and nobody opens a picker, the expired row stays in the database until the next GET, refresh or restart. It is never served. This matches ARD-002's handling of expired Store A metadata (not used after expiry). If the compliance owner requires deletion within a fixed time, add the check to an existing periodic job.
 - **The designer questions block the UI wording, not the backend.** Answered 2026-12-10 (see [Designer questions](#designer-questions)).
 

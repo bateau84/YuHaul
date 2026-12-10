@@ -178,6 +178,8 @@ Rules:
 
 The contract covers per-attempt quota entries as ADR-032 defines them. Whether OC-001's failed-attempt categories are complete is still that contract's question and is not inferred here.
 
+*Note 2026-12-11 (proposed, not implemented):* [ARS-022](ars-022-channel-figures-and-keeper-playlists.md) §5.3 adds `PATCH /api/routes/{route_uuid}` with body `{"is_enabled": …}` (enable or disable only), and a `409 keeper_playlist_target` refusal of `POST /api/routes` and `PUT /api/routes/{route_uuid}` when an action targets a designated keeper playlist. Path, UUID and `404` rules are those of this specification.
+
 ### `GET /api/routes`
 
 Returns the active route list in ascending `evaluation_order`:

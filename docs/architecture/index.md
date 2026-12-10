@@ -17,6 +17,7 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
 ## Contents
 
 - [System architecture](#system-architecture): the overall design, the YouTube compliance analysis and the superseded first version.
+- [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement): truthful channel figures, keeper playlists as the keep signal, advisories retired, terms and privacy agreement gate (proposed).
 - [Core decisions and specifications](#core-decisions-and-specifications): ADR-001–015, ADR-039 and ARS-001–004 (test seam, run status, routes, playlists, corpus import, duplicate references, ingress).
 - [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles): current/local run-video metadata and causal exclusion capture.
 - [Discovery, queued processing, and coordination](#discovery-queued-processing-and-coordination): proposed separate discovery and processing jobs.
@@ -39,6 +40,16 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
   Discovery attribution follows user-approved BR-010 AC7–AC8: retain each selected matched pair and available channels; native chronology determines discovery/relevance or leaves both unknown. A–B/B–C matches do not establish A–C or propagate credit, and no global fuzzy-group origin or all-candidate enumeration is promised. The new chain confirmation remains unverified by this documentation reconciliation.
 - [ARD-002 — YuHaul YouTube API Compliance Analysis](design/ard-002-yuhaul-youtube-compliance.md) — Analysis of YouTube Developer Policies data-retention requirements and their impact on YuHaul's storage model. Accepted by user decision on 2026-12-09; its open questions OQ-1 and OQ-2 stay open.
 - [ARD-003 — YuHaul System Architecture v1 (superseded)](design/ard-003-yuhaul-system-architecture-v1.md) — Original architecture, superseded by ARD-001 above; kept for history only.
+
+## Channel figures, keeper playlists and agreement
+
+**Summary (proposed 2026-12-11, not implemented, not yet critiqued).** For BR-044–BR-047. The Insights channel figures are computed when they are read, from production evidence: per channel and period, picked up (videos discovered by runs that count for Analytics), delivered, kept, both keep rates, duplicates, and a delivery-rate and keep-rate trend. Nothing is flagged. Channel advisories, the unused retention-signal table, the fabricated `total_retained` counter and the stored keeper titles are removed. Keeper playlists are local designations that can never be route targets. Once a day, and on request, one `playlists.list` call reads every keeper's item count, and only changed keepers, keepers not fully read for 7 days and never-read keepers are read page by page. Each eligible video YuHaul did not add there itself is marked once, and only the marks are stored long term. Keeper calls use their own quota operation types under an owner-set daily limit (default 5 %). Nothing reaches YouTube, and no run or keeper check starts, until the owner has agreed to the current terms and privacy text; the policy version is the hash of that text. Whether the marks may be kept long term stays ARD-002's open question (BR-046 AC10).
+
+- [ARD-012 — Channel Figures and the Keeper-Playlist Keep Signal](design/ard-012-channel-figures-and-keeper-keep-signal.md) — the design: components, flows, invariants, retirement, data lifecycle, findings F-1 (uncounted runs' videos appear in no figure) and F-2 (channel names stored without a 30-day limit).
+- [ADR-040 — Keeper Check by Item-Count Gate and Selective Rescan](decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md) — fetch mechanism, cadence, exclusion of YuHaul's own additions, quota category and limit.
+- [ADR-041 — Terms and Privacy Agreement Gate](decisions/adr-041-terms-and-privacy-agreement-gate.md) — embedded texts, content-hash version, gates at HTTP, scheduler, startup resume and keeper checks.
+- [ARS-022 — Channel Figures and Keeper Playlists](spec/ars-022-channel-figures-and-keeper-playlists.md) — migrations, keeper check, quota keeper class, HTTP contracts, read-model SQL, wire types, work packages and tests.
+- [ARS-023 — Terms and Privacy Agreement](spec/ars-023-terms-and-privacy-agreement.md) — agreement table, legal endpoints, gate exemptions, work-starter waits and tests.
 
 ## Core decisions and specifications
 
@@ -345,6 +356,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ARD-009 | [Exact-Target Capacity Checks and Bounded Waiting Work](design/ard-009-exact-target-capacity-and-waiting-work.md) | Design | proposed | [Playlist capacity](#playlist-capacity) |
 | ARD-010 | [Durable Run Diagnostics and Simulation Input Visibility](design/ard-010-durable-run-diagnostics-and-input-visibility.md) | Design | accepted | [Run outcome diagnostics](#run-outcome-diagnostics) |
 | ARD-011 | [Shared YouTube Renewal and Mutation Send Safety](design/ard-011-shared-renewal-and-mutation-send-safety.md) | Design | accepted | [YouTube authorization](#youtube-authorization) |
+| ARD-012 | [Channel Figures and the Keeper-Playlist Keep Signal](design/ard-012-channel-figures-and-keeper-keep-signal.md) | Design | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-001 | [YouTube Provider Seam via Base URL Override](decisions/adr-001-youtube-provider-seam.md) | Decision | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ADR-002 | [Failed-Phase Runs Terminate as `failed`, Not `completed`](decisions/adr-002-run-status-failed-terminal-state.md) | Decision | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ADR-003 | [Route Deletion Is a Soft Delete That Preserves Historical Decision Evidence](decisions/adr-003-route-soft-delete-preserve-history.md) | Decision | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
@@ -384,6 +396,8 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-037 | [Database-Free Probes, a Startup Probe and Safe Timing Diagnostics](decisions/adr-037-database-free-probes-and-startup-protection.md) | Decision | accepted | [YouTube authorization](#youtube-authorization) |
 | ADR-038 | [A Retry of a Failed Video Completes Its Original Decision — Identify the Decision From the Newest Production Decision and Durable Evidence That It Failed](decisions/adr-038-retry-of-failed-video-completes-original-decision.md) | Decision | accepted | [Run initiation](#run-initiation) |
 | ADR-039 | [Saved Playlist List With Explicit Refresh — Viewing a Playlist Picker Never Calls YouTube](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) | Decision | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
+| ADR-040 | [Keeper Check by Item-Count Gate and Selective Rescan](decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
+| ADR-041 | [Terms and Privacy Agreement Gate](decisions/adr-041-terms-and-privacy-agreement-gate.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ARS-001 | [Route, Playlist, and Run-Outcome API Contracts](spec/ars-001-route-and-playlist-api-contracts.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-002 | [Web Corpus Import API Contract](spec/ars-002-web-corpus-import-api.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-003 | [Traefik BasicAuth and TLS Kubernetes Contract](spec/ars-003-traefik-basic-auth-kubernetes-contract.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
@@ -405,3 +419,5 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ARS-019 | [Safe Diagnostic Facts Across Producers, Storage, API and Logs](spec/ars-019-safe-diagnostic-contract.md) | Specification | accepted | [Run outcome diagnostics](#run-outcome-diagnostics) |
 | ARS-020 | [Video Search — HTTP API, Input Classification, Matcher, Keyset Paging, Read Queries and Tests](spec/ars-020-video-search-api-and-queries.md) | Specification | accepted | [Video search](#video-search) |
 | ARS-021 | [Authorization State, Dispatch and Send Guard](spec/ars-021-authorization-state-dispatch-and-send-guard.md) | Specification | accepted | [YouTube authorization](#youtube-authorization) |
+| ARS-022 | [Channel Figures and Keeper Playlists](spec/ars-022-channel-figures-and-keeper-playlists.md) | Specification | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
+| ARS-023 | [Terms and Privacy Agreement](spec/ars-023-terms-and-privacy-agreement.md) | Specification | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |

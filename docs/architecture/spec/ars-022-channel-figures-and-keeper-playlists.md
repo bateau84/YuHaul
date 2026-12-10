@@ -1,0 +1,499 @@
+---
+type: specification
+title: ARS-022 — Channel Figures and Keeper Playlists
+description: Exact schema, migrations, keeper check algorithm, quota keeper class, channel figures read model, wire types and HTTP contracts for the reworked Insights channel table, keeper designation and keep checking; removal of advisories and the old retention model.
+tags: [architecture, specification, yuhaul, statistics, channels, keeper-playlists, quota, api, migration]
+timestamp: 2026-12-11T00:00:00Z
+---
+
+**Status:** proposed 2026-12-11. Not implemented. Realizes [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) and [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md). The agreement gate that every endpoint here sits behind is [ARS-023](ars-023-terms-and-privacy-agreement.md).
+
+## 1. Purpose and scope
+
+The server and the web client must agree on four things: which rows a channel figure counts, how a figure that is not measured or has no data travels, how keeper designations and route targets exclude each other, and how a keeper check spends quota and writes marks. For example, a channel with 10 picked-up videos of which 4 were delivered, while no keeper has been checked yet, is sent as `picked_up: 10`, `delivered: 4`, and `kept: {"status":"not_measured","reason":"no_completed_check"}`. The client shows *not measured* and sorts that row last.
+
+**Out of scope:** the visual design (designer), the policy text (owner and designer), and §III.D.2.c, §III.E.4.g and §III.E.4.b follow-ups (ARD-012).
+
+**Work packages and release order.** These are architecture constraints, not a task plan.
+
+| Package | Contents | Needs |
+|---|---|---|
+| WP1 | Stop retained increments; remove advisories and `retention_signal`; read model and new channels API with kept *not measured*; trend settings (§2.1, §5.1, §5.4, §6, §7) | — |
+| WP2 | Keeper registry, route guard, `PATCH` enable/disable and the web toggle's switch to it, keeper endpoints without checks, migration of designations (§2.2, §5.2, §5.3) | WP1's migration if it is applied first; otherwise §2.2 drops `retention_signal` itself |
+| WP3 | Agreement gate ([ARS-023](ars-023-terms-and-privacy-agreement.md)) | The final policy text before release |
+| WP4 | Keeper check, keeper quota class, kept figures and keep trend (§3, §4, §5.2 `check`) | WP2. **May be released only in or after the release that ships WP3 with a policy text that covers keeper checking** (BR-047 AC5). |
+
+Migration numbers are assigned at integration, in package order, as the next free numbers after the highest number on `main` (`033` on 2026-12-11).
+
+## 2. Schema
+
+All timestamps written by this specification are UTC text in `state.RunTimestampLayout`, so that they compare correctly as text with `run.started_at`. Readers decode with the same layouts as `video.discovered_at` (RFC 3339, and Go's `time.Time.String()` for older rows).
+
+### 2.1 Migration "retire channel advisories" (WP1)
+
+```sql
+DROP TABLE IF EXISTS advisory;
+DROP TABLE IF EXISTS retention_signal;
+DELETE FROM settings WHERE key IN (
+  'advisory_low_usefulness_threshold',
+  'advisory_high_duplicate_rate_threshold',
+  'advisory_declining_yield_threshold');
+ALTER TABLE channel DROP COLUMN total_retained;
+```
+
+Existing advisory rows, including the owner's logged action text, are deleted, and so are the never-written retention signals. `channel.total_discovered` and `channel.total_routed` stay, and the channel figures no longer read them. No down migration exists.
+
+### 2.2 Migration "keeper playlists" (WP2)
+
+```sql
+DROP TABLE IF EXISTS retention_signal;
+
+CREATE TABLE keeper_playlist (
+    playlist_id           TEXT PRIMARY KEY CHECK (playlist_id <> ''),
+    designated_at         TEXT NOT NULL,
+    item_count            INTEGER CHECK (item_count IS NULL OR item_count >= 0),
+    item_count_fetched_at TEXT,
+    first_completed_at    TEXT,
+    last_completed_at     TEXT,
+    last_full_scan_at     TEXT,
+    last_attempt_at       TEXT,
+    last_attempt_outcome  TEXT CHECK (last_attempt_outcome IS NULL OR last_attempt_outcome IN
+        ('completed','failed','not_accessible','quota_limit_reached','quota_exhausted','interrupted')),
+    last_attempt_reason   TEXT CHECK (last_attempt_reason IS NULL OR last_attempt_reason IN
+        ('unreachable','auth','provider_error','invalid_response','local_fault')),
+    CHECK ((item_count IS NULL) = (item_count_fetched_at IS NULL))
+);
+
+INSERT INTO keeper_playlist (playlist_id, designated_at)
+SELECT playlist_id, designated_at FROM retention_playlist WHERE is_active = 1;
+
+DROP TABLE retention_playlist;
+
+CREATE TABLE kept_video (
+    video_id        INTEGER PRIMARY KEY REFERENCES video(id) ON DELETE NO ACTION,
+    counted_at      TEXT NOT NULL,
+    initial_backlog INTEGER NOT NULL CHECK (initial_backlog IN (0, 1))
+);
+CREATE INDEX idx_kept_video_counted_at ON kept_video(counted_at);
+
+CREATE TABLE keeper_check (
+    id               INTEGER PRIMARY KEY CHECK (id = 1),
+    last_started_at  TEXT,
+    last_finished_at TEXT,
+    last_outcome     TEXT CHECK (last_outcome IS NULL OR last_outcome IN
+        ('completed','partial','failed','quota_limit_reached','quota_exhausted','interrupted','not_connected')),
+    last_reason      TEXT CHECK (last_reason IS NULL OR last_reason IN
+        ('unreachable','auth','provider_error','invalid_response','local_fault'))
+);
+INSERT INTO keeper_check (id) VALUES (1);
+```
+
+- Dropping `retention_playlist` deletes every stored keeper title (the gap noted in [ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) Open risks). Undesignated rows are not carried over.
+- A carried designation that a current route targets is kept and counts for nothing (§5.3).
+- `last_attempt_reason` holds only the closed codes of §3.3, never provider text.
+- **Nothing outside this specification writes `kept_video`.** No code path deletes from it. A future data-deletion requirement may.
+
+### 2.3 Settings keys
+
+| Key | Meaning | Absent means |
+|---|---|---|
+| `keeper_quota_units` | Owner-set keeper units per quota day, integer ≥ 0 | Default (§4.2) |
+| `channel_trend_recent_days` | Recent trend window, integer 1–365 | 30 |
+| `channel_trend_earlier_days` | Earlier trend window, integer 1–730 | 90 |
+
+The bounds (recent 1–365, earlier 1–730) are the designer's proposal in the keeper section of the admin interface design, adopted as realization bounds; they are not a product promise.
+
+## 3. Keeper check
+
+### 3.1 Counting keeper
+
+A keeper **counts** when no route that is not soft-deleted has an action targeting it:
+
+```sql
+NOT EXISTS (SELECT 1 FROM route_action ra JOIN route r ON r.id = ra.route_id
+            WHERE r.deleted_at IS NULL AND ra.target_playlist_id = k.playlist_id)
+```
+
+Enabled and disabled routes both count as targets ([BR-046](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC2). Soft-deleted routes and ADR-012 proposal anchors (always soft-deleted) do not.
+
+### 3.2 Preconditions and single flight
+
+A check makes no YouTube request unless all of these hold when it starts: the agreement is current (ARS-023 §3); `auth.Service.Bind` returns a binding; at least one keeper counts; the effective keeper limit (§4.2) is above 0. At most one check runs in the process. A manual request that arrives while a check runs waits for it and returns that check's result.
+
+### 3.3 Steps
+
+1. Write `keeper_check.last_started_at = now`. Clear `item_count` and `item_count_fetched_at` where `item_count_fetched_at <= now − 30 days`. Load the counting keepers, ordered by `last_completed_at` ascending with NULL first, then by `playlist_id`. Set each keeper's `last_attempt_at = now`.
+2. **Gate.** For each group of up to 50 keepers: `GET /playlists?part=contentDetails&id=<ids>&maxResults=50`, operation `keeper_playlists_list`. A keeper absent from the response gets `last_attempt_outcome = 'not_accessible'` and is skipped.
+3. **Selection.** A returned keeper is read in full when `item_count IS NULL`, `item_count <> itemCount`, `first_completed_at IS NULL`, `last_full_scan_at IS NULL` or `last_full_scan_at <= now − 7 days`. Otherwise it completes with the gate (step 6, without `last_full_scan_at`).
+4. **Full read.** Record `initial = (first_completed_at IS NULL)` before the first page. Page through `GET /playlistItems?part=contentDetails&playlistId=<id>&maxResults=50[&pageToken=…]`, operation `keeper_playlist_items_list`. For each page, run §3.4 in one write transaction with the page's `contentDetails.videoId` values, then drop them.
+5. **Stop conditions.** A quota refusal ends the whole check (§4.3). A provider or transport error on a keeper sets that keeper's outcome to `failed` (reason code) and continues with the next keeper. Context cancellation (shutdown) ends the whole check with `interrupted`. Every counting keeper of this check that has not completed gets the check's stop outcome.
+6. **Completion of one keeper**, in one transaction: `last_completed_at = now_of_completion`, `first_completed_at = COALESCE(first_completed_at, now_of_completion)`, `last_full_scan_at = now_of_completion` (full read only), `item_count = itemCount`, `item_count_fetched_at = gate time`, `last_attempt_outcome = 'completed'`, `last_attempt_reason = NULL`.
+7. **Finish:** `keeper_check.last_finished_at`, `last_outcome` and `last_reason`. `completed` means every counting keeper completed. `partial` means at least one keeper is `failed` or `not_accessible` and the check was not stopped. A stop gives `quota_limit_reached`, `quota_exhausted` or `interrupted`. `failed` means the gate call itself failed. `not_connected` is written only by a manual request.
+
+**Outcome and reason codes.** These are closed sets. `last_attempt_reason` is set only with `failed`. The designer's sentences (keeper section of the admin interface design) map as follows:
+
+| `last_attempt_outcome` | `last_attempt_reason` | Meaning shown |
+|---|---|---|
+| `quota_exhausted` | — | YouTube's quota was used up |
+| `quota_limit_reached` | — | Paused: today's keeper-check limit is used up (not an error) |
+| `not_accessible` | — | YouTube says this playlist doesn't exist or YuHaul can't read it |
+| `failed` | `unreachable` (transport error or timeout) | YouTube couldn't be reached |
+| `failed` | `auth` (authorization rejected or missing during the check) | YouTube isn't connected |
+| `failed` | `provider_error`, `invalid_response`, `local_fault` | The reason is unavailable |
+| `interrupted` | — | The reason is unavailable (YuHaul stopped during the check) |
+
+`keeper_check.last_outcome = 'not_connected'` (manual request only) is shown as "YouTube isn't connected". The `reason` fields carry only these codes, never provider text ([ARS-019](ars-019-safe-diagnostic-contract.md)).
+
+No list of a keeper's videos is kept in any table, log line or cache beyond the page transaction of step 4. Requests use `part=contentDetails` only, so no title is received.
+
+### 3.4 Mark statement
+
+Parameters: `:playlist_id`, `:counted_at` (now), `:initial` (0 or 1), and the page's video IDs.
+
+```sql
+INSERT INTO kept_video (video_id, counted_at, initial_backlog)
+SELECT v.id, :counted_at, :initial
+FROM video v
+JOIN run r ON r.id = v.discovered_in_run_id
+WHERE v.video_id IN (<page video ids>)
+  AND <CountedRun r>
+  AND NOT EXISTS (
+        SELECT 1 FROM executed_action ea JOIN run er ON er.id = ea.run_id
+        WHERE ea.video_id = v.id AND ea.target_playlist_id = :playlist_id
+          AND ea.action_type = 'playlist_insert'
+          AND er.run_type IN ('manual','scheduled')
+          AND (ea.outcome = 'succeeded'
+               OR ea.outcome_reason = 'mutation_application_uncertain'
+               OR (er.mutation_safety_version = 0 AND ea.outcome = 'failed')))
+  AND NOT EXISTS (
+        SELECT 1 FROM playlist_send_guard g
+        WHERE g.video_id = v.id AND g.target_playlist_id = :playlist_id)
+ON CONFLICT (video_id) DO NOTHING;
+```
+
+`<CountedRun r>` is the shared predicate of §6.1. The exclusion treats every addition YuHaul made or may have made to *this* playlist as YuHaul's own (BR-046 AC3(b), BR-022 AC8). An addition of the same video to another playlist does not exclude it. Known limit: a legacy version-0 run that crashed before writing any action row for a send is not detected. Keepers cannot be route targets, so this can only concern history from before the designation.
+
+## 4. Quota ledger keeper class
+
+### 4.1 Operation types
+
+`quota.OpKeeperPlaylistsList = "keeper_playlists_list"` and `quota.OpKeeperPlaylistItemsList = "keeper_playlist_items_list"`, each 1 unit. Refused-call charging and outcome categories are unchanged ([ARS-012](ars-012-provider-quota-stop-pacific-reset.md) §2). They carry no run scope.
+
+### 4.2 Effective keeper limit
+
+```
+L = keeper_quota_units                    if the setting is present
+  = floor(0.05 × daily_limit)             if absent and daily_limit > 0
+  = 500                                   if absent and daily_limit = 0 (unlimited)
+effective = min(L, daily_limit)           if daily_limit > 0, else L
+```
+
+### 4.3 Admission
+
+`Ledger.Acquire(ctx, op)` for a keeper operation additionally refuses (returns a nil hold, as for any quota refusal) when `keeper_consumed + keeper_held + 1 > effective`. `keeper_consumed` is the sum of `units_consumed` of the two keeper types in the current bucket date, and `keeper_held` is the units of open holds of the two types for that date. The computation runs under the ledger mutex in the same loop as the daily check, so concurrent keeper acquisitions cannot together exceed the limit. The daily-limit check still applies, so keeper units count toward the daily limit too.
+
+After a refusal, the checker reads the keeper usage for the bucket. If `keeper_consumed + 1 > effective`, the outcome is `quota_limit_reached`; otherwise it is `quota_exhausted`. A YouTube `quotaExceeded`/`dailyLimitExceeded` answer is `quota_exhausted`.
+
+## 5. HTTP contracts
+
+All endpoints are behind the agreement gate (ARS-023 §3). Errors use the existing `{"error": "<code>", …}` envelope.
+
+### 5.1 Channels (WP1; kept figures become measured with WP4)
+
+`GET /api/analytics/channels[?from=YYYY-MM-DD&to=YYYY-MM-DD]`
+
+- No `from` and no `to`: period `all_time`. Both: an inclusive range of UTC days, so a run counts when `from 00:00Z ≤ run.started_at < (to + 1 day) 00:00Z`. Only one of them, an unparsable date, or `from > to`: `400 {"error":"invalid_period"}`.
+- `200`:
+
+```json
+{
+  "period": {"kind": "all_time"},
+  "trend_windows": {
+    "recent":  {"from": "2026-11-11T09:00:00Z", "to": "2026-12-11T09:00:00Z", "days": 30},
+    "earlier": {"from": "2026-08-13T09:00:00Z", "to": "2026-11-11T09:00:00Z", "days": 90}
+  },
+  "keep": {"status": "not_measured", "reason": "no_completed_check", "as_of": null,
+           "keepers_not_yet_checked": 1, "keepers_not_counting": 0, "last_check": null},
+  "channels": [ChannelFigures, …]
+}
+```
+
+`period` is `{"kind":"range","from":"2026-11-01","to":"2026-11-30"}` for a range. `channels` contains one object per channel from which YuHaul has discovered at least one video: the distinct `video.channel_id` values, whatever the period and whether or not the account still subscribes ([BR-044](../../requirements/requirements/br-044-truthful-channel-figures-and-advice.md) AC4 as clarified 2026-12-11). Channels known only from imported history have no `video` row and are not listed. `channel_name` comes from the `channel` row when one exists, else `null`. The order is `channel_id`, and the client sorts.
+
+`GET /api/analytics/channels/{channel_id}[?from&to]` returns the existing detail fields (`matched_routes` as in [ARS-001](ars-001-route-and-playlist-api-contracts.md), recent videos, duplicate provenance) plus `period`, `trend_windows`, `keep` and the channel's `ChannelFigures` under `figures`. Both endpoints use one function, so the values agree (BR-045 AC10). Unknown channel: `404`.
+
+**Removed fields** (both endpoints): `total_discovered`, `total_routed`, `total_retained`, `yield`, `usefulness_rate`, `duplicate_rate`, `advisories`, `retention_signals`.
+
+### 5.2 Keepers (WP2; `check` and attempt fields with WP4)
+
+`GET /api/keepers` → `200`:
+
+```json
+{
+  "keepers": [{
+    "playlist_id": "PLk…", "name": "Keepers", "designated_at": "…",
+    "counting": true, "not_counting_reason": null, "conflicting_routes": [],
+    "last_completed_at": "…", "last_attempt": {"at": "…", "outcome": "completed", "reason": null}
+  }],
+  "check": {"in_progress": false,
+            "last": {"started_at": "…", "finished_at": "…", "outcome": "completed", "reason": null}},
+  "quota": {"limit_units": 500, "is_default": true, "used_units": 13, "quota_date": "2026-12-11",
+            "daily_limit": 10000, "resets_at": "2026-12-12T08:00:00Z"}
+}
+```
+
+- The client groups the two keeper operation types as one quota category, "Keeper checks". `resets_at` is the ledger's next reset time when it is known, else `null`.
+- `name` comes from the servable saved playlist list ([ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)); it is `null` when that list is not loaded or lacks the ID. Titles are never stored for keepers.
+- A non-counting keeper has `"not_counting_reason": "route_target"` and `conflicting_routes: [{"route_id": "<uuid>", "name": "Lofi"}]`, using route UUIDs (ARS-004).
+- Keepers are ordered by `designated_at`, then `playlist_id`.
+
+`POST /api/keepers` with body `{"playlist_id": "PLk…"}`. In one write transaction:
+
+| Condition | Response |
+|---|---|
+| Empty or missing ID | `400 {"error":"invalid_playlist_id"}` |
+| Already designated | `200` with the keeper, unchanged |
+| ID not in the servable saved playlist list (including `not_loaded` and `not_connected`) | `409 {"error":"playlist_not_in_list"}` |
+| A route that is not soft-deleted targets it (§3.1) | `409 {"error":"route_target","routes":[{"route_id","name"}]}` |
+| Otherwise | `201` with the keeper; `designated_at = now` |
+
+`DELETE /api/keepers/{playlist_id}`: `204`; `404` if not designated. Marks are never touched.
+
+`POST /api/keepers/check` (WP4): runs a check synchronously under §3.2.
+
+- `409 {"error":"not_connected"}`, `409 {"error":"no_counting_keeper"}` or `409 {"error":"keep_checking_disabled"}` (limit 0). No request is made in these cases.
+- Otherwise `200 {"outcome": "...", "reason": …, "keepers": [<keeper objects as in GET>]}` with the outcome of §3.3 step 7, including `quota_limit_reached` and `quota_exhausted`.
+
+### 5.3 Route save guard (WP2)
+
+[BR-046](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC2.1 refuses every save of the current configuration that has a route action targeting a keeper, including an unchanged action. AC2.2 keeps enable or disable, reorder, delete and undesignate allowed while a legacy overlap exists.
+
+- **Save.** `POST /api/routes` and `PUT /api/routes/{route_uuid}`: inside the router store's write transaction, before any insert, if any submitted action's `target_playlist_id` is in `keeper_playlist`: `409 {"error":"keeper_playlist_target","playlist_ids":["PLk…"]}`. Nothing is written. This applies whether the action is new, changed or unchanged.
+- **Enable or disable (new).** `PATCH /api/routes/{route_uuid}` with body exactly `{"is_enabled": true|false}`. It changes only `route.is_enabled` and `updated_at`, does not touch the route's conditions, actions or exclusions, and records a ConfigVersion as `PUT` does. It is not subject to the keeper guard. Errors: `400 {"error":"invalid route id"}` and `404 route not found` as for `PUT` ([ARS-001](ars-001-route-and-playlist-api-contracts.md)); any other body field gives `400 {"error":"invalid_request"}`. The web route list's enable toggle (`web/src/views/RoutesView.tsx`, `toggleEnabled`) must use this endpoint instead of `PUT`, because a `PUT` re-inserts the actions and would be refused during an overlap.
+- **Reorder** (`PUT /api/routes/reorder`) and **soft delete** do not write actions and are unaffected.
+- **Restore a configuration version and apply a backtest proposal.** Checked on 2026-12-11: `config.Service.Restore` only appends a ConfigVersion copy, and runs capture their configuration from the current routes (`config.Service.ActiveVersionID`), so a restore does not change the current configuration. No operation applies a backtest proposal. `router.Store.CreateRoute` and `UpdateRoute` are the only writers of `route_action`. If restore or apply ever installs routes, it must write through those methods and so meets the same guard. That keeps BR-046 AC2.1's coverage of these operations without a separate check.
+- **Showing an existing overlap.** The route editor and the keeper settings learn about an overlap from `GET /api/keepers` (`counting`, `conflicting_routes`), before any save. The route API itself does not change.
+
+### 5.4 Settings (WP1 trend; WP4 keeper limit)
+
+`GET /api/settings` adds `channel_trend_recent_days`, `channel_trend_earlier_days`, `keeper_quota_units` (effective integer) and `keeper_quota_units_is_default`. `PUT /api/settings` accepts:
+
+- `channel_trend_recent_days`: an integer 1–365; `channel_trend_earlier_days`: an integer 1–730;
+- `keeper_quota_units`: an integer ≥ 0 and ≤ the daily limit when the limit is positive, or `null` to return to the default.
+
+Out of range: `400 {"error":"invalid_setting","field":"…"}`.
+
+### 5.5 Removed endpoints (WP1, WP2)
+
+These are unregistered and answer `404`: `GET /api/analytics/advisories`; `POST /api/analytics/advisories/{id}/dismiss|ignore|act`; `GET /api/analytics/channels/{id}/advisories`; `GET /api/analytics/channels/{id}/retention-signals`; `GET`/`POST /api/settings/retention-playlists`; `DELETE /api/settings/retention-playlists/{id}`.
+
+## 6. Read model queries
+
+### 6.1 Counted run predicate
+
+One exported SQL fragment, `stats.CountedRun(alias)`, used by `GetTemporalStats`, §3.4 and §6.2:
+
+```sql
+<a>.run_type IN ('manual','scheduled')
+AND <a>.status IN ('completed','failed','stopped')
+AND CASE WHEN <a>.discovery_scan_outcome IS NOT NULL
+         THEN <a>.discovery_scan_outcome = 'completed'
+         ELSE <a>.status = 'completed' END
+```
+
+This is exactly the "discovery finished" rule `GetTemporalStats` applies today (`internal/stats/store.go:391–401`). That query keeps its outcome counts over all counted-status runs and uses the fragment only for `videos_discovered`; its behavior must not change.
+
+### 6.2 Channel aggregates
+
+Run in one read transaction, so the two statements see one snapshot. `now` is taken once per request. Window bounds: recent `[now − R, now)`, earlier `[now − R − E, now − R)`. Period bounds as in §5.1. All bound parameters use `state.RunTimestampLayout`.
+
+```sql
+WITH cohort AS (
+  SELECT v.id AS vid, v.channel_id, r.started_at,
+         EXISTS (SELECT 1 FROM executed_action ea JOIN run er ON er.id = ea.run_id
+                 WHERE ea.video_id = v.id AND ea.action_type = 'playlist_insert'
+                   AND ea.outcome = 'succeeded' AND er.run_type IN ('manual','scheduled')) AS delivered,
+         EXISTS (SELECT 1 FROM duplicate_match dm
+                 LEFT JOIN title_fingerprint tf ON tf.id = dm.matched_fingerprint_id
+                 WHERE dm.video_id = v.id
+                   AND (tf.video_id IS NULL OR tf.video_id <> v.video_id)) AS duplicate,
+         (kv.video_id IS NOT NULL) AS kept
+  FROM video v
+  JOIN run r ON r.id = v.discovered_in_run_id
+  LEFT JOIN kept_video kv ON kv.video_id = v.id
+  WHERE <CountedRun r>
+)
+SELECT ch.channel_id, c.channel_name, c.last_discovered_at,
+  SUM(in_p)                    AS picked_up,
+  SUM(in_p * delivered)        AS delivered,
+  SUM(in_p * kept)             AS kept,
+  SUM(in_p * kept * delivered) AS kept_and_delivered,
+  SUM(in_p * duplicate)        AS duplicates,
+  SUM(in_r)                    AS recent_picked_up,
+  SUM(in_r * delivered)        AS recent_delivered,
+  SUM(in_e)                    AS earlier_picked_up,
+  SUM(in_e * delivered)        AS earlier_delivered
+FROM (SELECT DISTINCT channel_id FROM video) ch
+LEFT JOIN channel c ON c.channel_id = ch.channel_id
+LEFT JOIN (
+  SELECT k.*,
+    (:p_from IS NULL OR (k.started_at >= :p_from AND k.started_at < :p_to)) AS in_p,
+    (k.started_at >= :r_from AND k.started_at < :r_to) AS in_r,
+    (k.started_at >= :e_from AND k.started_at < :e_to) AS in_e
+  FROM cohort k) x ON x.channel_id = ch.channel_id
+[WHERE ch.channel_id = :channel_id]
+GROUP BY ch.channel_id
+ORDER BY ch.channel_id;
+```
+
+The second statement gives the keep-trend numerators per channel:
+
+```sql
+SELECT v.channel_id,
+  SUM(kv.initial_backlog = 0 AND kv.counted_at >= :r_from AND kv.counted_at < :r_to) AS recent_kept,
+  SUM(kv.initial_backlog = 1 AND kv.counted_at >= :r_from AND kv.counted_at < :r_to) AS recent_left_out,
+  SUM(kv.initial_backlog = 0 AND kv.counted_at >= :e_from AND kv.counted_at < :e_to) AS earlier_kept,
+  SUM(kv.initial_backlog = 1 AND kv.counted_at >= :e_from AND kv.counted_at < :e_to) AS earlier_left_out
+FROM kept_video kv JOIN video v ON v.id = kv.video_id
+GROUP BY v.channel_id;
+```
+
+The SQL is normative in what it counts. An implementation may restructure it if a test of every §9 F-case gives the same numbers. A channel with no cohort row gets zeros (`COALESCE`). The self-match filter matches [ADR-014](../decisions/adr-014-discovery-credit-requires-native-earliest-evidence.md)'s legacy self-match rule. A `duplicate_match` whose fingerprint row was deleted still counts as a recorded match.
+
+### 6.3 Keep status
+
+From `keeper_playlist` and §3.1, evaluated in the same transaction:
+
+| Condition (first that holds) | `keep.status` | `reason` |
+|---|---|---|
+| No `keeper_playlist` row | `not_measured` | `no_keeper_designated` |
+| No counting keeper | `not_measured` | `no_counting_keeper` |
+| No counting keeper has `last_completed_at` | `not_measured` | `no_completed_check` |
+| Otherwise | `measured` | — |
+
+When measured: `as_of` = the minimum `last_completed_at` over counting keepers that have one, and `keepers_not_yet_checked` = the number of counting keepers with none. In every state, `keepers_not_counting` = the number of designated keepers that do not count. `last_check` = the `keeper_check` row plus `problems`: the counting keepers whose `last_attempt_outcome` is not `completed`, as `{playlist_id, name, outcome, reason, last_completed_at}`. `name` follows the §5.2 rule. For a keep-trend window, `measured` additionally requires that the minimum `first_completed_at` over counting keepers is before the window's end; otherwise that window is `not_measured` with reason `not_checked_before_period_end`.
+
+## 7. Wire types
+
+```
+ChannelFigures = {
+  "channel_id": string, "channel_name": string|null, "last_discovered_at": string|null,
+  "picked_up": int, "delivered": int,
+  "kept": Count,
+  "kept_of_picked_up": Rate,      // kept / picked_up
+  "kept_of_delivered": Rate,      // kept_and_delivered / delivered
+  "duplicates": int,
+  "duplicate_share": Rate,        // duplicates / picked_up
+  "delivery_trend": Trend,        // recent_delivered/recent_picked_up vs earlier_…
+  "keep_trend": Trend             // recent_kept/recent_picked_up vs earlier_…
+}
+Count = {"status":"measured","value":int}
+      | {"status":"not_measured","reason":KeepReason}
+Rate  = {"status":"measured","numerator":int,"denominator":int,"value":number}
+      | {"status":"no_data","numerator":int,"denominator":0}
+      | {"status":"not_measured","reason":KeepReason}
+Trend = {"recent":Rate,"earlier":Rate,
+         "direction":"up"|"down"|"unchanged"|null,
+         "change":number|null,
+         "left_out_initial_backlog":{"recent":int,"earlier":int}|null}
+KeepReason = "no_keeper_designated"|"no_counting_keeper"|"no_completed_check"|"not_checked_before_period_end"
+```
+
+Rules:
+
+1. A rate or count built on kept is `not_measured` whenever `keep.status` is `not_measured` (or, for a keep-trend window, when that window is not measured). This takes precedence over `no_data`. No numeric `value` is sent in `not_measured` or `no_data`.
+2. Picked up, delivered and duplicates are always measured integers.
+3. `value` is the exact quotient as a JSON number. Rates of `delivery_trend` and the two keep rates lie in [0, 1]. A `keep_trend` window may exceed 1 (BR-045 AC7).
+4. `direction` is set only when both windows are `measured`. It is computed exactly, as the sign of `recent.numerator × earlier.denominator − earlier.numerator × recent.denominator` (positive `up`, negative `down`, zero `unchanged`). `change` = `recent.value − earlier.value`, else `null`.
+5. `left_out_initial_backlog` is `null` for `delivery_trend`. For `keep_trend` it gives the per-window counts of `initial_backlog = 1` marks, so the interface can say that some were left out.
+6. **Sorting (client):** each column's sort value is the integer, or `Rate.value` when measured, or `Trend.change` when set; otherwise it is unknown and sorts last in both directions, with ties by channel name ([BR-045](../../requirements/requirements/br-045-channel-keep-funnel-and-trend.md) AC9; existing `web/src/lib/channelSort.ts` pattern).
+
+**Example.** BR-045's verification seed, with one completed check: `picked_up 10`, `delivered 4`, `kept {"status":"measured","value":3}`, `kept_of_picked_up {"status":"measured","numerator":3,"denominator":10,"value":0.3}`, `kept_of_delivered {"status":"measured","numerator":2,"denominator":4,"value":0.5}`.
+
+## 8. Compatibility, security and release
+
+- The API changes in §5 are breaking for the web client, which ships with them, and `web/src/api/mock.ts` changes in the same commit series ([ARS-001](ars-001-route-and-playlist-api-contracts.md) compatibility statement).
+- A pre-migration image fails on the migrated schema (missing `advisory` and `retention_playlist`). Rollback is the pre-migration backup. The coder adds an entry to the [upgrade notes](../../user-docs/upgrade-notes.md) for each migration.
+- No new secret, token or external host. Keeper reads use the existing bound authorization. The keeper and settings endpoints are behind ingress BasicAuth and the agreement gate.
+- Logs never contain keeper video IDs or playlist item lists ([ARS-019](ars-019-safe-diagnostic-contract.md)).
+
+## 9. Conformance verification
+
+The coder owns these tests. Use real migrated SQLite and, for YouTube, the counting fake provider through the ADR-001 seam. None of them has been run.
+
+**Migrations**
+
+- M1. A database with advisory rows, `advisory_*` settings, retention signals and `total_retained` values → after §2.1, the tables, keys and column are gone and other channel columns are unchanged.
+- M2. Active and inactive `retention_playlist` rows with titles → after §2.2 only the active IDs are in `keeper_playlist`, and no table holds a title from them.
+
+**Figures (§5.1, §6, §7)**
+
+- F1. BR-045's seed (10 picked up; 4 delivered, one to two playlists; 1 deferred-only; 1 dry-run-only addition; marks on 2 delivered and 1 undelivered) gives 10 / 4 / 3, 30 % (3 of 10) and 50 % (2 of 4).
+- F2. Videos discovered by a run with `discovery_scan_outcome = 'cut_short'`, by a running run, and by a failed run with no saved outcome are not picked up, and their later deliveries and marks change no figure. Videos of a `stopped` run whose scan completed count.
+- F3. Period: runs inside and outside `[from, to]` by `started_at` are counted correctly; `period` echoes the range; no parameters means all time; invalid combinations give `400 invalid_period`.
+- F4. Each `KeepReason` of §6.3 produces `not_measured` kept and keep rates, with no numeric value.
+- F5. A channel discovered only before the selected period, and a channel whose videos all came from runs that do not count, are listed with 0 picked up and `no_data` rates. A channel the account no longer subscribes to is listed. A channel known only from an imported corpus (fingerprint rows, no `video` row) is not listed.
+- F6. Duplicates: 3 videos with matches, plus a legacy self-match row and a video excluded by every route → `duplicates 3`, share 0.3.
+- F7. Delivery trend with 30/90: earlier 9 of 75, recent 1 of 33 → `down`, exact. A window with 0 picked up → `no_data` and `direction null`. Changing the settings changes the windows and nothing else.
+- F8. Keep trend: 4 marks counted in the recent window and 2 picked up → value 2.0; `initial_backlog` marks are left out and counted in `left_out_initial_backlog`; the earlier window is `not_measured` when the first completion came after its end.
+- F9. The detail endpoint's `figures` equals the table row for the same parameters.
+- F10. A production run that accepts videos writes no retained count (the column is gone), and kept stays `not_measured` without keepers.
+- F11. After a production run no advisory is generated; every §5.5 endpoint answers `404`.
+
+**Keepers and guard (§5.2, §5.3)**
+
+- G1. Designating a playlist targeted by an enabled or a disabled route → `409 route_target` with the routes. One targeted only by a soft-deleted route → `201`.
+- G2. Creating or saving a route whose action targets a keeper, including re-saving an unchanged overlapping action, → `409 keeper_playlist_target`, and nothing changes.
+- G3. A migrated overlapping designation shows `counting: false` with the conflicting route, and a check does not read it. During the overlap, `PATCH` enable and disable, reorder, soft delete and undesignate succeed, and a production run still delivers to that playlist. After the action is given another playlist (or the route is deleted), the keeper shows `counting: true`, and the next check excludes the videos YuHaul delivered there.
+- G6. `PATCH /api/routes/{uuid}` changes only `is_enabled` (conditions, actions and exclusions are byte-identical afterwards) and records a ConfigVersion; extra fields give `400`. Web: the route list toggle sends `PATCH`, never `PUT`.
+- G7. Restoring a configuration version whose snapshot targets a keeper leaves the routes and `ActiveVersionID`'s captured configuration unchanged (guards the "restore does not install" premise of §5.3).
+- G4. Designating an ID not in the saved list → `409 playlist_not_in_list`.
+- G5. Undesignating keeps every mark and kept count.
+
+**Keeper check (§3, §4)**
+
+- K1. First check: eligible videos are marked once with `initial_backlog = 1`. The ledger has one `keeper_playlists_list` row and one `keeper_playlist_items_list` row per page.
+- K2. The next check with an unchanged count makes exactly one gate call and advances `last_completed_at`.
+- K3. With a changed count, the keeper is read in full; a newly added eligible video gets `initial_backlog = 0` and `counted_at` = the check time.
+- K4. Not marked: a video YuHaul added to this keeper (succeeded), one with an uncertain row, one with a held guard, and one with a version-0 failed row. A video YuHaul added only to another playlist is marked.
+- K5. A video with no `video` row, or discovered by a non-counted run, is not marked. Once its run counts, the next full read marks it.
+- K6. A video in two keepers gets one mark.
+- K7. A marked video removed from the keeper keeps its mark after a full read.
+- K8. With an unchanged count and `last_full_scan_at` 7 days old, the keeper is read in full.
+- K9. Keeper limit 3, keeper needing 5 pages: exactly 3 keeper units in the bucket; outcome `quota_limit_reached`; marks from the pages read are kept; `last_completed_at` is unchanged; the next bucket continues. Concurrent keeper acquisitions never exceed the limit (ledger unit test).
+- K10. Daily budget exhausted → `quota_exhausted`, ledger rows as ADR-033/ARS-012 require, and no ERROR log line.
+- K11. Provider failure on page 2 of keeper A → A is `failed`, page-1 marks stay, keeper B completes, `as_of` does not move past A's previous completion, and the outcome is `partial`.
+- K12. A keeper absent from the gate response → `not_accessible`.
+- K13. No counting keeper, not connected, agreement not current, or limit 0 → zero provider requests.
+- K14. Two concurrent manual checks → one request sequence, and both get the same result.
+- K15. `item_count` fetched 30 days ago is cleared on the next tick, and the next check reads that keeper in full.
+- K16. Gate and page requests carry `part=contentDetails` only; after a check, no table other than `kept_video`, `keeper_playlist` and `keeper_check` changed, and no log line contains a video ID.
+- K17. The scheduler starts a check when one is due, not within 1 hour of the last start, and not when the keeper limit is used up.
+- K18. Shutdown during a read → `interrupted`, and finished pages stay marked.
+
+**Web (Vitest)**
+
+- W1. `not_measured` and `no_data` render without a number, and sort last in both directions; the trend sorts by `change`.
+- W2. No advisory element, count or action remains.
+- W3. The keeper settings show the overlap as not counting and the refusal messages; the copy comes from the designer.
+
+**Composition (assembled binary):** see [ARD-012 Verification](../design/ard-012-channel-figures-and-keeper-keep-signal.md#verification-and-remaining-uncertainty).
+
+## Satisfies
+
+- [BR-044 — Truthful Channel Figures and Advice](../../requirements/requirements/br-044-truthful-channel-figures-and-advice.md) AC1–AC6, AC8
+- [BR-045 — Channel Keep Funnel and Trend](../../requirements/requirements/br-045-channel-keep-funnel-and-trend.md) AC1–AC10
+- [BR-046 — Keeper Playlists as the Keep Signal](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC1–AC9
+- [BR-022 — User Retention and Value Signals](../../requirements/requirements/br-022-user-retention-and-value-signals.md) AC8, AC9
+
+## Derived from
+
+- [ARD-012 — Channel Figures and the Keeper-Playlist Keep Signal](../design/ard-012-channel-figures-and-keeper-keep-signal.md)
+- [ADR-040 — Keeper Check by Item-Count Gate and Selective Rescan](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md)
+
+## Depends on
+
+- [ARS-023 — Terms and Privacy Agreement](ars-023-terms-and-privacy-agreement.md)
+- [ARS-001 — Route, Playlist, and Run-Outcome API Contracts](ars-001-route-and-playlist-api-contracts.md)
+- [ARS-012 — Run Quota Stop and Refused-Call Charging](ars-012-provider-quota-stop-pacific-reset.md)
+- [ARS-019 — Safe Diagnostic Contract](ars-019-safe-diagnostic-contract.md)
