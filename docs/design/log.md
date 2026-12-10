@@ -6,9 +6,13 @@ tags: [design, documentation, change-log]
 timestamp: 2026-12-10T00:00:00Z
 ---
 
+## 2026-12-11
+
+- **Insights · Channels sorting: review corrections, accepted by General** ([experience design §9.6](/docs/design/design-spec/depot-board-redesign.md)): §9.6 now marks which items the owner decided and which the implementation proposed and General accepted on review (phone sort row, history replace, ties A → Z in both directions, a new column's starting direction, the hidden caption). New: "Back to channels" keeps the list's sort; the phone row has a visible "Sort by" label and chip buttons with the active one filled; Usefulness sorts by its displayed, rounded value and a missing value shows "—".
+
 ## 2026-12-10
 
-- **Insights · Channels table can be sorted by any column** (decision by the owner; [experience design §9.6](/docs/design/design-spec/depot-board-redesign.md), pointer added in the [admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) Channel Analysis): header buttons with `aria-sort` and a decorative ▲/▼, default Usefulness highest first, unknown values last in both directions, ties by channel name, sort kept in `?sort=&dir=` beside other parameters with invalid values falling back to the default, and a wrapped row of sort buttons on phones.
+- **Insights · Channels table can be sorted by any column** (requested by the owner; see the 2026-12-11 entry for which details were the owner's; [experience design §9.6](/docs/design/design-spec/depot-board-redesign.md), pointer added in the [admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) Channel Analysis): header buttons with `aria-sort` and a decorative ▲/▼, default Usefulness highest first, unknown values last in both directions, ties by channel name, sort kept in `?sort=&dir=` beside other parameters with invalid values falling back to the default, and a wrapped row of sort buttons on phones.
 - **Depot Board redesign: owner's rendering report on the deployed build** ([experience design](/docs/design/design-spec/depot-board-redesign.md)):
   - **Pause animation is a small icon toggle** (decision by General): ⏸ / ▶ in the stage's top-right corner at every width, one stable accessible name "Pause animation" with `aria-pressed`, a visible tooltip on hover and keyboard focus, 28 × 28 px, fixed colours with ≥ 3:1 against every sky in both themes; the moon and sun moved left of it (§7, §8, §11 item 4, [SC-103](/docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md) step 5).
   - **Review corrections:** the Pause animation tooltip sits beside the toggle, not over the bubbles, and Escape anywhere dismisses it, also when hover showed it (§8).

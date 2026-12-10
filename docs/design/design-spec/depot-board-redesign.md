@@ -299,14 +299,22 @@ The "Yu & looks" settings are stored per browser (local storage). No server sett
 
 Same content and behavior as today, restyled with shared components, with the Yu stage and the §4 vocabulary. Page headings match the navigation: the Board's `h1` is "Board", and the Insights sections are "Insights · Channels", "Insights · Trends" and "Insights · Quota".
 
-**Sorting the Insights · Channels table** (decision by the owner, 2026-12-10; realizes the admin design's "sortable table of channels"):
+**Sorting the Insights · Channels table** (realizes the admin design's "sortable table of channels"). Items marked *(owner)* were decided by the owner on 2026-12-10. Items marked *(review)* were proposed by the implementation and accepted by General on review on 2026-12-11.
 
-- The column headers Channel, Discovered, Routed, Retained and Usefulness are sort controls: a native `<button>` inside each `<th>`. Activating a header sorts by that column; activating the active column again reverses the direction. A newly chosen column starts A → Z for Channel and highest first for the numbers.
-- The active column shows ▲ (ascending) or ▼ (descending). The arrow is decorative (`aria-hidden`) and sits in a fixed-width slot, so the column does not shift when it appears. The active `<th>` carries `aria-sort="ascending"` or `"descending"`; the other headers carry no `aria-sort`. A visually hidden table caption says "Column headers are buttons that sort the table."
-- Default: Usefulness, highest first.
-- Channel names sort case-insensitively with the browser's locale collation; counts and Usefulness sort numerically by the value the table shows. A row whose value for the sorted column is unknown or unavailable sorts last in both directions. Ties fall back to channel name, A → Z. Each column has its own comparator, so a later "not measured" or "not assessed" state can join the unknown group.
-- The sort is kept in the URL as `?sort={channel|discovered|routed|retained|usefulness}&dir={asc|desc}`, beside any other query parameters, so reload and bookmarks keep it. Changing the sort replaces the current history entry rather than adding one. A missing or invalid value shows the default sort.
-- On phones (below 768 px, including 320 px), where the table becomes cards, the headers stay visible as a wrapped row of the same sort buttons above the cards. Each button is at least 32 px high, above the 24 px minimum target (§11).
+- *(owner)* The column headers Channel, Discovered, Routed, Retained and Usefulness are sort controls: a native `<button>` inside each `<th>`. Activating a header sorts by that column; activating the active column again reverses the direction.
+- *(review)* A newly chosen column starts A → Z for Channel and highest first for the numbers.
+- *(owner)* The active column shows ▲ (ascending) or ▼ (descending). The arrow is decorative (`aria-hidden`); the active `<th>` carries `aria-sort="ascending"` or `"descending"` and the other headers carry no `aria-sort`. The arrow sits in a fixed-width slot, so the column does not shift when it appears.
+- *(review)* The action is explained to screen readers by a visually hidden table caption: "Column headers are buttons that sort the table."
+- *(owner)* Default: Usefulness, highest first.
+- *(owner)* Channel names sort case-insensitively with the browser's locale collation; numbers sort numerically. A row whose value for the sorted column is unknown or unavailable sorts last in both directions. Each column has its own comparator, so a later "not measured" or "not assessed" state can join the unknown group. Ties fall back to channel name.
+- *(review)* Ties are ordered by channel name A → Z in both directions.
+- *(review)* Usefulness sorts by the value as displayed, a percentage rounded to one decimal, so rows that look equal tie and fall back to name order.
+- *(review)* Where the server sends no Usefulness value, the table and the channel page show "—" rather than "0.0%", so the display and the sort agree.
+- *(owner)* The sort is kept in the URL as `?sort={channel|discovered|routed|retained|usefulness}&dir={asc|desc}`, beside any other query parameters, so reload and bookmarks keep it. A missing or invalid value shows the default sort.
+- *(review)* Changing the sort replaces the current history entry rather than adding one.
+- *(review)* Opening a channel carries the list's query string to the channel page, and "Back to channels" returns to the list with the sort it had.
+- *(owner)* It works at 320 px with targets of at least 24 px.
+- *(review)* On phones (below 768 px), where the table becomes cards, a visible "Sort by" label introduces a wrapped row of the same sort buttons above the cards. The buttons are chips in the Insights tab styling (§10.2 tokens, both themes), at least 36 px high; the active one is filled (ink background, paper text) as well as showing its arrow. The label is hidden from screen readers because the caption already says it.
 
 ## 10. Visual system
 
