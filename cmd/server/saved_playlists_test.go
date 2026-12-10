@@ -276,22 +276,26 @@ func TestSavedPlaylists_LocalBudgetExhausted(t *testing.T) { // P9
 }
 
 func TestSavedPlaylists_ProviderQuotaRefusal(t *testing.T) { // P10
-	h := newSavedPlaylistsHarness(t)
-	h.loadTwoPages()
-	h.serve(map[string][]string{}, nil, 403, `{"error":{"code":403,"errors":[{"reason":"quotaExceeded","domain":"youtube.quota"}]}}`)
-	h.logs.Reset()
-	code, body := h.do(http.MethodPost, "/api/playlists/refresh")
-	if code != http.StatusTooManyRequests || body != `{"error":"quota_exhausted"}`+"\n" {
-		t.Fatalf("refresh = %d %q", code, body)
-	}
-	if rows, units, quotaRows := h.ledgerRows(); rows != 3 || units != 3 || quotaRows != 1 {
-		t.Fatalf("ledger rows=%d units=%d quota=%d, want one more 1-unit quota row", rows, units, quotaRows)
-	}
-	h.noErrorLogs()
-	h.forbidYouTube()
-	_, body = h.do(http.MethodGet, "/api/playlists")
-	if len(decodeSavedList(t, body).Playlists) != 75 {
-		t.Fatal("copy changed")
+	for _, reason := range []string{"quotaExceeded", "dailyLimitExceeded"} {
+		t.Run(reason, func(t *testing.T) {
+			h := newSavedPlaylistsHarness(t)
+			h.loadTwoPages()
+			h.serve(map[string][]string{}, nil, 403, `{"error":{"code":403,"errors":[{"reason":"`+reason+`","domain":"youtube.quota"}]}}`)
+			h.logs.Reset()
+			code, body := h.do(http.MethodPost, "/api/playlists/refresh")
+			if code != http.StatusTooManyRequests || body != `{"error":"quota_exhausted"}`+"\n" {
+				t.Fatalf("refresh = %d %q", code, body)
+			}
+			if rows, units, quotaRows := h.ledgerRows(); rows != 3 || units != 3 || quotaRows != 1 {
+				t.Fatalf("ledger rows=%d units=%d quota=%d, want one more 1-unit quota row", rows, units, quotaRows)
+			}
+			h.noErrorLogs()
+			h.forbidYouTube()
+			_, body = h.do(http.MethodGet, "/api/playlists")
+			if len(decodeSavedList(t, body).Playlists) != 75 {
+				t.Fatal("copy changed")
+			}
+		})
 	}
 }
 
