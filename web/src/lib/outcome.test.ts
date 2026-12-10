@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveBadge, deriveRouteDecision, deriveActionOutcome, actionOutcomeReasonLabel, formatDuration } from './outcome'
+import { deriveBadge, deriveRouteDecision, deriveActionOutcome, actionOutcomeReasonLabel, formatDuration, formatElapsed } from './outcome'
 
 describe('deriveBadge', () => {
   it.each(['backtest', 'replay', 'dry_run'] as const)('uses requested-run outcomes for %s', (mode) => {
@@ -121,6 +121,25 @@ describe('formatDuration', () => {
 
   it('returns em dash for missing values', () => {
     expect(formatDuration(undefined)).toBe('—')
+  })
+
+  it('never shows a raw fraction and rolls over to hours', () => {
+    expect(formatDuration(1432.63881967499992)).toBe('23:53')
+    expect(formatDuration(59.6)).toBe('1:00')
+    expect(formatDuration(3725)).toBe('1:02:05')
+  })
+})
+
+describe('formatElapsed (how long a haul took)', () => {
+  it.each([
+    [1432.63881967499992, '23 min 53 s'],
+    [45.2, '45 s'],
+    [0.4, '0 s'],
+    [600, '10 min'],
+    [3725, '1 h 2 min'],
+    [7200, '2 h'],
+  ])('%s s → %s', (seconds, text) => {
+    expect(formatElapsed(seconds)).toBe(text)
   })
 })
 

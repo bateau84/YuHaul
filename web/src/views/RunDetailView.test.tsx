@@ -964,6 +964,13 @@ describe('Haul detail layout (Depot Board §9.3)', () => {
     expect(screen.getByTestId('haul-meta')).toHaveTextContent(`used ${runFixture.quota_cost} quota`)
   })
 
+  it('states how long the haul took in whole minutes and seconds', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, duration_seconds: 1432.63881967499992 })
+    serveVideos([])
+    renderView()
+    expect(await screen.findByTestId('haul-meta')).toHaveTextContent('took 23 min 53 s ·')
+  })
+
   it('shows Yu hauling with the live phase while this haul executes', async () => {
     mockGetRun.mockResolvedValue({ ...runFixture, status: 'running', executing: true, current_phase: 'routing' })
     serveVideos([])

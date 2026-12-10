@@ -133,11 +133,26 @@ export function actionOutcomeReasonLabel(reason: string): string {
   return outcomeReasonLabels[reason] ?? reason
 }
 
+// A video's length as a clock ("3:04", "1:02:05"), rounded to whole seconds.
 export function formatDuration(seconds?: number): string {
   if (seconds === undefined || seconds === null) return '—'
-  const m = Math.floor(seconds / 60)
-  const s = seconds % 60
-  return `${m}:${String(s).padStart(2, '0')}`
+  const total = Math.round(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = String(total % 60).padStart(2, '0')
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+// How long a haul took, in words ("23 min 53 s", "1 h 2 min"), rounded to
+// whole seconds. Seconds are dropped once the time reaches an hour.
+export function formatElapsed(seconds: number): string {
+  const total = Math.round(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`
+  if (m > 0) return s > 0 ? `${m} min ${s} s` : `${m} min`
+  return `${s} s`
 }
 
 // Labels for the six stored deferral reasons (ARS-017 §7.3). Used by the
