@@ -3,10 +3,16 @@ type: Log
 title: Design documentation change log
 description: Records maintenance of the accepted human-facing design documentation.
 tags: [design, documentation, change-log]
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 ## 2026-12-11
+
+- **Yu is Ill on a failed haul; Run Detail tells "cause not identified" from "withheld"** (owner request: "Watching a failed haul, Yu should be 'Ill', since it's not a good end-state", with the haul 109 diagnosis; design only, not implemented).
+  - [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §6.2: new mood **Ill** ("Yu · ill"), priority 5, below Offline, Needs you, Stuck and Hauling and above Out of fuel, Proud and Ready. It applies to a haul saved as `failed` (any type, including discarded and marked-as-ended hauls, whose bubble says the person ended them), on that haul's detail and Journeys, on the Board while the latest finished production haul is failed, and on the Hauls list while the latest haul is failed; nowhere else. It does not apply to interrupted (Stuck covers the unresumable case), stopped or completed hauls. Drawing: paler orange body, faint green face, droopy eyes, wavy mouth, green cheeks, a thermometer floating at the upper right where "z z" and "?" already float, so every outfit fits. §6.3: Ill bubbles from the saved record only ("Haul {id} failed while {where}." plus one of four reason bubbles with [Read why]); no Chatty greeting before them. §7: haul detail and Journey rules. §8: slow sway, static under Still and reduced motion. §11 item 12.
+  - [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md): new section “Run Detail — Why a Haul Failed”. An admitted `code=unknown_error` reason is "YuHaul didn't identify the cause of this failure." with "It failed while {where}." from its operation or phase, never the withheld sentence, even though the server sets `failure_reason_unavailable` for it (ARS-019). "…can't be shown safely" is kept only for a flag with no reason. Added: what the person can do ("YuHaul won't resume this haul. The next scheduled haul or Haul Now starts a new one."; Errors only when `videos_failed` > 0; the support code). The Errors reason table's `unknown_error` sentence changes to match. No API change.
+  - New [SC-104](/docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md); [index](/docs/design/index.md) updated.
+  - Implementation note: `RunDetailView.failureExplanation` checks `failure_reason_unavailable` before `interrupt_reason`; the order must be reversed as in the section's case table. `web/src/yu/mood.ts` gains `ill` with a page-supplied input; `Yu.tsx` gains its face, colours and extra.
 
 - **Insights · Channels sorting: review corrections, accepted by General** ([experience design §9.6](/docs/design/design-spec/depot-board-redesign.md)): §9.6 now marks which items the owner decided and which the implementation proposed and General accepted on review (phone sort row, history replace, ties A → Z in both directions, a new column's starting direction, the hidden caption). New: "Back to channels" keeps the list's sort; the phone row has a visible "Sort by" label and chip buttons with the active one filled; Usefulness sorts by its displayed, rounded value and a missing value shows "—".
 

@@ -4,7 +4,7 @@ title: Depot Board Redesign — Experience Design
 description: "Accepted visual and navigation redesign of the YuHaul admin interface: a moving-company world built around a departures board and an animated mascot, Yu, whose mood shows real system state, whose outfit follows the calendar and whose sky follows the time of day. Presentation, navigation and vocabulary only; behavior defined in the admin interface design is unchanged."
 tags: [design-spec, web-ui, redesign, visual-design, mascot, accessibility, motion]
 status: accepted
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 authorities:
   - docs/design/design-spec/yuhaul-admin-ui-design.md
   - docs/requirements/requirements/br-029-responsive-administration-interface.md
@@ -20,6 +20,7 @@ relationships:
     - docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md
     - docs/design/scenarios/sc-102-why-was-this-video-turned-away.md
     - docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md
+    - docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md
 ---
 
 # Depot Board Redesign — Experience Design
@@ -116,10 +117,21 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
 | 2 | **Needs you** | "Yu · needs you" | The account needs connecting or reconnecting (authorization state is not usable), or the error count is greater than 0 | Worried brows, round eyes, wobble, a single sweat drop |
 | 3 | **Stuck** | "Yu · stuck" | The latest haul is endable, or the last Haul Now was refused with `resume_unavailable` | Head tilt, one squint, bobbing "?" |
 | 4 | **Hauling** | "Yu · hauling" | A production haul is executing (`status = running`, not endable) | Determined eyes, bounce, spinning wheels, speed lines |
-| 5 | **Out of fuel** | "Yu · out of fuel" | Quota remaining is 0 | Closed eyes, slow breathing, floating "z" |
-| 6 | **Proud** | "Yu · proud" | The latest finished production haul (scheduled or manual) delivered ≥ 1 video and this browser has not yet shown that haul as proud. A test drive, replay or backtest is a simulation and never counts as a delivery | Happy arc eyes, blush, a hop every ~2.6 s, two sparkles |
-| 7 | **Ready** | "Yu · ready" | Otherwise | Blinking, gentle breathing |
+| 5 | **Ill** *(2026-12-11)* | "Yu · ill" | The haul the page is about ended with status `failed`: on that haul's detail and its Journeys; on the Board, the latest finished production haul; on the Hauls list, the latest haul its bubble names. Never on other pages (see "Where Ill applies" below) | Paler body and a faint green face, droopy half-closed eyes, a small wavy mouth, green cheeks, a thermometer floating beside Yu; a slow sway |
+| 6 | **Out of fuel** | "Yu · out of fuel" | Quota remaining is 0 | Closed eyes, slow breathing, floating "z" |
+| 7 | **Proud** | "Yu · proud" | The latest finished production haul (scheduled or manual) delivered ≥ 1 video and this browser has not yet shown that haul as proud. A test drive, replay or backtest is a simulation and never counts as a delivery | Happy arc eyes, blush, a hop every ~2.6 s, two sparkles |
+| 8 | **Ready** | "Yu · ready" | Otherwise | Blinking, gentle breathing |
 
+- **Where Ill applies** (owner request 2026-12-11: "Watching a failed haul, Yu should be 'Ill', since it's not a good end-state"; the scope below is the designer's decision). Ill is not a depot-wide mood like the others: it describes a haul, so only pages about a haul use it.
+  - **Counts as failed:** saved status `failed`, whatever the haul type (a failed test drive, replay or backtest too) and however it got there. That includes a haul discarded by the person or marked as ended (legacy), because both are saved and shown as "Failed"; Yu's bubble then says the person ended it (§6.3), so it never reads as a new fault.
+  - **Does not count:** `interrupted` (it may still be resumed; when it can't, Stuck already applies), `stopped` (the person stopped it, and the accepted copy says it is "not failed"), `running`, and `completed`, including a completed haul whose channel scan was cut short or partial (those keep their own explanations).
+  - **Pages:** a failed haul's detail page and every Journey of that haul; the Board while its "latest haul" (the latest finished production haul, §9.1) is failed; the Hauls list while the latest haul its bubble names is failed. On every other page Yu's mood is chosen as if Ill did not exist, so a failure doesn't follow the person around; it stays visible on the Board until a later production haul finishes.
+  - **Priority** (the table's order): Offline, Needs you and Stuck stay system-wide and win, so an account or error problem is never hidden behind Ill. Hauling wins on the Board and the Hauls list, because a new haul on the road is more current than the last one's ending; on a failed haul's own pages it cannot apply (§7). Ill wins over Out of fuel on these pages, because the page is about the failure and the fuel gauge stays in the top bar; and over Proud, because a failed haul is not a good end even if it delivered some videos.
+- **The Ill drawing** (2026-12-11; values are a starting point for the implementer, judged in the rendered stage):
+  - *Body:* a paler, less saturated orange, day `#f2a66e` with bumper `#d98b52`, night `#dc935c` with bumper `#c27a45`; the face panel a faint green `#eef6e4` (night `#e4eedb`). Yu stays recognisably Yu and orange, unlike the grey Offline body.
+  - *Face* (face layer, like every mood): half-closed droopy eyes (an `ink` lid line over a small lower half-circle, the outer ends lower than the inner), a small wavy `ink` mouth, two pale green cheek ovals `#a8d58a` at 0.8 opacity where Proud has its blush.
+  - *Extra* (mood extras, beside Yu at the upper right, where "z z" and "?" already float): a small thermometer, white tube with an `ink` outline and a red bulb `#e5484d`, tilted about 20°. It sits outside the body, so no hat, crown, scarf, flag, sunglasses, lantern or roof lights can hide it or be hidden by it, and it never covers the eyes or mouth.
+  - Every outfit keeps its normal place; at night the headlights stay on (Yu is ill, not asleep).
 - "Shown as proud" is remembered per browser (the latest haul id seen in local storage). The proud mood lasts until the person leaves the Board, so it doesn't repeat on every visit.
 - The mood **label** is always visible text next to Yu. Yu's drawing has `aria-hidden="true"`.
 - Mood is recalculated whenever the page's data refreshes. A change of mood plays its entry animation once (at most 1 s).
@@ -140,7 +152,22 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
   - Needs you (errors): "{error_count} thing(s) went wrong and are waiting in Errors." [Open errors]
   - Stuck: "Haul {id} stopped and I can't safely pick it up again." [Open haul {id}]
   - Offline: "I can't reach the depot right now." [Try again] (the existing retry action)
+  - Ill: "Haul {id} failed while {where}." (below) and [Open haul {id}].
   - Second bubble (any calm mood): "Route {nn} · {name} hasn't added anything in {days} days." Only if route statistics give a last-match date older than 14 days. Otherwise no second bubble.
+
+- **Ill bubbles** (2026-12-11). Ill speaks only from the haul's saved record: status, the last recorded phase, the run-level reason fields and how it ended (`runEnding`). It never names a cause the record doesn't hold, never says the problem is fixed or will recur, and never promises a retry. Chatty adds no greeting in front of an Ill bubble ("Still up?" before a failure reads wrong); Brief and Chatty say the same.
+  - **Where it failed** (the first bubble's ending). Preferred source: the `operation` (else the `phase`) of the haul's admitted `diag:v1` reason, which records where the failure happened: "Haul {id} failed while {where}.", for example "Haul 109 failed while discovering new videos." {where} uses the plain words of the admin design's “Run Detail — Why a Haul Failed” table. With no usable reason field, the saved `current_phase` gives "Haul {id} failed. The last recorded step was {phase}." (it says *last recorded*, as Run Detail does, because it shows where the haul last reported progress, not proof of the failing step). With neither: "Haul {id} failed. I don't know which step it was on."
+  - **Haul detail**, first bubble: as above. Second bubble, from the reason fields, using the same four cases as the admin design's “Run Detail — Why a Haul Failed”:
+    - a specific cause (an admitted reason whose code is not `unknown_error`): that code's reason sentence, for example "YouTube's API quota was used up." [Read why] (an in-page link to the "Haul failed" region; focus moves to its heading);
+    - an unidentified cause (an admitted reason with `code=unknown_error`): "I couldn't tell what went wrong." [Read why];
+    - a withheld reason (`failure_reason_unavailable` and no `interrupt_reason`): "A reason was recorded, but it can't be shown safely here." [Read why];
+    - no reason recorded: "No reason was recorded for this failure."
+    - When the depot's error count is above 0, Yu's mood is Needs you and its lead bubble already offers [Open errors] (§7); Ill adds no second Errors button.
+  - **Ended by the person** (replaces both bubbles): discarded — "You discarded haul {id}, so it's saved as failed and won't be resumed. Its unfinished videos went to the holding bay."; marked as ended — "You marked haul {id} as ended, so it's saved as failed. It was an older haul that nothing was executing." No [Read why].
+  - **Journey of a failed haul:** the video's own sentence stays the page bubble ("{title} {outcome phrase}."). On desktop a first bubble leads: "This video is from haul {id}, which failed." [Open haul {id}]. On phones only the video's sentence shows (the page's own bubble wins, §7), and the label "Yu · ill" says the rest.
+  - **Board:** the haul-detail first bubble ("Haul {id} failed while {where}.") with [Open haul {id}]; no second bubble.
+  - **Hauls list:** the existing sentence "{n} hauls so far. The latest one failed." gains [Open haul {id}].
+  - **Simulations:** the same sentences with "test drive {id}", "replay {id}" or "backtest {id}" for "haul {id}"; nothing is said about deliveries.
 
 ### 6.4 Outfits (calendar)
 
@@ -193,7 +220,7 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 
 - **The bubble matches the mood on every page.** A page with its own mood (the Board, a haul that is executing, Settings with an account problem) speaks for it. On any other page the depot state decides the mood; when that mood is not calm, Yu's first bubble is the mood's §6.3 Board sentence with its action (for example "2 things went wrong and are waiting in Errors." [Open errors]), followed by the page bubble. The Errors page states the count itself, so it adds no lead bubble.
 - **Phones: the page's own bubble wins** (decision by General, 2026-12-10). A phone shows one bubble, so when a page has its own bubble the mood's lead bubble is not shown there. Instead, for needs you, stuck and offline the visible mood label becomes a link to where the mood is resolved: Errors, the haul ("Open haul {id}"), Settings → YouTube account ([Connect] / [Reconnect]), or, for offline, a button that runs the page's retry. Its accessible name adds the action, for example "Yu · needs you (Open errors)". Desktop is unchanged: a plain label and the lead bubble first. This includes a page that explains its own mood: on Settings with an account problem the account bubble is the lead, so on phones the page's own bubble wins (during a wardrobe preview that is "Preview only. Nothing is saved." with [Back to today]) and the account problem is reached through the mood-label link "Yu · needs you (Connect|Reconnect)" (decision by General, 2026-12-10).
-- **A haul's own pages describe that haul** (decisions by General, 2026-12-10). On haul detail and on a Journey (which belongs to one haul), Yu's mood and bubbles are about that haul and, on a Journey, that video: another haul on the road elsewhere does not make Yu "hauling" there and adds no "Haul {id} is on the road." bubble (it stays visible on the Board and in the navigation). Needs you, stuck and offline still apply on every page, including these. Out of fuel also still applies: it is real state about the system, not about another haul.
+- **A haul's own pages describe that haul** (decisions by General, 2026-12-10). On haul detail and on a Journey (which belongs to one haul), Yu's mood and bubbles are about that haul and, on a Journey, that video: another haul on the road elsewhere does not make Yu "hauling" there and adds no "Haul {id} is on the road." bubble (it stays visible on the Board and in the navigation). Needs you, stuck and offline still apply on every page, including these. Out of fuel also still applies: it is real state about the system, not about another haul. *(2026-12-11)* When that haul's status is `failed`, Yu is **Ill** there (§6.2), above Out of fuel; its bubbles are §6.3's Ill bubbles. Ill appears nowhere else except the Board and the Hauls list (§6.2).
 - **Settings → YouTube account:** [Connect] and [Reconnect] open `/settings#youtube-account`; once Settings has loaded, focus moves to the "Account" section.
 - **Offline on every page.** When the page's main data request fails, Yu is Offline and says only "I can't reach the depot right now." with the page's existing retry action as [Try again].
 
@@ -203,7 +230,7 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 | Routes list | Clipboard | "You have {n} routes. I try them top to bottom; a last-stop route ends the trip." |
 | Delivery sheet | Clipboard and pencil | New route: "Tell me what to look for and where to take it." Existing route: "This route has added {match_count} video(s) so far." |
 | Hauls list | A stack of parcels in the back | "{n} hauls so far. The latest one {status phrase}." |
-| Haul detail | Parcels; while this haul is executing, the Hauling mood overrides. Another haul on the road elsewhere is not shown here | "Haul {id}: {picked up} picked up, {delivered} delivered." While running: the live phase sentence. |
+| Haul detail | Parcels; while this haul is executing, the Hauling mood overrides. Another haul on the road elsewhere is not shown here | "Haul {id}: {picked up} picked up, {delivered} delivered." While running: the live phase sentence. When the haul failed: the Ill bubbles (§6.3), instead of the counts, which the count strip shows. |
 | Journey | Yu shown small, driving along the road to the final stop on page entry, then parked | "{title} {outcome phrase}." For example "…was turned away: no route matched." The "came closest" sentence only when exactly one route had two or more conditions and failed exactly one of them (all its others passed); a route with a single failed condition does not count. "It came closest on {route}: {condition} was not met.", where {condition} uses plain field, operator and value labels ("duration longer than 10 min"), never raw names such as `duration_seconds gt 600`. |
 | Videos | Magnifying glass | "Search by title, video ID or YouTube link." |
 | Insights | Binoculars | "Your most useful channel over 90 days is {channel} ({retained} kept)." Only when the channel statistics provide it. |
@@ -222,6 +249,7 @@ Props are a decoration layer. The Yu stage on every page also offers a small **P
 | **Cozy** (default) | Idle and mood animations | On, inside the Yu stage only, at most about 8 particles | Once per changed value | On |
 | **Lively** | Same | On, also across the top of the board. Confetti once when new deliveries are first shown | Same | On |
 
+- **Ill** (2026-12-11): a slow sway of the body, about ±1.5° over a 4 s cycle, with the slow breathing; the eyes don't blink and the thermometer doesn't move. Under Still or reduced motion: the static droopy pose, upright. The entry animation is the usual once-only mood change (at most 1 s). Nothing in it flashes.
 - `prefers-reduced-motion: reduce` forces **Still**, whatever the setting says.
 - **Pause animation** on the Yu stage switches to Still for the current browser session. It is not shown while the Motion setting is Still or reduced motion is on, because nothing moves then. **It is a small icon-only toggle** (decision by General, 2026-12-10), the same on every page and at every width: ⏸ while animating, ▶ while paused. Its accessible name is always "Pause animation" and `aria-pressed` reports the paused state, so a screen reader hears "Pause animation, pressed" when paused; the icon is hidden from assistive technology. A visible tooltip with the same text appears on hover and on keyboard focus (not only a `title`), beside the toggle in the stage's top row so it never covers a bubble. While it can show, Escape pressed anywhere hides it, including when it was shown by hover with focus elsewhere, until the pointer and focus have left the toggle (WCAG 1.4.13). The target is 28 × 28 CSS px (≥ 24 × 24, WCAG 2.5.8) with a visible focus ring. It uses fixed colours, a dark fill with a white icon and a white ring, so the icon reaches ≥ 3:1 on its fill and the fill or the ring reaches ≥ 3:1 against every sky (morning, day, dusk, night, light night) in both themes (WCAG 1.4.11). (This satisfies WCAG 2.2 SC 2.2.2 Pause, Stop, Hide for animation longer than 5 s.)
 - Nothing flashes more than 3 times per second. The twinkle and bulb cycles are ≥ 1.2 s (WCAG 2.3.1).
@@ -378,6 +406,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 9. **Target size (2.5.8):** buttons, chips and nav items are ≥ 24 × 24 CSS px. Primary actions are ≥ 44 px tall on a phone.
 10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below each board row is one compact line: the route, then its count and status (decision by General, 2026-12-10, so that at 360 × 740 the mood label, every board and queue row and the first Just delivered video are visible above the bottom bar). The caption is visually hidden there because the board header already names the haul. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
 11. **Status messages (4.1.3):** unchanged from the admin interface design. Yu's bubbles are not live regions.
+12. **Ill (2026-12-11):** "Yu · ill" and the Ill bubbles are text; the face, tint and thermometer are inside the `aria-hidden` drawing and carry no meaning of their own (1.1.1, 1.4.1). The paler body and green face are decorative: no text sits on them, and the face features stay `ink` on the pale face (about 15:1). The bubbles keep the §10.2 bubble colours. [Read why] and [Open haul {id}] are links with visible text and ≥ 24 × 24 px targets (2.5.8); [Read why] moves focus to the "Haul failed" heading (2.4.3). *Check:* on a failed haul a screen reader reads "Yu · ill", "Haul 109 failed while discovering new videos.", "I couldn't tell what went wrong." and "Read why", and nothing for the drawing; with reduced motion Yu has no running animation.
 
 ## 12. Data sources (no new backend capability needed)
 
