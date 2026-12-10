@@ -26,7 +26,7 @@ relationships:
 
 ## 1. What this changes, in one walkthrough
 
-It is 08:40 on 9 December. Mats opens YuHaul on his phone. The top of the screen shows a pink morning sky over fresh snow. **Yu**, a small orange moving van with a face, is wearing a Santa hat and is asleep, with "z z" floating up. Next to Yu it says **"Yu · out of fuel"**, and the speech bubble says *"I used up today's YouTube quota. 12 videos are in the holding bay. I'll take them after 09:00."* Below is the dark **departures board**: route 01 New Discoveries **+2**, route 02 Ambient **0 · ▲ nothing in 14 days**, route 03 Rotation **+1**, Holding bay **12 · after 09:00**. Under the board, **Just delivered** shows the three videos with thumbnails. He taps "Late Night Jazz Mix", sees its **journey** (route 01 matched, added to New Discoveries) and closes the app. It took 30 seconds, and nothing needed him.
+It is 08:40 on 9 December. Mats opens YuHaul on his phone. The top of the screen shows a pink morning sky over fresh snow. **Yu**, a small orange moving van with a face, is wearing a Santa hat and is asleep, with "z z" floating up. Next to Yu it says **"Yu · out of fuel"**, and the speech bubble says *"I used up today's YouTube quota. 12 videos are in the holding bay. I'll take them after 09:00."* Below is the dark **departures board**: route 01 New Discoveries **+2**, route 02 Ambient **0 · ▲ nothing in 14 days**, route 03 Rotation **+1**, Holding bay **12 · after 09:00**. Under the board, **Just delivered** shows the three videos. He taps "Late Night Jazz Mix", sees its **journey** (route 01 matched, added to the playlist of route 01 · New Discoveries) and closes the app. It took 30 seconds, and nothing needed him.
 
 At 23:10 the sky is dark with stars and Yu has its headlights on, but Yu is **not** asleep: sleeping only ever means the quota is used up. If something had needed him (for example the YouTube account needing reconnection), Yu would look worried, the label would say **"Yu · needs you"**, and the bubble would contain one sentence and one button.
 
@@ -189,9 +189,11 @@ The scene behind Yu has four skies: **morning, day, dusk, night**. The sky is ch
 
 ## 7. The Yu stage on every page
 
-Every main page has a **Yu stage** directly under the page heading. **The page `h1` comes first**, in both visual and DOM order, so a screen reader meets the page's name before Yu (decision by General, 2026-12-09). The `h1` is a sibling of the stage, not inside it, and is the focus target on navigation, as today. On desktop the stage is a band about 140 px high: the scene, Yu at about 120 px wide, the mood label, and one or two bubbles. On a phone (< 1024 px) Yu is drawn about 72 px wide and the stage shows one bubble; the stage is about 96 px high, growing only when the bubble wraps on a narrow screen.
+Every main page has a **Yu stage** directly under the page heading. **The page `h1` comes first**, in both visual and DOM order, so a screen reader meets the page's name before Yu (decision by General, 2026-12-09). The `h1` is a sibling of the stage, not inside it, and is the focus target on navigation, as today. On desktop the stage is a band about 140 px high: the scene, Yu at about 120 px wide, the mood label, and one or two bubbles. On a phone (< 1024 px) Yu is drawn about 72 px wide and the stage shows one bubble; the stage is about 96 px high (compact label and bubble text; the Pause button shows "Pause", its full accessible name "Pause animation" containing it), growing only when the bubble wraps to a third line.
 
 - **The bubble matches the mood on every page.** A page with its own mood (the Board, a haul that is executing, Settings with an account problem) speaks for it. On any other page the depot state decides the mood; when that mood is not calm, Yu's first bubble is the mood's §6.3 Board sentence with its action (for example "2 things went wrong and are waiting in Errors." [Open errors]), followed by the page bubble. The Errors page states the count itself, so it adds no lead bubble.
+- **Phones: the page's own bubble wins** (decision by General, 2026-12-10). A phone shows one bubble, so when a page has its own bubble the mood's lead bubble is not shown there. Instead, for needs you, stuck and offline the visible mood label becomes a link to where the mood is resolved: Errors, the haul ("Open haul {id}"), Settings → YouTube account ([Connect] / [Reconnect]), or, for offline, a button that runs the page's retry. Its accessible name adds the action, for example "Yu · needs you (Open errors)". Desktop is unchanged: a plain label and the lead bubble first.
+- **Settings → YouTube account:** [Connect] and [Reconnect] open `/settings#youtube-account`; once Settings has loaded, focus moves to the "Account" section.
 - **Offline on every page.** When the page's main data request fails, Yu is Offline and says only "I can't reach the depot right now." with the page's existing retry action as [Try again].
 
 | Page | Prop | Bubble (templates use real data only) |
@@ -240,9 +242,9 @@ The regions, in reading order:
    - Separator, then the queue rows: **Holding bay (deferred)** {deferred_count} with "◷ AFTER {quota reset time}" when quota is 0, otherwise "◷ NEXT HAUL". **Errors** {error_count} with "● CLEAR" or "▲ NEEDS YOU". **Turned away / No entry** {rejected} / {excluded} from the latest haul, with "see why →".
    - Every row is a link to its page: the route's sheet, the Holding bay tab, the Errors tab, or the latest haul filtered by outcome.
    - Implemented as a semantic table: caption "Departures for haul {id}", column headers, and status text in the cell, never colour alone.
-4. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions.
-5. **Just delivered:** up to 6 accepted videos of the latest finished production haul. Each shows the thumbnail (`thumbnail_url`, or a parcel placeholder when it is missing), title, channel, "→ {route nn}" and a link to its journey. Empty state: "Nothing delivered in haul {id}."
-6. The **active-haul region** (phase, stop control, stale status) replaces Just delivered while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
+4. **Just delivered:** up to 6 accepted videos of the latest finished production haul, directly under the board so a phone shows the first one right after it (order decided by General, 2026-12-10). Each shows a parcel placeholder (the run-videos API sends no thumbnail, §13), the title and channel from the video's current/local metadata (or the label saying why it is unavailable), "→ {route nn}" and a link to its journey. Empty state: "Nothing delivered in haul {id}."
+5. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions. Then the latest haul's status line (any type), then **Quota today**.
+6. The **active-haul region** (phase, stop control, stale status) replaces Just delivered, in the same place directly under the board, while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
 
 ### 9.2 Routes (`/routes`) and the delivery sheet (`/routes/:id`)
 
@@ -252,7 +254,7 @@ The regions, in reading order:
   - **"Add a video when {ALL|ANY} of these are true"** (composition and conditions), with field, operator and value as labelled controls.
   - **"Never add (this route's no-entry list)"** (exclusions) as removable chips plus Add.
   - **"Deliver to"** (playlist picker).
-  - **Save sheet** (primary), **Cancel**, and **Delete this route…** (keeping today's confirmation). The Routes list uses the same words: each row's delete button is named "Delete this route ({name} ({short id}))…". Toasts keep the admin design's copy: "Route created", "Route saved", "Route deleted". The ALL/ANY control keeps its accessible name "Condition composition"; the visible heading "Add a video when ALL of these are true" stays.
+  - **Save sheet** (primary), **Cancel**, and **Delete this route…** (keeping today's confirmation). The Routes list uses the same words: each row's delete button is named "Delete this route: {name}…", adding the short ID only when another route has the same name ("Delete this route: Ambient (11111111)…"), as the duplicate-name rule requires. Toasts keep the admin design's copy: "Route created", "Route saved", "Route deleted". The ALL/ANY control keeps its accessible name "Condition composition"; the visible heading "Add a video when ALL of these are true" stays.
 - **Test drive this sheet:** starts a dry run with the draft configuration, including the unsaved edits to this sheet. This uses the existing `POST /api/runs/dry-run` `draft_configuration`. On success it navigates to the new test-drive haul, labelled as a simulation as today. It does not save the sheet. Unsaved edits are kept when the person comes back (the existing unsaved-changes behavior applies).
 
 ### 9.3 Hauls (`/runs`) and haul detail (`/runs/:id`)
@@ -265,16 +267,16 @@ The regions, in reading order:
 
 ### 9.4 Journey (`/runs/:id/video/:videoId`)
 
-- **Header:** thumbnail, title, channel, duration, haul, and the final outcome chip.
+- **Header:** a parcel placeholder (no thumbnail is available, §13), title, channel, duration, haul, and the final outcome chip.
 - **The road:** a vertical dotted line with one **stop** per recorded decision, in evaluation order. Each stop has a heading ("Route 02 · Ambient: didn't match") and its evidence panel, using the existing condition-audit rows ("Duration longer than 10 min → no (6:40)"). The stop kinds are:
-  - Picked up (with the published time).
+  - Picked up. (No published time: the run-videos API does not send one, §13.)
   - Matched, with an action outcome per playlist: added, already there, waiting for quota, returned with its safe reason, or unknown.
   - Didn't match.
   - No entry (causal exclusion, using the accepted attribution copy).
   - Skipped: an earlier last-stop route added it.
   - Skipped: route parked.
   - Waiting (deferred, with its reason).
-- **The end of the road:** a final stop with the plain outcome sentence. For a delivered video in a production haul it names the playlists the matched routes added it to: "Added to {playlist}." ("Added to New Discoveries and Jazz."). Names come from `GET /api/playlists`; if they cannot be read, the sentence names the playlist IDs ("Added to playlist PLnew."). Simulations and videos with no successful addition keep the general sentence.
+- **The end of the road:** a final stop with the plain outcome sentence. For a delivered video in a production haul it names each route whose playlist action added it, as on the stop headings: "Added to the playlist of route 01 · New Discoveries (11111111)." (several routes are joined in road order). **Viewing a page never spends YouTube quota just to label something** (decision by General, 2026-12-10), so playlist names, which only YouTube knows (`GET /api/playlists` is a `playlists.list` call), are not shown. Simulations and videos with no successful addition keep the general sentence.
 - **Evidence rows** use plain words, never raw field or operator names: "{Condition} → yes|no ({recorded value})", for example "Duration longer than 10 min → no (6:40)" and 'Title contains "music" → yes ("Late Night Jazz Mix")'.
 - Continued actions from an earlier haul's decision appear as a stop titled "Continues haul {n}'s decision".
 - Semantics: an ordered list (`ol`). Each stop is a list item with a heading (`h2`). The decorative line and dots are hidden from assistive technology.
@@ -351,10 +353,10 @@ These are HTML fragments made for the design companion. Opened directly they ren
 4. **Pause, Stop, Hide (2.2.2) and Animation from Interactions (2.3.3):** the Pause animation button, the Motion setting, and reduced motion forcing Still. *Check:* with reduced motion on, no element has a running CSS animation (computed `animation-name: none` or paused).
 5. **Three flashes (2.3.1):** no cycle is shorter than 1.2 s.
 6. **Info and relationships (1.3.1):** the board is a table, the journey is an ordered list with stop headings, the settings use radio groups and switches with labels.
-7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 outline. The Yu stage's only focusable elements are its reply buttons and Pause animation.
+7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 outline. The Yu stage's only focusable elements are its reply buttons, Pause animation and, on phones, the mood label when it links to a fix (§7).
 8. **Focus not obscured (2.4.11):** the phone bottom bar and Yu stage never cover the focused element. The Yu stage is not sticky. Below 1024 px the layout reserves the bar's height under the scroll area, so no content can scroll beneath the bar.
 9. **Target size (2.5.8):** buttons, chips and nav items are ≥ 24 × 24 CSS px. Primary actions are ≥ 44 px tall on a phone.
-10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below the board collapses to two columns (route, count), with the status on its own line underneath. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
+10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below each board row is one compact line: the route, then its count and status (decision by General, 2026-12-10, so that at 360 × 740 the mood label, every board and queue row and the first Just delivered video are visible above the bottom bar). The caption is visually hidden there because the board header already names the haul. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
 11. **Status messages (4.1.3):** unchanged from the admin interface design. Yu's bubbles are not live regions.
 
 ## 12. Data sources (no new backend capability needed)
@@ -366,8 +368,8 @@ These are HTML fragments made for the design companion. Opened directly they ren
 | Board route rows and statuses | `GET /api/routes` (order, enabled, final, `match_count`). The days since the last match come from the route match rates (`getRouteMatchRates`, daily buckets over the last 30 days): the newest bucket with `matched > 0`. No such bucket in 30 days reads "NOTHING IN 30+ DAYS". If the match rates cannot be read, the board omits the "QUIET" and "NOTHING IN {d} DAYS" statuses and Yu's second bubble, and shows only the latest haul's count |
 | The latest finished production haul | `GET /api/overview` `last_run` when it is one; otherwise `GET /api/runs` (newest finished scheduled or manual haul) |
 | Per-route delivered count in the latest haul | The latest haul's accepted videos with their matched routes (`GET /api/runs/{id}/videos?outcome=accepted`, `route_decisions`) |
-| Just delivered | Same request, first page, up to 6 |
-| Journey | `GET /api/runs/{id}/videos/{videoId}` (decisions, condition audits, actions, causal exclusion, continued actions); playlist names for "Added to {playlist}." from `GET /api/playlists` |
+| Just delivered | Same request, first page, up to 6; title and channel from each video's `current_local_metadata` (the API sends no top-level title, channel, thumbnail or published time) |
+| Journey | `GET /api/runs/{id}/videos/{videoId}` (decisions, condition audits, actions, causal exclusion, continued actions). No YouTube-backed request: "Added to the playlist of route {nn} · {name}" comes from the recorded decision |
 | Test drive this sheet | `POST /api/runs/dry-run` with `draft_configuration` |
 | Proud "seen" marker, Yu & looks settings | Browser local storage |
 | Outfit and sky | Device local date and time, the §6.4 calendar, the §6.5 table, computed Easter |
@@ -376,6 +378,8 @@ These are HTML fragments made for the design companion. Opened directly they ren
 
 - **Near-miss summary per route:** for example "all 11 failed duration longer than 10 min". It would let Yu explain *why* a route is quiet. It needs aggregation over decisions that does not exist today. Owner: product owner, then specifier and architect.
 - **Next scheduled haul time:** the server would report its next firing time (it alone knows its time zone and last firing), so the Board header and Yu's Ready bubble could say "Next haul {time}" (§9.1). Owner: architect.
+- **Thumbnails for run videos:** `GET /api/runs/{id}/videos` and its detail send no `thumbnail_url`, so the Board, haul detail and Journey show a parcel placeholder. Owner: architect.
+- **Published time for run videos:** the same endpoints send no published time, so the Journey's "Picked up" stop has none. Owner: architect.
 - **Duplicate count per haul:** the haul summary has no separate duplicate count, so the board shows only Turned away and No entry.
 - **Language setting:** English only for now (owner's decision, 2026-12-09).
 

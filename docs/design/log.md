@@ -6,6 +6,14 @@ tags: [design, documentation, change-log]
 timestamp: 2026-12-09T00:00:00Z
 ---
 
+## 2026-12-10
+
+- **Depot Board redesign: re-review corrections and General's decisions recorded** in the [experience design](/docs/design/design-spec/depot-board-redesign.md), [SC-101](/docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md) step 4 and [SC-103](/docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md) step 2:
+  - **No YouTube quota to label a page.** The Journey no longer reads playlist names; a delivered journey ends "Added to the playlist of route {nn} · {name} ({short id})." (§9.4, §12, SC-101 step 4).
+  - **Run-video data as the API sends it.** Just delivered, haul detail and the Journey read title and channel from `current_local_metadata`; there is no thumbnail or published time (placeholders; §9.1, §9.4, §12). Both missing fields are §13 future capabilities, owner architect.
+  - **Phones:** the page's own bubble wins; for needs you, stuck and offline the mood label links to the fix (§7, §11.7). The stage is about 96 px. The Board's order is now board → Just delivered (or the active-haul region) → Haul Now / Test drive → latest haul status → Quota, at all widths, and phone board rows are one compact line, so at 360 × 740 the first delivered video is visible above the bottom bar (§9.1, §11.10, SC-103 step 2).
+  - **Smaller corrections:** Connect/Reconnect move focus to the Account section (§7); list delete buttons read "Delete this route: {name}…" with the short ID only for repeated names (§9.2).
+
 ## 2026-12-09
 
 - **Depot Board redesign: independent review findings fixed; decisions by General recorded.** Changes to the [experience design](/docs/design/design-spec/depot-board-redesign.md), [SC-103](/docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md) and the [design index](/docs/design/index.md) status:

@@ -16,7 +16,7 @@ relationships:
 **Steps and observable results:**
 
 1. The person opens `/`. Yu is drawn in the static Hauling pose with the Santa hat. No snow falls, no wheels spin, board numbers don't flip, and the phase list shows no pulsing dot.
-2. The screen reader reads, in order: the page heading "Board"; "Yu · hauling"; the bubble "Haul 43 is on the road: Checking duplicates."; the departures table with its caption, headers and status words; Haul Now (disabled, as today); the active-haul region with its phase text and "Status checked at…". Nothing is read for the drawing.
+2. The screen reader reads, in order: the page heading "Board"; "Yu · hauling"; the bubble "Haul 43 is on the road: Checking duplicates."; the departures table with its caption, headers and status words; the active-haul region with its phase text and "Status checked at…"; Haul Now (disabled, as today). Nothing is read for the drawing.
 3. When the phase changes, the existing live status announces it once. Yu's bubble updates but is not announced a second time.
 4. In Settings → Yu & looks, the Motion radio group reads "Motion, Lively, selected, 3 of 3". A note says that the system's reduced-motion setting is in effect.
 5. They turn reduced motion off in the operating system and reload. Yu animates (Lively). They press **Pause animation**: everything stops, the button now reads "Play animation" and is reported as pressed.
