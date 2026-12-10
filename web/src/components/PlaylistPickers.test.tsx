@@ -10,6 +10,7 @@ import { SettingsView } from '../views/SettingsView'
 import * as mock from '../api/mock'
 import { loadedList, notConnected, notLoaded } from '../test/playlists'
 import type { Route } from '../types'
+import { setYuPrefs } from '../yu/prefs'
 
 const ROUTE_UUID = '11111111-2222-4333-8444-555555555555'
 
@@ -198,6 +199,23 @@ describe('playlist pickers: saved list and explicit refresh', () => {
     await act(async () => finish(okRefresh()))
     await screen.findByText('✓ Loaded 2 playlists from YouTube.')
     expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('under the Still motion setting the busy spinner does not rotate', async () => {
+    setYuPrefs({ motion: 'still' })
+    try {
+      vi.spyOn(mock, 'getSavedPlaylists').mockResolvedValue(notLoaded())
+      refresh.mockReturnValue(new Promise(() => {}))
+      renderSheet()
+      const button = await screen.findByRole('button', { name: 'Load playlists from YouTube' })
+      fireEvent.click(button)
+      const icon = button.querySelector('svg')
+      expect(button).toHaveTextContent('Loading…')
+      expect(icon).not.toBeNull()
+      expect(icon).not.toHaveClass('spinner')
+    } finally {
+      setYuPrefs({ motion: 'cozy' })
+    }
   })
 
   it('W5: a stored target with no loaded list is shown as "Playlist {id}" with no claim', async () => {
