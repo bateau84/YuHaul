@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
@@ -9,7 +8,7 @@ import { BlockedVideos, StrandedCounts } from '../components/StrandedReport'
 import { focusOnAttachWithoutScroll } from '../lib/focus'
 import { fmt, normalizeReport, videosText } from '../lib/stranded'
 import type { RequeueResult, StrandedPreview } from '../types'
-import { YuStage } from '../components/ui'
+import { BusySpinner, YuStage } from '../components/ui'
 
 // "Re-queue Stranded Videos" (admin UI design, BR-037; ARS-017 §8 and §9). A
 // page, not a dialog: it holds a table and a list. Opening it, counting and
@@ -292,7 +291,7 @@ export function RequeueStrandedView() {
               if (!refreshing) void load('refresh')
             }}
           >
-            {refreshing && <Loader2 size={16} className="spinner" aria-hidden="true" />}
+            {refreshing && <BusySpinner />}
             {refreshing ? 'Counting videos…' : 'Refresh counts'}
           </button>
         </p>

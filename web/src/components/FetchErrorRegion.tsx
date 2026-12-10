@@ -1,5 +1,6 @@
 import { forwardRef } from 'react'
-import { AlertTriangle, Loader2 } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
+import { BusySpinner } from './ui'
 
 interface FetchErrorRegionProps {
   message: string
@@ -28,7 +29,7 @@ export const FetchErrorRegion = forwardRef<HTMLButtonElement, FetchErrorRegionPr
           {message}
         </p>
         <button type="button" className="button" onClick={onRetry} disabled={retrying} ref={ref}>
-          {retrying && <Loader2 size={16} className="spinner" aria-hidden="true" />}
+          {retrying && <BusySpinner />}
           {retrying ? 'Retrying…' : 'Retry'}
         </button>
       </div>

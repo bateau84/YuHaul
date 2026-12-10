@@ -1,6 +1,9 @@
-import { describe, expect, it, vi } from 'vitest'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, within } from '@testing-library/react'
-import { Board, BoardRow, BoardStatus, Button, Chip, CountStrip, FlipNumber, Journey, JourneyStop, Panel, SegmentedControl, Switch } from '.'
+import { Board, BoardRow, BoardStatus, BusySpinner, Button, Chip, CountStrip, FlipNumber, Journey, JourneyStop, Panel, SegmentedControl, Switch } from '.'
+import { setYuPrefs } from '../../yu/prefs'
 
 describe('shared components (design §14)', () => {
   it('Switch is a labelled role=switch with aria-checked', () => {
@@ -105,5 +108,69 @@ describe('FlipNumber (design §8)', () => {
     const { rerender } = render(<FlipNumber value="3" motion="still" />)
     rerender(<FlipNumber value="4" motion="still" />)
     expect(screen.getByText('4')).not.toHaveClass('ui-flip--flip')
+  })
+})
+
+describe('BusySpinner (design §8, SC-103: no running animation when motion is off)', () => {
+  const reducedMotion = (reduce: boolean) => {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: reduce && query.includes('prefers-reduced-motion: reduce'),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+  }
+  const icon = (c: HTMLElement) => c.querySelector('svg')
+
+  afterEach(() => {
+    setYuPrefs({ motion: 'cozy' })
+    // @ts-expect-error jsdom has no matchMedia by default
+    delete window.matchMedia
+  })
+
+  it('rotates at Cozy when the system allows motion', () => {
+    reducedMotion(false)
+    const { container } = render(<BusySpinner />)
+    expect(icon(container)).toHaveClass('spinner')
+    expect(icon(container)).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('stays as a still icon under the Still setting and under system reduced motion', () => {
+    reducedMotion(false)
+    setYuPrefs({ motion: 'still' })
+    const still = render(<BusySpinner />)
+    expect(icon(still.container)).not.toBeNull()
+    expect(icon(still.container)).not.toHaveClass('spinner')
+    still.unmount()
+
+    setYuPrefs({ motion: 'lively' })
+    reducedMotion(true)
+    const reduced = render(<BusySpinner />)
+    expect(icon(reduced.container)).not.toBeNull()
+    expect(icon(reduced.container)).not.toHaveClass('spinner')
+  })
+
+  it('the .spinner rotation is only defined for prefers-reduced-motion: no-preference', () => {
+    const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8')
+    const rules = css.match(/\.spinner\s*\{[^}]*animation[^}]*\}/g) ?? []
+    expect(rules.length).toBeGreaterThan(0)
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.spinner\s*\{\s*animation:/)
+    // No other place starts the rotation outside that guard.
+    expect(rules).toHaveLength(1)
+  })
+
+  it('every rotating spinner in the app goes through BusySpinner', () => {
+    const offenders: string[] = []
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const p = join(dir, name)
+        if (statSync(p).isDirectory()) walk(p)
+        else if (/\.tsx?$/.test(name) && !/\.test\./.test(name) && p !== join(process.cwd(), 'src/components/ui/index.tsx')) {
+          if (/['"`{ ]spinner['"` }]/.test(readFileSync(p, 'utf8'))) offenders.push(p)
+        }
+      }
+    }
+    walk(join(process.cwd(), 'src'))
+    expect(offenders).toEqual([])
   })
 })

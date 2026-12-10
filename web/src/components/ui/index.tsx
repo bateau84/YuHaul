@@ -2,7 +2,8 @@
 // under the ui-* classes and uses only the §10.2 tokens.
 import { forwardRef, useId, useState, type ButtonHTMLAttributes, type HTMLAttributes, type ReactNode } from 'react'
 import { Link, type LinkProps } from 'react-router-dom'
-import type { MotionLevel } from '../../yu/prefs'
+import { Loader2 } from 'lucide-react'
+import { useEffectiveMotion, type MotionLevel } from '../../yu/prefs'
 
 export { Bubble } from './Bubble'
 export { YuStage, type YuStageProps } from './YuStage'
@@ -282,4 +283,14 @@ export function JourneyStop({ kind, heading, children }: JourneyStopProps) {
       {children && <div className="ui-journey__evidence">{children}</div>}
     </li>
   )
+}
+
+// ---- BusySpinner ---------------------------------------------------------
+// The one busy indicator (design §8, SC-103). It rotates only when the
+// effective motion is not Still (reduced motion and Pause force Still); the
+// CSS also guards the rotation with prefers-reduced-motion. Decorative: the
+// caller's visible text says what is busy.
+export function BusySpinner({ size = 16 }: { size?: number }) {
+  const motion = useEffectiveMotion()
+  return <Loader2 size={size} className={motion === 'still' ? undefined : 'spinner'} aria-hidden="true" />
 }
