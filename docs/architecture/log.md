@@ -3,10 +3,14 @@ type: Log
 title: Architecture Change Log
 description: Chronological record of changes to the docs/architecture/ bundle.
 tags: [changelog, log, okf, architecture]
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # Architecture Update Log
+
+## 2026-12-11
+
+**ADR-037 §3 amended: startup interruption and reconcile progress lines (1.5.2 startup incident; branch `fix/release-metadata-and-startup-logs`).** A stage killed mid-way logged nothing and SIGTERM receipt was not logged. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 now adds `startup stage started`, an immediate `startup interrupted` (WARN, naming stage and signal) or `shutdown signal received` line, `signal` on `shutting down`, and a 10 s `title search reconcile progress` line separating lock wait from hold time. Same safe-field rules. Release images now also receive `VERSION`/`COMMIT`/`BUILT_AT` build-args, so they no longer report `unknown`.
 
 ## 2026-12-10
 

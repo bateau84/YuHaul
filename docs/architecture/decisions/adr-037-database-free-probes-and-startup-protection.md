@@ -53,6 +53,14 @@ Readiness deliberately has no database check. There is one replica, so an unread
 
 Each line has `stage`, `duration_ms` (the stage) and `since_start_ms` (since `main` began). The `starting http server` line also carries `since_start_ms`. Only fixed names, whole milliseconds and a count are logged. A failed stage logs its existing error and no stage line. `since_start_ms` does not include container creation, image pull or the time before `main` begins. The existing `title search index ready` line is unchanged.
 
+**Amendment (1.5.2 startup incident):** a stage killed before it returned left no line, and signal receipt was not logged, so a kill during startup could not be placed. Therefore:
+
+- Each stage also logs INFO `startup stage started` (`stage`, `since_start_ms`) before it runs.
+- `main` logs the moment SIGINT or SIGTERM arrives, from the signal goroutine, so the line appears even if the running stage never returns. During a stage it is WARN `startup interrupted` with `stage`, `signal` (`SIGTERM`, `SIGINT`), `stage_elapsed_ms` and `since_start_ms`; otherwise INFO `shutdown signal received` with `signal` and `since_start_ms`. A stage that then returns a cancellation error exits without its ERROR line. The `shutting down` line carries `signal`.
+- While `prepare_search_index` reconciles, INFO `title search reconcile progress` is logged at most every 10 s with `phase` (`fts_orphans`, `doc_check`, `add_missing`, `done`), `batches`, `added`, `purged`, `orphans_removed`, `lock_wait_ms` and `held_ms` (cumulative time waiting for and holding the write lock) and `elapsed_ms`. A slow scan grows `held_ms`; contention grows `lock_wait_ms`. A reconcile shorter than 10 s logs none.
+
+The same field rules apply: fixed names, whole milliseconds and counts only.
+
 ### 4. Slow overview
 
 `handleOverview` writes one WARN `overview slow` when the handler took at least **500 ms** in total. 500 ms is an engineering diagnostic threshold, set well above the local p99 of about 40 ms; it is not a product latency promise. Fields: `outcome` (`ok`, `error` or `client_aborted`), `total_ms` (including the response write), `provider_ms` and `projection_ms` (the run-control projection of `last_run`). Once the provider has answered, whatever the outcome, also `list_runs_ms`, `quota_budget_ms`, `active_errors_ms`, `pending_deferred_ms` and the list sizes `runs`, `active_errors`, `pending_deferred`. The outcome covers the whole handler: `client_aborted` when the request context ended (during the provider, during projection or while writing), in which case nothing more is written; `error` for a provider failure or a response write that failed while the client was still connected; otherwise `ok`. The write error text is never in this line.

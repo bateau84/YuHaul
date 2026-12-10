@@ -16,7 +16,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/signal"
 	"path"
 	"path/filepath"
 	"strings"
@@ -66,29 +65,40 @@ type appConfig struct {
 }
 
 func main() {
-	startup := newStartupTimer(time.Now())
+	began := time.Now()
 	cfg := loadConfig()
 	logger := newLogger(cfg.LogLevel)
+	startup := newStartupTimer(began, logger)
 	logger.Info("yuhaul starting", "version", buildinfo.Version, "commit", buildinfo.Commit, "built_at", buildinfo.BuiltAt)
 
 	// Signal handling comes first (ADR-036 §1): SIGINT or SIGTERM cancels ctx,
-	// and every later step, run and the scheduler derive from it.
-	ctx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	// and every later step, run and the scheduler derive from it. Receipt is
+	// logged at once, naming the startup stage if one is running.
+	ctx, stopSignals := notifySignals(context.Background(),
+		func(sig string) { startup.signalled(context.Background(), sig) },
+		syscall.SIGINT, syscall.SIGTERM)
 	defer stopSignals()
 
-	stageStart := time.Now()
+	startup.start(ctx, stageOpenDatabase)
 	db, err := store.Open(ctx, cfg.DBPath)
 	if err != nil {
+		if ctx.Err() != nil {
+			return // the signal and stage are already logged
+		}
 		logger.ErrorContext(ctx, "failed to open database", "error", err, "path", cfg.DBPath)
 		os.Exit(1)
 	}
 	defer func() { _ = db.Close() }()
-	startup.finished(ctx, logger, stageOpenDatabase, stageStart)
+	startup.finished(ctx)
 
 	// Build or repair the title search index before any worker or listener
-	// starts, so it is complete before any request (ARS-020 §10.4).
-	stageStart = time.Now()
-	if prep, err := metadata.PrepareSearchIndex(ctx, db, time.Now().UTC()); err != nil {
+	// starts, so it is complete before any request (ARS-020 §10.4). A slow
+	// reconcile reports progress so scan time and lock waits can be told apart.
+	startup.start(ctx, stagePrepareSearchIndex)
+	if prep, err := metadata.PrepareSearchIndex(ctx, db, time.Now().UTC(), logReconcileProgress(ctx, logger)); err != nil {
+		if ctx.Err() != nil {
+			return // the signal and stage are already logged
+		}
 		logger.ErrorContext(ctx, "failed to prepare title search index", "error", err)
 		os.Exit(1)
 	} else {
@@ -106,7 +116,7 @@ func main() {
 			}
 		}
 		logger.Log(ctx, level, "title search index ready", attrs...)
-		startup.finished(ctx, logger, stagePrepareSearchIndex, stageStart)
+		startup.finished(ctx)
 	}
 
 	var authSvc *auth.Service
@@ -256,20 +266,20 @@ func main() {
 	// The deployment must stop the previous owner before this startup boundary.
 	// The producer gate closes before classification; classification is the
 	// only recovery work done before the listener starts (ADR-036 §1).
-	stageStart = time.Now()
+	startup.start(ctx, stageStartupClassification)
 	recovered, err := pl.BeginStartupRecovery(ctx)
 	if err != nil {
 		if ctx.Err() != nil {
 			// The classification transaction rolled back or committed; both
 			// states are eligible again at the next start (ADR-034 §6).
-			logger.InfoContext(ctx, "shutdown during startup classification")
+			logger.InfoContext(ctx, "shutdown during startup classification", "signal", signalName(ctx))
 			return
 		}
 		logger.ErrorContext(ctx, "startup recovery failed", "diagnostic", pipeline.StartupFailureDiagnostic(err))
 		os.Exit(1)
 	}
 
-	startup.finished(ctx, logger, stageStartupClassification, stageStart, "recovered_runs", len(recovered))
+	startup.finished(ctx, "recovered_runs", len(recovered))
 
 	sch := scheduler.NewScheduler(schedulerStore, pl, stateStore, scheduler.WithLogger(logger))
 	openProducers := func() {
@@ -329,7 +339,7 @@ func main() {
 
 	<-ctx.Done()
 	stopSignals() // a second signal now terminates immediately
-	logger.InfoContext(ctx, "shutting down")
+	logger.InfoContext(ctx, "shutting down", "signal", signalName(ctx))
 
 	// Drain order (ADR-036 §3.5): the recovery worker, the scheduler and any
 	// active manual run stop first, within 15 s in total. Each interrupted run
