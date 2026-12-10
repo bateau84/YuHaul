@@ -6,7 +6,7 @@ tags: [architecture, decision, yuhaul, playlists, quota, api, route-editor, sett
 timestamp: 2026-12-10T00:00:00Z
 ---
 
-**Status:** accepted technical decision (owner direction, 2026-12-10: fix after the Depot Board redesign). Not implemented. The API contract is in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists). The backend and API client can be built now. The picker's wording and freshness display are settled by the designer's answers to D1–D5 (2026-12-10; see [Designer questions](#designer-questions)). Independent critique is recommended before implementation.
+**Status:** accepted technical decision (owner direction, 2026-12-10: fix after the Depot Board redesign). Implemented 2026-12-10 on branch `fix/playlist-list-quota` (`dc6de61` backend, `972b6e9` web; migration `033_saved_playlist_list`); not merged; independent review pending. P1–P14, W1–W5 and the composition check below passed (results in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md) Implementation record). The API contract is in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists). The backend and API client can be built now. The picker's wording and freshness display are settled by the designer's answers to D1–D5 (2026-12-10; see [Designer questions](#designer-questions)). Independent critique is recommended before implementation.
 
 ## Decision
 
@@ -88,7 +88,7 @@ These rules are normative. Exact wire shapes are in [ARS-001](../spec/ars-001-ro
 - **Negative.** One press is needed before first use, after this deploy, after reconnecting (even to the same Google account, because the authorization ID changes) and after 30 days. A playlist created or renamed on YouTube appears only after a refresh. One migration, one store and one endpoint are added.
 - **Neutral.** ADR-005's page aggregation, "complete or nothing" and per-page accounting now apply to the refresh instead of to every GET. ADR-005's endpoint table and its "fetched live on editor open" consequence are superseded by this decision.
 - **Compatibility.** The GET response gains `status` and `fetched_at`, and "not connected" changes from `502 not authenticated` to `200 not_connected`. ARS-001 records that this bundled, same-origin API has no external-client compatibility guarantee; the web client and `web/src/api/mock.ts` change in the same release.
-- **Migration number.** Use the next free number when implementing. `origin/main` ends at `032_run_dispatch_stop`; the unmerged `feat/playlist-capacity` branch may also claim `033`.
+- **Migration number.** Implemented as `033_saved_playlist_list`: `origin/main` ends at `032_run_dispatch_stop`, and `feat/playlist-capacity` had no `033` when checked on 2026-12-10. Whichever of the two merges second must renumber its migration.
 
 ## Designer questions
 
@@ -104,7 +104,7 @@ These change what the person sees. The architecture does not depend on their ans
 
 ## Confirmation
 
-Nothing below has run; these are the implementation's obligations. The coder owns them. Product acceptance on the assembled binary is owned by the reviewer.
+These are the implementation's obligations; as of 2026-12-10 all of them have passed on the branch (see Status). The coder owns them. Product acceptance on the assembled binary is owned by the reviewer.
 
 **Go, server and store** (fake provider that counts requests; real migrated SQLite):
 
