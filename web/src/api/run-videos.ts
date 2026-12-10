@@ -15,11 +15,6 @@ interface BackendVideoOutcome {
   id: number
   video_id: string
   channel_id: string
-  title?: string
-  channel_name?: string
-  duration_seconds?: number
-  published_at?: string
-  thumbnail_url?: string
   processing_state: VideoOutcome['processing_state']
   final_outcome: VideoOutcome['final_outcome']
   deferred_reason?: string
@@ -86,11 +81,6 @@ function toVideoOutcome(v: BackendVideoOutcome): VideoOutcome {
     id: v.id,
     video_id: v.video_id,
     channel_id: v.channel_id,
-    title: v.title,
-    channel_name: v.channel_name,
-    duration_seconds: v.duration_seconds,
-    published_at: v.published_at,
-    thumbnail_url: v.thumbnail_url,
     processing_state: v.processing_state,
     final_outcome: v.final_outcome,
     deferred_reason: v.deferred_reason,

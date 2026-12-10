@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
-import { Sidebar } from '../components/Sidebar'
+import { TopBar } from '../components/TopBar'
 import { RouteEditor } from '../components/RouteEditor'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ToastProvider } from '../components/ToastProvider'
@@ -33,10 +33,10 @@ function ToastTrigger({ message, type }: { message: string; type: 'success' | 'e
 }
 
 describe('accessibility', () => {
-  it('Sidebar is a nav landmark with an accessible label', () => {
+  it('the top bar is a nav landmark with an accessible label', () => {
     render(
       <BrowserRouter>
-        <Sidebar />
+        <TopBar />
       </BrowserRouter>
     )
     const nav = screen.getByRole('navigation', { name: /Main navigation/i })
@@ -46,10 +46,13 @@ describe('accessibility', () => {
 
   it('RouteEditor enabled toggle exposes role=switch and aria-checked', () => {
     render(<RouteEditor route={testRoute} onSave={() => {}} onCancel={() => {}} />)
-    const toggle = screen.getByRole('switch')
-    expect(toggle).toBeInTheDocument()
+    // The sheet has two labelled switches (design §9.2); the visible label is
+    // the accessible name, and Last stop carries its explanation.
+    const toggle = screen.getByRole('switch', { name: 'On the road' })
     expect(toggle).toHaveAttribute('aria-checked', 'true')
-    expect(toggle).toHaveAttribute('aria-label', 'Disable route Music Discovery (11111111)')
+    const lastStop = screen.getByRole('switch', { name: 'Last stop' })
+    expect(lastStop).toHaveAttribute('aria-checked', String(testRoute.is_final))
+    expect(lastStop).toHaveAccessibleDescription('Later routes are skipped if this one adds it.')
   })
 
   it('ConfirmDialog labels itself via aria-labelledby', () => {

@@ -41,9 +41,9 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
-    await waitFor(() => expect(screen.getByText('Route name is required')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Truck name is required')).toBeInTheDocument())
     expect(screen.getByText('Add at least one condition')).toBeInTheDocument()
     expect(screen.getByText('Add at least one action')).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
@@ -64,9 +64,9 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
-    await waitFor(() => expect(screen.getByText('Route name is required')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Truck name is required')).toBeInTheDocument())
     expect(screen.getByText('Add at least one condition')).toBeInTheDocument()
     expect(screen.getByText('Add at least one action')).toBeInTheDocument()
     expect(onSave).not.toHaveBeenCalled()
@@ -82,10 +82,10 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     await waitFor(() =>
-      expect(screen.getByText('Route name must be 100 characters or fewer')).toBeInTheDocument()
+      expect(screen.getByText('Truck name must be 100 characters or fewer')).toBeInTheDocument()
     )
     expect(onSave).not.toHaveBeenCalled()
   })
@@ -101,7 +101,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     // BR-003 AC10 (amended): a name matching another route is not an error.
     await waitFor(() => expect(onSave).toHaveBeenCalled())
@@ -120,7 +120,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     await waitFor(() => expect(screen.getByText('Enter a value')).toBeInTheDocument())
     expect(onSave).not.toHaveBeenCalled()
@@ -138,7 +138,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     await waitFor(() => expect(screen.getByText('Select a playlist')).toBeInTheDocument())
     expect(onSave).not.toHaveBeenCalled()
@@ -159,7 +159,7 @@ describe('RouteEditor', () => {
 
     await waitFor(() => expect(minInput).toHaveValue(300))
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
 
     const submitted = onSave.mock.calls[0][0] as Route
@@ -183,7 +183,7 @@ describe('RouteEditor', () => {
 
     await waitFor(() => expect(maxInput).toHaveValue(600))
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
 
     const submitted = onSave.mock.calls[0][0] as Route
@@ -203,7 +203,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Delete/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route…' }))
 
     await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
     const dialog = screen.getByRole('alertdialog')
@@ -225,7 +225,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Delete/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route…' }))
 
     await waitFor(() => expect(screen.getByRole('alertdialog')).toBeInTheDocument())
 
@@ -283,7 +283,7 @@ describe('RouteEditor', () => {
     const valueInput = screen.getByLabelText(/Condition 1 value/i) as HTMLInputElement
     await waitFor(() => expect(valueInput.value).toBe('180'))
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
     await waitFor(() => expect(onSave).toHaveBeenCalled())
 
     const submitted = onSave.mock.calls[0][0] as Route
@@ -302,7 +302,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     await waitFor(() => expect(screen.getByText('Enter a number')).toBeInTheDocument())
     expect(onSave).not.toHaveBeenCalled()
@@ -329,7 +329,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     await waitFor(() =>
       expect(screen.getByText('Enter two numbers separated by a comma')).toBeInTheDocument()
@@ -348,7 +348,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    const deleteButton = screen.getByRole('button', { name: /^Delete$/ })
+    const deleteButton = screen.getByRole('button', { name: 'Delete this route…' })
     deleteButton.focus()
     fireEvent.click(deleteButton)
 
@@ -375,7 +375,7 @@ describe('RouteEditor', () => {
     const onCancel = vi.fn()
     render(<RouteEditor route={routeFixture()} onSave={() => {}} onCancel={onCancel} />)
 
-    fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Renamed route' } })
+    fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Renamed route' } })
     const cancelButton = screen.getByRole('button', { name: /^Cancel$/ })
     cancelButton.focus()
     fireEvent.click(cancelButton)
@@ -396,7 +396,7 @@ describe('RouteEditor', () => {
     const onCancel = vi.fn()
     render(<RouteEditor route={routeFixture()} onSave={() => {}} onCancel={onCancel} />)
 
-    fireEvent.change(screen.getByLabelText(/Route name/i), { target: { value: 'Renamed route' } })
+    fireEvent.change(screen.getByLabelText(/Truck name/i), { target: { value: 'Renamed route' } })
     fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }))
 
     const dialog = await waitFor(() => screen.getByRole('alertdialog'))
@@ -444,7 +444,7 @@ describe('RouteEditor', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /Save route/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Save sheet/i }))
 
     await waitFor(() => expect(screen.getByText('Select a supported action type')).toBeInTheDocument())
     expect(onSave).not.toHaveBeenCalled()

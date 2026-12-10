@@ -194,11 +194,6 @@ export interface VideoOutcome {
   id: number
   video_id: string
   channel_id: string
-  title?: string
-  channel_name?: string
-  duration_seconds?: number
-  published_at?: string
-  thumbnail_url?: string
   processing_state: VideoProcessingState
   final_outcome: VideoFinalOutcome | null
   deferred_reason?: string
@@ -372,6 +367,20 @@ export interface ChannelStats {
   advisories?: Advisory[]
 }
 
+// A recent video on the channel detail (GET /api/analytics/channels/{id}).
+// Unlike run videos, this summary carries the stored title and published time.
+export interface ChannelVideoSummary {
+  id: number
+  video_id: string
+  channel_id: string
+  title?: string
+  processing_state: string
+  final_outcome: string
+  published_at?: string
+  discovered_at: string
+  completed_at?: string
+}
+
 export interface VideoProvenance {
   video_id: string
   title?: string
@@ -401,7 +410,7 @@ export interface ChannelDetail extends ChannelStats {
   subscription_date?: string
   duplicate_provenance: DuplicateProvenanceBreakdown
   retention_signals: RetentionProvenanceBreakdown
-  recent_videos: VideoOutcome[]
+  recent_videos: ChannelVideoSummary[]
   recent_video_provenance?: VideoProvenance[]
   matched_routes: MatchedRoute[]
 }

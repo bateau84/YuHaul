@@ -6,8 +6,12 @@ import { StopRunControl, StopRunMessage, type StopOutcome } from '../components/
 import { useToast } from '../hooks/useToast'
 import { canOfferStop, isStopping } from '../types'
 import { runEnding } from '../lib/run-ending'
-import { unavailableSummary } from '../lib/outcome'
+import { simulationMode, unavailableSummary } from '../lib/outcome'
 import type { Run, RunStatus, RunType } from '../types'
+import { Chip, YuStage, type ChipTone } from '../components/ui'
+import { YuLoading } from '../components/ui/YuLoading'
+import { haulsListBubbles } from '../yu/hauls'
+import './hauls.css'
 
 // Persisted-state polling interval (ARD-010: while a listed run is stored as
 // running, the client re-reads stored run state; start acknowledgement is
@@ -17,7 +21,7 @@ export const RUN_POLL_INTERVAL_MS = 5000
 const runTypeLabels: Record<RunType, string> = {
   scheduled: 'Scheduled',
   manual: 'Manual',
-  dry_run: 'Dry Run',
+  dry_run: 'Test drive',
   replay: 'Replay',
   backtest: 'Backtest',
 }
@@ -73,11 +77,18 @@ function StatusCell({ run }: { run: Run }) {
       <>
         {runStatusLabels.failed}
         <br />
-        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>Ended by user (legacy run)</span>
+        <span style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>Ended by user (legacy haul)</span>
       </>
     )
   }
-  return <>{runStatusLabels[run.status] ?? run.status}</>
+  return <Chip tone={statusTone[run.status] ?? 'neutral'}>{runStatusLabels[run.status] ?? run.status}</Chip>
+}
+
+const statusTone: Partial<Record<RunStatus, ChipTone>> = {
+  completed: 'ok',
+  running: 'warn',
+  failed: 'bad',
+  interrupted: 'warn',
 }
 
 // Selected shows "Unknown" for a null/absent count (never captured) and "0"
@@ -243,7 +254,7 @@ export function RunsView() {
     })
   }, [runs, filters])
 
-  if (loading) return <div className="empty-state">Loading runs...</div>
+  if (loading) return <YuLoading>Loading hauls...</YuLoading>
 
   // The filter region stays visible during a fetch failure, with its controls
   // disabled until a retry succeeds (amendment: View: Run List, fetch-error).
@@ -278,7 +289,7 @@ export function RunsView() {
         </div>
         <div>
           <label className="form-label" htmlFor="runs-filter-type">
-            Run type
+            Haul type
           </label>
           <select
             id="runs-filter-type"
@@ -287,7 +298,7 @@ export function RunsView() {
             disabled={fetchError}
             onChange={(e) => updateFilter('runType', e.target.value as RunFilters['runType'])}
           >
-            <option value="">All run types</option>
+            <option value="">All haul types</option>
             {(Object.keys(runTypeLabels) as RunType[]).map((t) => (
               <option key={t} value={t}>
                 {runTypeLabels[t]}
@@ -315,7 +326,7 @@ export function RunsView() {
           </select>
         </div>
       </div>
-      <p style={{ margin: '8px 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+      <p style={{ margin: '8px 0 0', color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
         Format: YYYY-MM-DD
       </p>
     </div>
@@ -328,8 +339,8 @@ export function RunsView() {
       aria-live="assertive"
       style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}
     >
-      <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--color-status-failed)' }}>
-        Could not refresh run status. The list below may be out of date.
+      <p style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, color: 'var(--bad-text)' }}>
+        Could not refresh haul status. The list below may be out of date.
       </p>
       <button
         type="button"
@@ -345,13 +356,14 @@ export function RunsView() {
   return (
     <>
       <div className="page-header">
-        <h1 className="page-title">Runs</h1>
+        <h1 className="page-title">Hauls</h1>
       </div>
+      <YuStage prop="parcels" offline={fetchError} onRetry={handleRetry} bubbles={haulsListBubbles(runs)} />
       {filterRegion}
       {fetchError ? (
         <FetchErrorRegion
           ref={retryButtonRef}
-          message="Failed to load runs. Check your connection and try again."
+          message="Failed to load hauls. Check your connection and try again."
           onRetry={handleRetry}
           retrying={retrying}
         />
@@ -364,20 +376,22 @@ export function RunsView() {
           {visibleRuns.length === 0 ? (
             <div className="card empty-state">
               {filtersActive
-                ? 'No runs match the current filters.'
-                : 'No runs yet. Start a processing run to see results here.'}
+                ? 'No hauls match the current filters.'
+                : 'No hauls yet. Start a processing haul to see results here.'}
             </div>
           ) : (
-            <div className="card">
+            <div className="card hauls-list">
               <table className="table">
                 <thead>
                   <tr>
+                    <th scope="col">Haul</th>
                     <th scope="col">Started</th>
                     <th scope="col">Type</th>
                     <th scope="col">Status</th>
+                    <th scope="col">Delivered</th>
                     <th scope="col">Selected</th>
                     <th scope="col">Evaluated</th>
-                    <th scope="col">Discovered</th>
+                    <th scope="col">Picked up</th>
                     <th scope="col">Quota</th>
                     <th scope="col">Actions</th>
                   </tr>
@@ -385,6 +399,7 @@ export function RunsView() {
                 <tbody>
                   {visibleRuns.map((r, i) => (
                     <tr key={r.id} ref={i === 0 ? firstRowRef : undefined} tabIndex={i === 0 ? -1 : undefined}>
+                      <td data-label="Haul" className="hauls-list__id">{r.id}</td>
                       <td data-label="Started">
                         <Link to={`/runs/${r.id}`}>{new Date(r.started_at).toLocaleString()}</Link>
                       </td>
@@ -393,9 +408,10 @@ export function RunsView() {
                         <StatusCell run={r} />
                         {unavailableSummary(r.videos_unavailable) && <small style={{ display: 'block', marginTop: 4 }}>{unavailableSummary(r.videos_unavailable)}</small>}
                       </td>
+                      <td data-label="Delivered">{simulationMode(r.run_type) ? '—' : `delivered ${r.videos_accepted}`}</td>
                       <td data-label="Selected">{selectedCountLabel(r)}</td>
                       <td data-label="Evaluated">{r.videos_evaluated ?? '—'}</td>
-                      <td data-label="Discovered">{r.videos_discovered}</td>
+                      <td data-label="Picked up">{r.videos_discovered}</td>
                       <td data-label="Quota">{r.quota_cost}</td>
                       {/* Below 768px rows stack full width, so the 44px Stop
                           button wraps inside the row at 320px with no clipping. */}

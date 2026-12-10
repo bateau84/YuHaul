@@ -34,12 +34,12 @@ const overview = (run: Run): OverviewData => ({
 async function refuse(reason: string) {
   mockStartRun.mockRejectedValue(new ApiError(409, 'refused', { code: 'resume_unavailable', runId: 30, reason }))
   render(<ToastProvider><MemoryRouter><Overview /></MemoryRouter></ToastProvider>)
-  fireEvent.click(await screen.findByRole('button', { name: /Run Now/i }))
+  fireEvent.click(await screen.findByRole('button', { name: /Haul Now/i }))
   fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
   return screen.findByRole('alert')
 }
 
-describe('Overview — discard from the Run Now refusal', () => {
+describe('Overview — discard from the Haul Now refusal', () => {
   beforeEach(() => {
     // jsdom has no <dialog> modal support; the Run Now confirmation needs it.
     HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
@@ -51,24 +51,24 @@ describe('Overview — discard from the Run Now refusal', () => {
   it.each([
     'snapshot_unavailable', 'snapshot_unreadable', 'snapshot_inadmissible',
     'checkpoint_unrecognized', 'terminal_timestamp_contradiction',
-  ])('shows Discard run 30 for %s', async (reason) => {
+  ])('shows Discard haul 30 for %s', async (reason) => {
     const alert = await refuse(reason)
-    expect(within(alert).getByRole('button', { name: 'Discard run 30' })).toBeInTheDocument()
+    expect(within(alert).getByRole('button', { name: 'Discard haul 30' })).toBeInTheDocument()
   })
 
   it.each(['recheck_at_write', 'brand_new_reason'])('shows no button for %s', async (reason) => {
     const alert = await refuse(reason)
-    expect(within(alert).queryByRole('button', { name: /Discard run/ })).toBeNull()
+    expect(within(alert).queryByRole('button', { name: /Discard haul/ })).toBeNull()
   })
 
   it('re-reads the overview after a discard and replaces the refusal promise with the acknowledgement', async () => {
     mockDiscardRun.mockResolvedValue({ run_id: 30, status: 'failed', outcome: 'discarded', cause: 'snapshot_unavailable' })
     const alert = await refuse('snapshot_unavailable')
     expect(mockGetOverview).toHaveBeenCalledTimes(1)
-    fireEvent.click(within(alert).getByRole('button', { name: 'Discard run 30' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard run 30' }))
+    fireEvent.click(within(alert).getByRole('button', { name: 'Discard haul 30' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard haul 30' }))
 
-    expect(await screen.findByText(/run 30 is now marked failed and will not be resumed/)).toBeInTheDocument()
+    expect(await screen.findByText(/haul 30 is now marked failed and will not be resumed/)).toBeInTheDocument()
     await waitFor(() => expect(mockGetOverview).toHaveBeenCalledTimes(2))
     expect(screen.queryByText(/will keep refusing/)).toBeNull()
   })
@@ -76,9 +76,9 @@ describe('Overview — discard from the Run Now refusal', () => {
   it('re-reads the overview after a refusal', async () => {
     mockDiscardRun.mockRejectedValue(new ApiError(409, 'x', { code: 'run_not_discardable' }))
     const alert = await refuse('snapshot_unavailable')
-    fireEvent.click(within(alert).getByRole('button', { name: 'Discard run 30' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard run 30' }))
+    fireEvent.click(within(alert).getByRole('button', { name: 'Discard haul 30' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard haul 30' }))
     await waitFor(() => expect(mockGetOverview).toHaveBeenCalledTimes(2))
-    expect(await screen.findByText(/Discard did nothing\. Run 30 cannot be discarded now/)).toBeInTheDocument()
+    expect(await screen.findByText(/Discard did nothing\. Haul 30 cannot be discarded now/)).toBeInTheDocument()
   })
 })

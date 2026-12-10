@@ -1,0 +1,244 @@
+/* Routes list and delivery sheet (Depot Board design §9.2). Tokens only. */
+
+.route-order-strip {
+  margin-bottom: calc(var(--space-unit) * 4);
+}
+.route-order-strip__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 2);
+}
+.route-order-strip__chip {
+  display: inline-block;
+  border-radius: 999px;
+  text-decoration: none;
+  color: inherit;
+}
+.route-order-strip__chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.route-order-strip__chip--current .ui-chip {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+  font-weight: 700;
+}
+
+/* The Routes list: the full order strip, one chip per route. */
+.route-order-strip__list--full {
+  align-items: stretch;
+}
+.route-chip {
+  flex: 1 1 280px;
+  max-width: 100%;
+  display: grid;
+  gap: calc(var(--space-unit) * 2);
+  padding: calc(var(--space-unit) * 3) calc(var(--space-unit) * 4);
+  border: 2px solid var(--ink-faint);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.route-chip:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.route-chip--parked {
+  border-style: dashed;
+}
+.route-chip--dragging {
+  opacity: 0.6;
+}
+.route-chip--drop-target {
+  border-color: var(--ink);
+}
+.route-chip__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space-unit) * 2);
+}
+.route-chip__number {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.route-chip__name {
+  font-weight: 700;
+  color: inherit;
+}
+.route-chip__desc,
+.route-chip__summary,
+.route-chip__matches {
+  margin: 0;
+  font-size: 0.875rem;
+}
+.route-chip__desc,
+.route-chip__summary--empty {
+  color: var(--ink-faint);
+}
+.route-chip__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space-unit) * 3);
+}
+.route-chip__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--space-unit) * 2);
+  cursor: pointer;
+}
+.route-chip__state {
+  font-weight: 500;
+}
+.route-chip__state--on {
+  color: var(--ok-text);
+}
+.route-chip__state--off {
+  color: var(--neutral-text);
+}
+.route-chip__actions {
+  display: inline-flex;
+  gap: calc(var(--space-unit) * 2);
+  margin-left: auto;
+}
+
+.route-sheet {
+  display: grid;
+  gap: calc(var(--space-unit) * 4);
+}
+.route-sheet__section {
+  margin: 0;
+}
+.route-sheet__gap {
+  margin-top: calc(var(--space-unit) * 4);
+}
+.route-sheet__switches {
+  margin-top: calc(var(--space-unit) * 4);
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 6);
+}
+.route-sheet__order {
+  max-width: 160px;
+}
+.route-sheet__meta {
+  margin-top: calc(var(--space-unit) * 4);
+  padding-top: calc(var(--space-unit) * 4);
+  border-top: 1px solid var(--line);
+}
+.route-sheet__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space-unit) * 2);
+}
+.route-sheet__id,
+.route-sheet__mono {
+  font-family: monospace;
+}
+.route-sheet__id {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.route-sheet__copy-status {
+  font-size: 0.875rem;
+  margin-top: var(--space-unit);
+  min-height: 1.25rem;
+}
+.route-sheet__ok {
+  color: var(--ok-text);
+}
+.route-sheet__muted {
+  margin: var(--space-unit) 0 0;
+  color: var(--ink-faint);
+  font-size: 0.875rem;
+}
+.route-sheet__restored {
+  margin: 0 0 calc(var(--space-unit) * 3);
+  color: var(--ink-muted);
+}
+
+.route-sheet__conditions {
+  list-style: none;
+  margin: calc(var(--space-unit) * 3) 0;
+  padding: 0;
+  display: grid;
+  gap: calc(var(--space-unit) * 3);
+}
+.route-sheet__condition-row,
+.route-sheet__action-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) minmax(160px, 2fr) auto;
+  gap: calc(var(--space-unit) * 2);
+  align-items: end;
+}
+.route-sheet__action-row {
+  grid-template-columns: minmax(160px, 1fr) minmax(180px, 2fr) auto auto;
+}
+.route-sheet__end {
+  align-self: end;
+}
+
+.route-sheet__exclusion-group {
+  margin-top: calc(var(--space-unit) * 3);
+}
+.route-sheet__subhead {
+  margin: 0 0 calc(var(--space-unit) * 2);
+  font-size: 1rem;
+}
+.route-sheet__chips {
+  list-style: none;
+  margin: 0 0 calc(var(--space-unit) * 2);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 2);
+}
+.route-sheet__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-unit);
+}
+.route-sheet__chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.route-sheet__chip-remove:focus-visible {
+  outline: 2px solid var(--ink);
+}
+.route-sheet__durations {
+  margin-top: calc(var(--space-unit) * 4);
+  display: grid;
+  gap: calc(var(--space-unit) * 3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.route-sheet__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space-unit) * 3);
+}
+.route-sheet__test-drive-error {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .route-sheet__condition-row,
+  .route-sheet__action-row,
+  .route-sheet__durations {
+    grid-template-columns: 1fr;
+  }
+}

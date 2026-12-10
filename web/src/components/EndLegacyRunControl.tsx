@@ -25,50 +25,50 @@ interface Props {
 
 type Failure = { retryable: boolean; body: ReactNode }
 
-const simulationKinds: Record<string, string> = { dry_run: 'a dry run', replay: 'a replay', backtest: 'a backtest' }
+const simulationKinds: Record<string, string> = { dry_run: 'a test drive', replay: 'a replay', backtest: 'a backtest' }
 
 function failureFor(err: unknown, runId: number): Failure {
   const code: EndRefusalCode | undefined = endRefusalCode(err)
-  const viewRun = <Link to={`/runs/${runId}`}>View run {runId}</Link>
+  const viewRun = <Link to={`/runs/${runId}`}>View haul {runId}</Link>
   const prefix = 'Mark as ended did nothing.'
   if (code === 'run_not_found') {
-    return { retryable: false, body: <>{prefix} Run {runId} was not found. Nothing was changed. <Link to="/runs">View runs</Link></> }
+    return { retryable: false, body: <>{prefix} Haul {runId} was not found. Nothing was changed. <Link to="/runs">View hauls</Link></> }
   }
   if (code === 'run_ended') {
-    return { retryable: false, body: <>{prefix} Run {runId} has already ended. Nothing was changed. {viewRun}</> }
+    return { retryable: false, body: <>{prefix} Haul {runId} has already ended. Nothing was changed. {viewRun}</> }
   }
   if (code === 'run_not_endable' && err instanceof ApiError) {
     if (err.reason === 'not_legacy') {
-      return { retryable: false, body: <>{prefix} Run {runId} is not an older-version run, so it cannot be marked as ended. Nothing was changed. {viewRun}</> }
+      return { retryable: false, body: <>{prefix} Haul {runId} is not an older-version haul, so it cannot be marked as ended. Nothing was changed. {viewRun}</> }
     }
     if (err.reason === 'not_production') {
-      const kind = (err.runType && simulationKinds[err.runType]) || 'not a production run'
-      return { retryable: false, body: <>{prefix} Run {runId} is {kind}, so it cannot be marked as ended. Nothing was changed. {viewRun}</> }
+      const kind = (err.runType && simulationKinds[err.runType]) || 'not a production haul'
+      return { retryable: false, body: <>{prefix} Haul {runId} is {kind}, so it cannot be marked as ended. Nothing was changed. {viewRun}</> }
     }
     if (err.reason === 'executing') {
-      return { retryable: false, body: <>{prefix} Run {runId} is running now, so it cannot be marked as ended. Nothing was changed. To end a running run, use “Stop run {runId}”. {viewRun}</> }
+      return { retryable: false, body: <>{prefix} Haul {runId} is running now, so it cannot be marked as ended. Nothing was changed. To end a running haul, use “Stop haul {runId}”. {viewRun}</> }
     }
   }
   if (code === 'production_run_active') {
-    return { retryable: true, body: <>{prefix} A production run is running, so run {runId} was not marked as ended. Nothing was changed. Wait for it to finish or stop it, then try again. <Link to="/runs">View runs</Link></> }
+    return { retryable: true, body: <>{prefix} A production haul is running, so haul {runId} was not marked as ended. Nothing was changed. Wait for it to finish or stop it, then try again. <Link to="/runs">View hauls</Link></> }
   }
   if (code === 'startup_recovery_active') {
-    return { retryable: true, body: <>{prefix} YuHaul is starting up and recovering runs, so run {runId} was not marked as ended. Nothing was changed. Try again in a minute.</> }
+    return { retryable: true, body: <>{prefix} YuHaul is starting up and recovering hauls, so haul {runId} was not marked as ended. Nothing was changed. Try again in a minute.</> }
   }
   if (code === 'shutting_down') {
-    return { retryable: true, body: <>{prefix} YuHaul is shutting down, so run {runId} was not marked as ended. Nothing was changed. Try again after it has started again.</> }
+    return { retryable: true, body: <>{prefix} YuHaul is shutting down, so haul {runId} was not marked as ended. Nothing was changed. Try again after it has started again.</> }
   }
   if (code === 'end_failed') {
     const saved = err instanceof ApiError && (err.savedStatus === 'running' || err.savedStatus === 'interrupted') ? ` (${err.savedStatus})` : ''
-    return { retryable: true, body: <>{prefix} Run {runId} could not be marked as ended, so it keeps its earlier status{saved}. Nothing was changed. You can try again.</> }
+    return { retryable: true, body: <>{prefix} Haul {runId} could not be marked as ended, so it keeps its earlier status{saved}. Nothing was changed. You can try again.</> }
   }
   if (err instanceof ApiError && err.status === 503) {
-    return { retryable: true, body: <>{prefix} YuHaul can&apos;t mark a run as ended right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.</> }
+    return { retryable: true, body: <>{prefix} YuHaul can&apos;t mark a haul as ended right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.</> }
   }
   // end_outcome_unknown, invalid_run_id, network failure, unknown code.
   return {
     retryable: false,
-    body: <>Could not confirm whether run {runId} was marked as ended. Open the run to check its status. If it is not marked failed, you can try again; doing it twice has the same result as doing it once.</>,
+    body: <>Could not confirm whether haul {runId} was marked as ended. Open the haul to check its status. If it is not marked failed, you can try again; doing it twice has the same result as doing it once.</>,
   }
 }
 
@@ -123,13 +123,13 @@ export function EndLegacyRunControl({ runId, savedStatus, available = true, onSe
     return (
       <div ref={focusOnAttachWithoutScroll} role="status" tabIndex={-1} className="discard-run-ack">
         <p>
-          <strong>Marked as ended:</strong> run {runId} is now marked failed. You ended it as a legacy run, and it will
+          <strong>Marked as ended:</strong> haul {runId} is now marked failed. You ended it as a legacy haul, and it will
           not be resumed. Its unfinished videos were not processed and were not added to any queue. Nothing was sent to
-          YouTube. Their videos can be re-queued later from the Deferred tab.
+          YouTube. Their videos can be re-queued later from the Holding bay (deferred) tab.
         </p>
         <p>
-          <Link to="/runs">View runs</Link>{' '}
-          <Link to="/errors?tab=deferred">Go to the Deferred tab</Link>
+          <Link to="/runs">View hauls</Link>{' '}
+          <Link to="/errors?tab=deferred">Go to the Holding bay (deferred) tab</Link>
         </p>
       </div>
     )
@@ -144,23 +144,23 @@ export function EndLegacyRunControl({ runId, savedStatus, available = true, onSe
       )}
       {available && (
         <button type="button" ref={triggerRef} className="button" onClick={() => { setPageFailure(null); setOpen(true) }}>
-          Mark run {runId} as ended
+          Mark haul {runId} as ended
         </button>
       )}
       {available && open && (
         <ModalDialog labelledBy={titleId} describedBy={descId} initialFocusRef={keepRef} onCancel={close}>
           <div aria-busy={pending}>
-            <h2 id={titleId} className="modal-title">Mark run {runId} as ended?</h2>
+            <h2 id={titleId} className="modal-title">Mark haul {runId} as ended?</h2>
             <div id={descId}>
               <p>
-                Run {runId} was created by an older version of YuHaul. Its saved status is {savedStatus}, but nothing is
+                Haul {runId} was created by an older version of YuHaul. Its saved status is {savedStatus}, but nothing is
                 executing it and it cannot be resumed.
               </p>
               <ul>
-                <li>Run {runId} will be marked failed. It will never be resumed.</li>
+                <li>Haul {runId} will be marked failed. It will never be resumed.</li>
                 <li>
-                  Its unfinished videos will not be processed. Unlike stopping or discarding a run, this does not add
-                  them to the deferred queue or the Error Queue. You can re-queue them afterwards from the Deferred tab.
+                  Its unfinished videos will not be processed. Unlike stopping or discarding a haul, this does not add
+                  them to the deferred queue or the Error Queue. You can re-queue them afterwards from the Holding bay (deferred) tab.
                 </li>
                 <li>
                   Nothing else changes. Its saved results, playlist records, send guards and queue items stay as they
@@ -169,7 +169,7 @@ export function EndLegacyRunControl({ runId, savedStatus, available = true, onSe
                 </li>
                 <li>This cannot be undone.</li>
               </ul>
-              <p>This does not start or resume any run. The schedule is not affected.</p>
+              <p>This does not start or resume any haul. The schedule is not affected.</p>
             </div>
             {dialogFailure && (
               <div role="alert" className="discard-run-alert">
@@ -178,10 +178,10 @@ export function EndLegacyRunControl({ runId, savedStatus, available = true, onSe
             )}
             <div className="modal-actions">
               <button type="button" ref={keepRef} className="button" disabled={pending} onClick={close}>
-                Keep run {runId} as it is
+                Keep haul {runId} as it is
               </button>
               <button type="button" className="button button--danger" disabled={pending} onClick={confirm}>
-                {pending ? `Marking run ${runId} as ended…` : `Mark run ${runId} as ended`}
+                {pending ? `Marking haul ${runId} as ended…` : `Mark haul ${runId} as ended`}
               </button>
             </div>
           </div>

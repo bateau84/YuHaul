@@ -6,6 +6,8 @@ import { FetchErrorRegion } from '../components/FetchErrorRegion'
 import { useToast } from '../hooks/useToast'
 import { shortRouteId } from '../lib/route'
 import type { ChannelStats, ChannelDetail, Advisory, VideoProvenance } from '../types'
+import { YuStage } from '../components/ui'
+import { InsightsTabs } from '../components/InsightsTabs'
 
 const advisoryLabels: Record<Advisory['advisory_type'], string> = {
   low_usefulness: 'Low usefulness',
@@ -66,15 +68,15 @@ function AdvisoryCard({ advisory, onChange }: { advisory: Advisory; onChange: ()
   }
 
   return (
-    <div className="card" style={{ marginBottom: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+    <div className="card u-mb-12">
+      <div className="u-flex u-center u-gap-8 u-mb-8">
         <AdvisoryBadge advisory={advisory} />
-        <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+        <span className="u-c-ink-faint u-small">
           Generated {new Date(advisory.generated_at).toLocaleDateString()}
         </span>
       </div>
-      <p style={{ margin: '0 0 8px' }}>{formatEvidence(advisory)}</p>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <p className="u-m-0 u-mb-8">{formatEvidence(advisory)}</p>
+      <div className="u-flex u-gap-8 u-wrap">
         <button className="button button--primary" onClick={() => act('act')} disabled={acting}>
           <ExternalLink size={16} aria-hidden="true" />
           Take action
@@ -88,7 +90,7 @@ function AdvisoryCard({ advisory, onChange }: { advisory: Advisory; onChange: ()
         </button>
       </div>
       {advisory.ignored_until && (
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 8 }}>
+        <p className="u-c-ink-faint u-small u-mt-8">
           Ignored until {new Date(advisory.ignored_until).toLocaleDateString()}
         </p>
       )}
@@ -121,15 +123,15 @@ function ProvenanceBadge({ type, label }: { type: 'discovery' | 'relevance' | 'u
 function outcomeLabel(outcome?: string | null): string | null {
   switch (outcome) {
     case 'accepted':
-      return 'Accepted'
+      return 'Delivered'
     case 'rejected':
-      return 'Rejected'
+      return 'Turned away'
     case 'excluded':
-      return 'Excluded'
+      return 'No entry'
     case 'deferred':
-      return 'Deferred'
+      return 'Holding bay'
     case 'failed':
-      return 'Failed'
+      return 'Returned'
     case 'not_yet_evaluated':
       return 'Not evaluated'
     default:
@@ -140,9 +142,9 @@ function outcomeLabel(outcome?: string | null): string | null {
 function VideoProvenanceRow({ video, provenance }: { video: { video_id: string; title?: string; final_outcome?: string | null }; provenance?: VideoProvenance }) {
   const label = outcomeLabel(video.final_outcome)
   return (
-    <li style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '8px 0', borderBottom: '1px solid var(--color-border-default)' }}>
+    <li className="u-flex u-center u-between u-gap-12 u-rule">
       <span>{video.title ?? video.video_id}</span>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className="u-flex u-gap-8 u-wrap">
         {label && <span className={`badge badge--${video.final_outcome === 'accepted' ? 'accepted' : video.final_outcome === 'failed' ? 'failed' : 'deferred'}`}>{label}</span>}
         {provenance?.duplicate_credit === 'discovery' && <ProvenanceBadge type="discovery" label="First discovered" />}
         {provenance?.duplicate_credit === 'relevance' && <ProvenanceBadge type="relevance" label="Also published elsewhere" />}
@@ -159,19 +161,37 @@ function percentage(part: number, whole: number): string {
 
 function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: () => void }) {
   const [channel, setChannel] = useState<ChannelDetail | null>(null)
+  const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading')
   const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    api.getChannel(channelId).then((c) => {
-      if (!cancelled) setChannel(c ?? null)
-    })
+    api.getChannel(channelId).then(
+      (c) => {
+        if (cancelled) return
+        setChannel(c ?? null)
+        setState(c ? 'ready' : 'missing')
+      },
+      () => { if (!cancelled) setState('failed') },
+    )
     return () => {
       cancelled = true
     }
   }, [channelId, refresh])
 
-  if (!channel) return <div className="empty-state">Loading channel...</div>
+  // The h1 and Yu stage render from the first frame, so the layout's focus on
+  // navigation lands on the h1 and stays there when the channel arrives.
+  const top = (
+    <>
+      <div className="page-header">
+        <h1 className="page-title" tabIndex={-1}>Insights · Channel <span>{channel?.channel_name ?? channelId}</span></h1>
+      </div>
+      <YuStage prop="binoculars" offline={state === 'failed'} onRetry={() => { setState('loading'); setRefresh((n) => n + 1) }} />
+    </>
+  )
+  if (state === 'loading') return <>{top}<p role="status">Loading channel…</p></>
+  if (state === 'failed') return <>{top}<p role="alert">Could not load this channel. Check your connection and try again.</p></>
+  if (!channel) return <>{top}<p>YuHaul has no statistics for this channel.</p></>
 
   const channelAdvisories = channel.advisories ?? []
 
@@ -182,16 +202,17 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
 
   return (
     <>
-      <button className="button" onClick={onBack} style={{ marginBottom: 16 }}>
+      {top}
+      <button className="button u-mb-16" onClick={onBack}>
         Back to channels
       </button>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 className="section-title">{channel.channel_name}</h2>
-        <p style={{ color: 'var(--color-text-muted)' }}>
+      <div className="card u-mb-16">
+        <h2 className="section-title">Summary</h2>
+        <p className="u-c-ink-faint">
           Retained: {channel.total_retained} ({ret.user_driven} user-driven, {ret.yuhaul_routed} YuHaul-routed — not counted as retention)
         </p>
-        <div className="card-grid" style={{ marginTop: 16, marginBottom: 0 }}>
+        <div className="card-grid u-mt-16 u-mb-0">
           <div className="card">
             <div className="metric-value">{channel.total_discovered}</div>
             <div className="metric-label">Discovered</div>
@@ -212,19 +233,19 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
       </div>
 
       <h2 className="section-title">Discovery & Relevance Credit</h2>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-grid" style={{ marginBottom: 0 }}>
+      <div className="card u-mb-16">
+        <div className="card-grid u-mb-0">
           <div className="card">
             <div className="metric-value">{dup.discovery_credit}</div>
             <div className="metric-label">Discovery credit ({percentage(dup.discovery_credit, totalDuplicates)})</div>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
+            <p className="u-c-ink-faint u-small u-mt-4">
               This channel was the first source to publish the content.
             </p>
           </div>
           <div className="card">
             <div className="metric-value">{dup.relevance_credit}</div>
             <div className="metric-label">Relevance credit ({percentage(dup.relevance_credit, totalDuplicates)})</div>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
+            <p className="u-c-ink-faint u-small u-mt-4">
               This channel confirmed relevance of content already discovered elsewhere.
             </p>
           </div>
@@ -232,19 +253,19 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
       </div>
 
       <h2 className="section-title">Retention Signal Provenance</h2>
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="card-grid" style={{ marginBottom: 0 }}>
+      <div className="card u-mb-16">
+        <div className="card-grid u-mb-0">
           <div className="card">
             <div className="metric-value">{ret.user_driven}</div>
             <div className="metric-label">User-driven retention ({percentage(ret.user_driven, totalRetention)})</div>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
+            <p className="u-c-ink-faint u-small u-mt-4">
               Added to a designated retention playlist by you or an external process.
             </p>
           </div>
           <div className="card">
             <div className="metric-value">{ret.yuhaul_routed}</div>
             <div className="metric-label">YuHaul-routed membership ({percentage(ret.yuhaul_routed, totalRetention)})</div>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', marginTop: 4 }}>
+            <p className="u-c-ink-faint u-small u-mt-4">
               Added by YuHaul routing. Not counted as a retention signal.
             </p>
           </div>
@@ -254,13 +275,13 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
       {(channel.matched_routes ?? []).length > 0 && (
         <>
           <h2 className="section-title">Matched routes</h2>
-          <div className="card" style={{ marginBottom: 16 }}>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          <div className="card u-mb-16">
+            <ul className="page-list">
               {channel.matched_routes.map((r) => (
                 // Keyed by route UUID: same-named routes stay distinct rows.
-                <li key={r.route_id} style={{ padding: '6px 0' }}>
+                <li key={r.route_id} className="u-py-6">
                   {r.name} <span className="route-short-id">({shortRouteId(r.route_id)})</span>
-                  <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+                  <span className="u-c-ink-faint u-small">
                     {' '}
                     — {r.match_count} match{r.match_count === 1 ? '' : 'es'}
                   </span>
@@ -274,8 +295,8 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
       {(channel.recent_videos ?? []).length > 0 && (
         <>
           <h2 className="section-title">Recent videos</h2>
-          <div className="card" style={{ marginBottom: 16 }}>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          <div className="card u-mb-16">
+            <ul className="page-list">
               {(channel.recent_videos ?? []).map((v) => (
                 <VideoProvenanceRow
                   key={v.video_id}
@@ -365,8 +386,10 @@ export function ChannelsView() {
   return (
     <>
       <div className="page-header">
-        <h1 className="page-title">Channel Analysis</h1>
+        <h1 className="page-title">Insights · Channels</h1>
       </div>
+      <YuStage prop="binoculars" offline={fetchError} onRetry={handleRetry} />
+      <InsightsTabs />
       {fetchError ? (
         <FetchErrorRegion
           ref={retryButtonRef}
@@ -394,7 +417,7 @@ export function ChannelsView() {
                   <td data-label="Channel">
                     <Link to={`/analytics/channels/${c.channel_id}`}>{c.channel_name}</Link>
                     {(c.advisories ?? []).length > 0 && (
-                      <span style={{ display: 'flex', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                      <span className="u-flex u-gap-6 u-mt-6 u-wrap">
                         {(c.advisories ?? []).map((a) => (
                           <AdvisoryBadge key={a.id} advisory={a} />
                         ))}

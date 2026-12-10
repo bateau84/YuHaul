@@ -28,6 +28,11 @@ const routeFixture = (overrides: Partial<RouteModel> = {}): RouteModel => ({
   ...overrides,
 })
 
+/** The route chips on the order strip, in evaluation order. */
+function chips(): HTMLElement[] {
+  return within(screen.getByRole('list', { name: 'Routes in evaluation order' })).getAllByRole('listitem')
+}
+
 function renderView() {
   return render(
     <ToastProvider>
@@ -45,7 +50,7 @@ describe('RoutesView', () => {
     vi.clearAllMocks()
   })
 
-  it('renders condition summary, final badge, and match count', async () => {
+  it('renders condition summary, last-stop marker, and match count', async () => {
     vi.spyOn(mock, 'listRoutes').mockResolvedValueOnce([
       routeFixture({ is_final: true }),
     ])
@@ -54,8 +59,8 @@ describe('RoutesView', () => {
 
     await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
     expect(screen.getByText(/title contains music/i)).toBeInTheDocument()
-    expect(screen.getByText('Final', { selector: 'span.badge' })).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText('2', { selector: '[data-label="Matches"]' })).toBeInTheDocument())
+    expect(screen.getByText('Last stop', { selector: '[data-marker="last-stop"]' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('2', { selector: '[data-field="matches"]' })).toBeInTheDocument())
   })
 
   it('renders empty state when no routes exist', async () => {
@@ -166,7 +171,7 @@ describe('RoutesView', () => {
 
     await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
 
-    fireEvent.click(screen.getByRole('button', { name: /Delete route Music Discovery/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route: Music Discovery…' }))
 
     const dialog = await waitFor(() => screen.getByRole('alertdialog'))
     fireEvent.click(within(dialog).getByRole('button', { name: /^Delete$/i }))
@@ -186,7 +191,7 @@ describe('RoutesView', () => {
 
     await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
 
-    const trigger = screen.getByRole('button', { name: /Delete route Music Discovery/i })
+    const trigger = screen.getByRole('button', { name: 'Delete this route: Music Discovery…' })
     trigger.focus()
     fireEvent.click(trigger)
 
@@ -203,7 +208,7 @@ describe('RoutesView', () => {
 
     await waitFor(() => expect(deleteRoute).toHaveBeenCalledWith(ROUTE_A))
     await waitFor(() => expect(screen.queryByText('Music Discovery')).not.toBeInTheDocument())
-    await waitFor(() => expect(screen.getByText('Ambient').closest('tr')).toHaveFocus())
+    await waitFor(() => expect(screen.getByText('Ambient').closest('[data-route-row]')).toHaveFocus())
   })
 
   it('reverts order and shows a toast when reorder fails', async () => {
@@ -217,12 +222,11 @@ describe('RoutesView', () => {
 
     await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
 
-    const rows = screen.getAllByRole('row')
-    const firstRow = rows[1]
-    fireEvent.click(firstRow.querySelector('[aria-label="Move Music Discovery (11111111) down"]') as HTMLElement)
+    const firstChip = chips()[0]
+    fireEvent.click(within(firstChip).getByRole('button', { name: 'Move Music Discovery (11111111) down' }))
 
     await waitFor(() => expect(document.querySelector('.toast')).toHaveTextContent(/reorder failed/i))
-    expect(screen.getAllByRole('row')[1]).toHaveTextContent('Music Discovery')
+    expect(chips()[0]).toHaveTextContent('Music Discovery')
   })
 
   it('does not corrupt evaluation_order after a failed reorder', async () => {
@@ -237,8 +241,7 @@ describe('RoutesView', () => {
 
     await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
 
-    const rows = screen.getAllByRole('row')
-    fireEvent.click(rows[1].querySelector('[aria-label="Move Music Discovery (11111111) down"]') as HTMLElement)
+    fireEvent.click(within(chips()[0]).getByRole('button', { name: 'Move Music Discovery (11111111) down' }))
     await waitFor(() => expect(document.querySelector('.toast')).toHaveTextContent(/reorder failed/i))
 
     fireEvent.click(screen.getByRole('switch', { name: /Disable route Music Discovery/i }))
@@ -260,8 +263,8 @@ describe('RoutesView', () => {
       expect(screen.getByRole('link', { name: /Ambient \(11111111\)/ })).toBeInTheDocument()
     )
     expect(screen.getByRole('link', { name: /Ambient \(aaaabbbb\)/ })).toBeInTheDocument()
-    // Same-named routes keep their own rows and counts; nothing merges by name.
-    const matches = Array.from(document.querySelectorAll('[data-label="Matches"]')).map((el) => el.textContent)
+    // Same-named routes keep their own chips and counts; nothing merges by name.
+    const matches = Array.from(document.querySelectorAll('[data-field="matches"]')).map((el) => el.textContent)
     expect(matches).toEqual(['2', '5'])
   })
 
@@ -277,7 +280,7 @@ describe('RoutesView', () => {
     await waitFor(() =>
       expect(screen.getByRole('link', { name: /Ambient \(11111111\)/ })).toBeInTheDocument()
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Delete route Ambient (11111111)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route: Ambient (11111111)…' }))
 
     const dialog = await waitFor(() => screen.getByRole('alertdialog'))
     // The confirmation identifies which same-named route is being deleted.
@@ -306,5 +309,49 @@ describe('RoutesView', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move Ambient (11111111) down' }))
 
     await waitFor(() => expect(reorder).toHaveBeenCalledWith([ROUTE_B, ROUTE_A]))
+  })
+
+  it('presents the routes as a strip of chips in evaluation order with number, name, markers and a link to each sheet', async () => {
+    vi.spyOn(mock, 'listRoutes').mockResolvedValueOnce([
+      routeFixture({ is_final: true }),
+      routeFixture({ id: ROUTE_B, name: 'Ambient', evaluation_order: 2, is_enabled: false }),
+    ])
+
+    renderView()
+
+    await waitFor(() => expect(chips()).toHaveLength(2))
+    const [first, second] = chips()
+    expect(first).toHaveTextContent(/^01/)
+    expect(within(first).getByRole('link', { name: 'Music Discovery (11111111)' })).toHaveAttribute('href', `/routes/${ROUTE_A}`)
+    expect(within(first).getByText('Last stop')).toBeInTheDocument()
+    expect(within(first).queryByText('Parked')).not.toBeInTheDocument()
+    expect(second).toHaveTextContent(/^02/)
+    expect(within(second).getByRole('link', { name: 'Ambient (aaaabbbb)' })).toHaveAttribute('href', `/routes/${ROUTE_B}`)
+    expect(within(second).getAllByText('Parked')).toHaveLength(2) // marker chip and switch state
+    expect(within(second).queryByText('Last stop')).not.toBeInTheDocument()
+    expect(within(second).getByRole('switch', { name: 'Enable route Ambient (aaaabbbb)' })).not.toBeChecked()
+    // The first chip cannot move up and the last cannot move down.
+    expect(within(first).getByRole('button', { name: 'Move Music Discovery (11111111) up' })).toBeDisabled()
+    expect(within(second).getByRole('button', { name: 'Move Ambient (aaaabbbb) down' })).toBeDisabled()
+  })
+
+  it('keeps focus on the moved chip\'s button and renumbers the strip after move down', async () => {
+    vi.spyOn(mock, 'listRoutes').mockResolvedValueOnce([
+      routeFixture(),
+      routeFixture({ id: ROUTE_B, name: 'Ambient', evaluation_order: 2 }),
+      routeFixture({ id: 'bbbbcccc-dddd-4eee-8fff-000011112222', name: 'Focus', evaluation_order: 3 }),
+    ])
+    const reorder = vi.spyOn(mock, 'reorderRoutes').mockResolvedValueOnce(undefined)
+
+    renderView()
+
+    const moveDown = await waitFor(() => screen.getByRole('button', { name: 'Move Music Discovery (11111111) down' }))
+    moveDown.focus()
+    fireEvent.click(moveDown)
+
+    await waitFor(() => expect(reorder).toHaveBeenCalledWith([ROUTE_B, ROUTE_A, 'bbbbcccc-dddd-4eee-8fff-000011112222']))
+    expect(chips()[1]).toHaveTextContent(/^02\s*Music Discovery/)
+    expect(chips()[0]).toHaveTextContent(/^01\s*Ambient/)
+    expect(within(chips()[1]).getByRole('button', { name: 'Move Music Discovery (11111111) down' })).toHaveFocus()
   })
 })

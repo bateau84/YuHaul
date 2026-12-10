@@ -1,0 +1,78 @@
+/* Hauls list and haul detail (Depot Board design §9.3). Tokens only. */
+.hauls-list__id {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.haul-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.haul-filter-chips legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.haul-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--ink-faint);
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+.haul-filter-chip:has(input:checked) {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+.haul-filter-chip:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.haul-filter-chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.haul-video__thumb {
+  flex: none;
+  width: 80px;
+  height: 45px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--paper);
+}
+.haul-video__thumb--placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--ink-faint);
+  font-size: 1.25rem;
+}
+.haul-journey-link {
+  white-space: nowrap;
+  font-weight: 600;
+}
+.haul-video {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.haul-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-muted);
+  margin: -4px 0 12px;
+}

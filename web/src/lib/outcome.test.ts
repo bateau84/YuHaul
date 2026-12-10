@@ -3,13 +3,13 @@ import { deriveBadge, deriveRouteDecision, deriveActionOutcome, actionOutcomeRea
 
 describe('deriveBadge', () => {
   it.each(['backtest', 'replay', 'dry_run'] as const)('uses requested-run outcomes for %s', (mode) => {
-    expect(deriveBadge('evaluated', 'accepted', mode)).toEqual({ variant: 'accepted', label: 'Hypothetical accepted' })
-    expect(deriveBadge('completed', 'rejected', mode)).toEqual({ variant: 'rejected', label: 'Hypothetical rejected' })
-    expect(deriveBadge('completed', 'excluded', mode)).toEqual({ variant: 'excluded', label: 'Hypothetical excluded' })
+    expect(deriveBadge('evaluated', 'accepted', mode)).toEqual({ variant: 'accepted', label: 'Hypothetical delivered' })
+    expect(deriveBadge('completed', 'rejected', mode)).toEqual({ variant: 'rejected', label: 'Hypothetical turned away' })
+    expect(deriveBadge('completed', 'excluded', mode)).toEqual({ variant: 'excluded', label: 'Hypothetical no entry' })
     expect(deriveBadge('completed', 'not_yet_evaluated', mode)).toEqual({ variant: 'not-evaluated', label: 'Not evaluated' })
   })
   it('labels completed videos as accepted', () => {
-    expect(deriveBadge('completed', 'accepted')).toEqual({ variant: 'accepted', label: 'Accepted' })
+    expect(deriveBadge('completed', 'accepted')).toEqual({ variant: 'accepted', label: 'Delivered' })
   })
 
   it('does not infer simulation outcomes from production state when the projection is missing', () => {
@@ -17,28 +17,28 @@ describe('deriveBadge', () => {
     expect(deriveBadge('completed', undefined, 'replay')).toEqual({ variant: 'not-evaluated', label: 'Outcome unavailable' })
   })
 
-  it('uses the requested production run outcome and preserves in-progress state', () => {
-    expect(deriveBadge('completed', 'deferred', 'manual')).toEqual({ variant: 'deferred', label: 'Deferred' })
+  it('uses the requested production haul outcome and preserves in-progress state', () => {
+    expect(deriveBadge('completed', 'deferred', 'manual')).toEqual({ variant: 'deferred', label: 'Holding bay' })
     expect(deriveBadge('completed', null)).toEqual({ variant: 'not-evaluated', label: 'Outcome unavailable' })
-    expect(deriveBadge('completed', 'accepted', 'manual')).toEqual({ variant: 'accepted', label: 'Accepted' })
-    expect(deriveBadge('evaluated', 'accepted', 'scheduled')).toEqual({ variant: 'accepted', label: 'Accepted' })
+    expect(deriveBadge('completed', 'accepted', 'manual')).toEqual({ variant: 'accepted', label: 'Delivered' })
+    expect(deriveBadge('evaluated', 'accepted', 'scheduled')).toEqual({ variant: 'accepted', label: 'Delivered' })
     expect(deriveBadge('evaluating', 'accepted', 'manual')).toEqual({ variant: 'in-progress', label: 'In progress' })
   })
 
   it('uses the run-attributed outcome even when the mutable state differs', () => {
-    expect(deriveBadge('acted', 'accepted')).toEqual({ variant: 'accepted', label: 'Accepted' })
+    expect(deriveBadge('acted', 'accepted')).toEqual({ variant: 'accepted', label: 'Delivered' })
   })
 
   it('labels evaluated+rejected as rejected', () => {
-    expect(deriveBadge('evaluated', 'rejected')).toEqual({ variant: 'rejected', label: 'Rejected' })
+    expect(deriveBadge('evaluated', 'rejected')).toEqual({ variant: 'rejected', label: 'Turned away' })
   })
 
   it('labels evaluated+excluded as excluded, distinct from rejected and not evaluated', () => {
-    expect(deriveBadge('evaluated', 'excluded')).toEqual({ variant: 'excluded', label: 'Excluded' })
+    expect(deriveBadge('evaluated', 'excluded')).toEqual({ variant: 'excluded', label: 'No entry' })
   })
 
   it('labels deferred as deferred', () => {
-    expect(deriveBadge('deferred', 'deferred')).toEqual({ variant: 'deferred', label: 'Deferred' })
+    expect(deriveBadge('deferred', 'deferred')).toEqual({ variant: 'deferred', label: 'Holding bay' })
   })
 
   it('labels not_yet_evaluated as not evaluated', () => {
@@ -64,7 +64,7 @@ describe('deriveRouteDecision', () => {
     expect(deriveRouteDecision('skipped', 'final_route_matched')).toEqual({
       variant: 'not-evaluated',
       label: 'Skipped',
-      reason: 'A prior final route already matched this video',
+      reason: 'A prior last-stop route already matched this video',
     })
     expect(deriveRouteDecision('skipped', 'exclusion')).toEqual({
       variant: 'not-evaluated',
@@ -74,7 +74,7 @@ describe('deriveRouteDecision', () => {
     expect(deriveRouteDecision('skipped', 'disabled')).toEqual({
       variant: 'not-evaluated',
       label: 'Skipped',
-      reason: 'This route is currently disabled',
+      reason: 'This route is currently parked',
     })
   })
 
@@ -86,8 +86,8 @@ describe('deriveRouteDecision', () => {
 describe('deriveActionOutcome', () => {
   it('maps action outcomes', () => {
     expect(deriveActionOutcome('succeeded')).toEqual({ variant: 'accepted', label: 'Succeeded' })
-    expect(deriveActionOutcome('failed')).toEqual({ variant: 'failed', label: 'Failed' })
-    expect(deriveActionOutcome('deferred')).toEqual({ variant: 'deferred', label: 'Deferred' })
+    expect(deriveActionOutcome('failed')).toEqual({ variant: 'failed', label: 'Returned' })
+    expect(deriveActionOutcome('deferred')).toEqual({ variant: 'deferred', label: 'Holding bay' })
     expect(deriveActionOutcome('not_attempted')).toEqual({ variant: 'not-evaluated', label: 'Not attempted' })
   })
 })
@@ -95,13 +95,13 @@ describe('deriveActionOutcome', () => {
 describe('actionOutcomeReasonLabel', () => {
   it('renders the recorded no-attempt reasons as run-scoped evidence', () => {
     expect(actionOutcomeReasonLabel('already_completed')).toBe(
-      'Not attempted in this run — already completed by an earlier run',
+      'Not attempted in this haul — already completed by an earlier haul',
     )
     expect(actionOutcomeReasonLabel('quota_exhausted')).toBe(
       'Not attempted — the daily quota was exhausted before this action could run',
     )
     expect(actionOutcomeReasonLabel('prior_action_failed')).toBe(
-      'Not attempted in this run — an earlier action on this video failed',
+      'Not attempted in this haul — an earlier action on this video failed',
     )
   })
 
@@ -125,7 +125,7 @@ describe('formatDuration', () => {
 })
 
 describe('deriveBadge unavailable_on_youtube (BR-032 AC1)', () => {
-  it('is its own final category for production runs', () => {
+  it('is its own final category for production hauls', () => {
     expect(deriveBadge('completed', 'unavailable_on_youtube', 'scheduled')).toEqual({ variant: 'unavailable', label: 'Unavailable on YouTube' })
     expect(deriveBadge('evaluated', 'unavailable_on_youtube')).toEqual({ variant: 'unavailable', label: 'Unavailable on YouTube' })
   })

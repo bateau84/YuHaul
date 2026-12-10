@@ -13,9 +13,13 @@ import { useToast } from '../hooks/useToast'
 import { FailureReason } from '../components/FailureReason'
 import { ChannelCoverage } from '../components/ChannelCoverage'
 import { parseDiag } from '../lib/failure-reason'
-import { simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
-import { currentLocalObservedAt, currentLocalUnavailableLabel } from '../lib/current-local-metadata'
+import { formatDuration, simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
+import { currentLocalObservedAt, currentLocalText } from '../lib/current-local-metadata'
 import { canOfferStop, isStopping, type PublishedRange, type Run, type RunStatus, type VideoFinalOutcome, type VideoOutcome } from '../types'
+import { Chip, CountStrip, YuStage, type ChipTone } from '../components/ui'
+import { YuLoading } from '../components/ui/YuLoading'
+import { haulDetailBubbles } from '../yu/hauls'
+import './hauls.css'
 
 // The run videos endpoint caps page_size at 100 (internal/server/run_handlers.go).
 // Request the maximum so one page holds as much of the run as possible; later
@@ -36,11 +40,6 @@ const runStatusLabels: Record<RunStatus, string> = {
   stopped: 'Stopped by user',
 }
 
-// Selected shows "Unknown" for a null/absent count (never captured) and "0"
-// only for a captured empty selection (BR-020). Kept in step with RunsView.
-function selectedCountLabel(run: Run): string {
-  return run.videos_selected == null ? 'Unknown' : String(run.videos_selected)
-}
 
 function phaseLabel(phase?: string): string | undefined {
   switch (phase) {
@@ -56,11 +55,11 @@ function phaseLabel(phase?: string): string | undefined {
 function progressAnnouncement(run: Run, readError: boolean): string {
   const label = phaseLabel(run.current_phase)
   if (isStopping(run)) {
-    return label ? `Stopping — ${label}. Run ${run.id} has been told to stop and is saving its work.` : `Stopping. Run ${run.id} has been told to stop and is saving its work.`
+    return label ? `Stopping — ${label}. Haul ${run.id} has been told to stop and is saving its work.` : `Stopping. Haul ${run.id} has been told to stop and is saving its work.`
   }
   if (run.status === 'running') {
     const phasePrefix = readError ? 'Last known phase' : 'Current phase'
-    return label ? `Run in progress — ${phasePrefix}: ${label}` : 'Run in progress — Current phase unavailable.'
+    return label ? `Haul in progress — ${phasePrefix}: ${label}` : 'Haul in progress — Current phase unavailable.'
   }
   return label ? `Last recorded phase: ${label}` : 'Last recorded phase unavailable.'
 }
@@ -71,12 +70,12 @@ function progressAnnouncement(run: Run, readError: boolean): string {
 // as existing but not displayable. Missing evidence never invents a reason.
 function failureExplanation(run: Run): ReactNode {
   if (run.failure_reason_unavailable) {
-    return 'A reason was recorded for this run, but it cannot be displayed safely.'
+    return 'A reason was recorded for this haul, but it cannot be displayed safely.'
   }
-  if (run.interrupt_reason) return <FailureReason message={run.interrupt_reason} subject={`run ${run.id}`} run={{ kind: 'own' }} />
+  if (run.interrupt_reason) return <FailureReason message={run.interrupt_reason} subject={`haul ${run.id}`} run={{ kind: 'own' }} />
   return run.status === 'failed'
-    ? 'No failure reason was recorded for this run.'
-    : 'No interruption reason was recorded for this run.'
+    ? 'No failure reason was recorded for this haul.'
+    : 'No interruption reason was recorded for this haul.'
 }
 
 // Shown when a run completed with its channel scan cut short. A completed run
@@ -94,17 +93,17 @@ function stoppedEarlyForQuota(run: Run): boolean {
 function terminalStatusLine(status: RunStatus): string {
   switch (status) {
     case 'stopped':
-      return 'Run stopped by user'
+      return 'Haul stopped by user'
     case 'completed':
-      return 'Run completed'
+      return 'Haul completed'
     case 'failed':
-      return 'Run failed'
+      return 'Haul failed'
     case 'interrupted':
-      return 'Run interrupted'
+      return 'Haul interrupted'
     default:
       // Unknown/running statuses never claim a terminal result; the raw value
       // is shown instead of crashing on an unmapped label.
-      return `Run status: ${runStatusLabels[status] ?? status}`
+      return `Haul status: ${runStatusLabels[status] ?? status}`
   }
 }
 
@@ -119,9 +118,9 @@ function admissionFromState(state: unknown): RunNowAdmission | null {
 
 function admissionLine(admission: RunNowAdmission, runId: number): string {
   switch (admission) {
-    case 'resumed': return `Run ${runId} resumed. It continues from where it stopped. No new run was started.`
-    case 'started': return `Run ${runId} started.`
-    default: return `Run ${runId} accepted.`
+    case 'resumed': return `Haul ${runId} resumed. It continues from where it stopped. No new haul was started.`
+    case 'started': return `Haul ${runId} started.`
+    default: return `Haul ${runId} accepted.`
   }
 }
 
@@ -140,15 +139,7 @@ function statusText(run: Run): string {
 const outcomeOptions = Object.entries(videoOutcomeLabels) as [VideoFinalOutcome, string][]
 
 function currentMetadata(value: VideoOutcome['current_local_metadata'], field: 'title' | 'channel_name' | 'duration_seconds'): string {
-  const availability = field === 'duration_seconds'
-    ? value?.duration_availability
-    : value?.[`${field}_availability`]
-  if (availability === 'current_local' && value?.[field] != null) {
-    return field === 'duration_seconds'
-      ? value.duration_seconds === 0 ? '0 seconds' : `${value.duration_seconds} seconds`
-      : String(value[field])
-  }
-  return currentLocalUnavailableLabel(field, availability)
+  return currentLocalText(value, field)
 }
 
 // The range saved with a Backtest/Replay run. Days are shown exactly as stored
@@ -156,6 +147,45 @@ function currentMetadata(value: VideoOutcome['current_local_metadata'], field: '
 function describePublishedRange(range: PublishedRange): string {
   if (range.from === null && range.to === null) return 'Published date filter: none. No date filter was applied.'
   return `Published date filter (UTC days, both included): from ${range.from ?? 'none'} to ${range.to ?? 'none'}.`
+}
+
+const haulTypeWords: Record<string, string> = {
+  scheduled: 'Scheduled',
+  manual: 'Manual',
+  dry_run: 'Test drive',
+  replay: 'Replay',
+  backtest: 'Backtest',
+}
+
+const haulStatusTone: Partial<Record<RunStatus, ChipTone>> = { completed: 'ok', running: 'warn', failed: 'bad', interrupted: 'warn' }
+
+function timeText(iso?: string): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? null : d.toLocaleString()
+}
+
+function statusChipText(run: Run): string {
+  if (isStopping(run)) return 'Stopping'
+  return run.status.charAt(0).toUpperCase() + run.status.slice(1)
+}
+
+// The haul header line (design §9.3): type, times, duration, quota and status.
+function HaulHeaderMeta({ run }: { run: Run }) {
+  const started = timeText(run.started_at)
+  const ended = timeText(run.completed_at)
+  const parts = [
+    haulTypeWords[run.run_type] ?? run.run_type,
+    started && (ended ? `${started} – ${ended}` : `started ${started}`),
+    run.duration_seconds != null ? `took ${formatDuration(run.duration_seconds)}` : null,
+    `used ${run.quota_cost} quota`,
+  ].filter(Boolean)
+  return (
+    <p className="haul-meta" data-testid="haul-meta">
+      {parts.join(' · ')}{' '}
+      <Chip tone={haulStatusTone[run.status] ?? 'neutral'}>{statusChipText(run)}</Chip>
+    </p>
+  )
 }
 
 export function RunDetailView() {
@@ -187,7 +217,12 @@ function RunDetailContent({ id }: { id?: string }) {
   const [page, setPage] = useState(1)
   const [videosError, setVideosError] = useState(false)
   const [videosLoading, setVideosLoading] = useState(true)
-  const [outcomeFilter, setOutcomeFilter] = useState<VideoFinalOutcome | ''>('')
+  // The Board's rows link here with ?outcome= (design §9.1); anything outside
+  // the closed set is ignored.
+  const [outcomeFilter, setOutcomeFilter] = useState<VideoFinalOutcome | ''>(() => {
+    const q = new URLSearchParams(location.search).get('outcome')
+    return q && q in videoOutcomeLabels ? (q as VideoFinalOutcome) : ''
+  })
   const headingRef = useRef<HTMLHeadingElement>(null)
   const statusRetryRef = useRef<HTMLButtonElement>(null)
   const runStatusRef = useRef<RunStatus | undefined>(undefined)
@@ -301,7 +336,7 @@ function RunDetailContent({ id }: { id?: string }) {
           loadVideosRef.current()
         }
         if (previous === 'running' && next.status === 'completed') {
-          addToast('Run completed', 'success')
+          addToast('Haul completed', 'success')
         }
       },
       () => {
@@ -385,12 +420,12 @@ function RunDetailContent({ id }: { id?: string }) {
     return (
       <>
         <div className="page-header">
-          <h1 className="page-title">Run</h1>
+          <h1 className="page-title">Haul</h1>
           <button className="button" onClick={() => navigate('/runs')}>
-            Back to runs
+            Back to hauls
           </button>
         </div>
-        <div className="card empty-state">Run {runId} was not found.</div>
+        <div className="card empty-state">Haul {runId} was not found.</div>
       </>
     )
   }
@@ -399,10 +434,11 @@ function RunDetailContent({ id }: { id?: string }) {
     return (
       <>
         <div className="page-header">
-          <h1 className="page-title">Run {runId}</h1>
-          <button className="button" onClick={() => navigate('/runs')}>Back to runs</button>
+          <h1 className="page-title">Haul {runId}</h1>
+          <button className="button" onClick={() => navigate('/runs')}>Back to hauls</button>
         </div>
-        <p role="alert">Run context unavailable. Results cannot be interpreted safely.</p>
+        <YuStage prop="parcels" offline onRetry={handleRunRetry} />
+        <p role="alert">Haul context unavailable. Results cannot be interpreted safely.</p>
         <button ref={statusRetryRef} type="button" className="button" onClick={handleRunRetry}>Retry</button>
       </>
     )
@@ -414,14 +450,15 @@ function RunDetailContent({ id }: { id?: string }) {
     return (
       <>
         <div className="page-header">
-          <h1 className="page-title">Run {runId}</h1>
+          <h1 className="page-title">Haul {runId}</h1>
           <button className="button" onClick={() => navigate('/runs')}>
-            Back to runs
+            Back to hauls
           </button>
         </div>
+        <YuStage prop="parcels" offline onRetry={handleRunRetry} />
         <FetchErrorRegion
           ref={statusRetryRef}
-          message="Failed to load run status. The run's current state is unknown; check your connection and try again."
+          message="Failed to load haul status. The haul's current state is unknown; check your connection and try again."
           onRetry={handleRunRetry}
           retrying={runRetrying}
         />
@@ -429,11 +466,12 @@ function RunDetailContent({ id }: { id?: string }) {
     )
   }
 
+  if (!run && !admission) return <YuLoading>{`Loading haul ${runId} status…`}</YuLoading>
   if (!run) {
     return (
       <div className="empty-state">
         {admission && <p role="status">{admissionLine(admission, runId)} Checking progress…</p>}
-        Loading run {runId} status…
+        Loading haul {runId} status…
       </div>
     )
   }
@@ -455,19 +493,28 @@ function RunDetailContent({ id }: { id?: string }) {
   const ending = runEnding(run)
   const endedByUser = ending === 'ended_by_user'
   const failedStatusLine = endedByUser
-    ? 'Run failed — marked as ended by user (legacy run).'
+    ? 'Haul failed — marked as ended by user (legacy haul).'
     : ending === 'discarded_by_user'
-      ? 'Run failed — discarded by user.'
+      ? 'Haul failed — discarded by user.'
       : terminalStatusLine(run.status)
 
+  // While this haul is executing, the Hauling mood overrides (design §7).
+  const executingNow = run.status === 'running' && run.executing === true
+  const livePhase = phaseLabel(run.current_phase)
   return (
     <>
       <div className="page-header">
-        <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode}${mode === 'Dry-run' ? '' : ' run'}` : 'Run'} {run.id}</h1>
+        <h1 className="page-title" ref={headingRef} tabIndex={-1}>{run.run_type === 'dry_run' ? `Test drive ${run.id} (dry run)` : `${mode ? `${mode} haul` : 'Haul'} ${run.id}`}</h1>
         <button className="button" onClick={() => navigate('/runs')}>
-          Back to runs
+          Back to hauls
         </button>
       </div>
+      <YuStage
+        prop="parcels"
+        mood={executingNow ? 'hauling' : undefined}
+        bubbles={haulDetailBubbles(run, executingNow, livePhase)}
+      />
+      <HaulHeaderMeta run={run} />
       {mode && <p role="status">{simulationExplanation}</p>}
       {run.published_range && (
         <p data-testid="published-range">{describePublishedRange(run.published_range)}</p>
@@ -483,8 +530,8 @@ function RunDetailContent({ id }: { id?: string }) {
           aria-live="assertive"
           style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}
         >
-          <p style={{ margin: 0, color: 'var(--color-status-failed)' }}>
-            Could not refresh status. This run may still be processing. Last known status: {statusText(run)}.
+          <p style={{ margin: 0, color: 'var(--bad-text)' }}>
+            Could not refresh status. This haul may still be processing. Last known status: {statusText(run)}.
           </p>
           <button type="button" className="button" onClick={handleRunRetry} disabled={runRetrying}>
             {runRetrying ? 'Retrying…' : 'Retry'}
@@ -506,14 +553,14 @@ function RunDetailContent({ id }: { id?: string }) {
       )}
 
       {(endable || endAttempted) && (
-        <section className="card" aria-label="Mark run as ended" style={{ marginBottom: 16 }}>
+        <section className="card" aria-label="Mark haul as ended" style={{ marginBottom: 16 }}>
           {endable && (
             <>
               <p role="status" aria-live="polite" style={{ margin: 0 }}>
-                <strong>{run.status === 'running' ? 'Marked as running — nothing is executing it.' : 'Run interrupted.'}</strong>
+                <strong>{run.status === 'running' ? 'Marked as running — nothing is executing it.' : 'Haul interrupted.'}</strong>
               </p>
               <p style={{ margin: '8px 0 0' }}>
-                Run {run.id} was created by an older version of YuHaul and cannot be resumed. It will not end by itself.
+                Haul {run.id} was created by an older version of YuHaul and cannot be resumed. It will not end by itself.
                 Last recorded phase: {phaseLabel(run.current_phase) ?? 'unavailable'}. Work saved so far is kept.
               </p>
               <p style={{ margin: '8px 0' }}>
@@ -531,7 +578,7 @@ function RunDetailContent({ id }: { id?: string }) {
       )}
 
       {!endable && (run.status === 'running' || isTerminal) && (
-        <section className="card" role="region" aria-label="Run progress" aria-live="off" style={{ marginBottom: 16 }}>
+        <section className="card" role="region" aria-label="Haul progress" aria-live="off" style={{ marginBottom: 16 }}>
           <p role="status" aria-live="polite" style={{ margin: 0 }}>{progressAnnouncement(run, runReadError)}</p>
           {run.status === 'running' && !stopping && run.current_phase === 'discovery' && run.videos_selected == null && (
             <p style={{ margin: '8px 0 0' }}>{runReadError ? 'The last recorded phase was discovery. The input count is not available; there is no known completion total. Zero decision/counter values do not mean no videos were found.' : 'Discovery is in progress. The input count is not available yet; there is no known completion total. Zero decision/counter values do not mean no videos were found.'}</p>
@@ -549,9 +596,9 @@ function RunDetailContent({ id }: { id?: string }) {
       {!endable && run.status !== 'running' && (
         <div className="card" role="status" aria-live="polite" style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <strong>{stopped ? terminalStatusLine('stopped') : timeLimited ? 'Run interrupted — time limit reached.' : failedStatusLine}</strong>
+            <strong>{stopped ? terminalStatusLine('stopped') : timeLimited ? 'Haul interrupted — time limit reached.' : failedStatusLine}</strong>
             {run.completed_at && (
-              <span style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <span style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 {new Date(run.completed_at).toLocaleString()}
               </span>
             )}
@@ -560,11 +607,11 @@ function RunDetailContent({ id }: { id?: string }) {
             <>
               <p style={{ margin: '8px 0 0' }}>
                 Last recorded phase: {phaseLabel(run.current_phase) ?? 'unavailable'}.
-                {mode && ' Results are incomplete because the run was stopped.'}
+                {mode && ' Results are incomplete because the haul was stopped.'}
               </p>
               {!mode && (
                 <p style={{ margin: '8px 0 0' }}>
-                  Run {run.id} will not be resumed. Its unfinished videos are in the deferred queue, and the next new run will process them automatically.{' '}
+                  Haul {run.id} will not be resumed. Its unfinished videos are in the deferred queue, and the next new haul will process them automatically.{' '}
                   <Link to="/errors?tab=deferred">View deferred queue</Link>
                 </p>
               )}
@@ -573,30 +620,30 @@ function RunDetailContent({ id }: { id?: string }) {
           {endedByUser && (
             <>
               <p style={{ margin: '8px 0 0' }}>
-                You marked this run as ended. It did not fail by itself. Its unfinished videos were not processed and were not added to any queue. Its saved results, queue items and playlist records were not changed. Nothing was sent to YouTube.
+                You marked this haul as ended. It did not fail by itself. Its unfinished videos were not processed and were not added to any queue. Its saved results, queue items and playlist records were not changed. Nothing was sent to YouTube.
               </p>
               <p style={{ margin: '8px 0 0' }}>Last recorded phase: {phaseLabel(run.current_phase) ?? 'unavailable'}.</p>
             </>
           )}
           {/* A discarded run has its own accepted copy; its stored cause is a run-level code. */}
           {isTerminal && !endedByUser && ending === 'discarded_by_user' && (
-            <p style={{ margin: '8px 0 0', color: 'var(--color-status-failed)' }}>
+            <p style={{ margin: '8px 0 0', color: 'var(--bad-text)' }}>
               Reason: {discardReasonSentence(parseDiag(run.interrupt_reason)?.code)}
             </p>
           )}
           {isTerminal && !endedByUser && ending !== 'discarded_by_user' && (
-            <div style={{ margin: '8px 0 0', color: 'var(--color-status-failed)' }}>{failureExplanation(run)}</div>
+            <div style={{ margin: '8px 0 0', color: 'var(--bad-text)' }}>{failureExplanation(run)}</div>
           )}
           {ending === 'discarded_by_user' && (
             <p style={{ margin: '8px 0 0' }}>
-              Run {run.id} will not be resumed. Its unfinished videos are in the deferred queue, and the next new run will process them automatically.{' '}
+              Haul {run.id} will not be resumed. Its unfinished videos are in the deferred queue, and the next new haul will process them automatically.{' '}
               <Link to="/errors?tab=deferred">View deferred queue</Link>
             </p>
           )}
           {timeLimited && (
             <p style={{ margin: '8px 0 0' }}>
-              Work done up to this point is saved. Pressing Run Now continues the oldest run stopped this way.
-              {run.discardable !== true && ' This run continues only if it is the oldest and can be resumed safely.'}{' '}
+              Work done up to this point is saved. Pressing Haul Now continues the oldest haul stopped this way.
+              {run.discardable !== true && ' This haul continues only if it is the oldest and can be resumed safely.'}{' '}
               <Link to="/">Go to Overview</Link>
             </p>
           )}
@@ -614,10 +661,10 @@ function RunDetailContent({ id }: { id?: string }) {
       {/* Driven only by the run read's discardable fact. Kept mounted after a
           confirmed discard so the acknowledgement survives the re-read. */}
       {(run.discardable === true || discardAttempted) && (
-        <section className="card" aria-label="Discard run" style={{ marginBottom: 16 }}>
+        <section className="card" aria-label="Discard haul" style={{ marginBottom: 16 }}>
           {run.discardable === true && (
             <p style={{ margin: '0 0 8px' }}>
-              Run {run.id} cannot be resumed. {discardReasonSentence(run.discard_cause)} Run Now will keep refusing until run {run.id} is discarded.
+              Haul {run.id} cannot be resumed. {discardReasonSentence(run.discard_cause)} Haul Now will keep refusing until haul {run.id} is discarded.
             </p>
           )}
           <DiscardRunControl
@@ -632,72 +679,51 @@ function RunDetailContent({ id }: { id?: string }) {
       )}
 
       {mode && <h2 className="section-title">Hypothetical results</h2>}
-      <div className="card-grid">
-        <div className="card">
-          <div className="metric-value">{selectedCountLabel(run)}</div>
-          <div className="metric-label">Selected</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run.videos_evaluated ?? '—'}</div>
-          <div className="metric-label">{mode ? 'Evaluated videos' : 'Evaluated'}</div>
-        </div>
-        {!mode && (
-          <div className="card">
-            <div className="metric-value">{run.videos_discovered}</div>
-            <div className="metric-label">Discovered</div>
-          </div>
-        )}
-        <div className="card">
-          <div className="metric-value">{run.videos_accepted}</div>
-          <div className="metric-label">Accepted</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run.videos_rejected}</div>
-          <div className="metric-label">Rejected</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run.videos_deferred}</div>
-          <div className="metric-label">Deferred</div>
-        </div>
-        <div className="card">
-          <div className="metric-value">{run.videos_failed}</div>
-          <div className="metric-label">Failed</div>
-        </div>
-      </div>
+      <CountStrip
+        label={mode ? 'Hypothetical results' : 'Haul counts'}
+        items={[
+          { label: 'Selected', value: run.videos_selected ?? null },
+          { label: mode ? 'Evaluated videos' : 'Evaluated', value: run.videos_evaluated ?? null, unknownText: '—' },
+          ...(!mode ? [{ label: 'Picked up', value: run.videos_discovered }] : []),
+          { label: 'Delivered', value: run.videos_accepted },
+          { label: 'Turned away', value: run.videos_rejected },
+          { label: 'No entry', value: run.videos_excluded },
+          { label: 'Holding bay', value: run.videos_deferred },
+          { label: 'Returned', value: run.videos_failed },
+          ...(!mode && run.videos_not_yet_evaluated > 0 ? [{ label: 'Not yet evaluated', value: run.videos_not_yet_evaluated }] : []),
+        ]}
+      />
       {!mode && ((run.videos_unavailable ?? 0) > 0 || outcomeFilter === 'unavailable_on_youtube') && (
         <p style={{ margin: '8px 0 0' }}>Unavailable on YouTube: {run.videos_unavailable ?? 0}</p>
       )}
       {/* ARD-010: qualify the evaluated count as decision-bearing evidence,
           not proof that every selected video finished evaluation. */}
-      <p style={{ margin: '8px 0 16px', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-        Evaluated counts videos with route decisions recorded for this run. Selected shows Unknown when the run's
+      <p style={{ margin: '8px 0 16px', color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
+        Evaluated counts videos with route decisions recorded for this haul. Selected shows Unknown when the haul's
         input set was never captured; it is not zero.
       </p>
 
       <div className="card">
         <h2 className="section-title">{mode ? 'Hypothetical video outcomes' : 'Video outcomes'}</h2>
-        <div style={{ maxWidth: 240, marginBottom: 16 }}>
-          <label className="form-label" htmlFor="run-videos-outcome-filter">
-            {outcomeLabel}
-          </label>
-          <select
-            id="run-videos-outcome-filter"
-            className="form-select"
-            value={outcomeFilter}
-            onChange={(e) => applyOutcomeFilter(e.target.value as VideoFinalOutcome | '')}
-          >
-            <option value="">All outcomes</option>
-            {outcomeOptions.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
+        <fieldset className="haul-filter-chips">
+          <legend>{outcomeLabel}</legend>
+          {([['', 'All outcomes'], ...outcomeOptions] as Array<[VideoFinalOutcome | '', string]>).map(([value, label]) => (
+            <label key={value || 'all'} className="haul-filter-chip">
+              <input
+                type="radio"
+                name="run-videos-outcome-filter"
+                value={value}
+                checked={outcomeFilter === value}
+                onChange={() => applyOutcomeFilter(value)}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
         {videosLoading ? (
           <div className="empty-state" role="status">Loading {mode ? 'hypothetical video outcomes' : 'video outcomes'}…</div>
         ) : videosError ? (
-          <div role="alert" style={{ color: 'var(--color-status-failed)' }}>
+          <div role="alert" style={{ color: 'var(--bad-text)' }}>
             <p style={{ margin: '0 0 8px' }}>
               Failed to load {mode ? 'hypothetical video outcomes' : 'video outcomes'}. Check your connection and try
               again.
@@ -719,26 +745,26 @@ function RunDetailContent({ id }: { id?: string }) {
               {mode ? (
                 recordedEmptyDryRunSelection && !stopped ? (
                   <>
-                    <p>No videos were selected for this dry run.</p>
-                    <p>Dry runs evaluate stored videos awaiting their first evaluation. They do not discover new videos or re-evaluate previously processed videos.</p>
+                    <p>No videos were selected for this test drive.</p>
+                    <p>Test drives evaluate stored videos awaiting their first evaluation. They do not discover new videos or re-evaluate previously processed videos.</p>
                   </>
                 ) : stopped ? (
-                  'No results were recorded before the run was stopped.'
+                  'No results were recorded before the haul was stopped.'
                 ) : run.status === 'running' ? (
                   'No hypothetical video outcomes recorded yet.'
                 ) : (
-                  'No hypothetical video outcomes were recorded for this run.'
+                  'No hypothetical video outcomes were recorded for this haul.'
                 )
               ) : 'No video outcomes yet.'}
             </div>
           )
         ) : (
           <>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-              Video information is current/local display context, not necessarily the information evaluated by this run.
+            <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
+              Video information is current/local display context, not necessarily the information evaluated by this haul.
             </p>
             {videos.some((v) => v.route_decisions?.length) && (
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 Route results show the recorded rule, not the video value that was compared. Use Details for the full record.
               </p>
             )}
@@ -755,11 +781,18 @@ function RunDetailContent({ id }: { id?: string }) {
                   const observedAt = currentLocalObservedAt(v.current_local_metadata?.source_fetched_at)
                   return <tr key={v.id}>
                     <td data-label="Title">
+                      <span className="haul-video">
+                      {/* The run-videos API sends no thumbnail (§13): always the parcel. */}
+                      <span className="haul-video__thumb haul-video__thumb--placeholder" aria-hidden="true">📦</span>
                       <Link to={`/runs/${runId}/video/${v.video_id}`} aria-label={`${currentMetadata(v.current_local_metadata, 'title')}. Video ID: ${v.video_id}`}>
                         {currentMetadata(v.current_local_metadata, 'title')}
                         {(v.current_local_metadata?.title_availability === 'current_local' || v.current_local_metadata?.channel_name_availability === 'current_local') && <small style={{ display: 'block', marginTop: 4 }}>Current/local information</small>}
                         <small style={{ display: 'block', marginTop: 4 }}>Video ID: {v.video_id}</small>
                         {(v.current_local_metadata?.title_availability === 'current_local' || v.current_local_metadata?.channel_name_availability === 'current_local') && observedAt && <small style={{ display: 'block', marginTop: 4 }}>{observedAt}</small>}
+                      </Link>
+                      </span>
+                      <Link className="haul-journey-link" to={`/runs/${runId}/video/${v.video_id}`} aria-label={`Journey of ${currentMetadata(v.current_local_metadata, 'title')}`}>
+                        Journey ›
                       </Link>
                     </td>
                     <td data-label="Source channel">
@@ -791,7 +824,7 @@ function RunDetailContent({ id }: { id?: string }) {
               </tbody>
             </table>
             {videos.some((v) => v.metadata_context_status) && (
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 {videos.some((v) => v.metadata_context_status === 'context_read_failed') && (
                   <> Could not load local video information for some videos. <button type="button" className="button" onClick={() => loadVideos()}>Retry local information</button></>
                 )}
@@ -799,7 +832,7 @@ function RunDetailContent({ id }: { id?: string }) {
             )}
             {videoPageCount > 1 && (
               <nav
-                aria-label="Run video pages"
+                aria-label="Haul video pages"
                 style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}
               >
                 <button
@@ -810,7 +843,7 @@ function RunDetailContent({ id }: { id?: string }) {
                 >
                   Previous page
                 </button>
-                <span aria-live="polite" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+                <span aria-live="polite" style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                   Page {page} of {videoPageCount}
                 </span>
                 <button
@@ -824,7 +857,7 @@ function RunDetailContent({ id }: { id?: string }) {
               </nav>
             )}
             {videoTotal > videos.length && (
-              <p style={{ margin: '8px 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <p style={{ margin: '8px 0 0', color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 {videoPageCount > 1
                   ? `Showing ${(page - 1) * VIDEO_PAGE_SIZE + 1}–${(page - 1) * VIDEO_PAGE_SIZE + videos.length} of ${videoTotal} videos.`
                   : `Showing ${videos.length} of ${videoTotal} videos.`}

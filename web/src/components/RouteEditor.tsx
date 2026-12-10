@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Trash2, Plus, GripVertical, ArrowUp, ArrowDown, Check, X, Loader2, AlertCircle, Copy } from 'lucide-react'
+import { Trash2, Plus, GripVertical, ArrowUp, ArrowDown, Loader2, AlertCircle, Copy, X } from 'lucide-react'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
+import { ConfirmDialog } from './ConfirmDialog'
+import { Button, Chip, Panel, SegmentedControl, Switch } from './ui'
 import { ModalDialog } from './ModalDialog'
 import { listPlaylists } from '../api/client'
 import { blankRoute, normalizeRoute, routeLabel } from '../lib/route'
@@ -53,10 +55,24 @@ interface RouteEditorProps {
   onSave: (route: Route) => void
   onCancel: () => void
   onDelete?: () => void
+  /**
+   * Starts a test drive (dry run) with this sheet's current, unsaved form.
+   * Rejects with an error to show; the form is kept either way.
+   */
+  onTestDrive?: (form: Route) => Promise<void>
+  /** Unsaved edits to restore (for example after a test drive). */
+  draft?: Route
+  /** The save button's label: "Save sheet" on the delivery sheet; Backtest's draft editor keeps "Save route". */
+  saveLabel?: string
 }
 
-export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorProps) {
-  const [form, setForm] = useState<Route>(() => (route ? normalizeRoute(route) : blankRoute()))
+export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, draft, saveLabel = 'Save sheet' }: RouteEditorProps) {
+  const [form, setForm] = useState<Route>(() =>
+    draft ? normalizeRoute(draft) : route ? normalizeRoute(route) : blankRoute()
+  )
+  const [showTestDriveDialog, setShowTestDriveDialog] = useState(false)
+  const [testDriving, setTestDriving] = useState(false)
+  const [testDriveError, setTestDriveError] = useState<string | null>(null)
   const [initialForm] = useState(() => JSON.parse(JSON.stringify(route ? normalizeRoute(route) : blankRoute())))
   const isDirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(initialForm), [form, initialForm])
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -111,9 +127,9 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
     // BR-003 AC10 (amended) / design amendment: names need not be unique —
     // identity is the UUID, so only non-empty and length are validated.
     if (!nameTrimmed) {
-      next.name = 'Route name is required'
+      next.name = 'Truck name is required'
     } else if (nameTrimmed.length > 100) {
-      next.name = 'Route name must be 100 characters or fewer'
+      next.name = 'Truck name must be 100 characters or fewer'
     }
 
     if (form.conditions.length === 0) {
@@ -191,6 +207,26 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
     e.preventDefault()
     if (!validate()) return
     onSave(form)
+  }
+
+  function requestTestDrive() {
+    setTestDriveError(null)
+    // A test drive sends this sheet to the server, so it must be a valid route.
+    if (!validate()) return
+    setShowTestDriveDialog(true)
+  }
+
+  async function confirmTestDrive() {
+    setShowTestDriveDialog(false)
+    if (!onTestDrive) return
+    setTestDriving(true)
+    try {
+      await onTestDrive(form)
+    } catch (err) {
+      setTestDriveError(err instanceof Error ? err.message : 'Could not start the test drive')
+    } finally {
+      setTestDriving(false)
+    }
   }
 
   async function copyRouteId() {
@@ -314,15 +350,44 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
     })
   }
 
+  function setDurationExclusion(type: 'duration_min' | 'duration_max', value: string) {
+    setForm((f) => {
+      const idx = f.exclusions.findIndex((ex) => ex.exclusion_type === type)
+      if (idx >= 0) {
+        const exclusions = [...f.exclusions]
+        exclusions[idx] = { ...exclusions[idx], exclusion_value: value }
+        return { ...f, exclusions }
+      }
+      if (!value) return f
+      return { ...f, exclusions: [...f.exclusions, { exclusion_type: type, exclusion_value: value }] }
+    })
+  }
+
   function removeExclusion(index: number) {
     setForm((f) => ({ ...f, exclusions: f.exclusions.filter((_, i) => i !== index) }))
   }
 
+  const exclusionTypes: { type: ExclusionType; label: string }[] = [
+    { type: 'channel', label: 'Channels' },
+    { type: 'video', label: 'Videos' },
+    { type: 'title', label: 'Titles' },
+    { type: 'word', label: 'Words' },
+  ]
+
+  function addExclusionFrom(type: ExclusionType, input: HTMLInputElement) {
+    const value = input.value.trim()
+    if (!value) return
+    addExclusion(type)
+    updateExclusion(form.exclusions.length, value)
+    input.value = ''
+  }
+
   return (
-    <form onSubmit={submit}>
-      <div className="card" style={{ marginBottom: 16 }}>
+    <>
+    <form onSubmit={submit} className="route-sheet">
+      <Panel title="Truck" className="route-sheet__section">
         <label className="form-label" htmlFor="route-name">
-          Route name
+          Truck name
         </label>
         <input
           id="route-name"
@@ -343,7 +408,7 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
           </div>
         )}
 
-        <label className="form-label" htmlFor="route-description" style={{ marginTop: 16 }}>
+        <label className="form-label route-sheet__gap" htmlFor="route-description">
           Description
         </label>
         <input
@@ -353,205 +418,241 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
           onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
         />
 
+        <div className="route-sheet__switches">
+          <Switch
+            label="On the road"
+            checked={form.is_enabled}
+            onChange={(checked) => setForm((f) => ({ ...f, is_enabled: checked }))}
+            description={form.is_enabled ? 'This route is tried in every haul.' : 'Parked: this route is skipped until you put it back on the road.'}
+          />
+          <Switch
+            label="Last stop"
+            checked={form.is_final}
+            onChange={(checked) => setForm((f) => ({ ...f, is_final: checked }))}
+            description="Later routes are skipped if this one adds it."
+          />
+        </div>
+
+        <label className="form-label route-sheet__gap" htmlFor="route-order">
+          Evaluation order
+        </label>
+        <input
+          id="route-order"
+          type="number"
+          min={1}
+          className="form-input route-sheet__order"
+          value={form.evaluation_order || 1}
+          onChange={(e) => setForm((f) => ({ ...f, evaluation_order: Number(e.target.value) }))}
+        />
+
         {form.id && (
-          <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--color-border-default)' }}>
+          <div className="route-sheet__meta">
             <span className="form-label">Route ID</span>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <code style={{ fontFamily: 'monospace', fontSize: '0.875rem' }}>{form.id}</code>
-              <button type="button" className="button" onClick={copyRouteId} aria-label="Copy route ID">
+            <div className="route-sheet__row">
+              <code className="route-sheet__id">{form.id}</code>
+              <Button small onClick={copyRouteId} aria-label="Copy route ID">
                 <Copy size={14} aria-hidden="true" /> Copy
-              </button>
+              </Button>
             </div>
-            <div aria-live="polite" style={{ fontSize: '0.875rem', marginTop: 4, minHeight: '1.25rem' }}>
-              {copyStatus === 'copied' && (
-                <span style={{ color: 'var(--color-status-accepted)' }}>Route ID copied</span>
-              )}
-              {copyStatus === 'failed' && (
-                <span className="form-error">Could not copy route ID</span>
-              )}
+            <div aria-live="polite" className="route-sheet__copy-status">
+              {copyStatus === 'copied' && <span className="route-sheet__ok">Route ID copied</span>}
+              {copyStatus === 'failed' && <span className="form-error">Could not copy route ID</span>}
             </div>
-            <p style={{ margin: '4px 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+            <p className="route-sheet__muted">
               Created {formatMetadataTimestamp(route?.created_at ?? '')} · Last modified{' '}
               {formatMetadataTimestamp(route?.updated_at ?? '')}
             </p>
           </div>
         )}
-      </div>
+      </Panel>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h2 className="section-title">Conditions</h2>
-          <select
-            className="form-select"
-            style={{ width: 'auto' }}
-            value={form.condition_composition}
-            onChange={(e) => setForm((f) => ({ ...f, condition_composition: e.target.value as Composition }))}
-            aria-label="Condition composition"
-          >
-            <option value="AND">All conditions must match (AND)</option>
-            <option value="OR">Any condition may match (OR)</option>
-          </select>
-        </div>
-        {form.conditions.map((c, i) => (
-          <div key={i}>
-            <div className="field-row" style={{ alignItems: 'end' }}>
-              <select
-                id={`condition-${i}-field`}
-                className="form-select"
-                value={c.field}
-                onChange={(e) => updateCondition(i, { field: e.target.value as ConditionField })}
-                aria-label={`Condition ${i + 1} field`}
-                aria-invalid={!!errors[`condition-${i}-field`]}
-                aria-describedby={errors[`condition-${i}-field`] ? `condition-${i}-field-error` : undefined}
-              >
-                {fields.map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                id={`condition-${i}-operator`}
-                className="form-select"
-                value={c.operator}
-                onChange={(e) => updateCondition(i, { operator: e.target.value as ConditionOperator })}
-                aria-label={`Condition ${i + 1} operator`}
-                aria-invalid={!!errors[`condition-${i}-operator`]}
-                aria-describedby={errors[`condition-${i}-operator`] ? `condition-${i}-operator-error` : undefined}
-              >
-                {operatorsForField(c.field).map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-              {c.operator === 'between' ? (
-                <div className="field-row" style={{ gap: 8, flex: 1 }}>
-                  <input
-                    id={`condition-${i}-value-min`}
-                    className="form-input"
-                    type="number"
-                    value={c.value.split(',')[0] ?? ''}
-                    onChange={(e) => updateBetweenValue(i, 'min', e.target.value)}
-                    placeholder="Min"
-                    aria-label={`Condition ${i + 1} minimum value`}
-                    aria-invalid={!!errors[`condition-${i}-value`]}
-                    aria-describedby={errors[`condition-${i}-value`] ? `condition-${i}-value-error` : undefined}
-                  />
-                  <input
-                    id={`condition-${i}-value-max`}
-                    className="form-input"
-                    type="number"
-                    value={c.value.split(',')[1] ?? ''}
-                    onChange={(e) => updateBetweenValue(i, 'max', e.target.value)}
-                    placeholder="Max"
-                    aria-label={`Condition ${i + 1} maximum value`}
-                    aria-invalid={!!errors[`condition-${i}-value`]}
-                    aria-describedby={errors[`condition-${i}-value`] ? `condition-${i}-value-error` : undefined}
-                  />
+      <Panel
+        title={`Add a video when ${form.condition_composition === 'AND' ? 'ALL' : 'ANY'} of these are true`}
+        className="route-sheet__section"
+      >
+        <SegmentedControl<Composition>
+          legend="Condition composition"
+          options={[
+            { value: 'AND', label: 'All must be true (AND)' },
+            { value: 'OR', label: 'Any may be true (OR)' },
+          ]}
+          value={form.condition_composition}
+          onChange={(value) => setForm((f) => ({ ...f, condition_composition: value }))}
+        />
+        <ol className="route-sheet__conditions">
+          {form.conditions.map((c, i) => (
+            <li key={i} className="route-sheet__condition">
+              <div className="route-sheet__condition-row">
+                <div className="route-sheet__field">
+                  <label className="form-label" htmlFor={`condition-${i}-field`}>
+                    Field
+                  </label>
+                  <select
+                    id={`condition-${i}-field`}
+                    className="form-select"
+                    value={c.field}
+                    onChange={(e) => updateCondition(i, { field: e.target.value as ConditionField })}
+                    aria-label={`Condition ${i + 1} field`}
+                    aria-invalid={!!errors[`condition-${i}-field`]}
+                    aria-describedby={errors[`condition-${i}-field`] ? `condition-${i}-field-error` : undefined}
+                  >
+                    {fields.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {f.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              ) : (
-                <input
-                  id={`condition-${i}-value`}
-                  className="form-input"
-                  type={c.field === 'duration_seconds' ? 'number' : 'text'}
-                  min={c.field === 'duration_seconds' ? 0 : undefined}
-                  value={c.value}
-                  onChange={(e) => updateCondition(i, { value: e.target.value })}
-                  placeholder="Value"
-                  aria-label={`Condition ${i + 1} value`}
-                  aria-invalid={!!errors[`condition-${i}-value`]}
-                  aria-describedby={errors[`condition-${i}-value`] ? `condition-${i}-value-error` : undefined}
-                  style={c.operator === 'matches_regex' ? { fontFamily: 'monospace' } : undefined}
-                />
+                <div className="route-sheet__field">
+                  <label className="form-label" htmlFor={`condition-${i}-operator`}>
+                    Operator
+                  </label>
+                  <select
+                    id={`condition-${i}-operator`}
+                    className="form-select"
+                    value={c.operator}
+                    onChange={(e) => updateCondition(i, { operator: e.target.value as ConditionOperator })}
+                    aria-label={`Condition ${i + 1} operator`}
+                    aria-invalid={!!errors[`condition-${i}-operator`]}
+                    aria-describedby={errors[`condition-${i}-operator`] ? `condition-${i}-operator-error` : undefined}
+                  >
+                    {operatorsForField(c.field).map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {c.operator === 'between' ? (
+                  <div className="route-sheet__field route-sheet__field--value">
+                    <span className="form-label" aria-hidden="true">
+                      Value
+                    </span>
+                    <div className="route-sheet__row">
+                      <input
+                        id={`condition-${i}-value-min`}
+                        className="form-input"
+                        type="number"
+                        value={c.value.split(',')[0] ?? ''}
+                        onChange={(e) => updateBetweenValue(i, 'min', e.target.value)}
+                        placeholder="Min"
+                        aria-label={`Condition ${i + 1} minimum value`}
+                        aria-invalid={!!errors[`condition-${i}-value`]}
+                        aria-describedby={errors[`condition-${i}-value`] ? `condition-${i}-value-error` : undefined}
+                      />
+                      <input
+                        id={`condition-${i}-value-max`}
+                        className="form-input"
+                        type="number"
+                        value={c.value.split(',')[1] ?? ''}
+                        onChange={(e) => updateBetweenValue(i, 'max', e.target.value)}
+                        placeholder="Max"
+                        aria-label={`Condition ${i + 1} maximum value`}
+                        aria-invalid={!!errors[`condition-${i}-value`]}
+                        aria-describedby={errors[`condition-${i}-value`] ? `condition-${i}-value-error` : undefined}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="route-sheet__field route-sheet__field--value">
+                    <label className="form-label" htmlFor={`condition-${i}-value`}>
+                      Value
+                    </label>
+                    <input
+                      id={`condition-${i}-value`}
+                      className={c.operator === 'matches_regex' ? 'form-input route-sheet__mono' : 'form-input'}
+                      type={c.field === 'duration_seconds' ? 'number' : 'text'}
+                      min={c.field === 'duration_seconds' ? 0 : undefined}
+                      value={c.value}
+                      onChange={(e) => updateCondition(i, { value: e.target.value })}
+                      placeholder="Value"
+                      aria-label={`Condition ${i + 1} value`}
+                      aria-invalid={!!errors[`condition-${i}-value`]}
+                      aria-describedby={errors[`condition-${i}-value`] ? `condition-${i}-value-error` : undefined}
+                    />
+                  </div>
+                )}
+                <button type="button" className="icon-button route-sheet__remove" onClick={() => removeCondition(i)} aria-label={`Remove condition ${i + 1}`}>
+                  <Trash2 size={16} aria-hidden="true" />
+                </button>
+              </div>
+              {(['field', 'operator', 'value'] as const).map((k) =>
+                errors[`condition-${i}-${k}`] ? (
+                  <div key={k} id={`condition-${i}-${k}-error`} className="form-error" aria-live="polite">
+                    {errors[`condition-${i}-${k}`]}
+                  </div>
+                ) : null
               )}
-              <button type="button" className="icon-button" onClick={() => removeCondition(i)} aria-label={`Remove condition ${i + 1}`}>
-                <Trash2 size={16} />
-              </button>
-            </div>
-            {(['field', 'operator', 'value'] as const).map((k) =>
-              errors[`condition-${i}-${k}`] ? (
-                <div key={k} id={`condition-${i}-${k}-error`} className="form-error" aria-live="polite">
-                  {errors[`condition-${i}-${k}`]}
-                </div>
-              ) : null
-            )}
-          </div>
-        ))}
+            </li>
+          ))}
+        </ol>
         {errors.conditions && (
           <div id="conditions-error" className="form-error" aria-live="polite">
             {errors.conditions}
           </div>
         )}
-        <button id="add-condition" type="button" className="button" onClick={addCondition}>
-          <Plus size={16} /> Add condition
-        </button>
-      </div>
+        <Button id="add-condition" small onClick={addCondition}>
+          <Plus size={16} aria-hidden="true" /> Add condition
+        </Button>
+      </Panel>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 className="section-title">Exclusions</h2>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+      <Panel title="Never add (this route's no-entry list)" className="route-sheet__section">
+        <p className="route-sheet__muted">
           Excluded videos skip this route but remain eligible for other routes.
         </p>
-        {['channel', 'video', 'title', 'word'].map((type) => (
-          <div key={type} style={{ marginTop: 12 }}>
-            <strong style={{ textTransform: 'capitalize' }}>{type.replace('_', ' ')}</strong>
-            <ul style={{ listStyle: 'none', margin: '8px 0', padding: 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {form.exclusions
-                .filter((e) => e.exclusion_type === type)
-                .map((e) => {
-                  const globalIdx = form.exclusions.indexOf(e)
-                  return (
-                    <li key={globalIdx} className="badge badge--not-evaluated">
-                      {e.exclusion_value}
-                      <button
-                        type="button"
-                        className="icon-button"
-                        onClick={() => removeExclusion(globalIdx)}
-                        aria-label={`Remove ${e.exclusion_value}`}
-                      >
-                        <Trash2 size={14} />
-                      </button>
+        {exclusionTypes.map(({ type, label }) => {
+          const items = form.exclusions
+            .map((e, globalIdx) => ({ e, globalIdx }))
+            .filter(({ e }) => e.exclusion_type === type)
+          return (
+            <div key={type} className="route-sheet__exclusion-group">
+              <h3 className="route-sheet__subhead">{label}</h3>
+              {items.length > 0 && (
+                <ul className="route-sheet__chips">
+                  {items.map(({ e, globalIdx }) => (
+                    <li key={globalIdx}>
+                      <Chip className="route-sheet__chip">
+                        {e.exclusion_value}
+                        <button
+                          type="button"
+                          className="route-sheet__chip-remove"
+                          onClick={() => removeExclusion(globalIdx)}
+                          aria-label={`Remove ${e.exclusion_value}`}
+                        >
+                          <X size={14} aria-hidden="true" />
+                        </button>
+                      </Chip>
                     </li>
-                  )
-                })}
-            </ul>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <input
-                id={`exclusion-${type}`}
-                className="form-input"
-                placeholder={`Add ${type} exclusion`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    const input = e.currentTarget
-                    if (input.value.trim()) {
-                      addExclusion(type as ExclusionType)
-                      updateExclusion(form.exclusions.length, input.value.trim())
-                      input.value = ''
+                  ))}
+                </ul>
+              )}
+              <div className="route-sheet__row">
+                <input
+                  id={`exclusion-${type}`}
+                  className="form-input"
+                  placeholder={`Add ${type} exclusion`}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      addExclusionFrom(type, e.currentTarget)
                     }
-                  }
-                }}
-                aria-label={`Add ${type} exclusion`}
-              />
-              <button
-                type="button"
-                className="button"
-                onClick={(e) => {
-                  const input = e.currentTarget.previousElementSibling as HTMLInputElement
-                  if (input.value.trim()) {
-                    addExclusion(type as ExclusionType)
-                    updateExclusion(form.exclusions.length, input.value.trim())
-                    input.value = ''
-                  }
-                }}
-              >
-                Add
-              </button>
+                  }}
+                  aria-label={`Add ${type} exclusion`}
+                />
+                <Button
+                  small
+                  onClick={() => {
+                    const input = document.getElementById(`exclusion-${type}`) as HTMLInputElement | null
+                    if (input) addExclusionFrom(type, input)
+                  }}
+                >
+                  Add
+                </Button>
+              </div>
             </div>
-          </div>
-        ))}
-        <div style={{ marginTop: 16, display: 'grid', gap: 12, gridTemplateColumns: 'repeat(2, 1fr)' }}>
+          )
+        })}
+        <div className="route-sheet__durations">
           <div>
             <label className="form-label" htmlFor="duration-min">Min duration (seconds)</label>
             <input
@@ -560,19 +661,7 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
               min={0}
               className="form-input"
               value={form.exclusions.find((e) => e.exclusion_type === 'duration_min')?.exclusion_value ?? ''}
-              onChange={(e) => {
-                const value = e.target.value
-                setForm((f) => {
-                  const idx = f.exclusions.findIndex((ex) => ex.exclusion_type === 'duration_min')
-                  if (idx >= 0) {
-                    const exclusions = [...f.exclusions]
-                    exclusions[idx] = { ...exclusions[idx], exclusion_value: value }
-                    return { ...f, exclusions }
-                  }
-                  if (!value) return f
-                  return { ...f, exclusions: [...f.exclusions, { exclusion_type: 'duration_min', exclusion_value: value }] }
-                })
-              }}
+              onChange={(e) => setDurationExclusion('duration_min', e.target.value)}
             />
           </div>
           <div>
@@ -583,33 +672,17 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
               min={0}
               className="form-input"
               value={form.exclusions.find((e) => e.exclusion_type === 'duration_max')?.exclusion_value ?? ''}
-              onChange={(e) => {
-                const value = e.target.value
-                setForm((f) => {
-                  const idx = f.exclusions.findIndex((ex) => ex.exclusion_type === 'duration_max')
-                  if (idx >= 0) {
-                    const exclusions = [...f.exclusions]
-                    exclusions[idx] = { ...exclusions[idx], exclusion_value: value }
-                    return { ...f, exclusions }
-                  }
-                  if (!value) return f
-                  return { ...f, exclusions: [...f.exclusions, { exclusion_type: 'duration_max', exclusion_value: value }] }
-                })
-              }}
+              onChange={(e) => setDurationExclusion('duration_max', e.target.value)}
             />
           </div>
         </div>
         {errors.duration && <div className="form-error">{errors.duration}</div>}
-      </div>
+      </Panel>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 className="section-title">Actions</h2>
+      <Panel title="Deliver to" className="route-sheet__section">
         {form.actions.map((a, i) => (
-          <div key={i}>
-            <div
-              className="field-row"
-              style={{ gridTemplateColumns: 'minmax(180px, 1fr) minmax(180px, 2fr) auto', alignItems: 'end' }}
-            >
+          <div key={i} className="route-sheet__action">
+            <div className="route-sheet__action-row">
               <div>
                 <label className="form-label" htmlFor={`action-${i}-type`}>
                   Action type
@@ -655,9 +728,9 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
                   )}
                 </select>
               </div>
-              {playlistsLoading && <Loader2 size={16} className="spinner" aria-hidden="true" style={{ alignSelf: 'end' }} />}
-              <button type="button" className="icon-button" onClick={() => removeAction(i)} aria-label={`Remove action ${i + 1}`}>
-                <Trash2 size={16} />
+              {playlistsLoading && <Loader2 size={16} className="spinner route-sheet__end" aria-hidden="true" />}
+              <button type="button" className="icon-button route-sheet__remove" onClick={() => removeAction(i)} aria-label={`Remove action ${i + 1}`}>
+                <Trash2 size={16} aria-hidden="true" />
               </button>
             </div>
             {errors[`action-${i}-type`] && (
@@ -666,29 +739,25 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
               </div>
             )}
             {playlistsLoading && (
-              <div aria-live="polite" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+              <div aria-live="polite" className="route-sheet__muted">
                 Loading playlists
               </div>
             )}
             {!playlistsLoading && playlists.length === 0 && playlistsError === null && (
-              <div aria-live="polite" style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
-                No playlists found.{ ' ' }
-                <a
-                  href="https://www.youtube.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+              <div aria-live="polite" className="route-sheet__muted">
+                No playlists found.{' '}
+                <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">
                   Create a playlist on YouTube first.
                 </a>
               </div>
             )}
             {playlistsError && (
-              <div className="form-error" role="alert" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div className="form-error route-sheet__row" role="alert">
                 <AlertCircle size={14} aria-hidden="true" />
                 {playlistsError}
-                <button type="button" className="button" style={{ marginLeft: 8 }} onClick={loadPlaylists}>
+                <Button small onClick={loadPlaylists}>
                   Retry
-                </button>
+                </Button>
               </div>
             )}
             {errors[`action-${i}-playlist`] && (
@@ -703,78 +772,32 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
             {errors.actions}
           </div>
         )}
-        <button id="add-action" type="button" className="button" onClick={addAction}>
-          <Plus size={16} /> Add playlist action
-        </button>
-      </div>
+        <Button id="add-action" small onClick={addAction}>
+          <Plus size={16} aria-hidden="true" /> Add playlist action
+        </Button>
+      </Panel>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 className="section-title">Settings</h2>
-        <label className="form-label" htmlFor="route-order">
-          Evaluation order
-        </label>
-        <input
-          id="route-order"
-          type="number"
-          min={1}
-          className="form-input"
-          style={{ maxWidth: 160 }}
-          value={form.evaluation_order || 1}
-          onChange={(e) => setForm((f) => ({ ...f, evaluation_order: Number(e.target.value) }))}
-        />
-
-        <div style={{ marginTop: 16, display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-            <input
-              type="checkbox"
-              checked={form.is_final}
-              onChange={(e) => setForm((f) => ({ ...f, is_final: e.target.checked }))}
-            />
-            Final route (stop evaluation after match)
-          </label>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-            <span className="switch">
-              <span className="switch-track" aria-hidden="true" />
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={form.is_enabled}
-                aria-label={
-                  form.is_enabled
-                    ? `Disable route ${routeLabel(form.name || 'this route', form.id)}`
-                    : `Enable route ${routeLabel(form.name || 'this route', form.id)}`
-                }
-                checked={form.is_enabled}
-                onChange={(e) => setForm((f) => ({ ...f, is_enabled: e.target.checked }))}
-              />
-              <span className="switch-thumb" aria-hidden="true">
-                {form.is_enabled ? <Check size={12} /> : <X size={12} />}
-              </span>
-            </span>
-            <span style={{ color: form.is_enabled ? 'var(--color-status-accepted)' : 'var(--color-status-rejected)', fontWeight: 500 }}>
-              {form.is_enabled ? 'Enabled' : 'Disabled'}
-            </span>
-          </label>
-        </div>
-      </div>
-
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        <button type="submit" className="button button--primary">
-          Save route
-        </button>
-        <button type="button" className="button" onClick={handleCancel}>
-          Cancel
-        </button>
+      <div className="route-sheet__buttons">
+        <Button type="submit" variant="primary">
+          {saveLabel}
+        </Button>
+        {onTestDrive && (
+          <Button onClick={requestTestDrive} disabled={testDriving} aria-busy={testDriving}>
+            {testDriving ? 'Starting test drive…' : 'Test drive this sheet'}
+          </Button>
+        )}
+        <Button onClick={handleCancel}>Cancel</Button>
         {onDelete && (
-          <button
-            type="button"
-            className="button button--danger"
-            onClick={() => setShowDeleteDialog(true)}
-          >
-            Delete
-          </button>
+          <Button variant="danger" onClick={() => setShowDeleteDialog(true)}>
+            Delete this route…
+          </Button>
         )}
       </div>
+      {testDriveError && (
+        <div className="form-error route-sheet__test-drive-error" role="alert">
+          The test drive did not start: {testDriveError} Your changes are still here and not saved.
+        </div>
+      )}
       {showDeleteDialog && onDelete && (
         <DeleteConfirmDialog
           routeLabel={routeLabel(route?.name ?? form.name, route?.id ?? form.id)}
@@ -815,6 +838,18 @@ export function RouteEditor({ route, onSave, onCancel, onDelete }: RouteEditorPr
         </ModalDialog>
       )}
     </form>
+      {/* Outside the form: ConfirmDialog's buttons have no type, so inside
+          the form they would submit (save) the sheet. */}
+      <ConfirmDialog
+        open={showTestDriveDialog}
+        title="Take this sheet for a test drive?"
+        confirmLabel="Start test drive"
+        onConfirm={confirmTestDrive}
+        onCancel={() => setShowTestDriveDialog(false)}
+      >
+        This tries your routes, with this sheet's unsaved changes, on the waiting videos. Nothing is added to playlists and the sheet is not saved.
+      </ConfirmDialog>
+    </>
   )
 }
 

@@ -1,0 +1,346 @@
+// Yu, the moving van (Depot Board design §6.1, §14): one SVG with independent
+// body, face (mood), outfit (calendar) and prop (page) layers. Purely
+// decorative: always aria-hidden. Outfits and props never cover eyes or mouth.
+import type { ReactNode } from 'react'
+import type { Outfit } from './calendar'
+import type { Mood } from './mood'
+import type { MotionLevel } from './prefs'
+import './yu.css'
+
+export type YuProp = 'clipboard' | 'clipboard-pencil' | 'parcels' | 'magnifier' | 'binoculars' | 'mirror' | 'map'
+
+export interface YuProps {
+  mood: Mood
+  outfit?: Outfit | null
+  prop?: YuProp | null
+  // Rendered width in CSS px; height follows the 140 × 110 drawing.
+  size?: number
+  motion?: MotionLevel
+  // Night sky: headlights on and a slightly dimmer body. Never closes the eyes.
+  night?: boolean
+  // Christmas string lights on the roof (dusk and night).
+  roofLights?: boolean
+}
+
+const INK = '#2b1a05'
+
+function bodyColours(mood: Mood, night: boolean) {
+  if (mood === 'offline') return { body: '#a39d94', bumper: '#857f77', face: '#f1eee9' }
+  return night
+    ? { body: '#f06c14', bumper: '#c9560a', face: '#fff6ee' }
+    : { body: '#ff7a1a', bumper: '#d85f05', face: '#ffffff' }
+}
+
+function Face({ mood }: { mood: Mood }) {
+  switch (mood) {
+    case 'offline':
+      return (
+        <g data-face="offline" stroke={INK} strokeWidth={3} strokeLinecap="round" fill="none">
+          <path d="M53 48 l9 9 M62 48 l-9 9 M77 48 l9 9 M86 48 l-9 9" />
+          <path d="M64 64 h12" strokeWidth={2.5} />
+        </g>
+      )
+    case 'needs-you':
+      return (
+        <g data-face="needs-you">
+          <path d="M51 46 L62 41 M89 46 L78 41" stroke={INK} strokeWidth={2.5} strokeLinecap="round" />
+          <circle cx={58} cy={53} r={5} fill={INK} />
+          <circle cx={82} cy={53} r={5} fill={INK} />
+          <circle cx={59.5} cy={51.5} r={1.5} fill="#fff" />
+          <circle cx={83.5} cy={51.5} r={1.5} fill="#fff" />
+          <path d="M63 64 q3.5 -3 7 0 q3.5 3 7 0" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+          <path d="M100 38 q-5 8 0 10 q5 -2 0 -10z" fill="#7cc4ff" stroke="#3b82c4" strokeWidth={1} />
+        </g>
+      )
+    case 'stuck':
+      return (
+        <g data-face="stuck" transform="rotate(-6 70 56)">
+          <circle cx={58} cy={53} r={4.5} fill={INK} />
+          <path d="M77 53 h10" stroke={INK} strokeWidth={3} strokeLinecap="round" />
+          <path d="M64 65 l12 -2" stroke={INK} strokeWidth={2.5} strokeLinecap="round" />
+        </g>
+      )
+    case 'hauling':
+      return (
+        <g data-face="hauling">
+          <path d="M51 45 l11 4 M89 45 l-11 4" stroke={INK} strokeWidth={2.5} strokeLinecap="round" />
+          <rect x={54} y={50} width={8} height={8} rx={3} fill={INK} />
+          <rect x={78} y={50} width={8} height={8} rx={3} fill={INK} />
+          <path d="M62 62 q8 6 16 0" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+        </g>
+      )
+    case 'out-of-fuel':
+      return (
+        <g data-face="out-of-fuel" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round">
+          <path d="M53 53 q4.5 4 9 0 M77 53 q4.5 4 9 0" />
+          <path d="M66 64 q4 2 8 0" />
+        </g>
+      )
+    case 'proud':
+      return (
+        <g data-face="proud">
+          <path d="M53 55 q4.5 -7 9 0 M77 55 q4.5 -7 9 0" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+          <circle cx={48} cy={60} r={3.5} fill="#ff9e9e" opacity={0.8} />
+          <circle cx={92} cy={60} r={3.5} fill="#ff9e9e" opacity={0.8} />
+          <path d="M62 61 q8 7 16 0" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+        </g>
+      )
+    case 'ready':
+      return (
+        <g data-face="ready">
+          <rect className="yu-blink" x={54} y={47} width={8} height={12} rx={4} fill={INK} />
+          <rect className="yu-blink" x={78} y={47} width={8} height={12} rx={4} fill={INK} />
+          <path d="M64 63 q6 4 12 0" stroke={INK} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+        </g>
+      )
+  }
+}
+
+// Decorations floating around Yu that belong to the mood.
+function MoodExtras({ mood }: { mood: Mood }) {
+  switch (mood) {
+    case 'out-of-fuel':
+      return (
+        <g className="yu-float" fill={INK} fontFamily="ui-rounded, system-ui" fontWeight={800}>
+          <text x={110} y={26} fontSize={12}>z</text>
+          <text x={120} y={14} fontSize={9}>z</text>
+        </g>
+      )
+    case 'stuck':
+      return (
+        <text className="yu-bob" x={116} y={26} fontSize={18} fontWeight={800} fill={INK} fontFamily="ui-rounded, system-ui">
+          ?
+        </text>
+      )
+    case 'proud':
+      return (
+        <g fill="#ffc83d">
+          <path className="yu-twinkle" d="M16 26 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2z" />
+          <path className="yu-twinkle yu-delay" d="M124 20 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6z" />
+        </g>
+      )
+    case 'hauling':
+      return (
+        <g className="yu-speed" stroke="#c9b79a" strokeWidth={3} strokeLinecap="round">
+          <path d="M2 46 h14 M0 58 h18 M4 70 h12" />
+        </g>
+      )
+    default:
+      return null
+  }
+}
+
+const outfitLayers: Record<Outfit, ReactNode> = {
+  christmas: (
+    <g data-outfit="christmas">
+      <path d="M30 34 L74 2 L92 30 Z" fill="#d62828" />
+      <g className="yu-pom">
+        <path d="M74 2 q20 -2 26 16" stroke="#d62828" strokeWidth={10} fill="none" strokeLinecap="round" />
+        <circle cx={101} cy={20} r={7} fill="#fff" />
+      </g>
+      <rect x={26} y={26} width={70} height={10} rx={5} fill="#fff" transform="rotate(-8 60 30)" />
+      <rect x={24} y={72} width={92} height={9} rx={4} fill="#1f7a4d" />
+      <rect x={40} y={72} width={8} height={9} fill="#d62828" />
+      <rect x={62} y={72} width={8} height={9} fill="#d62828" />
+      <rect x={84} y={72} width={8} height={9} fill="#d62828" />
+    </g>
+  ),
+  'new-year': (
+    <g data-outfit="new-year">
+      <path d="M56 31 L70 2 L84 31 Z" fill="#7c3aed" />
+      <path d="M60 23 L80 23 M64 14 L76 14" stroke="#ffd166" strokeWidth={3} />
+      <circle cx={70} cy={3} r={4} fill="#ffd166" />
+    </g>
+  ),
+  'deep-winter': (
+    <g data-outfit="deep-winter">
+      <path d="M36 33 q34 -36 68 0 Z" fill="#2f6db5" />
+      <rect x={34} y={27} width={72} height={8} rx={4} fill="#e8eef7" />
+      <circle cx={70} cy={6} r={6} fill="#e8eef7" />
+    </g>
+  ),
+  spring: (
+    <g data-outfit="spring">
+      <path d="M92 30 v-8" stroke="#2f8a4d" strokeWidth={2} />
+      {[0, 72, 144, 216, 288].map((a) => (
+        <circle key={a} cx={92 + 5 * Math.cos((a * Math.PI) / 180)} cy={18 + 5 * Math.sin((a * Math.PI) / 180)} r={4} fill="#ff9ecf" />
+      ))}
+      <circle cx={92} cy={18} r={3} fill="#ffd166" />
+    </g>
+  ),
+  easter: (
+    <g data-outfit="easter">
+      <rect x={24} y={72} width={92} height={9} rx={4} fill="#f5c518" />
+      <circle cx={80} cy={23} r={8} fill="#ffe14d" />
+      <circle cx={87} cy={14} r={5} fill="#ffe14d" />
+      <path d="M91 14 l4 1.5 -4 1.5z" fill="#ff8c1a" />
+      <circle cx={88} cy={13} r={1} fill={INK} />
+    </g>
+  ),
+  may17: (
+    <g data-outfit="may17">
+      <path d="M36 31 V4" stroke="#6b3d1a" strokeWidth={2} />
+      <rect x={37} y={4} width={24} height={16} fill="#ba0c2f" />
+      <path d="M37 12 h24 M45 4 v16" stroke="#fff" strokeWidth={4} />
+      <path d="M37 12 h24 M45 4 v16" stroke="#00205b" strokeWidth={2} />
+      <path d="M100 76 l-6 -4 v8z M100 76 l6 -4 v8z" fill="#ba0c2f" stroke="#fff" strokeWidth={1} />
+      <circle cx={100} cy={76} r={2} fill="#00205b" />
+    </g>
+  ),
+  summer: (
+    <g data-outfit="summer">
+      <rect x={50} y={20} width={16} height={10} rx={4} fill={INK} />
+      <rect x={74} y={20} width={16} height={10} rx={4} fill={INK} />
+      <path d="M66 24 h8" stroke={INK} strokeWidth={2} />
+    </g>
+  ),
+  midsummer: (
+    <g data-outfit="midsummer">
+      <path d="M34 31 q36 -10 72 0" stroke="#2f8a4d" strokeWidth={3} fill="none" />
+      {[
+        [40, 28, '#ff9ecf'],
+        [55, 25, '#ffd166'],
+        [70, 24, '#fff'],
+        [85, 25, '#7cc4ff'],
+        [100, 28, '#ff9ecf'],
+      ].map(([x, y, c]) => (
+        <circle key={String(x)} cx={Number(x)} cy={Number(y)} r={4} fill={String(c)} />
+      ))}
+    </g>
+  ),
+  autumn: (
+    <g data-outfit="autumn">
+      <rect x={24} y={72} width={92} height={9} rx={4} fill="#b5452a" />
+      <path d="M44 72 v9 M58 72 v9 M72 72 v9 M86 72 v9" stroke="#e0a43a" strokeWidth={3} />
+      <rect x={106} y={76} width={8} height={20} rx={2} fill="#b5452a" />
+    </g>
+  ),
+  halloween: (
+    <g data-outfit="halloween">
+      <path d="M128 60 q0 -6 4 -8" stroke="#6b3d1a" strokeWidth={2} fill="none" />
+      <ellipse cx={128} cy={72} rx={11} ry={10} fill="#f28c1a" />
+      <path d="M122 70 l3 -3 3 3z M130 70 l3 -3 3 3z M122 76 q6 4 12 0" fill={INK} stroke={INK} strokeWidth={1} />
+    </g>
+  ),
+}
+
+function RoofLights() {
+  return (
+    <g data-roof-lights>
+      <path d="M30 32 q15 8 30 0 q15 8 30 0 q12 6 22 2" stroke={INK} strokeWidth={1} fill="none" />
+      <circle className="yu-bulb" cx={40} cy={36} r={2.6} fill="#ffd166" />
+      <circle className="yu-bulb yu-delay" cx={60} cy={33} r={2.6} fill="#ff6b6b" />
+      <circle className="yu-bulb" cx={78} cy={36} r={2.6} fill="#7cc4ff" />
+      <circle className="yu-bulb yu-delay" cx={100} cy={34} r={2.6} fill="#a7f3a0" />
+    </g>
+  )
+}
+
+const propLayers: Record<YuProp, ReactNode> = {
+  clipboard: (
+    <g data-prop="clipboard">
+      <rect x={2} y={44} width={20} height={28} rx={2} fill="#a0703a" />
+      <rect x={5} y={49} width={14} height={20} fill="#fff" />
+      <rect x={8} y={41} width={8} height={5} rx={1} fill="#6b7280" />
+      <path d="M8 55 h8 M8 60 h8 M8 65 h6" stroke="#9ca3af" strokeWidth={1.5} />
+    </g>
+  ),
+  'clipboard-pencil': (
+    <g data-prop="clipboard-pencil">
+      <rect x={2} y={44} width={20} height={28} rx={2} fill="#a0703a" />
+      <rect x={5} y={49} width={14} height={20} fill="#fff" />
+      <rect x={8} y={41} width={8} height={5} rx={1} fill="#6b7280" />
+      <path d="M8 55 h8 M8 60 h8" stroke="#9ca3af" strokeWidth={1.5} />
+      <path d="M10 74 L22 60" stroke="#f5c518" strokeWidth={4} strokeLinecap="round" />
+      <path d="M10 74 l-1 3 3 -1z" fill={INK} />
+    </g>
+  ),
+  parcels: (
+    <g data-prop="parcels">
+      <rect x={2} y={64} width={22} height={20} rx={2} fill="#c8955a" />
+      <rect x={6} y={46} width={18} height={18} rx={2} fill="#d9a86c" />
+      <path d="M13 64 v20 M15 46 v18" stroke="#8a5a2b" strokeWidth={2} />
+    </g>
+  ),
+  magnifier: (
+    <g data-prop="magnifier">
+      <circle cx={126} cy={48} r={9} fill="#dff1ff" fillOpacity={0.6} stroke={INK} strokeWidth={3} />
+      <path d="M132 55 l6 9" stroke={INK} strokeWidth={4} strokeLinecap="round" />
+    </g>
+  ),
+  binoculars: (
+    <g data-prop="binoculars">
+      <rect x={118} y={40} width={9} height={16} rx={3} fill={INK} />
+      <rect x={129} y={40} width={9} height={16} rx={3} fill={INK} />
+      <rect x={125} y={44} width={6} height={5} fill="#5b4a33" />
+    </g>
+  ),
+  mirror: (
+    <g data-prop="mirror">
+      <ellipse cx={12} cy={56} rx={9} ry={13} fill="#dff1ff" stroke="#a0703a" strokeWidth={3} />
+      <path d="M8 50 l5 -5" stroke="#fff" strokeWidth={2} />
+      <path d="M12 69 v14 M6 84 h12" stroke="#a0703a" strokeWidth={3} />
+    </g>
+  ),
+  map: (
+    <g data-prop="map">
+      <path d="M0 48 l8 -3 8 3 8 -3 v26 l-8 3 -8 -3 -8 3z" fill="#fff4d6" stroke="#a0703a" strokeWidth={1.5} />
+      <path d="M8 45 v26 M16 48 v26" stroke="#d9c39a" strokeWidth={1} />
+      <path d="M3 64 q6 -10 10 -4 t8 -8" stroke="#d62828" strokeWidth={1.5} strokeDasharray="2 2" fill="none" />
+    </g>
+  ),
+}
+
+const bodyMotion: Record<Mood, string> = {
+  offline: 'yu-breathe-slow',
+  'needs-you': 'yu-wobble',
+  stuck: 'yu-breathe',
+  hauling: 'yu-bounce',
+  'out-of-fuel': 'yu-breathe-slow',
+  proud: 'yu-hop',
+  ready: 'yu-breathe',
+}
+
+export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'cozy', night = false, roofLights = false }: YuProps) {
+  const c = bodyColours(mood, night)
+  const animated = motion !== 'still'
+  return (
+    <svg
+      className={`yu${animated ? ' yu--animated' : ''}`}
+      viewBox="0 0 140 110"
+      width={size}
+      height={(size * 110) / 140}
+      aria-hidden="true"
+      focusable="false"
+      data-mood={mood}
+      data-outfit={outfit ?? 'none'}
+      data-prop={prop ?? 'none'}
+      data-motion={motion}
+    >
+      {prop && propLayers[prop]}
+      <MoodExtras mood={mood} />
+      <g className={bodyMotion[mood]}>
+        {night && mood !== 'offline' && (
+          <g data-headlights>
+            <circle cx={34} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
+            <circle cx={106} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
+          </g>
+        )}
+        <rect x={24} y={30} width={92} height={56} rx={18} fill={c.body} />
+        <rect x={24} y={74} width={92} height={12} rx={6} fill={c.bumper} />
+        <circle cx={34} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
+        <circle cx={106} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
+        <rect x={38} y={40} width={64} height={28} rx={11} fill={c.face} />
+        <Face mood={mood} />
+        {outfit && outfitLayers[outfit]}
+        {roofLights && <RoofLights />}
+      </g>
+      {[45, 95].map((cx) => (
+        <g key={cx} className={mood === 'hauling' ? 'yu-spin' : undefined}>
+          <circle cx={cx} cy={92} r={9} fill={INK} stroke="#c9b79a" strokeWidth={4} />
+          <path d={`M${cx - 5} 92 h10 M${cx} 87 v10`} stroke="#c9b79a" strokeWidth={1.5} />
+        </g>
+      ))}
+    </svg>
+  )
+}

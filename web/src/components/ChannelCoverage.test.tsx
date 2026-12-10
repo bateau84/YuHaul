@@ -40,8 +40,8 @@ const page = (items: SourceFailure[], next: number | null = null): SourceFailure
 
 afterEach(() => vi.restoreAllMocks())
 
-describe('Run Detail: channel coverage block', () => {
-  it('lists the failed channel under the partial-scan sentence on a completed run', async () => {
+describe('Haul Detail: channel coverage block', () => {
+  it('lists the failed channel under the partial-scan sentence on a completed haul', async () => {
     vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([failure()]))
     render(<ChannelCoverage run={{ ...baseRun, discovery_scan: 'completed' }} />)
 
@@ -55,7 +55,7 @@ describe('Run Detail: channel coverage block', () => {
     expect(document.body.textContent).not.toMatch(/\ball\b|\bevery\b|remaining|scanned successfully/i)
   })
 
-  it('renders nothing at all for a run with no recorded failure', async () => {
+  it('renders nothing at all for a haul with no recorded failure', async () => {
     const spy = vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([]))
     const { container } = render(<ChannelCoverage run={baseRun} />)
     await vi.waitFor(() => expect(spy).toHaveBeenCalled())
@@ -63,25 +63,25 @@ describe('Run Detail: channel coverage block', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('keeps "Run failed. No channels were scanned successfully." for the no_source_scanned ending', async () => {
+  it('keeps "Haul failed. No channels were scanned successfully." for the no_source_scanned ending', async () => {
     vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([failure()]))
     render(<ChannelCoverage run={{ ...baseRun, status: 'failed', interrupt_reason: NONE_SCANNED, discovery_scan: 'no_source_scanned' }} />)
-    expect(await screen.findByRole('heading', { name: 'Run failed. No channels were scanned successfully.' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Haul failed. No channels were scanned successfully.' })).toBeInTheDocument()
     expect(screen.getByText('Channel B')).toBeInTheDocument()
   })
 
   describe('scan cut short (saved discovery_scan = cut_short)', () => {
-    it.each(['completed', 'failed', 'interrupted', 'stopped'] as const)('uses the cut-short wording for a %s run', async (status) => {
+    it.each(['completed', 'failed', 'interrupted', 'stopped'] as const)('uses the cut-short wording for a %s haul', async (status) => {
       vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([failure()]))
       render(<ChannelCoverage run={{ ...baseRun, status, discovery_scan: 'cut_short' }} />)
       expect(await screen.findByRole('heading', { name: 'Channel scanning stopped before it finished. Results are incomplete.' })).toBeInTheDocument()
-      expect(screen.getByText('See the run status for the cause.')).toBeInTheDocument()
+      expect(screen.getByText('See the haul status for the cause.')).toBeInTheDocument()
       expect(screen.getByText('Channels recorded as not scanned:')).toBeInTheDocument()
       expect(screen.getByText('Channel B')).toBeInTheDocument()
       expect(screen.getByText('YuHaul has no record of which other channels were scanned.')).toBeInTheDocument()
       expect(screen.queryByText(/Some channels could not be scanned/)).not.toBeInTheDocument()
       expect(screen.queryByText(/No channels were scanned successfully/)).not.toBeInTheDocument()
-      const completedSentence = screen.queryByText("Completed is the run's saved status; it does not mean every channel was scanned.")
+      const completedSentence = screen.queryByText("Completed is the haul's saved status; it does not mean every channel was scanned.")
       if (status === 'completed') expect(completedSentence).toBeInTheDocument()
       else expect(completedSentence).not.toBeInTheDocument()
     })
@@ -89,8 +89,8 @@ describe('Run Detail: channel coverage block', () => {
 
   it.each([
     ['a normally finished scan', { status: 'completed' as const, discovery_scan: 'completed' as const }],
-    ['a run still scanning', { status: 'running' as const, discovery_scan: 'in_progress' as const }],
-    ['no_source_scanned on a run that did not fail (a Stop won)', { status: 'stopped' as const, discovery_scan: 'no_source_scanned' as const }],
+    ['a haul still scanning', { status: 'running' as const, discovery_scan: 'in_progress' as const }],
+    ['no_source_scanned on a haul that did not fail (a Stop won)', { status: 'stopped' as const, discovery_scan: 'no_source_scanned' as const }],
   ])('keeps "Some channels could not be scanned." for %s', async (_n, patch) => {
     vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([failure()]))
     render(<ChannelCoverage run={{ ...baseRun, ...patch }} />)
@@ -101,14 +101,14 @@ describe('Run Detail: channel coverage block', () => {
   })
 
   describe('unknown scan outcome with recorded rows (an integrity anomaly)', () => {
-    it.each([['failed' as const], ['interrupted' as const], ['stopped' as const]])('says the run did not complete normally for %s', async (status) => {
+    it.each([['failed' as const], ['interrupted' as const], ['stopped' as const]])('says the haul did not complete normally for %s', async (status) => {
       vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([failure()]))
       render(<ChannelCoverage run={{ ...baseRun, status, discovery_scan: null }} />)
-      expect(await screen.findByRole('heading', { name: 'This run did not complete normally, so results are incomplete. See the run status.' })).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'This haul did not complete normally, so results are incomplete. See the haul status.' })).toBeInTheDocument()
       expect(screen.getByText('Channels recorded as not scanned:')).toBeInTheDocument()
     })
 
-    it.each([[null], [undefined]])('shows only the list for a completed run (%s)', async (scan) => {
+    it.each([[null], [undefined]])('shows only the list for a completed haul (%s)', async (scan) => {
       vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([failure()]))
       render(<ChannelCoverage run={{ ...baseRun, discovery_scan: scan }} />)
       expect(await screen.findByText('Channel B')).toBeInTheDocument()
@@ -118,7 +118,7 @@ describe('Run Detail: channel coverage block', () => {
     })
   })
 
-  it.each(['completed', 'cut_short', 'no_source_scanned', 'in_progress', null] as const)('shows no block for a zero-row run whose scan is %s', async (scan) => {
+  it.each(['completed', 'cut_short', 'no_source_scanned', 'in_progress', null] as const)('shows no block for a zero-row haul whose scan is %s', async (scan) => {
     const spy = vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([]))
     const { container } = render(<ChannelCoverage run={{ ...baseRun, discovery_scan: scan }} />)
     await vi.waitFor(() => expect(spy).toHaveBeenCalled())

@@ -33,39 +33,39 @@ function renderPage() {
   return render(<ToastProvider><MemoryRouter><Overview /></MemoryRouter></ToastProvider>)
 }
 
-describe('Overview — stop an active run', () => {
+describe('Overview — stop an active haul', () => {
   beforeEach(() => { mockGetOverview.mockReset(); mockStopRun.mockReset() })
 
-  it('offers Stop in the latest-run panel for an active run and not for a finished one', async () => {
+  it('offers Stop in the latest-run panel for an active haul and not for a finished one', async () => {
     mockGetOverview.mockResolvedValue(ov(run))
     const { unmount } = renderPage()
-    expect(await screen.findByRole('button', { name: 'Stop run 41' })).toBeTruthy()
+    expect(await screen.findByRole('button', { name: 'Stop haul 41' })).toBeTruthy()
     unmount()
     mockGetOverview.mockResolvedValue(ov({ ...run, status: 'completed' }))
     renderPage()
-    await screen.findByText(/Run 41 — scheduled — Completed/)
-    expect(screen.queryByRole('button', { name: /Stop run/ })).toBeNull()
+    await screen.findByText(/Haul 41 — scheduled — Completed/)
+    expect(screen.queryByRole('button', { name: /Stop haul/ })).toBeNull()
   })
 
-  it('acknowledges, then shows Stopping with Run Now unavailable', async () => {
+  it('acknowledges, then shows Stopping with Haul Now unavailable', async () => {
     mockGetOverview.mockResolvedValueOnce(ov(run)).mockResolvedValue(ov({ ...run, stop_requested_at: '2026-11-10T07:00:00Z' }))
     mockStopRun.mockResolvedValue({ run_id: 41, status: 'running', stop: 'accepted' })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Stop run 41' }))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Stop run 41' }).find((b) => b.closest('[role="dialog"]'))!)
-    const ack = await screen.findByText(/Stopping: run 41 is stopping and will never be resumed/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Stop haul 41' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stop haul 41' }).find((b) => b.closest('[role="dialog"]'))!)
+    const ack = await screen.findByText(/Stopping: haul 41 is stopping and will never be resumed/)
     await waitFor(() => expect(document.activeElement).toBe(ack.closest('[role="status"]')))
-    expect(await screen.findByText(/Run 41 is stopping\. Run Now stays unavailable/)).toBeTruthy()
-    expect(screen.getByText(/Run 41 — Stopping/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: /Run Now/ }) as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.getAllByRole('link', { name: /View run/ }).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: 'Stop run 41' })).toBeNull()
+    expect(await screen.findByText(/Haul 41 is stopping\. Haul Now stays unavailable/)).toBeTruthy()
+    expect(screen.getByText(/Haul 41 — Stopping/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: /Haul Now/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getAllByRole('link', { name: /View haul/ }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Stop haul 41' })).toBeNull()
   })
 
-  it('shows a stopped run as Stopped by user with Run Now available', async () => {
+  it('shows a stopped haul as Stopped by user with Haul Now available', async () => {
     mockGetOverview.mockResolvedValue(ov({ ...run, status: 'stopped' }))
     renderPage()
-    expect(await screen.findByText(/Run 41 — scheduled — Stopped by user/)).toBeTruthy()
-    expect((screen.getByRole('button', { name: /Run Now/ }) as HTMLButtonElement).disabled).toBe(false)
+    expect(await screen.findByText(/Haul 41 — scheduled — Stopped by user/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: /Haul Now/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

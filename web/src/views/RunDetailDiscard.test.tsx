@@ -35,7 +35,7 @@ function renderPage() {
   )
 }
 
-describe('Run Detail — discard an unusable time-limit run', () => {
+describe('Haul Detail — discard an unusable time-limit haul', () => {
   beforeEach(() => {
     mockGetRun.mockReset(); mockDiscardRun.mockReset()
     mockGetRunVideos.mockReset().mockResolvedValue({ videos: [], total: 0, totalPages: 1 })
@@ -51,10 +51,10 @@ describe('Run Detail — discard an unusable time-limit run', () => {
   ])('offers the control with the %s sentence when the read says discardable', async (cause, sentence) => {
     mockGetRun.mockResolvedValue({ ...interrupted, discardable: true, discard_cause: cause })
     renderPage()
-    const region = await screen.findByRole('region', { name: 'Discard run' })
-    expect(region).toHaveTextContent(`Run 30 cannot be resumed. ${sentence} Run Now will keep refusing until run 30 is discarded.`)
-    expect(within(region).getByRole('button', { name: 'Discard run 30' })).toBeInTheDocument()
-    expect(screen.queryByText(/This run continues only if it is the oldest/)).toBeNull()
+    const region = await screen.findByRole('region', { name: 'Discard haul' })
+    expect(region).toHaveTextContent(`Haul 30 cannot be resumed. ${sentence} Haul Now will keep refusing until haul 30 is discarded.`)
+    expect(within(region).getByRole('button', { name: 'Discard haul 30' })).toBeInTheDocument()
+    expect(screen.queryByText(/This haul continues only if it is the oldest/)).toBeNull()
   })
 
   it.each([
@@ -63,41 +63,41 @@ describe('Run Detail — discard an unusable time-limit run', () => {
   ])('shows no control and no refusal promise when %s', async (_n, extra) => {
     mockGetRun.mockResolvedValue({ ...interrupted, ...extra })
     renderPage()
-    await screen.findByRole('heading', { name: 'Run 30' })
-    expect(screen.queryByRole('button', { name: /Discard run/ })).toBeNull()
+    await screen.findByRole('heading', { name: 'Haul 30' })
+    expect(screen.queryByRole('button', { name: /Discard haul/ })).toBeNull()
     expect(screen.queryByText(/will keep refusing/)).toBeNull()
-    expect(screen.getByText(/This run continues only if it is the oldest/)).toBeInTheDocument()
+    expect(screen.getByText(/This haul continues only if it is the oldest/)).toBeInTheDocument()
   })
 
-  it('re-reads the run after a discard and keeps the acknowledgement while status turns failed', async () => {
+  it('re-reads the haul after a discard and keeps the acknowledgement while status turns failed', async () => {
     mockGetRun.mockResolvedValueOnce({ ...interrupted, discardable: true, discard_cause: 'snapshot_unavailable' })
     mockGetRun.mockResolvedValue({ ...interrupted, status: 'failed', completed_at: '2026-11-10T07:00:00Z', interrupt_reason: 'discarded by user' })
     mockDiscardRun.mockResolvedValue({ run_id: 30, status: 'failed', outcome: 'discarded', cause: 'snapshot_unavailable' })
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Discard run 30' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard haul 30' }))
     const dialog = screen.getByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard run 30' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Discard haul 30' }))
 
-    expect(await screen.findByText(/run 30 is now marked failed and will not be resumed/)).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText('Run failed')).toBeInTheDocument())
+    expect(await screen.findByText(/haul 30 is now marked failed and will not be resumed/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Haul failed')).toBeInTheDocument())
     expect(mockGetRun).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('link', { name: 'View deferred queue' })).toHaveAttribute('href', '/errors?tab=deferred')
-    expect(screen.queryByRole('button', { name: /Discard run/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Discard haul/ })).toBeNull()
   })
 
-  it('re-reads the run after a refusal, keeps the message and withdraws the button when no longer discardable', async () => {
+  it('re-reads the haul after a refusal, keeps the message and withdraws the button when no longer discardable', async () => {
     mockGetRun.mockResolvedValueOnce({ ...interrupted, discardable: true, discard_cause: 'snapshot_unavailable' })
     mockGetRun.mockResolvedValue({ ...interrupted, status: 'failed' })
     mockDiscardRun.mockRejectedValue(new ApiError(409, 'ended', { code: 'run_ended' }))
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Discard run 30' }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard run 30' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard haul 30' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard haul 30' }))
 
-    expect(await screen.findByText(/Discard did nothing\. Run 30 has already ended/)).toBeInTheDocument()
+    expect(await screen.findByText(/Discard did nothing\. Haul 30 has already ended/)).toBeInTheDocument()
     await waitFor(() => expect(mockGetRun).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Discard run 30' })).toBeNull())
-    expect(screen.getByText(/Discard did nothing\. Run 30 has already ended/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Discard haul 30' })).toBeNull())
+    expect(screen.getByText(/Discard did nothing\. Haul 30 has already ended/)).toBeInTheDocument()
   })
 })

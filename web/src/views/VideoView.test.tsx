@@ -49,7 +49,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('VideoView', () => {
-  it('shows title, channel, outcome, queue state and runs with simulation labels, and focuses the H1', async () => {
+  it('shows title, channel, outcome, queue state and hauls with simulation labels, and focuses the H1', async () => {
     fetchMock.mockResolvedValue(
       json(
         base({
@@ -68,28 +68,28 @@ describe('VideoView', () => {
     expect(screen.getByRole('link', { name: 'Back to search' })).toHaveAttribute('href', '/videos?q=lofi&page=2')
     expect(screen.getByText('Video ID: dQw4w9WgXcQ')).toBeInTheDocument()
     expect(screen.getByText("Shown from YuHaul's own records. YouTube was not asked.")).toBeInTheDocument()
-    expect(screen.getByText('Current/local information — not necessarily the information evaluated by any run.')).toBeInTheDocument()
+    expect(screen.getByText('Current/local information — not necessarily the information evaluated by any haul.')).toBeInTheDocument()
     expect(screen.getByText(/Source channel: ChillHop/)).toBeInTheDocument()
 
     const latest = screen.getByRole('region', { name: 'Latest production outcome' })
-    expect(within(latest).getByText('Rejected')).toBeInTheDocument()
-    expect(latest).toHaveTextContent('Committed in Run 58 on ')
-    expect(within(latest).getByRole('link', { name: 'Run 58' })).toHaveAttribute('href', '/runs/58')
+    expect(within(latest).getByText('Turned away')).toBeInTheDocument()
+    expect(latest).toHaveTextContent('Committed in Haul 58 on ')
+    expect(within(latest).getByRole('link', { name: 'Haul 58' })).toHaveAttribute('href', '/runs/58')
     expect(screen.getByRole('region', { name: 'Queue state' })).toHaveTextContent('Not in any queue.')
 
-    expect(screen.getByText('Simulation runs are what-if results. They never change the latest outcome or the queue state.')).toBeInTheDocument()
-    const runs = screen.getByRole('region', { name: 'Runs that decided this video' })
+    expect(screen.getByText('Simulation hauls are what-if results. They never change the latest outcome or the queue state.')).toBeInTheDocument()
+    const runs = screen.getByRole('region', { name: 'Hauls that decided this video' })
     const items = within(runs).getAllByRole('listitem')
     expect(items).toHaveLength(3)
     // Expected dates use the same formatter as the app, so the test does not depend on the locale.
     const when = new Date('2026-11-10T08:00:00Z').toLocaleString()
-    expect(items[0]).toHaveTextContent(`Run 61 · Dry run (simulation) · Hypothetical accepted · ${when}`)
-    expect(items[1]).toHaveTextContent(`Run 58 · Scheduled · Rejected · ${when}`)
-    expect(items[2]).toHaveTextContent(`Run 40 · Run Now · Rejected · ${when}`)
-    expect(within(runs).getByRole('link', { name: 'Open decision detail for run 61' })).toHaveAttribute('href', '/runs/61/video/dQw4w9WgXcQ')
+    expect(items[0]).toHaveTextContent(`Haul 61 · Test drive (simulation) · Hypothetical delivered · ${when}`)
+    expect(items[1]).toHaveTextContent(`Haul 58 · Scheduled · Turned away · ${when}`)
+    expect(items[2]).toHaveTextContent(`Haul 40 · Haul Now · Turned away · ${when}`)
+    expect(within(runs).getByRole('link', { name: 'Open the journey for haul 61' })).toHaveAttribute('href', '/runs/61/video/dQw4w9WgXcQ')
   })
 
-  it('labels production runs from initiated_by only and never guesses a null initiator', async () => {
+  it('labels production hauls from initiated_by only and never guesses a null initiator', async () => {
     fetchMock.mockResolvedValue(
       json(
         base({
@@ -103,19 +103,19 @@ describe('VideoView', () => {
       )
     )
     renderAt('/videos/dQw4w9WgXcQ')
-    const region = await screen.findByRole('region', { name: 'Runs that decided this video' })
+    const region = await screen.findByRole('region', { name: 'Hauls that decided this video' })
     const items = within(region).getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent('Run 4 · Production run · Rejected')
-    expect(items[1]).toHaveTextContent('Run 3 · Production run · Rejected')
-    expect(items[2]).toHaveTextContent('Run 2 · Queue retry · Rejected')
-    expect(items[3]).toHaveTextContent('Run 1 · Replay (simulation) · Hypothetical accepted')
+    expect(items[0]).toHaveTextContent('Haul 4 · Production haul · Turned away')
+    expect(items[1]).toHaveTextContent('Haul 3 · Production haul · Turned away')
+    expect(items[2]).toHaveTextContent('Haul 2 · Queue retry · Turned away')
+    expect(items[3]).toHaveTextContent('Haul 1 · Replay (simulation) · Hypothetical delivered')
   })
 
-  it('leaves the date out of the run line when started_at is null', async () => {
+  it('leaves the date out of the haul line when started_at is null', async () => {
     fetchMock.mockResolvedValue(json(base({ runs: [run(5, { started_at: null })] })))
     renderAt('/videos/dQw4w9WgXcQ')
-    const region = await screen.findByRole('region', { name: 'Runs that decided this video' })
-    expect(within(region).getAllByRole('listitem')[0].textContent).toMatch(/Run 5 · Scheduled · Rejected\s*Open decision detail/)
+    const region = await screen.findByRole('region', { name: 'Hauls that decided this video' })
+    expect(within(region).getAllByRole('listitem')[0].textContent).toMatch(/Haul 5 · Scheduled · Turned away\s*Open the journey/)
   })
 
   it('renders Unavailable on YouTube as its own badge, never Rejected or Failed', async () => {
@@ -130,8 +130,8 @@ describe('VideoView', () => {
     renderAt('/videos/dQw4w9WgXcQ')
     await screen.findByRole('heading', { level: 1 })
     expect(screen.getAllByText('Unavailable on YouTube')).toHaveLength(2)
-    expect(screen.queryByText('Rejected')).toBeNull()
-    expect(screen.queryByText('Failed')).toBeNull()
+    expect(screen.queryByText('Turned away')).toBeNull()
+    expect(screen.queryByText('Returned')).toBeNull()
     expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
   })
 
@@ -144,9 +144,9 @@ describe('VideoView', () => {
   })
 
   it.each([
-    [{ state: 'deferred_claimed', reason: 'quota_exhausted', claiming_run_id: 9 }, 'In the deferred queue — claimed by run 9. Reason: Quota exhausted.', 'View run 9'],
+    [{ state: 'deferred_claimed', reason: 'quota_exhausted', claiming_run_id: 9 }, 'In the deferred queue — claimed by haul 9. Reason: Quota exhausted.', 'View haul 9'],
     [{ state: 'errors_active', category: 'x' }, 'In the Errors queue — active.', 'View Errors'],
-    [{ state: 'errors_claimed', category: 'x', claiming_run_id: 4 }, 'In the Errors queue — claimed by run 4.', 'View run 4'],
+    [{ state: 'errors_claimed', category: 'x', claiming_run_id: 4 }, 'In the Errors queue — claimed by haul 4.', 'View haul 4'],
     [{ state: 'removed_by_user' }, 'Removed from a queue by you. It will not be retried.', null],
   ] as const)('shows queue state %j', async (queue_state, text, link) => {
     fetchMock.mockResolvedValueOnce(json(base({ queue_state: queue_state as never })))
@@ -158,9 +158,9 @@ describe('VideoView', () => {
   })
 
   it.each([
-    [{ state: 'not_yet_evaluated' }, 'Not yet evaluated. No production run has committed an outcome for this video.'],
+    [{ state: 'not_yet_evaluated' }, 'Not yet evaluated. No production haul has committed an outcome for this video.'],
     [{ state: 'imported_reference' }, 'Imported duplicate reference. YuHaul has never processed this video.'],
-    [{ state: 'simulation_only' }, 'Simulation only. No production run has decided this video, so there is no production outcome.'],
+    [{ state: 'simulation_only' }, 'Simulation only. No production haul has decided this video, so there is no production outcome.'],
   ] as const)('shows latest outcome %j', async (latest_outcome, text) => {
     fetchMock.mockResolvedValueOnce(json(base({ latest_outcome: latest_outcome as never })))
     renderAt('/videos/dQw4w9WgXcQ')
@@ -177,21 +177,21 @@ describe('VideoView', () => {
     expect(screen.getByText('Channel ID: UC77')).toBeInTheDocument()
   })
 
-  it('shows the first 10 runs, then Show n more runs reveals the rest', async () => {
+  it('shows the first 10 hauls, then Show n more hauls reveals the rest', async () => {
     const runs = Array.from({ length: 13 }, (_, i) => run(100 - i))
     fetchMock.mockResolvedValueOnce(json(base({ runs })))
     renderAt('/videos/dQw4w9WgXcQ')
-    const region = await screen.findByRole('region', { name: 'Runs that decided this video' })
+    const region = await screen.findByRole('region', { name: 'Hauls that decided this video' })
     expect(within(region).getAllByRole('listitem')).toHaveLength(10)
-    fireEvent.click(screen.getByRole('button', { name: 'Show 3 more runs' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show 3 more hauls' }))
     expect(within(region).getAllByRole('listitem')).toHaveLength(13)
-    expect(screen.queryByRole('button', { name: /Show .* more runs/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Show .* more hauls/ })).toBeNull()
   })
 
-  it('says so when no run decided the video', async () => {
+  it('says so when no haul decided the video', async () => {
     fetchMock.mockResolvedValueOnce(json(base()))
     renderAt('/videos/dQw4w9WgXcQ')
-    expect(await screen.findByText('No run has recorded a decision for this video.')).toBeInTheDocument()
+    expect(await screen.findByText('No haul has recorded a decision for this video.')).toBeInTheDocument()
   })
 
   it('shows not-found for an unknown ID (status 404) with Back to search', async () => {
@@ -225,20 +225,20 @@ describe('VideoView', () => {
     expect(set).not.toHaveBeenCalled()
   })
 
-  it('lists a run that only continued an earlier decision, labelled, with its decision-detail link', async () => {
+  it('lists a haul that only continued an earlier decision, labelled, with its decision-detail link', async () => {
     fetchMock.mockResolvedValue(
       json(base({ runs: [run(62, { outcome: null, continued_only: true, initiated_by: 'queue_retry', run_type: 'manual' }), run(58)] }))
     )
     renderAt('/videos/dQw4w9WgXcQ')
-    const runs = await screen.findByRole('region', { name: 'Runs that decided this video' })
+    const runs = await screen.findByRole('region', { name: 'Hauls that decided this video' })
     const items = within(runs).getAllByRole('listitem')
     expect(items).toHaveLength(2)
-    expect(items[0]).toHaveTextContent("Continued an earlier run's decision")
+    expect(items[0]).toHaveTextContent("Continued an earlier haul's decision")
     // A null outcome is never shown as a negative outcome.
-    expect(within(items[0]).queryByText('Rejected')).toBeNull()
-    expect(within(items[0]).getByRole('link', { name: 'Open decision detail for run 62' })).toHaveAttribute('href', '/runs/62/video/dQw4w9WgXcQ')
-    expect(items[1]).not.toHaveTextContent('Continued an earlier run')
-    expect(within(items[1]).getByText('Rejected')).toBeInTheDocument()
+    expect(within(items[0]).queryByText('Turned away')).toBeNull()
+    expect(within(items[0]).getByRole('link', { name: 'Open the journey for haul 62' })).toHaveAttribute('href', '/runs/62/video/dQw4w9WgXcQ')
+    expect(items[1]).not.toHaveTextContent('Continued an earlier haul')
+    expect(within(items[1]).getByText('Turned away')).toBeInTheDocument()
   })
 
   it('shows the continued label in place of the outcome badge even when an outcome is held', async () => {
@@ -246,9 +246,9 @@ describe('VideoView', () => {
       json(base({ runs: [run(62, { outcome: 'accepted', continued_only: true, initiated_by: 'queue_retry', run_type: 'manual' })] }))
     )
     renderAt('/videos/dQw4w9WgXcQ')
-    const runs = await screen.findByRole('region', { name: 'Runs that decided this video' })
+    const runs = await screen.findByRole('region', { name: 'Hauls that decided this video' })
     const item = within(runs).getAllByRole('listitem')[0]
-    expect(item).toHaveTextContent("Continued an earlier run's decision")
-    expect(within(item).queryByText('Accepted')).toBeNull()
+    expect(item).toHaveTextContent("Continued an earlier haul's decision")
+    expect(within(item).queryByText('Delivered')).toBeNull()
   })
 })

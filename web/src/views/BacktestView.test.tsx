@@ -64,7 +64,7 @@ describe('BacktestView', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows the requested run as active from persisted state, not as completed from the start', async () => {
+  it('shows the requested haul as active from persisted state, not as completed from the start', async () => {
     renderWithProviders(<BacktestView />)
 
     await waitFor(() => expect(screen.getByRole('heading', { name: /Backtest & Replay/i })).toBeInTheDocument())
@@ -80,10 +80,31 @@ describe('BacktestView', () => {
     fireEvent.click(screen.getByRole('button', { name: /Run backtest/i }))
 
     // The run id stays available and links to Run Detail while it is running.
-    await waitFor(() => expect(screen.getByText('Run #42')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('Haul #42')).toBeInTheDocument())
     expect(screen.getByText('Evaluation in progress…')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /View run #42 detail/i })).toHaveAttribute('href', '/runs/42')
+    expect(screen.getByRole('link', { name: /View haul #42 detail/i })).toHaveAttribute('href', '/runs/42')
     expect(screen.queryByText('Evaluation finished')).not.toBeInTheDocument()
+  })
+
+  it('sends the saved duplicate threshold with the backtest, not a fixed value', async () => {
+    renderWithProviders(<BacktestView />)
+    await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
+    vi.spyOn(mock, 'getDuplicateThreshold').mockResolvedValue({ threshold: 0.82, default_threshold: 0.5 } as Awaited<ReturnType<typeof mock.getDuplicateThreshold>>)
+    const start = vi.spyOn(mock, 'startBacktest').mockResolvedValue({ run_id: 42, status: 'running' })
+    vi.spyOn(mock, 'getRun').mockResolvedValue(runFixture({ id: 42 }))
+    fireEvent.click(screen.getByRole('button', { name: /Run backtest/i }))
+    await waitFor(() => expect(start).toHaveBeenCalled())
+    expect(start.mock.calls[0][0].duplicate_threshold).toBe(0.82)
+  })
+
+  it('starts no backtest when the saved threshold cannot be read', async () => {
+    renderWithProviders(<BacktestView />)
+    await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
+    vi.spyOn(mock, 'getDuplicateThreshold').mockRejectedValue(new Error('Could not read the duplicate threshold'))
+    const start = vi.spyOn(mock, 'startBacktest')
+    fireEvent.click(screen.getByRole('button', { name: /Run backtest/i }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not read the duplicate threshold')
+    expect(start).not.toHaveBeenCalled()
   })
 
   it('adopts the stored terminal status from persisted state', async () => {
@@ -100,7 +121,7 @@ describe('BacktestView', () => {
 
     await waitFor(() => expect(screen.getByText('Evaluation finished')).toBeInTheDocument())
     expect(screen.queryByText('Evaluation in progress…')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /View run #42 detail/i })).toHaveAttribute('href', '/runs/42')
+    expect(screen.getByRole('link', { name: /View haul #42 detail/i })).toHaveAttribute('href', '/runs/42')
   })
 
   it('shows the stored failed status instead of claiming completion', async () => {
@@ -118,7 +139,7 @@ describe('BacktestView', () => {
     await waitFor(() => expect(screen.getByText('Failed')).toBeInTheDocument())
     expect(screen.queryByText('Evaluation finished')).not.toBeInTheDocument()
     // The run id and the path to the full persisted evidence stay available.
-    expect(screen.getByRole('link', { name: /View run #42 detail/i })).toHaveAttribute('href', '/runs/42')
+    expect(screen.getByRole('link', { name: /View haul #42 detail/i })).toHaveAttribute('href', '/runs/42')
   })
 
   it('leaves the result unknown with a retry when the status read fails', async () => {
@@ -135,14 +156,14 @@ describe('BacktestView', () => {
     await waitFor(() =>
       expect(
         screen.getByText(
-          "Could not read run #42's persisted status. The result is unknown — it is not treated as completed."
+          "Could not read haul #42's persisted status. The result is unknown — it is not treated as completed."
         )
       ).toBeInTheDocument()
     )
     expect(screen.getByText('Status unknown')).toBeInTheDocument()
     expect(screen.queryByText('Evaluation finished')).not.toBeInTheDocument()
     // The run id is kept so the user can still open Run Detail.
-    expect(screen.getByRole('link', { name: /View run #42 detail/i })).toHaveAttribute('href', '/runs/42')
+    expect(screen.getByRole('link', { name: /View haul #42 detail/i })).toHaveAttribute('href', '/runs/42')
 
     // The retry re-reads persisted state and adopts the stored terminal status.
     vi.mocked(mock.getRun).mockResolvedValue(
@@ -173,7 +194,7 @@ describe('BacktestView', () => {
     // code path already covered by the backtest lifecycle tests above.
     await waitFor(() => expect(screen.getByText('Evaluation in progress…')).toBeInTheDocument())
     expect(screen.queryByText('Evaluation finished')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /View run #7 detail/i })).toHaveAttribute('href', '/runs/7')
+    expect(screen.getByRole('link', { name: /View haul #7 detail/i })).toHaveAttribute('href', '/runs/7')
   })
 
   it('never shows a comparison against production totals for either mode', async () => {
@@ -557,7 +578,7 @@ describe('BacktestView', () => {
       fireEvent.click(screen.getByRole('button', { name: /Run backtest/i }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(message)
-      expect(screen.queryByText('Requested run')).not.toBeInTheDocument()
+      expect(screen.queryByText('Requested haul')).not.toBeInTheDocument()
     })
   })
 })

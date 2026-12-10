@@ -1,0 +1,187 @@
+<style>
+  .ys *{box-sizing:border-box}
+  @keyframes ys-breathe{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-1.5px) scaleY(1.015)}}
+  @keyframes ys-blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+  @keyframes ys-pom{0%,100%{transform:rotate(0)}50%{transform:rotate(8deg)}}
+  @keyframes ys-snow{from{transform:translateY(-10px)}to{transform:translateY(200px)}}
+  @keyframes ys-twinkle{0%,100%{opacity:1}50%{opacity:.35}}
+  @keyframes ys-bulb{0%,100%{opacity:1}50%{opacity:.45}}
+  @keyframes ys-leaf{0%{transform:translate(0,-10px) rotate(0)}100%{transform:translate(30px,200px) rotate(320deg)}}
+  @keyframes ys-confetti{0%{transform:translateY(-10px) rotate(0)}100%{transform:translateY(200px) rotate(540deg)}}
+  .ys .breathe{animation:ys-breathe 3.2s ease-in-out infinite;transform-origin:50% 100%;transform-box:fill-box}
+  .ys .eye{animation:ys-blink 4.5s infinite;transform-origin:center;transform-box:fill-box}
+  .ys .pom{animation:ys-pom 3.2s ease-in-out infinite;transform-origin:0% 100%;transform-box:fill-box}
+  .ys .flake{position:absolute;top:0;width:5px;height:5px;border-radius:50%;background:#fff;animation:ys-snow 7s linear infinite;opacity:.9}
+  .ys .star{animation:ys-twinkle 2.5s ease-in-out infinite}
+  .ys .bulb{animation:ys-bulb 1.8s ease-in-out infinite}
+  .ys .leaf{position:absolute;top:0;width:8px;height:6px;border-radius:0 6px;animation:ys-leaf 8s linear infinite}
+  .ys .conf{position:absolute;top:0;width:5px;height:8px;animation:ys-confetti 5s linear infinite}
+  @media (prefers-reduced-motion:reduce){.ys *{animation:none!important}}
+  .ys .scene{position:relative;height:230px;border-radius:14px;overflow:hidden}
+  .ys .ground{position:absolute;left:0;right:0;bottom:0;height:46px}
+  .ys .label{position:absolute;left:12px;top:10px;font:800 11px ui-sans-serif,system-ui;letter-spacing:.12em;padding:3px 8px;border-radius:6px}
+  .ys .bubble{position:absolute;right:10px;bottom:56px;max-width:46%;background:#fff;color:#2b1a05;border-radius:12px 12px 4px 12px;padding:7px 10px;font:500 12px/1.35 ui-sans-serif,system-ui;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+  .ys .tile{background:#fff;border-radius:14px;padding:10px;text-align:center;box-shadow:0 2px 0 #f0dcbb;font-family:ui-rounded,ui-sans-serif,system-ui;color:#2b1a05}
+  .ys .tile b{display:block;font-size:13px}
+  .ys .tile span{font-size:11.5px;color:#7a5523}
+</style>
+
+<div class="ys">
+<h2>Yu through the seasons, and through the day</h2>
+<p class="subtitle">Great idea. It turns YuHaul into something that feels alive all year. Today is 9 December, so Yu is already in Christmas mode. Below: Christmas Yu at four times of day, the rest of Yu's year, and the rules that keep it fun <i>and</i> honest.</p>
+
+<!-- ============ 1. CHRISTMAS, FOUR TIMES OF DAY ============ -->
+<h3 style="margin:16px 0 8px">1 · Christmas Yu, morning → day → dusk → night</h3>
+<p style="margin:0 0 12px;font-size:14px;color:var(--text-secondary,#666)">The sky follows <b>your device's clock</b>. Yu's <b>mood</b> still follows YuHaul's real state: at night Yu turns on the headlights, but Yu only <i>sleeps</i> when the quota really is used up, so you never mistake "it's late" for "nothing is happening".</p>
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px">
+
+  <!-- MORNING -->
+  <div class="scene" style="background:linear-gradient(#f9c6b8,#fde2c2 55%,#fff1dc)">
+    <span class="label" style="background:rgba(255,255,255,.75);color:#7a3b1d">MORNING · 07:40</span>
+    <div style="position:absolute;left:30px;bottom:36px;width:44px;height:44px;border-radius:50%;background:#ffcf7a;box-shadow:0 0 30px #ffcf7a"></div>
+    <div class="ground" style="background:#fbfdff;box-shadow:0 -4px 0 #e6eef7 inset"></div>
+    <svg viewBox="0 0 140 110" width="130" height="102" style="position:absolute;left:70px;bottom:20px" aria-hidden="true">
+      <g class="breathe">
+        <rect x="24" y="30" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="24" y="74" width="92" height="12" rx="6" fill="#d85f05"/>
+        <rect x="38" y="40" width="64" height="28" rx="11" fill="#fff"/>
+        <rect class="eye" x="54" y="47" width="8" height="12" rx="4" fill="#2b1a05"/><rect class="eye" x="78" y="47" width="8" height="12" rx="4" fill="#2b1a05"/>
+        <path d="M64 63 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M30 34 L74 2 L92 30 Z" fill="#d62828"/><g class="pom"><path d="M74 2 q20 -2 26 16" stroke="#d62828" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="101" cy="20" r="7" fill="#fff"/></g>
+        <rect x="26" y="26" width="70" height="10" rx="5" fill="#fff" transform="rotate(-8 60 30)"/>
+        <rect x="24" y="72" width="92" height="9" rx="4" fill="#1f7a4d"/><rect x="40" y="72" width="8" height="9" fill="#d62828"/><rect x="62" y="72" width="8" height="9" fill="#d62828"/><rect x="84" y="72" width="8" height="9" fill="#d62828"/>
+      </g>
+      <circle cx="45" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="95" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/>
+    </svg>
+    <div class="bubble">God morgen! 3 keepers arrived overnight. 🎄</div>
+    <span class="flake" style="left:20%;animation-delay:-1s"></span><span class="flake" style="left:55%;animation-delay:-3s;width:4px;height:4px"></span><span class="flake" style="left:85%;animation-delay:-5s"></span>
+  </div>
+
+  <!-- DAY -->
+  <div class="scene" style="background:linear-gradient(#bfe0ff,#e6f3ff 60%,#f4f9ff)">
+    <span class="label" style="background:rgba(255,255,255,.8);color:#1d4e89">DAY · 12:30</span>
+    <div class="ground" style="background:#ffffff;box-shadow:0 -4px 0 #dbe8f5 inset"></div>
+    <!-- snowman -->
+    <div style="position:absolute;left:22px;bottom:34px;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:inset -3px -3px 0 #dbe8f5"></div>
+    <div style="position:absolute;left:28px;bottom:62px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:inset -2px -2px 0 #dbe8f5"></div>
+    <div style="position:absolute;left:38px;bottom:72px;width:9px;height:3px;background:#ff8c1a;border-radius:2px"></div>
+    <svg viewBox="0 0 140 110" width="130" height="102" style="position:absolute;left:70px;bottom:20px" aria-hidden="true">
+      <g class="breathe">
+        <rect x="24" y="30" width="92" height="56" rx="18" fill="#ff7a1a"/><rect x="24" y="74" width="92" height="12" rx="6" fill="#d85f05"/>
+        <rect x="38" y="40" width="64" height="28" rx="11" fill="#fff"/>
+        <rect class="eye" x="54" y="47" width="8" height="12" rx="4" fill="#2b1a05"/><rect class="eye" x="78" y="47" width="8" height="12" rx="4" fill="#2b1a05"/>
+        <path d="M64 63 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M30 34 L74 2 L92 30 Z" fill="#d62828"/><g class="pom"><path d="M74 2 q20 -2 26 16" stroke="#d62828" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="101" cy="20" r="7" fill="#fff"/></g>
+        <rect x="26" y="26" width="70" height="10" rx="5" fill="#fff" transform="rotate(-8 60 30)"/>
+        <rect x="24" y="72" width="92" height="9" rx="4" fill="#1f7a4d"/><rect x="40" y="72" width="8" height="9" fill="#d62828"/><rect x="62" y="72" width="8" height="9" fill="#d62828"/><rect x="84" y="72" width="8" height="9" fill="#d62828"/>
+        <path d="M24 46 q0 -16 14 -16 h64 q14 0 14 16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/>
+      </g>
+      <circle cx="45" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="95" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/>
+    </svg>
+    <div class="bubble">All quiet. Next haul at 14:00.</div>
+  </div>
+
+  <!-- DUSK -->
+  <div class="scene" style="background:linear-gradient(#3b2d6b,#a0508a 45%,#f19a6b 80%,#f7c58a)">
+    <span class="label" style="background:rgba(0,0,0,.35);color:#ffe6d1">DUSK · 15:20</span>
+    <div class="ground" style="background:#e9e3f3;box-shadow:0 -4px 0 #cfc4e3 inset"></div>
+    <!-- tree with lights -->
+    <svg viewBox="0 0 50 80" width="46" height="74" style="position:absolute;left:18px;bottom:36px" aria-hidden="true">
+      <path d="M25 2 L46 70 H4 Z" fill="#1f5a3d"/><rect x="21" y="70" width="8" height="8" fill="#6b3d1a"/>
+      <circle class="bulb" cx="20" cy="30" r="2.5" fill="#ffd166"/><circle class="bulb" style="animation-delay:.6s" cx="31" cy="42" r="2.5" fill="#ff6b6b"/><circle class="bulb" style="animation-delay:1.2s" cx="16" cy="54" r="2.5" fill="#7cc4ff"/><circle class="bulb" style="animation-delay:.3s" cx="34" cy="60" r="2.5" fill="#ffd166"/>
+      <path d="M25 0 l2 5 5 0 -4 3 2 5 -5 -3 -5 3 2 -5 -4 -3 5 0z" fill="#ffd166"/>
+    </svg>
+    <svg viewBox="0 0 140 110" width="130" height="102" style="position:absolute;left:70px;bottom:20px" aria-hidden="true">
+      <g class="breathe">
+        <rect x="24" y="30" width="92" height="56" rx="18" fill="#f06c14"/><rect x="24" y="74" width="92" height="12" rx="6" fill="#c9560a"/>
+        <rect x="38" y="40" width="64" height="28" rx="11" fill="#fff6ee"/>
+        <rect class="eye" x="54" y="47" width="8" height="12" rx="4" fill="#2b1a05"/><rect class="eye" x="78" y="47" width="8" height="12" rx="4" fill="#2b1a05"/>
+        <path d="M64 63 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M30 34 L74 2 L92 30 Z" fill="#c41f1f"/><g class="pom"><path d="M74 2 q20 -2 26 16" stroke="#c41f1f" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="101" cy="20" r="7" fill="#fff"/></g>
+        <rect x="26" y="26" width="70" height="10" rx="5" fill="#fff" transform="rotate(-8 60 30)"/>
+        <rect x="24" y="72" width="92" height="9" rx="4" fill="#1f7a4d"/><rect x="40" y="72" width="8" height="9" fill="#c41f1f"/><rect x="62" y="72" width="8" height="9" fill="#c41f1f"/><rect x="84" y="72" width="8" height="9" fill="#c41f1f"/>
+        <!-- string lights on roof -->
+        <path d="M30 32 q15 8 30 0 q15 8 30 0 q12 6 22 2" stroke="#2b1a05" stroke-width="1" fill="none"/>
+        <circle class="bulb" cx="40" cy="36" r="2.6" fill="#ffd166"/><circle class="bulb" style="animation-delay:.5s" cx="60" cy="33" r="2.6" fill="#ff6b6b"/><circle class="bulb" style="animation-delay:1s" cx="78" cy="36" r="2.6" fill="#7cc4ff"/><circle class="bulb" style="animation-delay:1.4s" cx="100" cy="34" r="2.6" fill="#a7f3a0"/>
+      </g>
+      <circle cx="45" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/><circle cx="95" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"/>
+    </svg>
+    <div class="bubble">It's getting dark early. Haul #43 brought 2 more.</div>
+    <span class="flake" style="left:40%;animation-delay:-2s"></span><span class="flake" style="left:75%;animation-delay:-4s;width:4px;height:4px"></span>
+  </div>
+
+  <!-- NIGHT -->
+  <div class="scene" style="background:linear-gradient(#070b1f,#12204a 70%,#1c2c5c)">
+    <span class="label" style="background:rgba(255,255,255,.12);color:#dbe4ff">NIGHT · 23:10</span>
+    <svg viewBox="0 0 300 120" width="100%" height="120" style="position:absolute;left:0;top:0" aria-hidden="true">
+      <circle class="star" cx="40" cy="30" r="1.6" fill="#fff"/><circle class="star" style="animation-delay:.8s" cx="110" cy="18" r="1.3" fill="#fff"/><circle class="star" style="animation-delay:1.6s" cx="190" cy="40" r="1.5" fill="#fff"/><circle class="star" style="animation-delay:.4s" cx="250" cy="22" r="1.2" fill="#fff"/>
+      <path d="M262 50 a16 16 0 1 0 12 -26 a13 13 0 1 1 -12 26z" fill="#fff3c4"/>
+      <path d="M0 70 q80 -30 160 -6 q70 20 140 -12" stroke="#5ef0b4" stroke-width="10" fill="none" opacity=".25"/>
+    </svg>
+    <div class="ground" style="background:#c9d3ee;box-shadow:0 -4px 0 #a9b6dc inset"></div>
+    <!-- headlight beams -->
+    <div style="position:absolute;left:106px;bottom:22px;width:160px;height:40px;background:radial-gradient(ellipse at left,rgba(255,240,170,.55),transparent 70%)"></div>
+    <svg viewBox="0 0 140 110" width="130" height="102" style="position:absolute;left:70px;bottom:20px" aria-hidden="true">
+      <g class="breathe">
+        <rect x="24" y="30" width="92" height="56" rx="18" fill="#c95a12"/><rect x="24" y="74" width="92" height="12" rx="6" fill="#a8480a"/>
+        <rect x="38" y="40" width="64" height="28" rx="11" fill="#f3ead8"/>
+        <rect class="eye" x="54" y="47" width="8" height="12" rx="4" fill="#2b1a05"/><rect class="eye" x="78" y="47" width="8" height="12" rx="4" fill="#2b1a05"/>
+        <path d="M64 63 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path d="M30 34 L74 2 L92 30 Z" fill="#a51b1b"/><g class="pom"><path d="M74 2 q20 -2 26 16" stroke="#a51b1b" stroke-width="10" fill="none" stroke-linecap="round"/><circle cx="101" cy="20" r="7" fill="#f3ead8"/></g>
+        <rect x="26" y="26" width="70" height="10" rx="5" fill="#f3ead8" transform="rotate(-8 60 30)"/>
+        <circle cx="32" cy="80" r="4.5" fill="#fff3a8"/><circle cx="108" cy="80" r="4.5" fill="#fff3a8"/>
+      </g>
+      <circle cx="45" cy="92" r="9" fill="#2b1a05" stroke="#8d8fb0" stroke-width="4"/><circle cx="95" cy="92" r="9" fill="#2b1a05" stroke="#8d8fb0" stroke-width="4"/>
+    </svg>
+    <div class="bubble">Still up? Next haul at 00:00. Lights are on. ✨</div>
+    <span class="flake" style="left:25%;animation-delay:-1.5s"></span><span class="flake" style="left:60%;animation-delay:-4.5s;width:4px;height:4px"></span><span class="flake" style="left:88%;animation-delay:-6s"></span>
+  </div>
+</div>
+
+<!-- ============ 2. CHRISTMAS BOARD ============ -->
+<h3 style="margin:24px 0 8px">2 · The board gets decorated too, but stays fully readable</h3>
+<div style="background:#fffaf2;border-radius:14px;padding:16px;font-family:ui-sans-serif,system-ui">
+  <div style="position:relative;background:#1b1a17;border-radius:14px;padding:22px 14px 12px;color:#ffd08a;font-family:ui-monospace,'SF Mono',Menlo,monospace;box-shadow:0 4px 0 #0e0d0b;max-width:640px">
+    <!-- snow cap + lights -->
+    <div style="position:absolute;left:6px;right:6px;top:-6px;height:12px;background:#fff;border-radius:10px 10px 12px 12px;box-shadow:0 2px 0 #dbe8f5"></div>
+    <svg viewBox="0 0 640 20" width="100%" height="20" style="position:absolute;left:0;top:4px" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 4 q40 12 80 0 q40 12 80 0 q40 12 80 0 q40 12 80 0 q40 12 80 0 q40 12 80 0 q40 12 80 0 q40 12 80 0" stroke="#4a4436" stroke-width="1.2" fill="none"/>
+      <circle class="bulb" cx="40" cy="10" r="3.4" fill="#ff6b6b"/><circle class="bulb" style="animation-delay:.5s" cx="120" cy="10" r="3.4" fill="#ffd166"/><circle class="bulb" style="animation-delay:1s" cx="200" cy="10" r="3.4" fill="#7cc4ff"/><circle class="bulb" style="animation-delay:1.5s" cx="280" cy="10" r="3.4" fill="#a7f3a0"/><circle class="bulb" cx="360" cy="10" r="3.4" fill="#ff6b6b"/><circle class="bulb" style="animation-delay:.5s" cx="440" cy="10" r="3.4" fill="#ffd166"/><circle class="bulb" style="animation-delay:1s" cx="520" cy="10" r="3.4" fill="#7cc4ff"/><circle class="bulb" style="animation-delay:1.5s" cx="600" cy="10" r="3.4" fill="#a7f3a0"/>
+    </svg>
+    <div style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:.14em;color:#a8916b;margin-top:6px"><span>DEPARTURES · HAUL #42</span><span>🎄 15 DAYS TO CHRISTMAS EVE</span></div>
+    <div style="margin-top:8px;display:grid;grid-template-columns:30px 1fr 70px 120px;gap:8px 10px;font-size:13.5px;font-weight:700">
+      <span style="color:#a8916b">01</span><span>NEW DISCOVERIES</span><span>+2</span><span style="color:#6ee7a0">● ON TIME</span>
+      <span style="color:#a8916b">02</span><span>AMBIENT</span><span>0</span><span style="color:#fbbf24">▲ EMPTY 14 DAYS</span>
+      <span style="color:#a8916b">03</span><span>ROTATION</span><span>+1</span><span style="color:#6ee7a0">● ON TIME</span>
+    </div>
+  </div>
+  <p style="font-size:13px;color:#7a5523;margin:12px 0 0">Decorations only sit <i>around</i> the board: a snow cap and a string of lights. Nothing ever covers a number, and the status colours never change with the season.</p>
+</div>
+
+<!-- ============ 3. YU'S YEAR ============ -->
+<h3 style="margin:24px 0 8px">3 · Yu's year</h3>
+<p style="margin:0 0 12px;font-size:14px;color:var(--text-secondary,#666)">The dates are suggestions. I've assumed a Norwegian calendar and Northern-hemisphere seasons (snow in winter). Tell me which ones you want.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;background:#fffaf2;padding:14px;border-radius:14px">
+  <div class="tile"><div style="font-size:30px">🥳</div><b>New Year</b><span>27 Dec – 2 Jan<br>party hat, confetti</span></div>
+  <div class="tile"><div style="font-size:30px">🧣</div><b>Deep winter</b><span>Jan – Feb<br>beanie, snow, northern lights</span></div>
+  <div class="tile"><div style="font-size:30px">🐣</div><b>Easter</b><span>Easter week<br>yellow scarf, a chick on the roof</span></div>
+  <div class="tile"><div style="font-size:30px">🌷</div><b>Spring</b><span>Mar – May<br>flower on the roof, melting snow</span></div>
+  <div class="tile" style="outline:2px dashed #e0a54a"><div style="font-size:30px">🇳🇴</div><b>17. mai?</b><span>Constitution Day<br>flags and a ribbon (your call)</span></div>
+  <div class="tile"><div style="font-size:30px">😎</div><b>Summer</b><span>Jun – Aug<br>sunglasses, midnight sun</span></div>
+  <div class="tile"><div style="font-size:30px">🍂</div><b>Autumn</b><span>Sep – Oct<br>knitted scarf, falling leaves</span></div>
+  <div class="tile"><div style="font-size:30px">🎃</div><b>Halloween</b><span>25 – 31 Oct<br>pumpkin lantern, bats</span></div>
+  <div class="tile" style="outline:3px solid #d62828"><div style="font-size:30px">🎅</div><b>Christmas</b><span>1 – 26 Dec<br>Santa hat, stripy scarf, lights · <b style="display:inline;color:#d62828">now</b></span></div>
+</div>
+
+<!-- ============ 4. RULES ============ -->
+<div style="background:var(--bg-secondary);border-radius:12px;padding:16px 20px;margin:22px 0;font-size:14px;line-height:1.6">
+  <strong>Three layers, each with its own job, so the fun never lies:</strong>
+  <ol style="margin:8px 0 0;padding-left:20px">
+    <li><b>Mood shows what YuHaul is doing</b> (ready, hauling, proud, out of fuel, needs you, stuck, offline). It always wins. A worried Yu in a Santa hat is still clearly worried, and the mood is written in words.</li>
+    <li><b>The outfit shows the date</b> (season or holiday). It is only an extra layer drawn on top of Yu, so every mood works with every outfit.</li>
+    <li><b>The sky shows the time</b> on your device (morning, day, dusk, night). Night means headlights and stars, <i>never</i> sleeping. Only an empty quota makes Yu sleep.</li>
+  </ol>
+  <p style="margin:10px 0 0"><b>Settings:</b> "Seasonal outfits" on/off, "Time-of-day sky" on/off, and the motion levels from before. Snow, leaves and twinkling lights all stop under reduced motion. Text over each sky keeps WCAG AA contrast; the board is always dark, so the numbers never change contrast.</p>
+  <p style="margin:6px 0 0"><b>Cheap to build:</b> one Yu drawing with mood faces, outfit overlays and sky backgrounds as separate pieces, plus a small calendar of date ranges. Adding a new season later means drawing one outfit, not touching any screens.</p>
+</div>
+</div>

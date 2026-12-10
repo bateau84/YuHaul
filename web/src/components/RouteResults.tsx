@@ -29,13 +29,13 @@ function Text({ piece }: { piece: Piece }) {
 
 function ConditionDetails({ decision }: { decision: RouteDecisionSummary }) {
   const c = decision.failed_condition
-  if (!c) return <p>Condition details are in the full decision detail.</p>
+  if (!c) return <p>Condition details are in the full journey.</p>
   if (c.composition === 'OR') {
-    return <p>None of {c.condition_count} conditions matched. Condition details are in the full decision detail.</p>
+    return <p>None of {c.condition_count} conditions matched. Condition details are in the full journey.</p>
   }
   return <>
     <p>{failedConditionDetail(c)}</p>
-    {c.further_failed > 0 && <p>{c.further_failed} more {c.further_failed === 1 ? 'condition was' : 'conditions were'} not met. Condition details are in the full decision detail.</p>}
+    {c.further_failed > 0 && <p>{c.further_failed} more {c.further_failed === 1 ? 'condition was' : 'conditions were'} not met. Condition details are in the full journey.</p>}
   </>
 }
 
@@ -76,11 +76,11 @@ function RouteLineItem({ decision, runId, videoId, simulation }: {
           {simulation && <p>Simulated result. No playlist was changed.</p>}
           <p>{routeAttribution(decision)}</p>
           {decision.route_name_source === 'current_local' && decision.route_name && (
-            <p>This is the current route name, not necessarily the name when this run was evaluated.</p>
+            <p>This is the current route name, not necessarily the name when this haul was evaluated.</p>
           )}
           {decision.decision === 'skipped' && decision.skip_reason === 'exclusion' && <CausalExclusion decision={decision} />}
           {decision.decision === 'not_matched' && <ConditionDetails decision={decision} />}
-          <p><Link to={`/runs/${runId}/video/${videoId}`}>Open full decision detail</Link></p>
+          <p><Link to={`/runs/${runId}/video/${videoId}`}>Open the full journey</Link></p>
         </>}
       </div>
     </li>

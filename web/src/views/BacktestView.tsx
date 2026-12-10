@@ -8,6 +8,7 @@ import { useToast } from '../hooks/useToast'
 import { shortRouteId } from '../lib/route'
 import { simulationExplanation } from '../lib/outcome'
 import type { Route, Run, RunStatus } from '../types'
+import { YuStage } from '../components/ui'
 
 // Persisted-status polling for the requested run (ARD-010): while the stored
 // run is `running`, the client re-reads it. The start acknowledgement is never
@@ -80,27 +81,17 @@ function ScenarioDiff({ current, proposed }: { current: Route[]; proposed: Route
     .filter((r) => r.status !== 'unchanged')
 
   if (rows.length === 0) {
-    return <p style={{ color: 'var(--color-text-muted)' }}>Proposed configuration matches the current active configuration.</p>
+    return <p className="u-c-ink-faint">Proposed configuration matches the current active configuration.</p>
   }
 
   return (
-    <div style={{ display: 'grid', gap: 8 }}>
+    <div className="u-grid u-gap-8">
       {rows.map((row) => (
         <div
           key={row.id}
-          style={{
-            padding: 12,
-            borderRadius: 8,
-            border: '1px solid var(--color-border-default)',
-            background:
-              row.status === 'added'
-                ? 'rgba(34, 197, 94, 0.08)'
-                : row.status === 'removed'
-                  ? 'rgba(239, 68, 68, 0.08)'
-                  : 'rgba(245, 158, 11, 0.08)',
-          }}
+          className={`history-diff history-diff--${row.status === 'added' ? 'added' : row.status === 'removed' ? 'removed' : 'changed'}`}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="u-flex u-between u-center">
             <strong>
               {row.newRoute?.name ?? row.oldRoute?.name}{' '}
               <span className="route-short-id">({shortRouteId(row.id)})</span>
@@ -110,7 +101,7 @@ function ScenarioDiff({ current, proposed }: { current: Route[]; proposed: Route
             </span>
           </div>
           {row.status === 'modified' && row.oldRoute && row.newRoute && (
-            <ul style={{ fontSize: '0.875rem', marginTop: 8 }}>
+            <ul className="u-small u-mt-8">
               {row.oldRoute.name !== row.newRoute.name && (
                 <li>
                   Name: {row.oldRoute.name} → {row.newRoute.name}
@@ -118,12 +109,12 @@ function ScenarioDiff({ current, proposed }: { current: Route[]; proposed: Route
               )}
               {row.oldRoute.is_enabled !== row.newRoute.is_enabled && (
                 <li>
-                  Enabled: {String(row.oldRoute.is_enabled)} → {String(row.newRoute.is_enabled)}
+                  On the road: {row.oldRoute.is_enabled ? 'yes' : 'no'} → {row.newRoute.is_enabled ? 'yes' : 'no'}
                 </li>
               )}
               {row.oldRoute.is_final !== row.newRoute.is_final && (
                 <li>
-                  Final: {String(row.oldRoute.is_final)} → {String(row.newRoute.is_final)}
+                  Last stop: {row.oldRoute.is_final ? 'yes' : 'no'} → {row.newRoute.is_final ? 'yes' : 'no'}
                 </li>
               )}
               {(row.oldRoute.conditions ?? []).length !== (row.newRoute.conditions ?? []).length && (
@@ -315,7 +306,7 @@ export function BacktestView() {
             addToast(
               completed
                 ? `${kindLabel(target.kind)} evaluation finished`
-                : `${kindLabel(target.kind)} run ${next.status}`,
+                : `${kindLabel(target.kind)} haul ${next.status}`,
               completed ? 'success' : 'error'
             )
           }
@@ -368,9 +359,11 @@ export function BacktestView() {
       const kind = mode === 'hypothetical' ? 'backtest' : 'replay'
       // The day strings are the inputs' own values, sent unchanged (no Date).
       const days = { from: dateFrom, to: dateTo }
+      // A backtest compares the draft routes under the saved duplicate
+      // threshold, the same one production uses; it is read at start time.
       const res =
         kind === 'backtest'
-          ? await api.startBacktest({ routes: draft, duplicate_threshold: 0.5 }, days)
+          ? await api.startBacktest({ routes: draft, duplicate_threshold: (await api.getDuplicateThreshold()).threshold }, days)
           : await api.startReplay(selectedVersion ? Number(selectedVersion) : undefined, days)
       // The start response is only an acknowledgement that a run was requested
       // (ARD-010). The run id is shown immediately; its persisted state —
@@ -386,7 +379,7 @@ export function BacktestView() {
         setRangeError(err.message)
         return
       }
-      addToast(err instanceof Error ? err.message : 'Failed to start run', 'error')
+      addToast(err instanceof Error ? err.message : 'Failed to start haul', 'error')
     } finally {
       setRunning(false)
     }
@@ -399,8 +392,9 @@ export function BacktestView() {
           Backtest & Replay
         </h1>
       </div>
+      <YuStage prop="mirror" offline={mode === 'hypothetical' && routesState === 'error'} />
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }} role="tablist" aria-label="Backtest mode">
+      <div className="u-flex u-gap-8 u-mb-16" role="tablist" aria-label="Backtest mode">
         <button
           className={`button ${mode === 'hypothetical' ? 'button--primary' : ''}`}
           onClick={() => setMode('hypothetical')}
@@ -421,7 +415,7 @@ export function BacktestView() {
 
       {mode === 'hypothetical' ? (
         routesState === 'error' ? (
-          <div style={{ marginBottom: 16 }}>
+          <div className="u-mb-16">
             <FetchErrorRegion
               ref={routesRetryRef}
               message="Failed to load routes. Check your connection and try again."
@@ -430,12 +424,12 @@ export function BacktestView() {
             />
           </div>
         ) : (
-          <div className="card" style={{ marginBottom: 16 }}>
+          <div className="card u-mb-16">
             <h2 className="section-title">Proposed configuration</h2>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+            <p className="u-c-ink-faint u-small">
               Edit routes below or upload a configuration file. Changes are not saved until applied.
             </p>
-            <div style={{ display: 'flex', gap: 8, marginTop: 12, marginBottom: 12 }} role="tablist" aria-label="Configuration input method">
+            <div className="u-flex u-gap-8 u-mt-12 u-mb-12" role="tablist" aria-label="Configuration input method">
               <button
                 className={`button ${inputMode === 'editor' ? 'button--primary' : ''}`}
                 onClick={() => setInputMode('editor')}
@@ -462,10 +456,10 @@ export function BacktestView() {
                   accept=".json,application/json"
                   aria-label="Upload configuration file"
                   onChange={handleFileUpload}
-                  style={{ marginBottom: 8 }}
+                  className="u-mb-8"
                 />
-                {uploadError && <p style={{ color: 'var(--color-danger)' }}>{uploadError}</p>}
-                <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+                {uploadError && <p className="u-c-danger-text">{uploadError}</p>}
+                <p className="u-c-ink-faint u-small">
                   Upload a JSON file containing routes. Supported shapes: an array of route objects or {'{ routes: [...] }'}.
                 </p>
               </div>
@@ -475,7 +469,7 @@ export function BacktestView() {
               draft.map((r, i) => (
                 <div
                   key={r.id}
-                  style={{ marginTop: 16, border: '1px solid var(--color-border-default)', borderRadius: 8, padding: 12 }}
+                  className="history-route u-mt-16"
                 >
                   <strong>{r.name}</strong>
                   <RouteEditor
@@ -486,6 +480,7 @@ export function BacktestView() {
                       setDraft(next)
                     }}
                     onCancel={() => {}}
+                    saveLabel="Save route"
                   />
                 </div>
               ))
@@ -493,7 +488,7 @@ export function BacktestView() {
           </div>
         )
       ) : versionsError ? (
-        <div style={{ marginBottom: 16 }}>
+        <div className="u-mb-16">
           <FetchErrorRegion
             ref={versionsRetryRef}
             message="Failed to load configuration versions. Check your connection and try again."
@@ -502,7 +497,7 @@ export function BacktestView() {
           />
         </div>
       ) : (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card u-mb-16">
           <h2 className="section-title">Select configuration version</h2>
           <select
             className="form-select"
@@ -520,15 +515,15 @@ export function BacktestView() {
       )}
 
       {mode === 'hypothetical' && routesState === 'ready' && (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card u-mb-16">
           <h2 className="section-title">Scenario diff</h2>
           <ScenarioDiff current={activeRoutes} proposed={draft} />
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card u-mb-16">
         <h2 className="section-title">Date range</h2>
-        <div style={{ display: 'grid', gap: 12, gridTemplateColumns: '1fr 1fr' }}>
+        <div className="u-two-col">
           <div>
             <label className="form-label" htmlFor="from-date">
               From date
@@ -542,14 +537,14 @@ export function BacktestView() {
             <input id="to-date" type="date" className="form-input" aria-describedby="date-range-notice" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
           </div>
         </div>
-        <p id="date-range-notice" style={{ margin: '8px 0 0', color: 'var(--color-text-muted)', fontSize: '0.875rem' }}>
+        <p id="date-range-notice" className="u-m-0 u-mt-8 u-c-ink-faint u-small">
           Days are UTC days and both days are included. The filter only covers videos whose details YuHaul still holds
           locally, which is roughly the last 30 days. Videos whose details have expired are left out, and nothing is
           requested from YouTube. With no days chosen, nothing is filtered.
         </p>
         {rangeError && (
-          <p role="alert" style={{ margin: '8px 0 0', color: 'var(--color-status-failed)' }}>
-            {rangeError}. No run was started.
+          <p role="alert" className="u-m-0 u-mt-8 u-c-bad-text">
+            {rangeError}. No haul was started.
           </p>
         )}
       </div>
@@ -559,15 +554,15 @@ export function BacktestView() {
       </button>
 
       {requested && (
-        <div className="card" style={{ marginTop: 16 }}>
-          <h2 className="section-title">Requested run</h2>
+        <div className="card u-mt-16">
+          <h2 className="section-title">Requested haul</h2>
           {/* A failed first status read leaves the result unknown: same
               FetchErrorRegion recovery shape as Run Detail's initial-load
               failure (ARD-010) — never a completion claim. */}
           {statusReadError && !runDetail && (
             <FetchErrorRegion
               ref={statusRetryRef}
-              message={`Could not read run #${requested.runId}'s persisted status. The result is unknown — it is not treated as completed.`}
+              message={`Could not read haul #${requested.runId}'s persisted status. The result is unknown — it is not treated as completed.`}
               onRetry={handleStatusRetry}
               retrying={statusRetrying}
             />
@@ -578,18 +573,18 @@ export function BacktestView() {
             <div
               role="alert"
               aria-live="assertive"
-              style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}
+              className="u-flex u-col u-start u-gap-12 u-mb-12"
             >
-              <p style={{ margin: 0, color: 'var(--color-status-failed)' }}>
-                Could not refresh run #{requested.runId}'s persisted status. The status shown may be out of date.
+              <p className="u-m-0 u-c-bad-text">
+                Could not refresh haul #{requested.runId}'s persisted status. The status shown may be out of date.
               </p>
               <button type="button" className="button" onClick={handleStatusRetry} disabled={statusRetrying}>
                 {statusRetrying ? 'Retrying…' : 'Retry'}
               </button>
             </div>
           )}
-          <p role="status" aria-live="polite" style={{ margin: '0 0 8px' }}>
-            <strong>Run #{requested.runId}</strong> ({kindLabel(requested.kind)}) —{' '}
+          <p role="status" aria-live="polite" className="u-m-0 u-mb-8">
+            <strong>Haul #{requested.runId}</strong> ({kindLabel(requested.kind)}) —{' '}
             <span>
               {runDetail
                 ? persistedStatusText(runDetail.status)
@@ -598,16 +593,16 @@ export function BacktestView() {
                   : 'Start accepted; reading persisted status…'}
             </span>
           </p>
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', margin: '0 0 12px' }}>
+          <p className="u-c-ink-faint u-small u-m-0 u-mb-12">
             {simulationExplanation}
           </p>
           {runDetail && (runDetail.status === 'failed' || runDetail.status === 'interrupted') && (
-            <p style={{ color: 'var(--color-status-failed)', fontSize: '0.875rem', margin: '0 0 12px' }}>
-              Open the run detail for the recorded reason and per-video evidence.
+            <p className="u-c-bad-text u-small u-m-0 u-mb-12">
+              Open the haul detail for the recorded reason and per-video evidence.
             </p>
           )}
           <Link to={`/runs/${requested.runId}`} className="button">
-            View run #{requested.runId} detail
+            View haul #{requested.runId} detail
           </Link>
         </div>
       )}

@@ -24,7 +24,7 @@ describe('HistoryView', () => {
     vi.restoreAllMocks()
   })
 
-  const recordedExplanation = 'This is a recorded configuration value, not a current handling choice. Current evaluation continues after duplicate matches regardless of this value, including replay and backtest. It does not establish what actions occurred in earlier runs; inspect their recorded outcomes and actions.'
+  const recordedExplanation = 'This is a recorded configuration value, not a current handling choice. Current evaluation continues after duplicate matches regardless of this value, including replay and backtest. It does not establish what actions occurred in earlier hauls; inspect their recorded outcomes and actions.'
 
   it.each(['skip', 'flag', 'continue', '  <legacy> & custom  ', 'x'.repeat(300), '', undefined])(
     'preserves the recorded summary value %j and explains it in reading order', async (value) => {

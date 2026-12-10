@@ -14,6 +14,8 @@ import {
 import * as api from '../api/client'
 import { routeLabel } from '../lib/route'
 import type { TrendBucket, RouteMatchRate } from '../types'
+import { YuStage } from '../components/ui'
+import { InsightsTabs } from '../components/InsightsTabs'
 
 // Chart row: acceptance_rate as a percentage, or null for "no data".
 interface CombinedBucket extends Omit<TrendBucket, 'acceptance_rate'> {
@@ -56,13 +58,13 @@ function computeRangeParams(range: string, customFrom: string, customTo: string)
 }
 
 const RATE_NOTE =
-  'Acceptance rate is accepted ÷ discovered, counting only runs that finished discovery. Videos accepted by other runs are not part of this rate.'
+  'Acceptance rate is accepted ÷ discovered, counting only hauls that finished discovery. Videos accepted by other hauls are not part of this rate.'
 const OUTCOME_NOTE =
-  'Accepted, rejected, deferred, failed and the other outcomes count every production run that has ended. Discovered counts only runs that finished discovery, so outcomes can add up to more than Discovered. Dry runs, replays and backtests are never counted.'
+  'Accepted, rejected, deferred, failed and the other outcomes count every production haul that has ended. Discovered counts only hauls that finished discovery, so outcomes can add up to more than Discovered. Test drives, replays and backtests are never counted.'
 
 export function rateTooltipFormatter(value: unknown): [string, string] {
   return [
-    value === null || value === undefined ? 'No data (no run finished discovery)' : `${value}% (runs that finished discovery)`,
+    value === null || value === undefined ? 'No data (no haul finished discovery)' : `${value}% (hauls that finished discovery)`,
     'Acceptance rate',
   ]
 }
@@ -83,13 +85,13 @@ function overallRate(data: CombinedBucket[]): { accepted: number; discovered: nu
 function summarizeAcceptance(data: CombinedBucket[]): string {
   if (data.length === 0) return 'No trend data available.'
   const overall = overallRate(data)
-  if (!overall) return `${data.length} periods. No acceptance rate: no run finished discovery in this range.`
-  return `${data.length} periods. Overall acceptance rate ${overall.rate}%: ${overall.accepted} accepted of ${overall.discovered} discovered, counting only runs that finished discovery.`
+  if (!overall) return `${data.length} periods. No acceptance rate: no haul finished discovery in this range.`
+  return `${data.length} periods. Overall acceptance rate ${overall.rate}%: ${overall.accepted} accepted of ${overall.discovered} discovered, counting only hauls that finished discovery.`
 }
 
 function summarizeOutcomes(data: CombinedBucket[]): string {
   if (data.length === 0) return 'No trend data available.'
-  return `${data.length} periods. Across all ended production runs: ${sum(data, (b) => b.videos_accepted)} accepted, ${sum(data, (b) => b.videos_rejected)} rejected, ${sum(data, (b) => b.videos_deferred)} deferred, ${sum(data, (b) => b.videos_failed)} failed. ${sum(data, (b) => b.videos_discovered)} discovered in runs that finished discovery.`
+  return `${data.length} periods. Across all ended production hauls: ${sum(data, (b) => b.videos_accepted)} accepted, ${sum(data, (b) => b.videos_rejected)} rejected, ${sum(data, (b) => b.videos_deferred)} deferred, ${sum(data, (b) => b.videos_failed)} failed. ${sum(data, (b) => b.videos_discovered)} discovered in hauls that finished discovery.`
 }
 
 // Aggregates per-bucket rates by route UUID, not display name: two routes may
@@ -198,19 +200,25 @@ export function AnalyticsView() {
   if (loading) return <div className="empty-state">Loading analytics...</div>
   if (error) {
     return (
-      <div className="card" role="alert">
-        <h2 className="section-title">Error loading analytics</h2>
-        <p>{error}</p>
-        <button className="button button--primary" onClick={retry}>Retry</button>
-      </div>
+      <>
+        <div className="page-header">
+          <h1 className="page-title">Insights · Trends</h1>
+        </div>
+        <YuStage prop="binoculars" offline onRetry={retry} />
+        <div className="card" role="alert">
+          <h2 className="section-title">Error loading analytics</h2>
+          <p>{error}</p>
+          <button className="button button--primary" onClick={retry}>Retry</button>
+        </div>
+      </>
     )
   }
 
   return (
     <>
       <div className="page-header">
-        <h1 className="page-title">Analytics</h1>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <h1 className="page-title">Insights · Trends</h1>
+        <div className="page-row">
           {PRESETS.map((r) => (
             <button
               key={r}
@@ -233,11 +241,14 @@ export function AnalyticsView() {
           </button>
         </div>
       </div>
+      <YuStage prop="binoculars" />
+
+      <InsightsTabs />
 
       {range === 'custom' && (
-        <div className="card" style={{ marginBottom: 16 }}>
+        <div className="card u-mb-16">
           <h2 className="section-title">Custom date range</h2>
-          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: '1fr 1fr' }}>
+          <div className="u-two-col">
             <div>
               <label className="form-label" htmlFor="analytics-from-date">
                 From date
@@ -263,18 +274,18 @@ export function AnalyticsView() {
               />
             </div>
           </div>
-          <p className="form-label" style={{ marginBottom: 0 }}>
+          <p className="form-label u-mb-0">
             Format: YYYY-MM-DD
           </p>
           {rangeParams.error && (
-            <p role="alert" style={{ color: 'var(--color-status-rejected)' }}>
+            <p role="alert" className="u-c-neutral-text">
               {rangeParams.error}
             </p>
           )}
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card u-mb-16">
         <h2 className="section-title" id={trendsId}>Acceptance rate</h2>
         <p id={rateNoteId}>{RATE_NOTE}</p>
         <p className="sr-only" id={`${trendsId}-summary`}>{summarizeAcceptance(combined)}</p>
@@ -296,7 +307,7 @@ export function AnalyticsView() {
               <Line
                 type="monotone"
                 dataKey="acceptance_rate"
-                stroke="var(--color-status-accepted)"
+                stroke="var(--ok-text)"
                 name="Acceptance rate"
                 strokeWidth={2}
                 dot={{ r: 4 }}
@@ -307,7 +318,7 @@ export function AnalyticsView() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card u-mb-16">
         <h2 className="section-title" id={volumesId}>Volume & outcome breakdown</h2>
         <p id={outcomeNoteId}>{OUTCOME_NOTE}</p>
         <p className="sr-only" id={`${volumesId}-summary`}>{summarizeOutcomes(combined)}</p>
@@ -324,18 +335,18 @@ export function AnalyticsView() {
               <YAxis />
               <Tooltip />
               <Legend />
-              <Bar dataKey="videos_accepted" name="Accepted" stackId="a" fill="var(--color-status-accepted)" />
-              <Bar dataKey="videos_rejected" name="Rejected" stackId="a" fill="var(--color-status-rejected)" />
-              <Bar dataKey="videos_deferred" name="Deferred" stackId="a" fill="var(--color-status-deferred)" />
-              <Bar dataKey="videos_failed" name="Failed" stackId="a" fill="var(--color-status-failed)" />
-              <Bar dataKey="videos_unavailable" name="Unavailable on YouTube" stackId="a" fill="var(--color-status-excluded)" />
-              <Bar dataKey="videos_not_yet_evaluated" name="Not yet evaluated" stackId="a" fill="var(--color-status-not-evaluated)" />
+              <Bar dataKey="videos_accepted" name="Accepted" stackId="a" fill="var(--ok-text)" />
+              <Bar dataKey="videos_rejected" name="Rejected" stackId="a" fill="var(--neutral-text)" />
+              <Bar dataKey="videos_deferred" name="Deferred" stackId="a" fill="var(--warn-text)" />
+              <Bar dataKey="videos_failed" name="Failed" stackId="a" fill="var(--bad-text)" />
+              <Bar dataKey="videos_unavailable" name="Unavailable on YouTube" stackId="a" fill="var(--bad-text)" />
+              <Bar dataKey="videos_not_yet_evaluated" name="Not yet evaluated" stackId="a" fill="var(--neutral-text)" />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
+      <div className="card u-mb-16">
         <h2 className="section-title" id={routesId}>Route match rates</h2>
         <p className="sr-only" id={`${routesId}-summary`}>{summarizeRouteMatchRates(routeRates)}</p>
         <div
@@ -351,7 +362,7 @@ export function AnalyticsView() {
               <Tooltip formatter={(value) => [`${value}%`, 'Match rate']} />
               <Legend />
               {routeSeries.map(({ route_id, label }, i) => {
-                const colors = ['var(--color-status-accepted)', 'var(--color-status-in-progress)', 'var(--color-status-deferred)']
+                const colors = ['var(--ok-text)', 'var(--info-text)', 'var(--warn-text)']
                 return (
                   <Line
                     key={route_id}
@@ -374,14 +385,14 @@ export function AnalyticsView() {
         <div className="card">
           <h2 className="section-title">Data table</h2>
           <p id={tableNoteId}>{OUTCOME_NOTE}</p>
-          <div style={{ overflowX: 'auto' }}>
+          <div className="u-scroll-x">
             <table className="table" aria-describedby={tableNoteId}>
               <thead>
                 <tr>
                   <th scope="col">Date</th>
-                  <th scope="col">Discovered (runs that finished discovery)</th>
+                  <th scope="col">Discovered (hauls that finished discovery)</th>
                   <th scope="col">Accepted</th>
-                  <th scope="col">Acceptance rate (runs that finished discovery)</th>
+                  <th scope="col">Acceptance rate (hauls that finished discovery)</th>
                   <th scope="col">Rejected</th>
                   <th scope="col">Deferred</th>
                   <th scope="col">Failed</th>
@@ -393,9 +404,9 @@ export function AnalyticsView() {
                 {combined.map((b) => (
                   <tr key={b.bucket}>
                     <td data-label="Date">{formatDate(b.bucket)}</td>
-                    <td data-label="Discovered (runs that finished discovery)">{b.acceptance_rate === null ? 'No data' : b.videos_discovered}</td>
+                    <td data-label="Discovered (hauls that finished discovery)">{b.acceptance_rate === null ? 'No data' : b.videos_discovered}</td>
                     <td data-label="Accepted">{b.videos_accepted}</td>
-                    <td data-label="Acceptance rate (runs that finished discovery)">{b.acceptance_rate === null ? 'No data' : `${b.acceptance_rate}%`}</td>
+                    <td data-label="Acceptance rate (hauls that finished discovery)">{b.acceptance_rate === null ? 'No data' : `${b.acceptance_rate}%`}</td>
                     <td data-label="Rejected">{b.videos_rejected}</td>
                     <td data-label="Deferred">{b.videos_deferred}</td>
                     <td data-label="Failed">{b.videos_failed}</td>

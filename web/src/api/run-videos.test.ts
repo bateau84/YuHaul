@@ -46,7 +46,7 @@ describe('getRunVideos', () => {
     expect(second.failed_condition).toBeUndefined()
   })
 
-  it('requests the run videos without query parameters by default', async () => {
+  it('requests the haul videos without query parameters by default', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(videoListResponse([], 0))
@@ -255,7 +255,7 @@ describe('getDecisionDetail continued actions', () => {
   const respond = (body: unknown) =>
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }))
 
-  it('maps continued_actions with the decision run, public route id and a null route name', async () => {
+  it('maps continued_actions with the decision haul, public route id and a null route name', async () => {
     respond({
       video: {
         ...video,

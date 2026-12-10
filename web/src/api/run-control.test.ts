@@ -24,12 +24,12 @@ describe('stopRun', () => {
   })
 
   it.each([
-    [400, { error: 'invalid run id', code: 'invalid_run_id' }],
+    [400, { error: 'invalid haul id', code: 'invalid_run_id' }],
     [503, { error: 'server is shutting down', code: 'shutting_down', run_id: 41 }],
-    [404, { error: 'run 41 does not exist', code: 'run_not_found', run_id: 41 }],
-    [409, { error: 'run 41 has already ended', code: 'run_ended', run_id: 41, status: 'stopped' }],
-    [409, { error: 'run 41 is not running', code: 'run_not_active', run_id: 41, reason: 'ending' }],
-    [500, { error: 'the stop was not recorded; run 41 continues', code: 'stop_failed', run_id: 41 }],
+    [404, { error: 'haul 41 does not exist', code: 'run_not_found', run_id: 41 }],
+    [409, { error: 'haul 41 has already ended', code: 'run_ended', run_id: 41, status: 'stopped' }],
+    [409, { error: 'haul 41 is not running', code: 'run_not_active', run_id: 41, reason: 'ending' }],
+    [500, { error: 'the stop was not recorded; haul 41 continues', code: 'stop_failed', run_id: 41 }],
   ])('maps %i %j to its typed code', async (status, body) => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(body, status))
 
@@ -58,7 +58,7 @@ describe('stopRun', () => {
 describe('discardRun', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('posts to the run endpoint and returns the cause', async () => {
+  it('posts to the haul endpoint and returns the cause', async () => {
     const spy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       jsonResponse({ run_id: 30, status: 'failed', outcome: 'discarded', cause: 'snapshot_unavailable' }, 200),
     )
@@ -68,13 +68,13 @@ describe('discardRun', () => {
   })
 
   it.each([
-    [400, { error: 'invalid run id', code: 'invalid_run_id' }],
+    [400, { error: 'invalid haul id', code: 'invalid_run_id' }],
     [503, { error: 'server is shutting down', code: 'shutting_down', run_id: 30 }],
     [503, { error: 'startup recovery', code: 'startup_recovery_active', run_id: 30 }],
-    [409, { error: 'a production run is already active', code: 'production_run_active', run_id: 30 }],
-    [404, { error: 'run 30 does not exist', code: 'run_not_found', run_id: 30 }],
-    [409, { error: 'run 30 has already ended', code: 'run_ended', run_id: 30, status: 'failed' }],
-    [409, { error: 'not the run', code: 'run_not_discardable', run_id: 30, reason: 'not_oldest' }],
+    [409, { error: 'a production haul is already active', code: 'production_run_active', run_id: 30 }],
+    [404, { error: 'haul 30 does not exist', code: 'run_not_found', run_id: 30 }],
+    [409, { error: 'haul 30 has already ended', code: 'run_ended', run_id: 30, status: 'failed' }],
+    [409, { error: 'not the haul', code: 'run_not_discardable', run_id: 30, reason: 'not_oldest' }],
     [500, { error: 'did not take effect', code: 'discard_failed', run_id: 30 }],
     [500, { error: 'could not confirm', code: 'discard_outcome_unknown', run_id: 30 }],
   ])('maps %i %j to its typed code', async (status, body) => {
@@ -99,7 +99,7 @@ describe('discardRun', () => {
 })
 
 describe('isStopping', () => {
-  it('is true only for a running run with a stop marker', () => {
+  it('is true only for a running haul with a stop marker', () => {
     expect(isStopping({ status: 'running', stop_requested_at: '2026-11-10T12:00:03Z' })).toBe(true)
     expect(isStopping({ status: 'running', stop_requested_at: null })).toBe(false)
     expect(isStopping({ status: 'running' })).toBe(false)
@@ -121,9 +121,9 @@ describe('endRun', () => {
   })
 
   it.each([
-    [400, { error: 'invalid run id', code: 'invalid_run_id' }],
-    [404, { error: 'run 14 does not exist', code: 'run_not_found', run_id: 14 }],
-    [409, { error: 'run 14 has already ended', code: 'run_ended', run_id: 14, status: 'failed' }],
+    [400, { error: 'invalid haul id', code: 'invalid_run_id' }],
+    [404, { error: 'haul 14 does not exist', code: 'run_not_found', run_id: 14 }],
+    [409, { error: 'haul 14 has already ended', code: 'run_ended', run_id: 14, status: 'failed' }],
     [409, { error: 'x', code: 'run_not_endable', run_id: 14, reason: 'not_production', run_type: 'replay' }],
     [409, { error: 'x', code: 'run_not_endable', run_id: 14, reason: 'not_legacy' }],
     [409, { error: 'x', code: 'run_not_endable', run_id: 14, reason: 'executing' }],
@@ -154,7 +154,7 @@ describe('endRun', () => {
 })
 
 describe('canOfferStop', () => {
-  it('is true only for a run saved as running that the server is executing', () => {
+  it('is true only for a haul saved as running that the server is executing', () => {
     expect(canOfferStop({ status: 'running', executing: true })).toBe(true)
     // run 14: saved as running, nothing executes it
     expect(canOfferStop({ status: 'running', executing: false })).toBe(false)

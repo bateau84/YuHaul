@@ -52,7 +52,7 @@ describe('ErrorsView', () => {
   it('renders errors and deferred queues with retry/dismiss actions', async () => {
     renderWithProviders(<ErrorsView />)
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Errors & Deferred/i })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Errors' })).toBeInTheDocument())
 
     // Default errors tab should show the mock error.
     await waitFor(() => expect(screen.getByText('Ambient Study Session')).toBeInTheDocument())
@@ -65,7 +65,7 @@ describe('ErrorsView', () => {
     expect(within(errorRow!).getByRole('button', { name: /Remove/i })).toBeInTheDocument()
 
     // Switch to deferred tab.
-    fireEvent.click(screen.getByRole('tab', { name: /Deferred/i }))
+    fireEvent.click(screen.getByRole('tab', { name: /Holding bay \(deferred\)/i }))
     await waitFor(() => expect(screen.getByText('Pop Hit 2026')).toBeInTheDocument())
     const deferredRow = screen.getByText('Pop Hit 2026').closest('tr')
     expect(within(deferredRow!).getByText('Quota exhausted')).toBeInTheDocument()
@@ -84,15 +84,15 @@ describe('ErrorsView', () => {
       { ...base, id: 3, run_id: 43, deferral_reason: 'stopped_by_user', deferred_reason_unavailable: true },
     ])
     renderWithProviders(<ErrorsView />)
-    await waitFor(() => expect(screen.getByRole('tab', { name: /Deferred/i })).toBeEnabled())
-    fireEvent.click(screen.getByRole('tab', { name: /Deferred/i }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: /Holding bay \(deferred\)/i })).toBeEnabled())
+    fireEvent.click(screen.getByRole('tab', { name: /Holding bay \(deferred\)/i }))
 
     const stopped = (await screen.findByText('Stopped One')).closest('tr')!
-    expect(within(stopped).getByText('Waiting for the next run. Run 41 was stopped by user.')).toBeInTheDocument()
-    expect(within(stopped).getByText('Eligible for the next run')).toBeInTheDocument()
+    expect(within(stopped).getByText('Waiting for the next haul. Haul 41 was stopped by user.')).toBeInTheDocument()
+    expect(within(stopped).getByText('Eligible for the next haul')).toBeInTheDocument()
     const discarded = screen.getByText('Discarded One').closest('tr')!
-    expect(within(discarded).getByText('Waiting for the next run. Run 42 was discarded.')).toBeInTheDocument()
-    expect(screen.getByText('Waiting for the next run.')).toBeInTheDocument()
+    expect(within(discarded).getByText('Waiting for the next haul. Haul 42 was discarded.')).toBeInTheDocument()
+    expect(screen.getByText('Waiting for the next haul.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Dismiss deferred item: video 5' })).toBeInTheDocument()
   })
 
@@ -107,7 +107,7 @@ describe('ErrorsView', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByText('Waiting One')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /Deferred/ })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /Holding bay \(deferred\)/ })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('warns that a handed-over item will not be retried and dismisses only after confirming', async () => {
@@ -163,7 +163,7 @@ describe('ErrorsView', () => {
 
     // The tab controls stay visible but disabled until a retry succeeds.
     expect(screen.getByRole('tab', { name: /^Errors$/ })).toBeDisabled()
-    expect(screen.getByRole('tab', { name: /^Deferred$/ })).toBeDisabled()
+    expect(screen.getByRole('tab', { name: /^Holding bay \(deferred\)$/ })).toBeDisabled()
 
     // A failed fetch never renders either empty state.
     expect(screen.queryByText(/No video errors in the queue/i)).not.toBeInTheDocument()

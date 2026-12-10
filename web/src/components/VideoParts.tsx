@@ -35,11 +35,11 @@ export function QueueShort({ state }: { state: VideoQueueState }) {
     case 'deferred_pending':
       return <>Deferred — pending</>
     case 'deferred_claimed':
-      return <>Deferred — claimed by run {state.claiming_run_id ?? 'unknown'}</>
+      return <>Deferred — claimed by haul {state.claiming_run_id ?? 'unknown'}</>
     case 'errors_active':
       return <>Errors — active</>
     case 'errors_claimed':
-      return <>Errors — claimed by run {state.claiming_run_id ?? 'unknown'}</>
+      return <>Errors — claimed by haul {state.claiming_run_id ?? 'unknown'}</>
     case 'removed_by_user':
       return <>Removed by you</>
     default:
@@ -50,7 +50,7 @@ export function QueueShort({ state }: { state: VideoQueueState }) {
 export function RunLink({ id }: { id: number }) {
   // At least 24 CSS px tall (SC 2.5.8), like the other links in a result card.
   return (
-    <Link to={`/runs/${id}`} style={{ display: 'inline-block', minHeight: 24 }}>
+    <Link to={`/runs/${id}`} className="page-target">
       {runLabel(id)}
     </Link>
   )

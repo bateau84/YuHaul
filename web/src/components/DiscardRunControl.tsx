@@ -27,14 +27,14 @@ type Failure = { retryable: boolean; body: ReactNode }
 
 function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
   const code = discardRefusalCode(err)
-  const viewRun = onRunPage ? null : <Link to={`/runs/${runId}`}>View run {runId}</Link>
+  const viewRun = onRunPage ? null : <Link to={`/runs/${runId}`}>View haul {runId}</Link>
   switch (code) {
     case 'run_not_found':
       return {
         retryable: false,
         body: (
           <>
-            Discard did nothing. Run {runId} was not found. Nothing was changed. <Link to="/runs">View runs</Link>
+            Discard did nothing. Haul {runId} was not found. Nothing was changed. <Link to="/runs">View hauls</Link>
           </>
         ),
       }
@@ -43,7 +43,7 @@ function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
         retryable: false,
         body: (
           <>
-            Discard did nothing. Run {runId} has already ended, so it was not discarded again. Nothing was changed.{' '}
+            Discard did nothing. Haul {runId} has already ended, so it was not discarded again. Nothing was changed.{' '}
             {viewRun}
           </>
         ),
@@ -53,8 +53,8 @@ function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
         retryable: false,
         body: (
           <>
-            Discard did nothing. Run {runId} cannot be discarded now. Only the run that is blocking Run Now can be
-            discarded, and run {runId} is not that run. Its state may have changed. Nothing was changed. {viewRun}{' '}
+            Discard did nothing. Haul {runId} cannot be discarded now. Only the haul that is blocking Haul Now can be
+            discarded, and haul {runId} is not that haul. Its state may have changed. Nothing was changed. {viewRun}{' '}
             <Link to="/">Go to Overview</Link>
           </>
         ),
@@ -65,9 +65,9 @@ function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
         retryable: true,
         body: (
           <>
-            Discard did nothing. A production run is already running. Run {runId} was not discarded and nothing was
+            Discard did nothing. A production haul is already running. Haul {runId} was not discarded and nothing was
             changed. Wait for it to finish, then try again.{' '}
-            {active !== undefined ? <Link to={`/runs/${active}`}>View run {active}</Link> : <Link to="/runs">View runs</Link>}
+            {active !== undefined ? <Link to={`/runs/${active}`}>View haul {active}</Link> : <Link to="/runs">View hauls</Link>}
           </>
         ),
       }
@@ -78,8 +78,8 @@ function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
         retryable: true,
         body: (
           <>
-            Discard did nothing. YuHaul can&apos;t discard a run right now. It may be starting up or shutting down.
-            Nothing was changed. Try again in a minute. <Link to="/runs">View runs</Link>
+            Discard did nothing. YuHaul can&apos;t discard a haul right now. It may be starting up or shutting down.
+            Nothing was changed. Try again in a minute. <Link to="/runs">View hauls</Link>
           </>
         ),
       }
@@ -88,7 +88,7 @@ function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
         retryable: true,
         body: (
           <>
-            Discard did nothing. Run {runId} could not be saved as discarded, so it is still interrupted and nothing
+            Discard did nothing. Haul {runId} could not be saved as discarded, so it is still interrupted and nothing
             was changed. You can try again.
           </>
         ),
@@ -99,8 +99,8 @@ function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
         retryable: false,
         body: (
           <>
-            Could not confirm whether run {runId} was discarded. Open the run to check its status before trying
-            again. {viewRun ?? 'You are on that run now; reload it to check its status.'}
+            Could not confirm whether haul {runId} was discarded. Open the haul to check its status before trying
+            again. {viewRun ?? 'You are on that haul now; reload it to check its status.'}
           </>
         ),
       }
@@ -166,16 +166,16 @@ export function DiscardRunControl({ runId, cause, onRunPage = false, available =
     return (
       <div ref={focusOnAttachWithoutScroll} role="status" tabIndex={-1} className="discard-run-ack">
         <p>
-          <strong>Discarded:</strong> run {runId} is now marked failed and will not be resumed. Its unfinished videos
-          are in the deferred queue, and the next new run will process them automatically. Nothing was sent to YouTube.
-          Press Run Now to continue with the next stopped run, or to start a new run.
+          <strong>Discarded:</strong> haul {runId} is now marked failed and will not be resumed. Its unfinished videos
+          are in the deferred queue, and the next new haul will process them automatically. Nothing was sent to YouTube.
+          Press Haul Now to continue with the next stopped haul, or to start a new haul.
         </p>
         <p>
           <Link to="/errors?tab=deferred">View deferred queue</Link>
           {!onRunPage && (
             <>
               {' '}
-              <Link to={`/runs/${runId}`}>View run {runId}</Link>
+              <Link to={`/runs/${runId}`}>View haul {runId}</Link>
             </>
           )}
         </p>
@@ -192,21 +192,21 @@ export function DiscardRunControl({ runId, cause, onRunPage = false, available =
       )}
       {available && (
         <button type="button" ref={triggerRef} className="button" onClick={() => { setPageFailure(null); setOpen(true) }}>
-          Discard run {runId}
+          Discard haul {runId}
         </button>
       )}
       {available && open && (
         <ModalDialog labelledBy={titleId} describedBy={descId} initialFocusRef={keepRef} onCancel={close}>
           <div aria-busy={pending}>
-            <h2 id={titleId} className="modal-title">Discard run {runId}?</h2>
+            <h2 id={titleId} className="modal-title">Discard haul {runId}?</h2>
             <div id={descId}>
               <p>
-                Run {runId} stopped at its time limit and cannot be resumed. {reason}
+                Haul {runId} stopped at its time limit and cannot be resumed. {reason}
               </p>
               <ul>
-                <li>Run {runId} will be marked failed. It will never be resumed.</li>
+                <li>Haul {runId} will be marked failed. It will never be resumed.</li>
                 <li>
-                  Its unfinished videos will be put in the deferred queue. The next new run, from Run Now or the
+                  Its unfinished videos will be put in the deferred queue. The next new haul, from Haul Now or the
                   schedule, will process them automatically.
                 </li>
                 <li>
@@ -216,8 +216,8 @@ export function DiscardRunControl({ runId, cause, onRunPage = false, available =
                 <li>This cannot be undone.</li>
               </ul>
               <p>
-                Discarding does not start a run. After this, Run Now continues the next stopped run, or starts a new
-                run if none is left. The deferred videos wait until a new run starts. The schedule is not affected.
+                Discarding does not start a haul. After this, Haul Now continues the next stopped haul, or starts a new
+                haul if none is left. The deferred videos wait until a new haul starts. The schedule is not affected.
               </p>
             </div>
             {dialogFailure && (
@@ -227,10 +227,10 @@ export function DiscardRunControl({ runId, cause, onRunPage = false, available =
             )}
             <div className="modal-actions">
               <button type="button" ref={keepRef} className="button" disabled={pending} onClick={close}>
-                Keep run {runId}
+                Keep haul {runId}
               </button>
               <button type="button" className="button button--danger" disabled={pending} onClick={confirm}>
-                {pending ? `Discarding run ${runId}…` : `Discard run ${runId}`}
+                {pending ? `Discarding haul ${runId}…` : `Discard haul ${runId}`}
               </button>
             </div>
           </div>

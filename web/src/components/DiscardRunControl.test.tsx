@@ -38,7 +38,7 @@ function confirmButton() {
 
 async function openDialog() {
   const user = userEvent.setup()
-  const trigger = screen.getByRole('button', { name: 'Discard run 30' })
+  const trigger = screen.getByRole('button', { name: 'Discard haul 30' })
   await user.click(trigger)
   return { user, trigger }
 }
@@ -49,7 +49,7 @@ describe('DiscardRunControl', () => {
     mount()
     expect(screen.queryByRole('dialog')).toBeNull()
     await openDialog()
-    expect(screen.getByRole('dialog', { name: 'Discard run 30?' })).toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Discard haul 30?' })).toBeInTheDocument()
     expect(spy).not.toHaveBeenCalled()
   })
 
@@ -57,16 +57,16 @@ describe('DiscardRunControl', () => {
     mount({ cause: 'checkpoint_unrecognized' })
     await openDialog()
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText(/Run 30 stopped at its time limit and cannot be resumed\. Its saved progress point is not recognized\./)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Haul 30 stopped at its time limit and cannot be resumed\. Its saved progress point is not recognized\./)).toBeInTheDocument()
     const facts = within(dialog).getAllByRole('listitem').map((li) => li.textContent)
     expect(facts).toEqual([
-      'Run 30 will be marked failed. It will never be resumed.',
-      'Its unfinished videos will be put in the deferred queue. The next new run, from Run Now or the schedule, will process them automatically.',
+      'Haul 30 will be marked failed. It will never be resumed.',
+      'Its unfinished videos will be put in the deferred queue. The next new haul, from Haul Now or the schedule, will process them automatically.',
       'Nothing is sent to YouTube. Playlist additions already recorded stay recorded. An addition whose outcome could not be confirmed stays marked as unconfirmed and still blocks a repeat.',
       'This cannot be undone.',
     ])
-    expect(within(dialog).getByText(/Discarding does not start a run\./)).toBeInTheDocument()
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep run 30' })).toHaveFocus()
+    expect(within(dialog).getByText(/Discarding does not start a haul\./)).toBeInTheDocument()
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep haul 30' })).toHaveFocus()
     expect(dialog).toHaveAccessibleDescription(/stopped at its time limit/)
   })
 
@@ -86,7 +86,7 @@ describe('DiscardRunControl', () => {
   })
 
   it.each([
-    ['Keep button', async (u: ReturnType<typeof userEvent.setup>) => u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep run 30' }))],
+    ['Keep button', async (u: ReturnType<typeof userEvent.setup>) => u.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep haul 30' }))],
     ['Escape', async (u: ReturnType<typeof userEvent.setup>) => u.keyboard('{Escape}')],
     ['backdrop click', async () => { fireEvent.click(document.querySelector('.modal-backdrop') as Element) }],
   ])('closes via %s, changes nothing and returns focus to the trigger', async (_name, act) => {
@@ -108,9 +108,9 @@ describe('DiscardRunControl', () => {
     const confirm = confirmButton()
     await user.click(confirm)
 
-    const busy = await screen.findByRole('button', { name: 'Discarding run 30…' })
+    const busy = await screen.findByRole('button', { name: 'Discarding haul 30…' })
     expect(busy).toBeDisabled()
-    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep run 30' })).toBeDisabled()
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep haul 30' })).toBeDisabled()
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull()
     fireEvent.click(busy)
     await user.keyboard('{Escape}')
@@ -122,37 +122,37 @@ describe('DiscardRunControl', () => {
     const ack = await screen.findByRole('status')
     expect(ack).toHaveFocus()
     expect(ack).toHaveTextContent(
-      'Discarded: run 30 is now marked failed and will not be resumed. Its unfinished videos are in the deferred queue, and the next new run will process them automatically. Nothing was sent to YouTube. Press Run Now to continue with the next stopped run, or to start a new run.',
+      'Discarded: haul 30 is now marked failed and will not be resumed. Its unfinished videos are in the deferred queue, and the next new haul will process them automatically. Nothing was sent to YouTube. Press Haul Now to continue with the next stopped haul, or to start a new haul.',
     )
     expect(within(ack).getByRole('link', { name: 'View deferred queue' })).toHaveAttribute('href', '/errors?tab=deferred')
-    expect(within(ack).getByRole('link', { name: 'View run 30' })).toHaveAttribute('href', '/runs/30')
+    expect(within(ack).getByRole('link', { name: 'View haul 30' })).toHaveAttribute('href', '/runs/30')
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.queryByRole('button', { name: /Discard run/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Discard haul/ })).toBeNull()
     expect(onDiscarded).toHaveBeenCalledWith(discardOk)
   })
 
-  it('omits the View run link in the acknowledgement on the run page', async () => {
+  it('omits the View haul link in the acknowledgement on the haul page', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(discardOk, 200))
     mount({ onRunPage: true })
     const { user } = await openDialog()
     await user.click(confirmButton())
     const ack = await screen.findByRole('status')
-    expect(within(ack).queryByRole('link', { name: 'View run 30' })).toBeNull()
+    expect(within(ack).queryByRole('link', { name: 'View haul 30' })).toBeNull()
     expect(within(ack).getByRole('link', { name: 'View deferred queue' })).toBeInTheDocument()
   })
 
   describe('refusals that close the dialog', () => {
     it.each([
-      [404, { error: 'x', code: 'run_not_found', run_id: 30 }, 'Discard did nothing. Run 30 was not found. Nothing was changed.', ['View runs']],
-      [409, { error: 'x', code: 'run_ended', run_id: 30 }, 'Discard did nothing. Run 30 has already ended, so it was not discarded again. Nothing was changed.', ['View run 30']],
+      [404, { error: 'x', code: 'run_not_found', run_id: 30 }, 'Discard did nothing. Haul 30 was not found. Nothing was changed.', ['View hauls']],
+      [409, { error: 'x', code: 'run_ended', run_id: 30 }, 'Discard did nothing. Haul 30 has already ended, so it was not discarded again. Nothing was changed.', ['View haul 30']],
       [
         409,
         { error: 'x', code: 'run_not_discardable', run_id: 30, reason: 'not_oldest' },
-        'Discard did nothing. Run 30 cannot be discarded now. Only the run that is blocking Run Now can be discarded, and run 30 is not that run. Its state may have changed. Nothing was changed.',
-        ['View run 30', 'Go to Overview'],
+        'Discard did nothing. Haul 30 cannot be discarded now. Only the haul that is blocking Haul Now can be discarded, and haul 30 is not that haul. Its state may have changed. Nothing was changed.',
+        ['View haul 30', 'Go to Overview'],
       ],
-      [500, { error: 'x', code: 'discard_outcome_unknown', run_id: 30 }, 'Could not confirm whether run 30 was discarded. Open the run to check its status before trying again.', ['View run 30']],
-      [500, { error: 'x' }, 'Could not confirm whether run 30 was discarded. Open the run to check its status before trying again.', ['View run 30']],
+      [500, { error: 'x', code: 'discard_outcome_unknown', run_id: 30 }, 'Could not confirm whether haul 30 was discarded. Open the haul to check its status before trying again.', ['View haul 30']],
+      [500, { error: 'x' }, 'Could not confirm whether haul 30 was discarded. Open the haul to check its status before trying again.', ['View haul 30']],
     ])('%i %j', async (status, body, text, links) => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(body, status))
       const onRefused = vi.fn()
@@ -174,17 +174,17 @@ describe('DiscardRunControl', () => {
       mount()
       const { user } = await openDialog()
       await user.click(confirmButton())
-      expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm whether run 30 was discarded.')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not confirm whether haul 30 was discarded.')
       expect(spy).toHaveBeenCalledTimes(1)
     })
   })
 
   describe('refusals that keep the dialog open', () => {
     it.each([
-      [409, { error: 'x', code: 'production_run_active', run_id: 41 }, 'Discard did nothing. A production run is already running. Run 30 was not discarded and nothing was changed. Wait for it to finish, then try again.', ['View run 41']],
-      [503, { error: 'x', code: 'startup_recovery_active' }, "Discard did nothing. YuHaul can't discard a run right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.", ['View runs']],
-      [503, { error: 'x', code: 'shutting_down' }, "Discard did nothing. YuHaul can't discard a run right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.", ['View runs']],
-      [500, { error: 'x', code: 'discard_failed', run_id: 30 }, 'Discard did nothing. Run 30 could not be saved as discarded, so it is still interrupted and nothing was changed. You can try again.', []],
+      [409, { error: 'x', code: 'production_run_active', run_id: 41 }, 'Discard did nothing. A production haul is already running. Haul 30 was not discarded and nothing was changed. Wait for it to finish, then try again.', ['View haul 41']],
+      [503, { error: 'x', code: 'startup_recovery_active' }, "Discard did nothing. YuHaul can't discard a haul right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.", ['View hauls']],
+      [503, { error: 'x', code: 'shutting_down' }, "Discard did nothing. YuHaul can't discard a haul right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.", ['View hauls']],
+      [500, { error: 'x', code: 'discard_failed', run_id: 30 }, 'Discard did nothing. Haul 30 could not be saved as discarded, so it is still interrupted and nothing was changed. You can try again.', []],
     ])('%i %j', async (status, body, text, links) => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(body, status))
       mount()
@@ -196,16 +196,16 @@ describe('DiscardRunControl', () => {
       expect(alert).toHaveTextContent(text)
       expect(within(alert).queryAllByRole('link').map((a) => a.textContent)).toEqual(links)
       expect(confirmButton()).toBeEnabled()
-      expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep run 30' })).toBeEnabled()
+      expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep haul 30' })).toBeEnabled()
     })
 
-    it('production_run_active without a run id links to the runs list', async () => {
+    it('production_run_active without a haul id links to the hauls list', async () => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ error: 'x', code: 'production_run_active' }, 409))
       mount()
       const { user } = await openDialog()
       await user.click(confirmButton())
       const alert = await within(screen.getByRole('dialog')).findByRole('alert')
-      expect(within(alert).getByRole('link', { name: 'View runs' })).toBeInTheDocument()
+      expect(within(alert).getByRole('link', { name: 'View hauls' })).toBeInTheDocument()
     })
 
     it('allows a retry that then succeeds', async () => {
@@ -217,7 +217,7 @@ describe('DiscardRunControl', () => {
       await user.click(confirmButton())
       await within(screen.getByRole('dialog')).findByRole('alert')
       await user.click(confirmButton())
-      expect(await screen.findByRole('status')).toHaveTextContent('Discarded: run 30')
+      expect(await screen.findByRole('status')).toHaveTextContent('Discarded: haul 30')
     })
   })
 

@@ -24,10 +24,21 @@ import {
 import { RETRY_WORK_REMOVED, retryRunOf, usableRemovedEntry } from '../lib/retry-removed'
 import type { RemovalNoticeData } from '../lib/retry-removed'
 import type { ErrorEntry } from '../types'
+import { YuStage } from '../components/ui'
+import { useDepot } from '../yu/depot'
+import type { Overview } from '../api/overview'
+
+// Yu's Errors bubble: "needs you" or "all clear" from the depot counts (design §7).
+function errorsBubbles(depot: Overview | null) {
+  if (!depot) return []
+  const n = depot.error_count
+  return [{ text: n > 0 ? `${n} ${n === 1 ? 'thing went' : 'things went'} wrong and ${n === 1 ? 'is' : 'are'} waiting here.` : 'All clear. Nothing is waiting in Errors.' }]
+}
 
 const isUnreadableDecision = (e: ErrorEntry) => diagCode(e.error_message) === ORIGINAL_DECISION_UNAVAILABLE
 
 export function ErrorsView() {
+  const depot = useDepot()
   // "View deferred queue" links open the Deferred tab with ?tab=deferred.
   // The tab, the Deferred page position and its reason filter live in the URL
   // (design: "The paged Deferred tab"), so reload, Back and shared links restore them.
@@ -213,12 +224,13 @@ export function ErrorsView() {
   return (
     <>
       <div className="page-header">
-        <h1 className="page-title" ref={headingRef} tabIndex={-1}>Errors & Deferred</h1>
+        <h1 className="page-title" ref={headingRef} tabIndex={-1}>Errors</h1>
       </div>
+      <YuStage offline={fetchError} onRetry={handleRetry} speaksForErrors bubbles={errorsBubbles(depot)} />
       {/* Tab controls stay visible but disabled while the fetch has failed. */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }} role="tablist">
+      <div className="ui-tabs" role="tablist" aria-label="Errors sections">
         <button
-          className={`button ${tab === 'errors' ? 'button--primary' : ''}`}
+          className="ui-tabs__tab"
           onClick={() => setTab('errors')}
           role="tab"
           aria-selected={tab === 'errors'}
@@ -227,13 +239,13 @@ export function ErrorsView() {
           {fetchError || loading ? 'Errors' : `Errors (${activeCount})`}
         </button>
         <button
-          className={`button ${tab === 'deferred' ? 'button--primary' : ''}`}
+          className="ui-tabs__tab"
           onClick={() => setTab('deferred')}
           role="tab"
           aria-selected={tab === 'deferred'}
           disabled={fetchError}
         >
-          {fetchError || queueTotal === null ? 'Deferred' : `Deferred (${queueTotal.toLocaleString()})`}
+          {fetchError || queueTotal === null ? 'Holding bay (deferred)' : `Holding bay (deferred) (${queueTotal.toLocaleString()})`}
         </button>
       </div>
 
@@ -289,7 +301,7 @@ export function ErrorsView() {
                           <tr ref={i === 0 ? firstRowRef : undefined} tabIndex={-1} data-error-row>
                             <td data-label="Video" className="cell-video">
                               {e.video_title ?? e.external_video_id ?? e.video_id}
-                              {suffix && <div style={{ color: 'var(--color-text-muted)' }}>Video ID: {idText}</div>}
+                              {suffix && <div className="u-c-ink-faint">Video ID: {idText}</div>}
                             </td>
                             <td data-label="Category">{unreadable ? originalDecisionUnavailable.type : categoryLabel(e.error_category)}</td>
                             <td data-label="Reason">
@@ -316,7 +328,7 @@ export function ErrorsView() {
                               ) : removed ? (
                                 <RemovedNotice videoId={videoKey} target={target} linkRef={linkFocus.refFor(e.id)} />
                               ) : unreadable ? (
-                                <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                                <div className="u-flex u-gap-8 u-center u-wrap">
                                   <button
                                     className="button"
                                     aria-label={`Dismiss error: ${target}`}
@@ -332,7 +344,7 @@ export function ErrorsView() {
                                   <span>{originalDecisionUnavailable.noRetry}</span>
                                 </div>
                               ) : (
-                                <div style={{ display: 'flex', gap: 8 }}>
+                                <div className="u-flex u-gap-8">
                                   <button
                                     className="button"
                                     aria-label={pending ? `Retrying ${target}` : `Retry ${target}`}

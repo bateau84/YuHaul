@@ -121,7 +121,7 @@ describe('ChannelsView', () => {
     expect(screen.getByRole('button', { name: /Ignore 30 days/i })).toBeInTheDocument()
     // Recent video region renders title and outcome.
     expect(screen.getByText('Test Title')).toBeInTheDocument()
-    expect(screen.getByText('Accepted')).toBeInTheDocument()
+    expect(screen.getByText('Delivered')).toBeInTheDocument()
   })
 
   // Two routes may share a display name (BR-003 AC10); the matched-route

@@ -147,11 +147,14 @@ describe('VideosView (design: Videos — Find a Video by Title or ID)', () => {
     expect(screen.queryByText(/0 videos on this page/)).toBeNull()
   })
 
-  it('makes the Run link in a result card at least 24 CSS px tall', async () => {
+  it('makes the Haul link in a result card at least 24 CSS px tall', async () => {
     fetchMock.mockResolvedValue(json({ kind: 'results', results: pageOf() }))
     renderAt('/videos?q=title')
-    const link = await screen.findByRole('link', { name: 'Run 58' })
-    expect(link).toHaveStyle({ display: 'inline-block', minHeight: '24px' })
+    const link = await screen.findByRole('link', { name: 'Haul 58' })
+    // jsdom applies no stylesheet: check the class and its rule in index.css.
+    expect(link).toHaveClass('page-target')
+    const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8')
+    expect(css).toMatch(/\.page-target\s*\{[^}]*display:\s*inline-block;[^}]*min-height:\s*24px/)
   })
 
   // jsdom applies no stylesheet, so read index.css (as contrast.test.ts does).
@@ -249,10 +252,10 @@ describe('VideosView (design: Videos — Find a Video by Title or ID)', () => {
     expect(screen.getByText('Channel ID: UC9')).toBeInTheDocument()
     expect(screen.getByText('Source channel name unavailable')).toBeInTheDocument()
     expect(screen.getByText('Unavailable on YouTube')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Run 7' })).toHaveAttribute('href', '/runs/7')
+    expect(screen.getByRole('link', { name: 'Haul 7' })).toHaveAttribute('href', '/runs/7')
     expect(screen.getByText('Simulation only')).toBeInTheDocument()
     expect(screen.getByText('Not yet evaluated')).toBeInTheDocument()
-    expect(screen.getByText('Deferred — claimed by run 9')).toBeInTheDocument()
+    expect(screen.getByText('Deferred — claimed by haul 9')).toBeInTheDocument()
     expect(screen.getByText('Removed by you')).toBeInTheDocument()
     const announcement = screen.getByText('4 videos on this page.')
     expect(announcement).toHaveAttribute('role', 'status')
@@ -335,7 +338,7 @@ describe('VideosView (design: Videos — Find a Video by Title or ID)', () => {
 
   // Deterministic version of the race: click in the microtask that follows the
   // page 1 commit, before React's scheduler has run that commit's passive effects.
-  it('keeps the focus request when the click lands before the page 1 passive effects have run', async () => {
+  it('keeps the focus request when the click lands before the page 1 passive effects have haul', async () => {
     const p1 = pageOf({ total: 130, total_pages: 3, last_position: 50, next_cursor: 'n1', items: [video('aaaaaaaaaaa')] })
     const p2 = pageOf({ total: 130, total_pages: 3, number: 2, first_position: 51, last_position: 100, next_cursor: 'n2', prev_cursor: 'p2', items: [video('bbbbbbbbbbb')] })
     fetchMock
