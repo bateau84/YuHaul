@@ -360,7 +360,8 @@ export interface ChannelStats {
   total_discovered: number
   total_routed: number
   total_retained: number
-  usefulness_rate: number
+  // null when the server has no usefulness value for the channel.
+  usefulness_rate: number | null
   yield: number
   duplicate_rate?: number
   last_useful_discovery?: string
