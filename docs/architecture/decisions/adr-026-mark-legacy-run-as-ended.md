@@ -6,7 +6,7 @@ tags: [architecture, decision, runs, legacy, run-14, end-run, concurrency, start
 timestamp: 2026-11-11T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of [BR-036](../../requirements/requirements/br-036-mark-legacy-run-as-ended.md) AC1–AC12. Implemented 2026-11-11, review pending ([ARS-016 §9](../spec/ars-016-mark-legacy-run-as-ended.md#9-implementation-record-and-deviations)). The exact contract is [ARS-016](../spec/ars-016-mark-legacy-run-as-ended.md). It reuses the Discard pattern ([ADR-024](adr-024-discard-unusable-time-limit-run.md)) for locking and commit uncertainty, and the Stop run control ([ADR-025](adr-025-stop-active-run-and-deferred-handoff.md)) for "executing now". Independent review is recommended before implementation.
+**Status:** accepted — technical realization of [BR-036](../../requirements/requirements/br-036-mark-legacy-run-as-ended.md) AC1–AC12. The exact contract is [ARS-016](../spec/ars-016-mark-legacy-run-as-ended.md). It reuses the Discard pattern ([ADR-024](adr-024-discard-unusable-time-limit-run.md)) for locking and commit uncertainty, and the Stop run control ([ADR-025](adr-025-stop-active-run-and-deferred-handoff.md)) for "executing now".
 
 ## Summary
 

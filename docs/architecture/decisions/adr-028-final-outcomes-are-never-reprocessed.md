@@ -6,14 +6,12 @@ tags: [architecture, decision, outcomes, lifecycle, retry, deferred-queue, error
 timestamp: 2026-11-12T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md) AC1–AC12. Revised 2026-11-12 after critic review `ses_e2e6c22cfffeEhvwlTXJINOyx1` (CHANGES REQUIRED; F1–F4 and M1–M5 addressed, simplifications adopted: see "Revisions"). Not implemented when this decision was written; the current implementation state is recorded in ARS-018's status and §12. The exact contract is [ARS-018](../spec/ars-018-final-outcomes-are-never-reprocessed.md). It amends:
+**Status:** accepted — technical realization of [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md) AC1–AC12. The exact contract is [ARS-018](../spec/ars-018-final-outcomes-are-never-reprocessed.md). It amends:
 
 - the claim path of [ARS-015](../spec/ars-015-stop-run-and-deferred-handoff.md) §2.1 and its unfinished set (§2);
 - the processing of retried videos in [ADR-027](adr-027-requeue-stranded-videos.md)/[ARS-017](../spec/ars-017-requeue-stranded-videos.md) (Decision 10, §15);
 - run video inspection and per-run route statistics;
 - the authority check of `ClaimPlaylistSend` ([authorization ARS-021](../spec/ars-021-authorization-state-dispatch-and-send-guard.md)), by one optional field.
-
-The send-guard owner reviews ARS-018 §7.3 before continuation is built.
 
 ## Summary
 
@@ -37,7 +35,7 @@ This design puts one classification at both entries:
   - The main loop drops a partly done video whose original run is not the current run.
 - **Open:** everything else. This keeps today's behavior: reset and evaluate under the receiving run's configuration.
 
-The main loop also drops any member video that has an active queue item the current run does not hold. That video belongs to the queue now (critic F2).
+The main loop also drops any member video that has an active queue item the current run does not hold. That video belongs to the queue now.
 
 A later migration adds triggers that refuse any change to a final outcome. They ship only together with, or after, the claim classification. A down file is provided.
 
@@ -60,16 +58,16 @@ Later, a stale item for the rejected video W is claimed by run 50. The item is c
 | AC9 | All missing additions done → the existing `markVideoAccepted`. Deferred or failed → the existing retention, still partly done. |
 | AC10 | R0 is not unique, or unreadable → no send and no evaluation. The video becomes `failed` (`original_decision_unavailable`) in the Errors queue, where the user can only dismiss it (Designer copy). |
 | AC11 | The send guard is unchanged. The classification and the filter protect videos with nothing to guard. |
-| AC12 | The main-loop filter applies only to production runs (`mutate=true`). Simulations neither claim, filter nor write outcomes (M1). |
+| AC12 | The main-loop filter applies only to production runs (`mutate=true`). Simulations neither claim, filter nor write outcomes. |
 | BR-035 AC8, AC14; BR-017 AC19 | Continuation actions appear in the sending run's inspection, including uncertain ones (Decision 8). |
 
-## Current source (read 2026-11-12)
+## Current source
 
 **Claims and resume**
 
 - `internal/queue/retry.go:175–263` (`claimRetryGroupTx`): inserts membership (`:216`) and resets the video unconditionally when no live owner exists (`:229–233`).
 - `internal/pipeline/retry.go:121–264` (`processRetryVideo`): it evaluates whenever the outcome is `not_yet_evaluated`. A matched-less video makes `executeVideoActions` return rejected with nothing written (`pipeline.go:856–858`), and the run fails with "no durable disposition" (`retry.go:245–246`).
-- `internal/pipeline/pipeline.go:1150–1155` (`listRunVideos`): a run's members include its discoveries, its decisions and its live claims. `withoutRetryVideos` (`internal/pipeline/retry.go:361–373`) removes only videos whose queue rows name this run as `retry_run_id`. `StartRun` does not check for interrupted runs. So after a resume, the main loop can route a video that another run has claimed or continued (critic F2).
+- `internal/pipeline/pipeline.go:1150–1155` (`listRunVideos`): a run's members include its discoveries, its decisions and its live claims. `withoutRetryVideos` (`internal/pipeline/retry.go:361–373`) removes only videos whose queue rows name this run as `retry_run_id`. `StartRun` does not check for interrupted runs. So after a resume, the main loop can route a video that another run has claimed or continued.
 
 **Sending**
 
@@ -93,9 +91,9 @@ Later, a stale item for the rejected video W is claimed by run 50. The item is c
 
 ## Decision 1 — one classification, defined once
 
-Both definitions use production evidence only (critic M5). *Production* means `run_type IN ('manual','scheduled')`, matching `actionCompleted`.
+Both definitions use production evidence only. *Production* means `run_type IN ('manual','scheduled')`, matching `actionCompleted`.
 
-- **final** ⇔ `v.final_outcome IN ('accepted','rejected','excluded','unavailable_on_youtube')`. This is BR-039's definition exactly. The first draft also counted `processing_state='completed'` as final, which went beyond the requirement (critic M4). A read-only count before release confirms that no `completed` row has a non-final outcome.
+- **final** ⇔ `v.final_outcome IN ('accepted','rejected','excluded','unavailable_on_youtube')`. This is BR-039's definition exactly. Counting `processing_state='completed'` as final would go beyond the requirement. A read-only count before release confirms that no `completed` row has a non-final outcome.
 - **partly done** ⇔ not final AND `EXISTS` a `succeeded` `playlist_insert` `executed_action` for the video whose `run_id` is a production run.
 - **open** ⇔ neither.
 
@@ -118,12 +116,12 @@ The definitions are `state.FinalVideo` and `state.PartlyDoneVideo` (SQL), and `s
 
   → no send, no evaluation; `failed` with `diag:v1 phase=action_execution operation=load_run code=original_decision_unavailable`, through the existing retry-failure transaction.
 
-**Decision authority loader (critic F1).** `decisionAuthority(ctx, db, cs, decisionRunID) ([]router.Route, error)` is `productionAuthority`'s snapshot half without the run-status gate. It requires a production run type and a captured configuration, runs `validateSnapshotRoutes`, and applies the same route and order checks. Continuation uses it to read R0's routes whatever R0's status (ended runs are the normal case). Run-level gates stay on the **receiving** run: status, authority version, mutation safety version, the binding, and `admitLegacy`. `loadActions` gets `decisionRunID` for its persisted-run check, so it checks `persistedRun == decisionRunID`. With `decisionRunID == runID`, everything is exactly today's code.
+**Decision authority loader.** `decisionAuthority(ctx, db, cs, decisionRunID) ([]router.Route, error)` is `productionAuthority`'s snapshot half without the run-status gate. It requires a production run type and a captured configuration, runs `validateSnapshotRoutes`, and applies the same route and order checks. Continuation uses it to read R0's routes whatever R0's status (ended runs are the normal case). Run-level gates stay on the **receiving** run: status, authority version, mutation safety version, the binding, and `admitLegacy`. `loadActions` gets `decisionRunID` for its persisted-run check, so it checks `persistedRun == decisionRunID`. With `decisionRunID == runID`, everything is exactly today's code.
 
 | Option | Verdict |
 |---|---|
 | **Single production run referenced by the recorded successes; status-free snapshot loader (chosen)** | Uses mandatory data. The status gate is irrelevant to reading a decision. Run gates stay where they protect sending. |
-| Reuse `productionAuthority(R0)` | Rejected (critic F1): it refuses ended runs, so every real continuation fails. |
+| Reuse `productionAuthority(R0)` | Rejected: it refuses ended runs, so every real continuation fails. |
 | Latest matched decision, or the earliest success's run | Rejected: it can pick a decision the success was not made under. |
 | Store an explicit original-decision pointer | Rejected: derivable from existing data, at the cost of a migration and upkeep. |
 
@@ -134,14 +132,14 @@ The definitions are `state.FinalVideo` and `state.PartlyDoneVideo` (SQL), and `s
 | Class | Owner | Result |
 |---|---|---|
 | final | another live run | lost (unchanged) |
-| final | this run, and this run's own `run_video_outcome` holds that final outcome (the run made it final, then crashed or stopped before acknowledging; critic M2) | taken without reset. `processRetryVideo` acknowledges the receipt normally: items `completed`/`resolved`, with **no** `closed_reason`. |
+| final | this run, and this run's own `run_video_outcome` holds that final outcome (the run made it final, then crashed or stopped before acknowledging) | taken without reset. `processRetryVideo` acknowledges the receipt normally: items `completed`/`resolved`, with **no** `closed_reason`. |
 | final | anyone else, or none | close the family with `closed_reason='final_outcome'`; result `ClaimClosedFinal`; no membership, no reset |
 | partly done | — | taken. Reset to `processing_state='evaluated'`, `final_outcome='not_yet_evaluated'` (not routed). |
 | open | — | taken. Today's reset. |
 
 `createClaimedRunLocked` and the batch claim treat `ClaimClosedFinal` like a lost claim.
 
-**User retry (simplified, as the critic advised).** `RetryQueueEntry` uses one `WithRetryTx` under `productionMu`, before `auth.Bind`:
+**User retry.** `RetryQueueEntry` uses one `WithRetryTx` under `productionMu`, before `auth.Bind`:
 
 1. Look up the entry's video, whatever the entry's status, and its owner.
 2. Classify.
@@ -157,7 +155,7 @@ There is no separate pre-check transaction and no backstop path. The answer is `
 | Option | Verdict |
 |---|---|
 | **Close in the claim transaction, with a reason column (chosen)** | Atomic with the claim decision; history visible. |
-| Pre-check transaction plus a backstop in the claim, for retries | Replaced by the single transaction (critic simplification). |
+| Pre-check transaction plus a backstop in the claim, for retries | Replaced by the single transaction. |
 | Reuse `discarded`/`dismissed` | Rejected: those mean "removed by the user" (BR-037). |
 
 ## Decision 4 — handoffs and retention never re-queue a final video
@@ -166,7 +164,7 @@ There is no separate pre-check transaction and no backstop path. The answer is `
 - `retainAuthorityFailure` skips final videos.
 - `HandOffUnfinishedTx` step 1 still releases every claim of the ended run. The next claim closes the items of final videos.
 
-## Decision 5 — one main-loop input filter (critic F2, M1, simplification)
+## Decision 5 — one main-loop input filter
 
 In `executeHeld`, for production runs only (`p.isProductionRun` and mutating execution), the member list from `listRunVideos` is filtered **once**, right after `withoutRetryVideos` and before `captureSelectedCount`, through `state.RoutableByRun` (alias `v`, parameter `?run`). A member is kept only if all three hold:
 
@@ -176,7 +174,7 @@ In `executeHeld`, for production runs only (`p.isProductionRun` and mutating exe
 
 Dropped members get no transition, no decision, no outcome, no event and no provider call. The run's resume checkpoint logic is unchanged. It simply sees fewer videos.
 
-- Rule 3 covers the critic's sequence. After run R is interrupted, its deferred video V is claimed by R2. When R resumes, V is held by the queue or by R2, so R's main loop leaves V alone, whatever V's class is. V is not lost: it has an active item, or it is partly done under R2 and so continued by the next claim.
+- Rule 3 covers this sequence. After run R is interrupted, its deferred video V is claimed by R2. When R resumes, V is held by the queue or by R2, so R's main loop leaves V alone, whatever V's class is. V is not lost: it has an active item, or it is partly done under R2 and so continued by the next claim.
 - R's **own** deferred or failed members whose sink R itself created also have an active item that R does not hold. Rule 3 drops those on resume too. They are already disposed (committed deferred or failed in R), and the queue owns them, so the next new run's claim processes them. Before this change, a resumed run re-attempted its own deferred videos. Now the next claim does. Both satisfy BR-013 and BR-035 AC14.
 - Rule 2 covers a stranded member (no item) that is partly done under another run. The BR-037 re-queue then delivers it to continuation.
 
@@ -184,7 +182,7 @@ Dropped members get no transition, no decision, no outcome, no event and no prov
 
 `processRetryVideo` dispatches on the class:
 
-- final → acknowledge if this run's own outcome row holds that final outcome (M2), otherwise close with `closed_reason`;
+- final → acknowledge if this run's own outcome row holds that final outcome, otherwise close with `closed_reason`;
 - partly done → continuation;
 - open → today's path, with ARS-017's precondition.
 
@@ -204,10 +202,10 @@ WHEN OLD.final_outcome IN ('accepted','rejected','excluded','unavailable_on_yout
 BEGIN SELECT RAISE(ABORT, 'final outcome is immutable'); END;
 ```
 
-These are split into **migration 028**, separate from 027's columns (critic F3a).
+These are split into **migration 028**, separate from 027's columns.
 
 - **Why later.** Under today's unconditional claim reset, the trigger would abort a claim of a final video and roll back the whole run start, which breaks BR-035 AC15. So 028 ships in the same release as the claim classification, or later. It never ships before.
-- **Why only `final_outcome`.** The `video` trigger watches only `final_outcome`, following M4's strict definition. Changes to `processing_state` are left to the classification.
+- **Why only `final_outcome`.** The `video` trigger watches only `final_outcome`, following the strict final definition (Decision 1). Changes to `processing_state` are left to the classification.
 - **Rollback.**
   - `028_final_outcome_triggers.down.sql` drops both triggers. The application never runs down migrations. An operator rolling back past this release stops the server and runs one `sqlite3` transaction. It holds that file's two `DROP TRIGGER` statements and `UPDATE schema_migrations SET version = <target binary's newest migration>, dirty = 0`. Both parts are needed:
     - Without the `DROP TRIGGER` statements, the older binary's reset hits the trigger. Every run start then fails while a final video has an eligible item.
@@ -230,14 +228,14 @@ These are split into **migration 028**, separate from 027's columns (critic F3a)
 - **no** production success under a decision of any other run;
 - the receiving run currently holds the video's retry claim: a `retrying` deferred or Errors row with `retry_run_id = RunID`.
 
-These follow the critic's advisory. The second makes the database itself enforce the uniqueness Decision 2 relies on. The third ties continuation to the claim path. The success check, the legacy veto (receiving run) and the guard insert are unchanged.
+The second makes the database itself enforce the uniqueness Decision 2 relies on. The third ties continuation to the claim path. The success check, the legacy veto (receiving run) and the guard insert are unchanged.
 
 | Option | Verdict |
 |---|---|
 | **Send under R0's decision rows with `DecisionRunID` (chosen)** | Success records stay attributable; guard and veto unchanged. |
 | Copy R0's decisions into the receiving run | Rejected: authority checks the receiving run's snapshot, which may lack the route (the BR-039 example). |
 
-## Decision 8 — inspection and statistics for continuation sends (critic F4)
+## Decision 8 — inspection and statistics for continuation sends
 
 - **Run video detail** (`GET /api/runs/{id}/videos/{videoId}`) gains `continued_actions`: every `executed_action` of this run and video whose decision belongs to another run. Each carries:
   - `decision_run_id`, `route_decision_id`, `route_id`, and the route name from that run's snapshot;
@@ -250,7 +248,7 @@ These follow the critic's advisory. The second makes the database itself enforce
   Every existing row has `ea.run_id = rd.run_id`, because `loadActions` enforces it, so today's numbers do not change. The decision-count columns (matched, rejected and so on) still count decisions, so the sending run's matched count does not include a continued video. Its actions count does.
 - **Designer:** the label "Continues run R0's decision" in Run Detail, the route-statistics note that attempts can belong to continued decisions, and the Errors copy for `original_decision_unavailable` (it can only be dismissed).
 
-## Delivery order (critic build order, adopted)
+## Delivery order
 
 1. **Design:** this revision. The send-guard owner reviews ARS-018 §7.3.
 2. **Implementation:**
@@ -262,12 +260,12 @@ These follow the critic's advisory. The second makes the database itself enforce
 3. **Before release, three read-only counts:**
    - final videos with active items;
    - partly done videos whose successes reference more than one run;
-   - `processing_state='completed'` rows with a non-final outcome (M4).
+   - `processing_state='completed'` rows with a non-final outcome.
 
 ## Rules the implementation must preserve
 
 1. Every classification uses `state.FinalVideo`, `state.PartlyDoneVideo` and `state.RoutableByRun`.
-2. A claim of a final video, other than the M2 case, writes no membership, does not reset, and closes exactly its family with `closed_reason='final_outcome'`.
+2. A claim of a final video, other than a run acknowledging its own final outcome, writes no membership, does not reset, and closes exactly its family with `closed_reason='final_outcome'`.
 3. The claim reset runs only for open videos.
 4. A production main loop processes only `RoutableByRun` members. Simulations are untouched.
 5. A partly done video is never evaluated in production. It is sent only under R0's decisions, with R0's routes from `decisionAuthority`, and only by the run that holds its claim.
@@ -276,34 +274,18 @@ These follow the critic's advisory. The second makes the database itself enforce
 
 ## Findings
 
-| Finding | Disposition | Owner | Blocks? |
-|---|---|---|---|
-| Critic F1: `productionAuthority` and `loadActions` refuse ended original runs. | Fixed: `decisionAuthority` loader; `decisionRunID` in `loadActions`; run gates stay on the receiving run (Decisions 2 and 7). | Architect | No |
-| Critic F2: resume routes a video that another run took over. | Fixed: the main-loop filter `RoutableByRun` (Decision 5). Test K19 has the exact sequence. | Architect | No |
-| Critic F3: unsafe delivery order (triggers before classification; classification before continuation); rollback. | Fixed: triggers split into 028, shipped with or after ii; continuation in the same release as ii, or the interim hold; ARS-017 step 6 last; down file and operator note (Decision 6, Delivery order). | Architect, Implementer | Ordering |
-| Critic F4: continuation sends invisible; statistics credited to R0. | Fixed: `continued_actions` and run-attributed route statistics (Decision 8). The label goes to the Designer. | Architect, Designer | No |
-| M1–M5 | M1 filter for production runs only; M2 acknowledgement; M3 ordering sentence (ARS-018 §1); M4 strict final definition plus count; M5 production filters. | Architect, Implementer | No |
-| A video on the AC10 path can only be dismissed. | Designer copy. | Designer | No |
-| Resumed runs no longer re-attempt their own deferred members; the next claim does (Decision 5, rule 3). | Accepted: the queue owns those videos, and BR-013 and BR-035 AC14 are met. | — | No |
-
-## Revisions
-
-**2026-11-12, critic review `ses_e2e6c22cfffeEhvwlTXJINOyx1`.**
-
-- **F1:** decision authority loader, and `decisionRunID` in `loadActions`.
-- **F2:** main-loop input filter `RoutableByRun`, with three rules.
-- **F3:** triggers moved to migration 028 with a down file; continuation in the same release as the classification, or the interim hold; ARS-017 step 6 last.
-- **F4:** `continued_actions` and run-attributed route statistics.
-- **M1:** production-only filter, replacing the per-function checks.
-- **M2:** a run's own final outcome is acknowledged.
-- **M3:** ordering sentence corrected.
-- **M4:** strict final definition; the `completed` count is added.
-- **M5:** production-run filters.
-- **Simplifications adopted:** one retry transaction; one input filter. The critic's advisory claim-clause conditions were adopted.
+| Finding | Disposition |
+|---|---|
+| `productionAuthority` and `loadActions` refuse ended original runs. | The `decisionAuthority` loader and `decisionRunID` in `loadActions`; run gates stay on the receiving run (Decisions 2 and 7). |
+| A resumed run could route a video that another run took over. | The main-loop filter `RoutableByRun` (Decision 5). Test K19 has the exact sequence. |
+| Triggers before classification, or classification before continuation, is an unsafe delivery order. | Triggers are split into migration 028, shipped with or after ii; continuation ships in the same release as ii, or the interim hold; ARS-017 step 6 last; down file and operator note (Decision 6, Delivery order). |
+| Continuation sends would be invisible and their statistics credited to R0. | `continued_actions` and run-attributed route statistics (Decision 8). |
+| A video on the AC10 path can only be dismissed. | Designer copy. |
+| Resumed runs no longer re-attempt their own deferred members; the next claim does (Decision 5, rule 3). | Accepted: the queue owns those videos, and BR-013 and BR-035 AC14 are met. |
 
 ## Confirmation
 
-[ARS-018](../spec/ars-018-final-outcomes-are-never-reprocessed.md) §10 is the test list, including the critic's resume sequence (K19) and the K18 journey. ARS-018 §12 records what is implemented and its deviations.
+[ARS-018](../spec/ars-018-final-outcomes-are-never-reprocessed.md) §10 is the test list, including the resume sequence (K19) and the K18 journey. ARS-018 §12 records the realization's deviations.
 
 ## Revisit triggers
 
@@ -311,4 +293,4 @@ These follow the critic's advisory. The second makes the database itself enforce
 - Any new way for a known video to enter a production run other than a queue claim or the filtered main loop.
 - A requirement that makes `deferred` or `failed` final, or that lets a final outcome change.
 - A send path that does not go through `ClaimPlaylistSend`.
-- The M4 count is non-zero.
+- The count of `processing_state='completed'` rows with a non-final outcome is non-zero.

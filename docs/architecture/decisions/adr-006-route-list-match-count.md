@@ -76,9 +76,9 @@ The Route List has no period selector, so the time span is lifetime. The accepte
 - **Dedicated endpoint.** `GET /api/routes/{route_uuid}/stats` and a per-route `CountRouteMatches` API are not part of the supported contract. The implementation retains `ListRouteMatchCounts` only as the aggregate backing the route list; it is not a per-route endpoint.
 - **Web.** The Route List renders the returned count directly; a count-fetch failure cannot be caught per row and shown as zero because no per-row request exists.
 
-## Realization (2026-10-24)
+## Realization
 
-**Implemented:** `internal/router/store.go` computes the distinct-video production aggregate; `internal/server/server.go` joins it into `GET /api/routes` through the list response projection. `GET /api/routes/{route_uuid}` does not expose `match_count` in the target contract. No per-route stats route is registered; the former path returns 404. `ListRouteMatchCounts` remains the list-scoped store method and is not a duplicate per-route endpoint. **Identity status:** current source still serializes the route list `id` as an integer; UUID route identity is target behavior specified by ADR-011/ARS-004 and is not implemented by this match-count decision.
+`internal/router/store.go` computes the distinct-video production aggregate; `internal/server/server.go` joins it into `GET /api/routes` through the list response projection. `GET /api/routes/{route_uuid}` does not expose `match_count` in the target contract. No per-route stats route is registered; the former path returns 404. `ListRouteMatchCounts` remains the list-scoped store method and is not a duplicate per-route endpoint.
 
 ## Consequences
 

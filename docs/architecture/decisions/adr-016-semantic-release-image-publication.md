@@ -6,7 +6,7 @@ tags: [architecture, decision, release-automation, conventional-commits, github-
 timestamp: 2026-10-25T00:00:00Z
 ---
 
-**Status:** accepted — implemented locally; remote release/GHCR publication not verified. Implementation details and local evidence are in [Implementation status](#implementation-status).
+**Status:** accepted. Realization details are in [Realization](#realization).
 
 After trusted changes reach `main` and verification passes, semantic-release decides whether they warrant a version and publishes its Git tag and GitHub release. Only a newly published release starts the release-image build. The image uses that release's exact source commit, not whichever commit is newest when the build starts. For example, the first release can produce `v1.0.0` and `ghcr.io/bateau84/yuhaul:v1.0.0`; later fixes produce patch releases. Changes that do not warrant a release produce no release image.
 
@@ -111,66 +111,53 @@ This architecture-only work pushes nothing, publishes nothing, edits no settings
 
 ## Confirmation and reconsideration
 
-Independent workflow/security critique is recommended before reliance. Required confirmation:
+Required confirmation:
 
 1. Locked parser/title/notes tests recognize feat/fix/perf, `!`, breaking footer, non-releasing docs/ci/chore, mixed legacy messages, and a first `1.0.0` without fabricated baseline.
 2. Shell-looking PR title stays data; PR/fork/anchor/tag/manual-release events cannot reach publishing jobs or write credentials.
 3. False/error release results skip image; successful GitHub result carries tested SHA/version/tag. New pushes cannot cause untested-head release.
-4. First real trusted-main run creates the GitHub release and private GHCR package with only listed permissions; verify existing-package visibility/grants if applicable. No publication was attempted here.
+4. First real trusted-main run creates the GitHub release and private GHCR package with only listed permissions; verify existing-package visibility/grants if applicable.
 5. Inspect image/config/context for data/credentials and verify labels, digest, platform, absence of moving aliases/deployment. Exercise image failure and failed-job-only retry without another version.
 
 Revisit if actual prior released versions are found, or requirements add other branches, public distribution, other architectures, manual-release consumers, immutable/reproducible artifacts, or atomic release-and-image readiness.
 
-## Implementation status
+## Realization
 
 Implementation: `.github/workflows/release.yml`, root `package.json` / lockfile,
-`release.config.mjs`, `scripts/release.mjs`, `scripts/check-pr-title.mjs`, and
-`scripts/release.test.mjs`, and `scripts/smoke-image.sh`. Dockerfile copies only Go source directories; the
+`release.config.mjs`, `scripts/release.mjs`, `scripts/check-pr-title.mjs`,
+`scripts/release.test.mjs`, and `scripts/smoke-image.sh`. The Dockerfile copies only Go source directories; the
 allowlisted `.dockerignore` excludes release dependencies and local material.
-README documents operation and failed-image-job-only recovery (2026-12-11: this operator documentation moved from the README to [Deploying YuHaul](../../user-docs/deployment.md).). Existing-package
-privacy/write-access verification remains an administrator prerequisite before
-activation, not an automated REST preflight: GitHub's Packages REST API reference
-documents classic-PAT authentication. Requiring that endpoint could block the
-chosen built-in-token publication path; no additional credential or visibility
-mutation is introduced. First actual workflow-token publication remains unverified.
+[Deploying YuHaul](../../user-docs/deployment.md) documents operation and failed-image-job-only recovery. Existing-package
+privacy/write-access verification is an administrator prerequisite, not an
+automated REST preflight: GitHub's Packages REST API reference documents
+classic-PAT authentication, so requiring that endpoint could block the chosen
+built-in-token publication path. No additional credential or visibility
+mutation is introduced.
 
-Default-image startup correction (2026-10-25): the runtime now owns `/data` as
-1000:1000 at build time, retaining the non-root entrypoint and avoiding runtime
-recursive ownership changes. The previous root-owned 0755 directory prevented
-SQLite initialization. Read-only `verify-image` builds the actual Dockerfile on
-PR/main and runs `scripts/smoke-image.sh` before release creation: default CMD,
-UID 1000, default SQLite creation, API/SPA readiness, fresh anonymous/named
-volumes and database restart. A local Podman linux/amd64 build and this smoke
-check passed after the original image failed the same check. Docker/GitHub CI
-execution and Kubernetes storage-driver permission behavior remain unverified.
-Existing volumes/bind mounts must be writable by UID 1000; the accepted Kubernetes
-deployment retains runAsUser/runAsGroup/fsGroup 1000, whose volume application
-depends on its storage driver. Image ownership cannot repair a mounted PVC.
+The runtime image owns `/data` as 1000:1000 at build time, keeping the non-root
+entrypoint and avoiding runtime recursive ownership changes; a root-owned 0755
+directory prevents SQLite initialization. Read-only `verify-image` builds the
+actual Dockerfile on PR/main and runs `scripts/smoke-image.sh` before release
+creation: default CMD, UID 1000, default SQLite creation, API/SPA readiness,
+fresh anonymous/named volumes and database restart. Existing volumes/bind mounts
+must be writable by UID 1000; the accepted Kubernetes deployment retains
+runAsUser/runAsGroup/fsGroup 1000, whose volume application depends on its
+storage driver. Image ownership cannot repair a mounted PVC.
 
-Local confirmation on 2026-10-25: locked install, four release-tool tests (real
-analyzer/notes/parser, API handoff guard, and native first-release dry run),
-actionlint, Go build/vet/tests/integration, and SPA tests/build/lint passed. The
-compatible Conventional Commits preset is locked to 9.3.1: preset 10 requires a
-newer changelog writer than the selected notes generator supplies. Standard
-revert + original cancel when analyzed in Git's newest-first order. Docker CLI is
-absent, but Podman successfully built the real Dockerfile as `linux/amd64`;
-filesystem checks confirmed the non-root runtime has the binary/SPA and the Go
-stage has no checkout credentials, host dependencies, local server binary, or
-Kubernetes directory. This is a local image build, not Buildx/GHCR publication,
-OCI publication-label/digest proof, exhaustive layer scanning, or failed-job retry
-verification. The root npm audit reports two advisories in unused bundled npm
-dependencies pulled by semantic-release's default npm plugin dependency; that
-plugin is not configured. No runtime/SPA dependency change was made here.
+The compatible Conventional Commits preset is locked to 9.3.1: preset 10
+requires a newer changelog writer than the selected notes generator supplies.
+The root npm audit reports advisories in unused bundled npm dependencies pulled
+by semantic-release's default npm plugin dependency; that plugin is not
+configured.
 
 ## Open questions
 
-- **GHCR first-write readiness — repository/package administrator; blocks proof, not implementation.** Existing package visibility/grants cannot be inspected with current CLI scope; documented workflow-token path remains unexercised.
-- **No-push wording — coordinating session/product owner; blocks activation only if future CI writes are forbidden.** Selected interpretation is no agent push/deploy now, with future artifact publication requested. Do not activate writes under a contrary upstream instruction.
-- **Private deployment pull — deployment owner; blocks cluster consumption, not build/publication.** Pull credentials were neither inspected nor provisioned. No registry-secret choice is needed just to implement this pipeline.
+- **GHCR package visibility and grants — repository/package administrator.** Existing package visibility/grants cannot be inspected with the local CLI scope.
+- **Private deployment pull — deployment owner.** Pull credentials are not provisioned by this decision. No registry-secret choice is needed just to implement this pipeline.
 
 ## Official references checked
 
-Read 2026-10-25. Legacy GitBook points to new official semantic-release site. Preferred webfetch-mcp crawler was unavailable (connection refused); direct web fetch used instead.
+Read 2026-10-25. Legacy GitBook points to new official semantic-release site.
 
 - [Configuration](https://semantic-release.org/usage/configuration/), [JS API](https://semantic-release.org/developer-guide/js-api/), [GitHub Actions recipe](https://semantic-release.org/recipes/ci-configurations/github-actions.md), [Node requirement](https://semantic-release.org/support/node-version/).
 - [Commit analyzer](https://github.com/semantic-release/commit-analyzer), [GitHub publisher](https://github.com/semantic-release/github): parsing, permission purposes, side-effect options, and event suppression.

@@ -6,28 +6,16 @@ tags: [architecture, decision, videos, search, retention, sqlite, fts5, performa
 timestamp: 2026-11-19T00:00:00Z
 ---
 
-**Status:** accepted 2026-11-12 — option C replaces option B. The decision realizes [BR-038](../../requirements/requirements/br-038-video-search-by-title-or-id.md) AC6, AC7, AC11 and AC14–AC18, and [QS-001](../../requirements/quality-scenarios/qs-001-video-search-response-time.md). Option C is not implemented yet. The exact contract is [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10. The file path is unchanged so that existing links still work.
+**Status:** accepted 2026-11-12 — option C replaces option B. The decision realizes [BR-038](../../requirements/requirements/br-038-video-search-by-title-or-id.md) AC6, AC7, AC11 and AC14–AC18, and [QS-001](../../requirements/quality-scenarios/qs-001-video-search-response-time.md). The exact contract is [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10. The file path is unchanged so that existing links still work.
 
-History:
+Decision history:
 
 - 2026-11-11: accepted with option B, the request-time scan.
-- 2026-11-12: option B failed its gate, test P2, so option C applies, as this ADR required. The user confirmed the switch.
-- 2026-11-12: revised after critique (CHANGES REQUIRED, session `ses_e2e61920affeUTLBU835PmTm85`):
-  - migration renumbered to 029, after BR-039's 028;
-  - an insert purge trigger;
-  - the secure-delete write cost: a spike, batching, P3 criteria and recorded alternatives;
-  - drop-and-recreate rebuild and damaged-index recovery;
-  - write-lock-first reconcile;
-  - the limits of the purge proof;
-  - a key version.
-- 2026-11-12: the write-cost spike failed with secure-delete on (commit `acf141b`, ARS-020 §10.10). Decision O5 opened.
-- 2026-11-16: **O5 closed with S1.** The user chose S1: secure-delete off, plus an FTS5 optimize after each sweep. The choice was relayed to the architect by the coordinating session. Secure-delete is removed from the contract.
-- 2026-11-18: ARS-020 clarifies destination purges on ID replacement, cancellation-safe transaction cleanup, and proof of the expiry workload and no-index control. S1 and release gates are unchanged. Targeted recheck is pending.
-- 2026-11-19: gate run (`f170ce7`): P1, P2, P4, P3(a/b/c/f) and G-O pass. P3(d) becomes diagnostic, met by a measured-cost bound of about 2.6% of run time, and the no-index Copy C is withdrawn. `OptimizeMergePages = 500` is confirmed. ARS-020 §1.3 adds the `run_video_outcome(video_id, run_id)` index for the projection reads. Option C is unchanged.
-- 2026-11-19: ARS-020 §10.4 moves the startup recreate, reconcile and optimize out of `store.Open` into `metadata.PrepareSearchIndex`, called by `cmd/server` right after `store.Open` and before any service, worker or listener starts (coder result `943f7124`). The earlier premise that `metadata` imports only `quota` no longer holds: it imports `auth`, `youtube` and `quota`, so `store` → `metadata` closes test import cycles. Constraint 12 records the boundary. Option C, S1 and migration 029 are unchanged.
-- 2026-11-19: ARS-020 §10.5 extends write-lock-first to `Expire` and `Refresh`, because 029's FTS5 load makes their first trigger-firing write a read-then-write upgrade that skips `_busy_timeout`. Test R9 joins the gate. This decision, S1 and migration 029 are unchanged.
-
-Get an independent critique of §10 before implementation.
+- 2026-11-12: option B failed its gate, test P2, so option C applies, as this ADR required. The user confirmed the switch. Migration 029 follows BR-039's 028 and carries an insert purge trigger, drop-and-recreate rebuild with damaged-index recovery, write-lock-first reconcile and a key version.
+- 2026-11-16: **O5 decided as S1** by the user: secure-delete off, plus an FTS5 optimize after each sweep, because the write-cost spike failed with secure-delete on (ARS-020 §10.10). Secure-delete is not part of the contract.
+- 2026-11-19: P3(d) is diagnostic, met by a measured-cost bound of about 2.6% of run time, and the no-index Copy C is withdrawn. `OptimizeMergePages = 500`. ARS-020 §1.3 adds the `run_video_outcome(video_id, run_id)` index for the projection reads.
+- 2026-11-19: ARS-020 §10.4 runs the startup recreate, reconcile and optimize in `metadata.PrepareSearchIndex`, called by `cmd/server` right after `store.Open` and before any service, worker or listener starts, because `metadata` imports `auth`, `youtube` and `quota`, so `store` → `metadata` closes test import cycles. Constraint 12 records the boundary.
+- 2026-11-19: ARS-020 §10.5 extends write-lock-first to `Expire` and `Refresh`, because 029's FTS5 load makes their first trigger-firing write a read-then-write upgrade that skips `_busy_timeout`. Test R9 joins the gate.
 
 ## Summary
 
@@ -64,8 +52,7 @@ The result is `total: 3` and those 3 rows, newest discovery first, the same answ
   - P2 name search: p95 of about 2.8–3.0 s against a limit of 2 s. **Fail.** The candidate scan alone took about 1.5 s.
   - P1 typed ID that is not found: p95 of about 1.5 s against a limit of 1 s. **Fail.** BR-038 AC6 also name-searches that text, so it pays the same scan.
 
-  The raw run output is not stored in the repository `[unverified by this session]`. The harness itself was read.
-- Source read this session:
+- Source:
   - `internal/store/migrations/002_metadata_lifecycle.up.sql`: `transient_metadata(video_id TEXT PRIMARY KEY, …)`. This is a rowid table without an `INTEGER PRIMARY KEY`, so its implicit rowid may change on `VACUUM`.
   - Every production writer of `transient_metadata`:
     - `metadata.Store.Upsert`, which has no production caller;
@@ -75,9 +62,9 @@ The result is `total: 3` and those 3 rows, newest discovery first, the same answ
     - `discovery.Engine.upsertTransientMetadata`, a raw `INSERT … ON CONFLICT DO UPDATE` inside the discovery transaction (`internal/discovery/engine.go` lines 484–508).
   - The sweep is `metadata.Manager.ExpireStale`. `RunLifecycle` calls it once at the start of every production run (`internal/pipeline/pipeline.go` line 408). If it fails, the run logs a warning and continues.
   - `store.Open` runs migrations and then a Go backfill (`BackfillRouteIdentities`) before any caller serves requests. This is the precedent for a Go-side index build.
-  - Package imports (as read on 2026-11-12): `metadata` imported only `quota` among internal packages; `store` imports none. **Superseded 2026-11-19:** `metadata` now imports `auth`, `quota`, `titlekey` and `youtube`. `store` → `metadata` causes no production cycle, but it breaks the in-package tests of `quota` and `auth` that import `store` (coder result `943f7124`). Constraint 12 and ARS-020 §10.4 therefore keep `store` free of `metadata`. `discovery` → `metadata` is still acyclic.
+  - Package imports: `metadata` imports `auth`, `quota`, `titlekey` and `youtube`. `store` → `metadata` causes no production cycle, but it breaks the in-package tests of `quota` and `auth` that import `store`. Constraint 12 and ARS-020 §10.4 therefore keep `store` free of `metadata`. `discovery` → `metadata` is still acyclic.
   - `go.mod`: `modernc.org/sqlite v1.58.0` bundles SQLite 3.53.4, which has FTS5, the trigram tokenizer (3.34+), `secure-delete` (3.42+) and contentless-delete (3.43+).
-- **Experiment, this session.** SQLite 3.46.1 CLI, scratch files only.
+- **Experiment.** SQLite 3.46.1 CLI, scratch files only.
   - A regular FTS5 table with `secure-delete = 1` loses a deleted row's trigram bytes from `_data` immediately. A contentless-delete table with `secure-delete = 1` keeps them in a segment behind a tombstone. (Secure-delete was later dropped for cost; see O5.)
   - `trigram case_sensitive 1` matches a double-quoted phrase literally: quotes are escaped by doubling, `*`, `(`, `-`, `:` and `^` are literal, and a double space differs from a single space.
   - A phrase shorter than 3 characters matches no row.
@@ -216,7 +203,7 @@ The following constraints are part of the design:
 
 ## Confirmation and reconsideration
 
-- **Spike (done):** failed with secure-delete on and passed with it off (commit `acf141b`). O5 was decided as S1 on 2026-11-16.
+- **Spike:** the write-cost spike fails with secure-delete on and passes with it off, which is why O5 is S1.
 - **Confirmation (gate):** ARS-020 P1–P4 must pass at the 150,000-held-title load on the i7-10510U host or the deployment host. P3 requires no `SQLITE_BUSY` or `SQLITE_LOCKED`, sweep transactions (including optimize steps) of at most 1 s, and a complete optimize within 60 s. P3 and G-O must show that expiry purged 5,000 entries that actually existed before the sweep (ARS-020 §9.2). R1–R9, D1, D2, F-R and G-O must pass on the bundled modernc SQLite. P3(f) and G-O measure the optimize cost before release.
 - **If P2 still fails with option C:** look at the per-stage split that P2 reports (`begin`, `candidates`, `recheck`, `sort`, `project`, `encode`). Do not drop the Go re-check or count FTS hits as `total`. A remaining cost of the 20,000-match sort is a QS-001 matter for the requirements owner, not a reason to weaken AC7 or AC4.
 - **Revisit** if the requirements owner reads AC16 as forbidding any second copy, or widens searchable text (for example to fingerprints or channel names).
@@ -227,7 +214,6 @@ The following constraints are part of the design:
 |---|---|---|---|
 | O1 | AC16 reading: a lifetime-bounded index copy is "within the existing retention rules". The user agreed to option C on that basis; the requirements text does not say it explicitly. | Requirements owner | No (user-agreed); record in BR-038 if desired |
 | O2 | **Compliance decision: connection-wide `PRAGMA secure_delete`.** It stays a compliance question, unaffected by O5. This pragma is not the FTS5 `secure-delete` option that O5 dropped. Purges remove entries logically, and the optimize removes their trigrams from live index segments (ARS-020 §10.11 states exactly what R1 and R8 prove). Neither removes bytes from freed pages, in-page free space, WAL frames before checkpoint, or backups. The same is true of `transient_metadata` today when `Expire` sets `title = NULL`. The options are: (a) keep the current state, parity with the source table; (b) enable `PRAGMA secure_delete = ON` on every connection, through the DSN, which zeroes freed content for every table; it costs extra writes on every delete and overwrite, and it does not clear WAL frames before checkpoint; (c) option (b) plus a checkpoint after each sweep. The architect has no recommendation that would replace this decision; (a) meets AC16 as written. | Compliance owner | No: parity with the source table |
-| O4 | P3's run-duration budget (index on ≤ 1.15 × index off), the 1 s sweep-transaction limit and the 60 s optimize total are architecture defaults. QS-001 sets no write-side budget. Since 2026-11-19 the run-duration budget is diagnostic and is met by a measured-cost bound (ARS-020 §9.2 P3(d)), not by a no-index run. | Requirements owner | No |
-| O5 | ~~Choose among ARS-020 §10.10 S1–S4 after the spike failed.~~ **Closed 2026-11-16: S1.** The user chose secure-delete off plus an FTS5 optimize after each sweep; the choice was relayed by the coordinating session. Evidence: spike, commit `acf141b`. | User | No (closed) |
+| O4 | P3's run-duration budget (index on ≤ 1.15 × index off), the 1 s sweep-transaction limit and the 60 s optimize total are architecture defaults. QS-001 sets no write-side budget. The run-duration budget is diagnostic and is met by a measured-cost bound (ARS-020 §9.2 P3(d)), not by a no-index run. | Requirements owner | No |
 | F10 | With secure-delete off, the reason for rejecting a contentless-delete table no longer holds (see C′). Not adopted; it would need its merge behaviour verified (an R8 variant) and a new decision. | Architect | No |
 | O3 | The sweep (`ExpireStale`) runs only at the start of a production run, and `CleanupExpired` has no production caller. So a title past `expires_at` stays in `transient_metadata`, and with it in the index, until the next run. Search never shows it (Go re-check), but the source retention is a separate question. | Compliance and metadata owner | No: existing behavior, outside search |

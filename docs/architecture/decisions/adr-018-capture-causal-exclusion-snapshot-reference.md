@@ -6,7 +6,7 @@ tags: [architecture, decision, exclusions, evidence, snapshots, privacy]
 timestamp: 2026-11-10T00:00:00Z
 ---
 
-**Status:** accepted — bounded technical realization for future decision capture; not implemented or runtime-verified by this artifact.
+**Status:** accepted — bounded technical realization of decision capture.
 
 **Reconciliation, 2026-11-10.** The user decided that (1) past inputs are shown as current/local or “unavailable”, with no historical provider snapshots, and BR-015 AC7 now promises explanation, not reproduction; and (2) the matched rule's configured value is always shown when the rule resolves. This reference-only capture is therefore the accepted realization of the causal part of AC7, not a partial one. Statements below that call reproduction or input retention “blocked”, or that make configured-value display depend on eligibility evidence, are superseded. [ARS-008](../spec/ars-008-causal-exclusion-capture-and-inspection.md) carries the updated contract. BR-009 durable titles for duplicate detection remain a separate open question.
 
@@ -128,7 +128,7 @@ The improvement is independently implementable without deciding whether original
 
 [ARS-008 — Causal Exclusion Capture and Inspection](../spec/ars-008-causal-exclusion-capture-and-inspection.md) now supplies exact nullable columns, migration/validation, both producer paths, legacy admission/reuse, shared list/detail projection, incomplete/withheld/read-failure states and compatibility. It keeps current/local metadata ARS-007 unchanged. Designer owns final presentation within these meanings, including the accepted legacy “rule unavailable” display. Specifier's AC10–13 remain binding, with AC7 unchanged outside the explicit AC13 exception. No product permission question blocks branch capture. Positive configured-value release needs eligibility evidence; raw input/history permission remains unresolved separately. The legacy-scope question is settled, not implementation-complete. This ADR's earlier reference to an outstanding exact specification is superseded, not an implementation-completion claim.
 
-Required confirmation, not executed evidence:
+Required confirmation:
 
 - Real producer → SQLite → restart → registered HTTP/UI proves the actual exclusion occurrence for channel, video, title, word and both duration bounds; boundary equality and word-substring semantics match version 1.
 - Two matching rules, duplicate values, duplicate types and changed order prove the first actual snapshot occurrence is captured, not a type-priority or equal-value guess. Reordered/edited/deleted current rules cannot alter old references.

@@ -6,7 +6,7 @@ tags: [architecture, decision, youtube, quota, concurrency, transport]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
-**Status:** accepted technical contract; bounded critique approved/SOUND; implementation and runtime proof outstanding.
+**Status:** accepted technical contract.
 
 The final sending boundary reserves capacity, rather than merely reading a budget. All production callers share the ledger's small in-memory admission guard. Renewal finishes before acquisition. Each admitted request retains capacity until its actual-call entry commits. Standard Go Data API transports use HTTP/1 only without connection reuse, preventing one admission from silently becoming two requests.
 
@@ -16,7 +16,7 @@ For example, metadata waits for renewal while another request spends the last un
 
 - [Authorization ARS-021](../spec/ars-021-authorization-state-dispatch-and-send-guard.md), immediate authority admission and no network transaction lock.
 - [ADR-032](adr-032-read-adapter-owns-actual-call-accounting.md), sole read accounting owner and one entry per actual attempt.
-- Reviewer assessment `b293924b-0735-4c4b-8a05-dda22137c71b`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`: controlled stale-budget and HTTP/2 REFUSED_STREAM reproductions. These reports were read, not independently rerun here.
+- Controlled stale-budget and HTTP/2 REFUSED_STREAM reproductions.
 
 ## Satisfies
 
@@ -94,7 +94,7 @@ Required controlled tests through real auth/adapter/shared ledger/SQLite, with p
 - Use actual TLS standard transport against HTTP/2-capable controlled peer: negotiate HTTP/1.1 only, one request, no REFUSED_STREAM retry. Exercise HTTP/1 closed/stale connection failures and count requests/connections. Redirect sends no second request. Test custom transport rejection/acceptance and mutation no-replay separately.
 - Re-run ADR-032 manager/fetcher accounting matrix and ARS authority/guard cases: no double charge, unsafe markers, transaction/network lock, or simulation provider call.
 
-Integrator owns implementation/runtime proof. Bounded docs-only critic `ses_e48659e7dffeLxZfbXYsfgYdpa` reports APPROVED/SOUND, with no material flaw or simpler complete alternative; it confirms contract adequacy only. Prior opinions were exposed, so this is not independent rediscovery. Reconsider for another hidden attempt/bypassing spender, measured connection performance that fails accepted goals, multiple writers or accepted crash-recovery work.
+Reconsider for another hidden attempt/bypassing spender, measured connection performance that fails accepted goals, multiple writers or accepted crash-recovery work.
 
 ## Open questions
 

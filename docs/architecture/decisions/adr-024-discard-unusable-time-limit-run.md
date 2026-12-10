@@ -6,7 +6,7 @@ tags: [architecture, decision, runs, manual, recovery, discard, time-limit, conc
 timestamp: 2026-11-10T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of BR-017 AC13–21. Implemented, review pending (2026-11-10; deviations in [ARS-015 §9](../spec/ars-015-stop-run-and-deferred-handoff.md#9-implementation-record-and-deviations)). The exact endpoint, interfaces and test list are [ARS-014](../spec/ars-014-discard-unusable-time-limit-run.md). Independent review of the implementation is pending.
+**Status:** accepted — technical realization of BR-017 AC13–21. Realization deviations are in [ARS-015 §9](../spec/ars-015-stop-run-and-deferred-handoff.md#9-implementation-record-and-deviations). The exact endpoint, interfaces and test list are [ARS-014](../spec/ars-014-discard-unusable-time-limit-run.md).
 
 **Amended 2026-11-10 by [ADR-025](adr-025-stop-active-run-and-deferred-handoff.md) (amended BR-017 AC17, the AC11 startup rule and AC22):**
 

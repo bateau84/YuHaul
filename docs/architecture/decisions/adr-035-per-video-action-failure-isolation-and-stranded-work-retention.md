@@ -6,7 +6,7 @@ tags: [architecture, pipeline, failure-semantics, work-preservation, idempotency
 timestamp: 2026-11-18T00:00:00Z
 ---
 
-**Status:** accepted technical contract. Implemented 2026-11-09 with the ten required tests (`internal/pipeline/failure_isolation_test.go`, `integration` build tag). Independent final review (round 4, 2026-11-09; reviewer session `ses_e3e8dc3feffeedsw0eB59kxvM3`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`) verified this decision, with ADR-034 and ADR-036 and their follow-up fixes, on the assembled binary using child-process kill and SIGTERM tests. It found no material defect. Required tests 2, 3, 5, 6, 8, 9 and 10 are integration-only: they run under the `integration` build tag and have no default-suite proof. Cancellation handling (§2 case 1 and its `interrupted` outcome) belongs to [ADR-036](adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) and was implemented with it on 2026-11-09: `failRun` now interrupts a run whose context ended, with no sweep. This decision does not authorize live operations.
+**Status:** accepted technical contract. The ten required tests are in `internal/pipeline/failure_isolation_test.go`; tests 2, 3, 5, 6, 8, 9 and 10 run only under the `integration` build tag. Cancellation handling (§2 case 1 and its `interrupted` outcome) belongs to [ADR-036](adr-036-asynchronous-startup-resume-and-shutdown-interruption.md): `failRun` interrupts a run whose context ended, with no sweep. This decision does not authorize live operations.
 
 **Realization notes.**
 
@@ -15,7 +15,7 @@ timestamp: 2026-11-18T00:00:00Z
 - `sweepStrandedWork` treats a retry-claimed video as one whose deferred or error rows carry `retry_run_id` = this run, in any status. Those rows are returned to `pending`/`active` through `RequeueRetryGroupTx`, which keeps `retry_run_id` as the most-recent-owner marker (the queue's existing convention). That marker is what makes a repeated sweep a no-op and keeps a removed group removed. Other unfinished videos get a runtime sink through `queue.RetainRunSinkTx`, which reuses any active entry for (video, run).
 - After a confirmed success followed by an accounting failure, the pipeline commits `accepted` for a video whose actions have all succeeded, then stops the run. A video with an action still outstanding stays unfinished and is swept.
 - A resumed run skips a video already `failed` with a committed `failed` run outcome.
-- **2026-11-10 (implemented, review pending):** a user Stop or Discard does **not** use this sweep. It hands unfinished work to the deferred queue instead ([run-initiation ADR-025](adr-025-stop-active-run-and-deferred-handoff.md), BR-035 AC10–16, BR-017 AC17 as amended). The sweep's unfinished-video query is extracted into `listUnfinishedRunVideosTx` and shared, with no behavior change. Run-stopping failures still retain to the Errors queue as §3 says.
+- A user Stop or Discard does **not** use this sweep. It hands unfinished work to the deferred queue instead ([run-initiation ADR-025](adr-025-stop-active-run-and-deferred-handoff.md), BR-035 AC10–16, BR-017 AC17 as amended). The sweep's unfinished-video query is extracted into `listUnfinishedRunVideosTx` and shared, with no behavior change. Run-stopping failures still retain to the Errors queue as §3 says.
 
 A production run no longer stops at the first video whose playlist action fails or is blocked by a send guard. That video is recorded as `failed`, with an active Error Queue entry, in one transaction. The run then continues with the other videos. A run stops only when the run itself cannot safely continue, for example because a database write fails, accounting fails, the snapshot authority is invalid, or the process is shutting down. Before the run becomes terminal `failed`, every video it has not finished is handed to a retained queue. If that handoff cannot commit, the run stays resumable (`interrupted`) instead.
 
@@ -29,7 +29,6 @@ For example, a run has videos A, B and C matched to playlist P. Video A's insert
 - [ADR-002 — Failed-Phase Runs Terminate as failed](adr-002-run-status-failed-terminal-state.md): terminal `failed` versus resumable `interrupted`. The retention-before-failure rule already applies to authority failures.
 - [ARS-021 — Authorization State, Dispatch and Send Guard](../spec/ars-021-authorization-state-dispatch-and-send-guard.md): guard evidence, primary versus auxiliary failure, and handoff composition.
 - [ADR-031 — Exact Retry Group Receipts](adr-031-exact-retry-group-receipts.md) and [ADR-034 — Startup Recovery for Guarded Production Runs](adr-034-startup-recovery-for-guarded-production-runs.md). This decision replaces ADR-034's phrase "Other independently eligible work follows existing semantics".
-- Reviewer session `ses_e3e8dc3feffeedsw0eB59kxvM3`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`.
 
 ## Satisfies
 
@@ -45,7 +44,7 @@ For example, a run has videos A, B and C matched to playlist P. Video A's insert
 
 When one video's action phase ends in failure, should the run stop, and what happens to the videos it has not yet processed?
 
-## Source findings (read 2026-11-09)
+## Source findings
 
 - `internal/pipeline/pipeline.go:731-741` `phaseActionExecution` returns on the first `executeVideoActions` error. `Execute` then calls `failRun` with "action execution phase failed".
 - `executeVideoActions` (`pipeline.go:858-871`) records the failing video as `failed` and returns an error for every executor failure, including a guard block (`executor.go:658-664`) and ordinary provider failures.

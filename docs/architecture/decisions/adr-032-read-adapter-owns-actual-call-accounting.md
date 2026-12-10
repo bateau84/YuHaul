@@ -6,7 +6,7 @@ tags: [architecture, decision, youtube, quota, metadata, authentication]
 timestamp: 2026-11-07T00:00:00Z
 ---
 
-**Status:** accepted; implementation and runtime confirmation outstanding
+**Status:** accepted
 
 ## Decision question
 
@@ -17,7 +17,7 @@ The YouTube read adapter owns accounting for each actual request. The metadata m
 ## Derived from
 
 - [Authorization ARS-021](../spec/ars-021-authorization-state-dispatch-and-send-guard.md), request admission, read recovery and actual-call evidence.
-- Focused auth-dispatch finding `fe6e092a-7da8-476a-8be6-0028a7d154fc`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`; source reads below independently confirm the accounting defect.
+- The accounting defect shown by the source reads below.
 
 ## Satisfies
 
@@ -40,7 +40,7 @@ Source inspected on 2026-11-07 in the shared working tree:
 - `internal/youtube/client.go`, `get`, records before body decoding but only after `httpClient.Do` returns without error. An admitted network error is therefore missed. `authorizationTransport` receives admission even when dispatch returns an error; its caller currently loses that fact.
 - `internal/quota/quota.go`, `RecordCalls`, stores operation/count/cost and recording time, but no response category or actual admission timestamp. Planned counts cannot satisfy OC-001 G6.
 
-Semantic navigation was attempted but degraded: gopls reported `authorityTestTransport is not a function` in an auth test. Bounded direct source reads were used. These are source findings, not executed-runtime evidence.
+These are source findings.
 
 ## Options considered
 

@@ -6,7 +6,7 @@ tags: [architecture, kubernetes, probes, startup, availability, diagnostics, obs
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical contract. Implemented on branch `fix/health-probes-timing-diagnostics` from `origin/main` 7fee2be, independent review pending. Operator conformance (cluster dry-run, a real rollout) is **not** done and nothing here authorizes a deploy. It supersedes only the probe sentence of [ADR-036](adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) §6 and that ADR's required test 9, and (2026-12-11) narrows ADR-036's test for a cancelled classification to the shared interrupted-stage rule in §3; everything else in ADR-036 stands. The §3 amendment for the 1.5.2 startup incident, including the exit-status rule and V7, is implemented in PR #24 (`a857200`, `e245b20`) and passed independent review.
+**Status:** accepted technical contract. Nothing here authorizes a deploy. It supersedes only the probe sentence of [ADR-036](adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) §6 and that ADR's required test 9, and narrows ADR-036's test for a cancelled classification to the shared interrupted-stage rule in §3; everything else in ADR-036 stands.
 
 Production run 72 was restarted by a kubelet liveness failure, not by the application. The deployed liveness and readiness probes called `GET /api/overview`, a database-backed handler, with a 1 s timeout and no startup probe. The process builds or repairs the title search index before it listens (video-search ARS-020 §10.4), which took 52.6 s in production. The overview handler reads the run, error and deferred lists, and can be slow or fail for reasons unrelated to whether the process is alive. A probe that depends on all of that turns a slow database or a quota defect into a restart.
 
@@ -17,7 +17,6 @@ For example, a release changes the title key version, so the next start rebuilds
 - [ADR-036](adr-036-asynchronous-startup-resume-and-shutdown-interruption.md) §1 (classification before listen, background resume) and §6 (grace period, `Recreate`).
 - [ADR-034](adr-034-startup-recovery-for-guarded-production-runs.md): one owner process; the container restart terminates the old process first.
 - [Video-search ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.4: the title search index is complete before any worker or listener starts.
-- Loom Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`: incident diagnosis `e5c35130-2405-4f90-8e34-e18e76ff23ad` and architecture decision `9c6d4810-2683-46fd-a352-0eb4f17a1ea7`.
 
 ## Decision
 
