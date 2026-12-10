@@ -96,7 +96,7 @@ Source: `internal/migration/migration.go`
 - Before: "import/export controls"
 - After: "import controls"
 
-**Recency (subsequently resolved):**
+**Recency:**
 - BR-009 AC6 and AC9 define recency as the completion time of the most recent successful corpus import, displayed separately from corpus size and retained across restart. It is not a source-video publication date, source-row date, file modification time, or job start time.
 - The [Settings recency amendment](amendment-settings-corpus-import-recency-display.md) specifies "Last corpus import" with a local-time timestamp, or "Not recorded" and explanatory helper text when no reliable completion timestamp exists. Null does not imply an empty corpus or prove no earlier import occurred.
 - [ADR-015](../../architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md) and accepted [ARS-002](../../architecture/spec/ars-002-web-corpus-import-api.md) supply the durable value independently of process-local job status. Normal completion may include same-ID skips, zero inserts, and explicitly accounted row-level errors; preview, rejection, in-progress, cancelled, or failed attempts do not replace the last successful value. The completion timestamp does not imply that every source row was inserted or that the corpus is error-free.
@@ -111,15 +111,13 @@ Source: `internal/migration/migration.go`
 
 ### Subsequent decisions and remaining external prerequisite
 
-The original open items below have since been resolved by accepted authority; they are not new design choices in this maintenance update:
+These items are settled by accepted authority; they are not design choices of this amendment:
 
 1. **API contract:** [ARS-002](../../architecture/spec/ars-002-web-corpus-import-api.md) is accepted and specifies direct SQLite multipart upload, preview, start, status, cancellation, and durable metadata reads.
 2. **Access control:** Traefik BasicAuth/TLS is the selected ingress boundary under ARS-002 and ADR-010/ARS-003. Deployment-owner verification remains a prerequisite for untrusted-network exposure; direct application access remains unauthenticated. This amendment does not claim cluster deployment or verification.
 3. **Maximum upload size:** ARS-002 specifies a 500 MiB default file cap with the `YUHAUL_CORPUS_UPLOAD_MAX_BYTES` server override and bounded multipart overhead.
 4. **Browser disconnect behavior:** ARS-002 specifies that accepted imports continue independently of the browser connection. Settings recovers active/recent job status after navigation or reload within the same server process. Restart loses job status, not committed rows or the durable last-successful-import timestamp; unknown prior outcomes are not presented as success or automatic resume, and append retry requires reselecting/re-uploading the source.
-5. **Recency meaning and presentation:** Resolved by BR-009 AC6/AC9, ADR-015, ARS-002, and the Settings recency amendment described above. The missing source-date field still rules out a source-date preview; it is not a gap in import-completion recency.
-
-**Source status checked on 2026-10-25:** `internal/migration/migration.go` records the successful-completion marker transactionally; `web/src/views/SettingsView.tsx` independently reads metadata, refreshes it on completed imports, and renders the timestamp/"Not recorded" states adjacent to import controls. It distinguishes a metadata fetch error from null and offers Retry rather than substituting another date. This is source inspection and accepted-authority reconciliation only, not fresh browser, screen-reader, cluster, or Product Acceptance evidence.
+5. **Recency meaning and presentation:** Defined by BR-009 AC6/AC9, ADR-015, ARS-002, and the Settings recency amendment described above. The missing source-date field still rules out a source-date preview; it is not a gap in import-completion recency.
 
 ### Validation criteria
 

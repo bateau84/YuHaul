@@ -97,12 +97,6 @@ For every one of these views the error region uses the same structure as Route L
 
 The pattern is consistent: loading → success OR fetch-error, with retry as the recovery action.
 
-### Implementation status
-
-Route List, Run List, and every view listed under "Applicability to other list views" implement the state machine described above (loading → success or fetch-error → retry), verified by the view tests under `web/src/views/`.
-
-The "Current implementation" section describes the gap as it stood when this amendment was written.
-
 ### Validation criteria
 
 The implementation passes this amendment when:
