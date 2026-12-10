@@ -17,6 +17,7 @@ const pages: Array<[path: string, h1: string | RegExp]> = [
   ['/analytics', 'Insights · Trends'],
   ['/analytics?tab=quota', 'Insights · Quota'],
   ['/analytics/channels', 'Insights · Channels'],
+  ['/analytics/channels/UCdemo1', /^Insights · Channel /],
   ['/errors', 'Errors'],
   ['/settings', 'Settings'],
   ['/backtest', /Backtest/],
@@ -39,4 +40,19 @@ describe('the page h1 comes before the Yu stage', () => {
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
     expect(heading.compareDocumentPosition(stage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
+})
+
+// The channel detail page keeps its h1 from first render, so the layout's
+// focus on navigation lands on it and stays when the channel arrives.
+it('focuses the channel detail h1 on navigation and keeps it after loading', async () => {
+  render(
+    <MemoryRouter initialEntries={['/analytics/channels/UCdemo1']}>
+      <ToastProvider>
+        <App />
+      </ToastProvider>
+    </MemoryRouter>,
+  )
+  const heading = await screen.findByRole('heading', { level: 1, name: /^Insights · Channel .+/ })
+  await screen.findByRole('heading', { name: 'Advisories' })
+  expect(document.activeElement).toBe(heading)
 })

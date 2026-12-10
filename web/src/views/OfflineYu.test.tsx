@@ -26,6 +26,7 @@ const pages: Array<[path: string, failing: RegExp | 'listErrors']> = [
   ['/analytics', /^\/api\/analytics\/trends$/],
   ['/analytics?tab=quota', /^\/api\/analytics\/quota$/],
   ['/analytics/channels', /^\/api\/analytics\/channels$/],
+  ['/analytics/channels/UCdemo1', /^\/api\/analytics\/channels\/UCdemo1$/],
   ['/backtest', /^\/api\/routes$/],
   ['/history', /^\/api\/config\/versions$/],
   ['/settings', /^\/api\/settings$/],

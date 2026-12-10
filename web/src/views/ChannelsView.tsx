@@ -161,19 +161,37 @@ function percentage(part: number, whole: number): string {
 
 function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: () => void }) {
   const [channel, setChannel] = useState<ChannelDetail | null>(null)
+  const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'failed'>('loading')
   const [refresh, setRefresh] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    api.getChannel(channelId).then((c) => {
-      if (!cancelled) setChannel(c ?? null)
-    })
+    api.getChannel(channelId).then(
+      (c) => {
+        if (cancelled) return
+        setChannel(c ?? null)
+        setState(c ? 'ready' : 'missing')
+      },
+      () => { if (!cancelled) setState('failed') },
+    )
     return () => {
       cancelled = true
     }
   }, [channelId, refresh])
 
-  if (!channel) return <div className="empty-state">Loading channel...</div>
+  // The h1 and Yu stage render from the first frame, so the layout's focus on
+  // navigation lands on the h1 and stays there when the channel arrives.
+  const top = (
+    <>
+      <div className="page-header">
+        <h1 className="page-title" tabIndex={-1}>Insights · Channel <span>{channel?.channel_name ?? channelId}</span></h1>
+      </div>
+      <YuStage prop="binoculars" offline={state === 'failed'} onRetry={() => { setState('loading'); setRefresh((n) => n + 1) }} />
+    </>
+  )
+  if (state === 'loading') return <>{top}<p role="status">Loading channel…</p></>
+  if (state === 'failed') return <>{top}<p role="alert">Could not load this channel. Check your connection and try again.</p></>
+  if (!channel) return <>{top}<p>YuHaul has no statistics for this channel.</p></>
 
   const channelAdvisories = channel.advisories ?? []
 
@@ -184,12 +202,13 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
 
   return (
     <>
+      {top}
       <button className="button u-mb-16" onClick={onBack}>
         Back to channels
       </button>
 
       <div className="card u-mb-16">
-        <h2 className="section-title">{channel.channel_name}</h2>
+        <h2 className="section-title">Summary</h2>
         <p className="u-c-ink-faint">
           Retained: {channel.total_retained} ({ret.user_driven} user-driven, {ret.yuhaul_routed} YuHaul-routed — not counted as retention)
         </p>
