@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseChannelSort, sortChannels, nextChannelSort, DEFAULT_CHANNEL_SORT } from './channelSort'
+import { parseChannelSort, sortChannels, nextChannelSort, formatUsefulness, DEFAULT_CHANNEL_SORT } from './channelSort'
 import type { ChannelStats } from '../types'
 
 function ch(name: string, over: Partial<ChannelStats> = {}): ChannelStats {
@@ -16,6 +16,16 @@ function ch(name: string, over: Partial<ChannelStats> = {}): ChannelStats {
 }
 
 const names = (cs: ChannelStats[]) => cs.map((c) => c.channel_name)
+
+describe('formatUsefulness', () => {
+  it('shows one decimal percent, and a dash when there is no value', () => {
+    expect(formatUsefulness(0.4444)).toBe('44.4%')
+    expect(formatUsefulness(0)).toBe('0.0%')
+    expect(formatUsefulness(null)).toBe('—')
+    expect(formatUsefulness(undefined)).toBe('—')
+    expect(formatUsefulness(Number.NaN)).toBe('—')
+  })
+})
 
 describe('parseChannelSort', () => {
   it('defaults to usefulness, highest first', () => {
@@ -82,6 +92,13 @@ describe('sortChannels', () => {
     const cs = [ch('zed', { total_routed: 3 }), ch('Amy', { total_routed: 3 }), ch('mid', { total_routed: 5 })]
     expect(names(sortChannels(cs, { key: 'routed', dir: 'desc' }))).toEqual(['mid', 'Amy', 'zed'])
     expect(names(sortChannels(cs, { key: 'routed', dir: 'asc' }))).toEqual(['Amy', 'zed', 'mid'])
+  })
+
+  it('sorts usefulness by the value as displayed, so visibly equal rows fall back to name', () => {
+    // 0.4444 and 0.4436 both display as 44.4%.
+    const cs = [ch('zed', { usefulness_rate: 0.4444 }), ch('amy', { usefulness_rate: 0.4436 }), ch('low', { usefulness_rate: 0.1 })]
+    expect(names(sortChannels(cs, { key: 'usefulness', dir: 'desc' }))).toEqual(['amy', 'zed', 'low'])
+    expect(names(sortChannels(cs, { key: 'usefulness', dir: 'asc' }))).toEqual(['low', 'amy', 'zed'])
   })
 
   it('does not mutate its input', () => {

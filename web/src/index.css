@@ -438,6 +438,11 @@ dialog.card::backdrop {
   color: var(--ink);
 }
 
+/* "Sort by" introduces the sort row on phones only; wide screens use the header. */
+.sort-by-label {
+  display: none;
+}
+
 /* Fixed width so the arrow appearing never shifts the column. */
 .sort-button__arrow {
   display: inline-block;
@@ -793,6 +798,33 @@ button.bottom-nav-link:focus-visible {
   .table--sortable thead th {
     border: 0;
     padding: 0;
+  }
+
+  .sort-by-label {
+    display: block;
+    margin: 0 0 6px;
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  /* On phones the sort buttons are chips, styled like the Insights tabs;
+     the active one is filled as well as showing its arrow. */
+  .table--sortable .sort-button {
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--ink);
+    font: 600 0.875rem/1.2 var(--font-rounded);
+  }
+
+  .table--sortable th[aria-sort] .sort-button {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
   }
 
   .table td::before {

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
+import userEvent from '@testing-library/user-event'
 import { ChannelsView } from './ChannelsView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
@@ -43,7 +44,13 @@ describe('ChannelsView', () => {
 
     function LocationProbe() {
       const loc = useLocation()
-      return <output data-testid="location">{loc.search}</output>
+      const navType = useNavigationType()
+      return (
+        <>
+          <output data-testid="location">{loc.pathname + loc.search}</output>
+          <output data-testid="navtype">{navType}</output>
+        </>
+      )
     }
 
     function renderSorted(initialEntry = '/analytics/channels') {
@@ -79,13 +86,13 @@ describe('ChannelsView', () => {
       expect(order()).toEqual(['Alpha', 'gamma', 'beta'])
       expect(header('Discovered')).toHaveAttribute('aria-sort', 'descending')
       expect(header('Usefulness')).not.toHaveAttribute('aria-sort')
-      let search = new URLSearchParams(screen.getByTestId('location').textContent ?? '')
+      let search = new URLSearchParams((screen.getByTestId('location').textContent ?? '').split('?')[1])
       expect(Object.fromEntries(search)).toEqual({ tab: 'keep', sort: 'discovered', dir: 'desc' })
 
       fireEvent.click(sortButton('Discovered'))
       expect(order()).toEqual(['beta', 'gamma', 'Alpha'])
       expect(header('Discovered')).toHaveAttribute('aria-sort', 'ascending')
-      search = new URLSearchParams(screen.getByTestId('location').textContent ?? '')
+      search = new URLSearchParams((screen.getByTestId('location').textContent ?? '').split('?')[1])
       expect(search.get('dir')).toBe('asc')
     })
 
@@ -103,20 +110,92 @@ describe('ChannelsView', () => {
       expect(header('Usefulness')).toHaveAttribute('aria-sort', 'descending')
     })
 
-    it('sort controls are native buttons reachable and operable from the keyboard', async () => {
+    it('sorts with real Enter and Space key presses on the focused header button', async () => {
+      const user = userEvent.setup()
       renderSorted()
       await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
       const button = sortButton('Channel')
       expect(button.tagName).toBe('BUTTON')
       expect(button).toHaveAttribute('type', 'button')
+
       button.focus()
-      expect(button).toHaveFocus()
-      // A native button turns Enter/Space into a click; the click is what sorts.
-      fireEvent.keyDown(button, { key: 'Enter' })
-      fireEvent.click(button)
+      await user.keyboard('{Enter}')
       expect(order()).toEqual(['Alpha', 'beta', 'gamma'])
       expect(header('Channel')).toHaveAttribute('aria-sort', 'ascending')
-      expect(button).toHaveFocus()
+      expect(sortButton('Channel')).toHaveFocus()
+
+      await user.keyboard(' ')
+      expect(order()).toEqual(['gamma', 'beta', 'Alpha'])
+      expect(header('Channel')).toHaveAttribute('aria-sort', 'descending')
+
+      await user.tab()
+      expect(sortButton('Discovered')).toHaveFocus()
+      await user.keyboard('{Enter}')
+      expect(header('Discovered')).toHaveAttribute('aria-sort', 'descending')
+    })
+
+    it('replaces the history entry when the sort changes', async () => {
+      renderSorted()
+      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
+      expect(screen.getByTestId('navtype')).toHaveTextContent('POP')
+      fireEvent.click(sortButton('Routed'))
+      expect(screen.getByTestId('navtype')).toHaveTextContent('REPLACE')
+    })
+
+    it('shows a dash for a channel with no usefulness value and sorts it last', async () => {
+      vi.spyOn(mock, 'listChannels').mockResolvedValue([
+        ...rows.map((r) => ({ ...r })),
+        { channel_id: 'UCn', channel_name: 'aardvark', total_discovered: 0, total_routed: 0, total_retained: 0, usefulness_rate: null, yield: 0 },
+      ])
+      render(
+        <MemoryRouter initialEntries={['/analytics/channels?sort=usefulness&dir=asc']}>
+          <ToastProvider>
+            <Routes>
+              <Route path="/analytics/channels" element={<ChannelsView />} />
+            </Routes>
+          </ToastProvider>
+        </MemoryRouter>,
+      )
+      await waitFor(() => expect(screen.getByText('aardvark')).toBeInTheDocument())
+      expect(order()).toEqual(['gamma', 'beta', 'Alpha', 'aardvark'])
+      const row = screen.getByText('aardvark').closest('tr') as HTMLElement
+      expect(within(row).getByText('—')).toBeInTheDocument()
+    })
+
+    it('labels the sort controls with a visible "Sort by"', async () => {
+      renderSorted()
+      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
+      expect(screen.getByText('Sort by')).toBeInTheDocument()
+    })
+
+    it('returns from a channel to the list with the sort it had', async () => {
+      vi.spyOn(api, 'getChannel').mockResolvedValue({
+        ...rows[1],
+        duplicate_provenance: { discovery_credit: 0, relevance_credit: 0 },
+        retention_signals: { user_driven: 0, yuhaul_routed: 0 },
+        recent_videos: [],
+        matched_routes: [],
+        advisories: [],
+      })
+      vi.spyOn(mock, 'listChannels').mockResolvedValue(rows.map((r) => ({ ...r })))
+      render(
+        <MemoryRouter initialEntries={['/analytics/channels?sort=channel&dir=desc']}>
+          <ToastProvider>
+            <Routes>
+              <Route path="/analytics/channels" element={<><ChannelsView /><LocationProbe /></>} />
+              <Route path="/analytics/channels/:channelId" element={<><ChannelsView /><LocationProbe /></>} />
+            </Routes>
+          </ToastProvider>
+        </MemoryRouter>,
+      )
+      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
+      fireEvent.click(screen.getByRole('link', { name: 'Alpha' }))
+      fireEvent.click(await screen.findByRole('button', { name: 'Back to channels' }))
+
+      await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
+      expect(screen.getByTestId('location')).toHaveTextContent('/analytics/channels?sort=channel&dir=desc')
+      expect(order()).toEqual(['gamma', 'beta', 'Alpha'])
+      expect(header('Channel')).toHaveAttribute('aria-sort', 'descending')
     })
   })
 

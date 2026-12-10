@@ -26,12 +26,25 @@ interface Column {
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
+// Usefulness as the table shows it: a percentage rounded to one decimal, or
+// null when the server sent no value.
+function usefulnessPercent(rate: number | null | undefined): number | null {
+  const r = num(rate)
+  return r === null ? null : Number((r * 100).toFixed(1))
+}
+
+export function formatUsefulness(rate: number | null | undefined): string {
+  const p = usefulnessPercent(rate)
+  return p === null ? '—' : `${p.toFixed(1)}%`
+}
+
 const columns: Record<ChannelSortKey, Column> = {
   channel: { value: (c) => c.channel_name ?? null, firstDir: 'asc' },
   discovered: { value: (c) => num(c.total_discovered), firstDir: 'desc' },
   routed: { value: (c) => num(c.total_routed), firstDir: 'desc' },
   retained: { value: (c) => num(c.total_retained), firstDir: 'desc' },
-  usefulness: { value: (c) => num(c.usefulness_rate), firstDir: 'desc' },
+  // Sorted by the percentage as displayed, so rows that look equal tie on name.
+  usefulness: { value: (c) => usefulnessPercent(c.usefulness_rate), firstDir: 'desc' },
 }
 
 function isKey(v: string | null): v is ChannelSortKey {

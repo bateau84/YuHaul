@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, AlertTriangle, TrendingDown, Copy, ExternalLink, Star, Pin, Sparkles, Repeat } from 'lucide-react'
 import * as api from '../api/client'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
@@ -8,7 +8,7 @@ import { shortRouteId } from '../lib/route'
 import type { ChannelStats, ChannelDetail, Advisory, VideoProvenance } from '../types'
 import { YuStage } from '../components/ui'
 import { InsightsTabs } from '../components/InsightsTabs'
-import { nextChannelSort, parseChannelSort, sortChannels, type ChannelSort, type ChannelSortKey } from '../lib/channelSort'
+import { formatUsefulness, nextChannelSort, parseChannelSort, sortChannels, type ChannelSort, type ChannelSortKey } from '../lib/channelSort'
 
 const sortColumns: ReadonlyArray<readonly [ChannelSortKey, string]> = [
   ['channel', 'Channel'],
@@ -231,7 +231,7 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
             <div className="metric-label">Routed</div>
           </div>
           <div className="card">
-            <div className="metric-value">{(channel.usefulness_rate * 100).toFixed(1)}%</div>
+            <div className="metric-value">{formatUsefulness(channel.usefulness_rate)}</div>
             <div className="metric-label">Usefulness</div>
           </div>
           <div className="card">
@@ -342,6 +342,8 @@ export function ChannelsView() {
   // The sort lives in the URL (?sort=…&dir=…) beside any other query
   // parameters, so reload and bookmarks keep it (design §9.6).
   const [searchParams, setSearchParams] = useSearchParams()
+  // The list's query string (its sort) rides along to a channel and back.
+  const location = useLocation()
   const sort = parseChannelSort(searchParams)
   const sortedChannels = sortChannels(channels, sort)
   const setSort = (next: ChannelSort) =>
@@ -402,7 +404,7 @@ export function ChannelsView() {
   }
 
   if (channelId) {
-    return <ChannelDetailView channelId={channelId} onBack={() => navigate('/analytics/channels')} />
+    return <ChannelDetailView channelId={channelId} onBack={() => navigate({ pathname: '/analytics/channels', search: location.search })} />
   }
 
   if (loading) return <div className="empty-state">Loading channels...</div>
@@ -425,6 +427,7 @@ export function ChannelsView() {
         <div className="card empty-state">No channel data yet.</div>
       ) : (
         <div className="card">
+          <p className="sort-by-label" aria-hidden="true">Sort by</p>
           <table className="table table--sortable">
             <caption className="sr-only">Channels. Column headers are buttons that sort the table.</caption>
             <thead>
@@ -448,7 +451,7 @@ export function ChannelsView() {
               {sortedChannels.map((c, i) => (
                 <tr key={c.channel_id} ref={i === 0 ? firstRowRef : undefined} tabIndex={i === 0 ? -1 : undefined}>
                   <td data-label="Channel">
-                    <Link to={`/analytics/channels/${c.channel_id}`}>{c.channel_name}</Link>
+                    <Link to={{ pathname: `/analytics/channels/${c.channel_id}`, search: location.search }}>{c.channel_name}</Link>
                     {(c.advisories ?? []).length > 0 && (
                       <span className="u-flex u-gap-6 u-mt-6 u-wrap">
                         {(c.advisories ?? []).map((a) => (
@@ -460,7 +463,7 @@ export function ChannelsView() {
                   <td data-label="Discovered">{c.total_discovered}</td>
                   <td data-label="Routed">{c.total_routed}</td>
                   <td data-label="Retained">{c.total_retained}</td>
-                  <td data-label="Usefulness">{(c.usefulness_rate * 100).toFixed(1)}%</td>
+                  <td data-label="Usefulness">{formatUsefulness(c.usefulness_rate)}</td>
                 </tr>
               ))}
             </tbody>
