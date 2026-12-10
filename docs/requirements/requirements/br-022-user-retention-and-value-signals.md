@@ -3,7 +3,7 @@ type: requirement
 title: BR-022 — User Retention and Value Signals
 description: User retention signals are required when reliable provider evidence permits measurement
 tags: [requirement, statistics, retention, signals, value, priority:MUST]
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 ---
 
 # BR-022 — User Retention and Value Signals
@@ -24,6 +24,9 @@ The system SHALL measure user-retention and value signals when reliable evidence
 5. The user can view retention metrics through the administration interface.
 6. Retention data is durable and survives restarts.
 7. The system does not fabricate retention signals when provider data is unreliable or unavailable.
+8. **YuHaul's own work is not retention.** A video being accepted, or added to a playlist by YuHaul's own route action, is not a retention signal and is never counted, shown or used as one. Until a retention signal is measured under AC1–AC2 for a channel, that channel's retained count and any rate derived from it are shown as *not measured*, never as 0 and never as a copy of the accepted or added count. Retained counts recorded earlier that were incremented together with routing successes are not retention evidence and are not shown as such. (Added 2026-12-10; see the note below.)
+
+*Added 2026-12-10 (AC8).* A necessary consequence of the Statement ("whether discovered content is ultimately valued by the user") and AC7: a playlist addition YuHaul itself made says nothing about the user's later valuation. The 2026-12-10 diagnosis found that production increments the channel's retained count together with its routed count on every acceptance (`internal/pipeline/pipeline.go:1274-1280`, on `origin/main` `197c300`), so "retained" always equalled "routed". No new signal source is chosen here; which source, if any, is owner decision D-1 in the [index](../index.md#open-questions) and [BR-045](br-045-low-usefulness-and-declining-yield-conditions.md) AC3.
 
 ## Derived from
 
@@ -36,6 +39,7 @@ The system SHALL measure user-retention and value signals when reliable evidence
 - With reliable watch/engagement evidence, the corresponding signal is recorded; when that evidence is absent or unreliable, no watch/engagement signal is shown or inferred.
 - With reliable evidence for one signal and unavailable or unreliable evidence for another, the supported signal is still measured and the unsupported signal is not represented as a zero or negative value.
 - A recorded retention signal remains available after an application restart.
+- After a production run accepts and adds videos for a channel with no measured retention signal, the channel's retained count reads *not measured*, not 0 and not the accepted count (AC8).
 
 ## Depends on
 
@@ -79,4 +83,5 @@ These clauses come from a superseded legacy requirement that was accepted. They 
 
 ## Open questions
 
+- **Which retention source, if any, at what quota cost — owner decision D-1 (2026-12-10).** Options and recommendation are in the [index](../index.md#open-questions). Until it is decided, AC8 applies and no retention-based advisory is shown ([BR-044](br-044-truthful-current-channel-advisories.md) AC3).
 - Anchor AC22 does not specify which YouTube-provider signals or what evidence threshold qualifies as reliable. This affects which signal types trigger this conditional MUST, not whether the obligation is mandatory when reliable evidence is available. No particular YouTube API capability is presumed.
