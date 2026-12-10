@@ -17,6 +17,8 @@ import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, withGr
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
 import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Pause, Play } from 'lucide-react'
 import { Bubble } from './Bubble'
 import type { Overview } from '../../api/overview'
 import type { AccountNeed } from '../../yu/board'
@@ -119,11 +121,7 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
               Yu · {moodLabels[resolvedMood]}{' '}<span className="sr-only">({labelAction.label})</span>
             </button>
           ))}
-          {canPause && (
-            <button type="button" className="yu-stage__pause" aria-pressed={paused} onClick={() => setAnimationPaused(!paused)}>
-              {paused ? 'Play' : 'Pause'}{' '}<span className="yu-stage__pause-long">animation</span>
-            </button>
-          )}
+          {canPause && <PauseToggle paused={paused} />}
         </div>
         {shown.length > 0 && (
           <div className={`yu-stage__bubbles${lead.length > 0 && bubbles.length > 0 ? ' yu-stage__bubbles--paged' : ''}`}>
@@ -148,4 +146,31 @@ function depotLead(mood: Mood | null, depot: Overview | null, account: AccountNe
     deferredCount: depot.deferred_count,
     quotaResetTime: clockTime(depot.quota.reset_at),
   })
+}
+
+// Pause animation (§8, decision by General): a small icon toggle with one
+// stable name; aria-pressed says whether it is paused. The tooltip repeats the
+// name visibly on hover and keyboard focus; Escape hides it until the pointer
+// or focus leaves (WCAG 1.4.13).
+function PauseToggle({ paused }: { paused: boolean }) {
+  const [tipDismissed, setTipDismissed] = useState(false)
+  const Icon = paused ? Play : Pause
+  return (
+    <button
+      type="button"
+      className="yu-stage__pause"
+      aria-label="Pause animation"
+      aria-pressed={paused}
+      data-tip={tipDismissed ? 'dismissed' : undefined}
+      onClick={() => setAnimationPaused(!paused)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setTipDismissed(true)
+      }}
+      onBlur={() => setTipDismissed(false)}
+      onMouseLeave={() => setTipDismissed(false)}
+    >
+      <Icon aria-hidden="true" data-icon={paused ? 'play' : 'pause'} size={14} strokeWidth={2.5} />
+      <span className="yu-stage__tip" aria-hidden="true">Pause animation</span>
+    </button>
+  )
 }

@@ -50,7 +50,7 @@ describe('YuStage text and semantics (design §6.2, §6.3, §11.1)', () => {
   it('the only focusable elements are reply buttons and Pause animation', () => {
     renderStage(<YuStage mood="needs-you" bubbles={[{ text: 'x', actions: [{ label: 'Open errors', to: '/errors' }] }]} />)
     const focusable = stage().querySelectorAll('a[href],button,input,select,[tabindex]')
-    expect([...focusable].map((e) => e.textContent)).toEqual(['Pause animation', 'Open errors'])
+    expect([...focusable].map((e) => e.getAttribute('aria-label') ?? e.textContent)).toEqual(['Pause animation', 'Open errors'])
   })
 
   it('with no mood and no depot state, Yu claims no state', () => {
@@ -157,12 +157,40 @@ describe('motion (design §8, §11.4)', () => {
     const pause = within(stage()).getByRole('button', { name: 'Pause animation' })
     expect(pause).toHaveAttribute('aria-pressed', 'false')
     act(() => fireEvent.click(pause))
-    const play = within(stage()).getByRole('button', { name: 'Play animation' })
+    // One stable name; the pressed state says it is paused (decision by General).
+    const play = within(stage()).getByRole('button', { name: 'Pause animation' })
     expect(play).toHaveAttribute('aria-pressed', 'true')
     expect(stage()).toHaveAttribute('data-motion', 'still')
     expect(animatedNodes()).toHaveLength(0)
     expect(sessionStorage.getItem('yuhaul.yu-paused')).toBe('1')
     expect(localStorage.getItem('yuhaul.yu-looks')).toBeNull()
+  })
+
+  // Decision by General: a small icon-only toggle, ⏸ while animating and ▶
+  // while paused, with a visible tooltip carrying its name.
+  it('the toggle is an icon with a visible tooltip, not a text label', () => {
+    renderStage(<YuStage mood="ready" />)
+    const toggle = within(stage()).getByRole('button', { name: 'Pause animation' })
+    const icon = toggle.querySelector('svg')!
+    expect(icon).toHaveAttribute('aria-hidden', 'true')
+    expect(icon).toHaveAttribute('data-icon', 'pause')
+    const tip = toggle.querySelector('.yu-stage__tip')!
+    expect(tip).toHaveTextContent('Pause animation')
+    expect(tip).toHaveAttribute('aria-hidden', 'true')
+    // No visible text beside the icon apart from the tooltip.
+    expect([...toggle.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim())).toHaveLength(0)
+    act(() => fireEvent.click(toggle))
+    expect(toggle.querySelector('svg')).toHaveAttribute('data-icon', 'play')
+  })
+
+  it('Escape hides the tooltip until the pointer or focus leaves (WCAG 1.4.13)', () => {
+    renderStage(<YuStage mood="ready" />)
+    const toggle = within(stage()).getByRole('button', { name: 'Pause animation' })
+    fireEvent.focus(toggle)
+    fireEvent.keyDown(toggle, { key: 'Escape' })
+    expect(toggle).toHaveAttribute('data-tip', 'dismissed')
+    fireEvent.blur(toggle)
+    expect(toggle).not.toHaveAttribute('data-tip')
   })
 
   it('every animation is gated on the animated class, and no cycle is under 1.2 s', () => {
