@@ -45,9 +45,13 @@ export interface YuStageProps {
   // The page's own bubbles already state the error count (the Errors page), so
   // a "needs you" for errors adds no lead bubble.
   speaksForErrors?: boolean
+  // A haul's own page (§7, decision by General): Yu describes that haul, so
+  // another haul on the road elsewhere neither makes Yu "hauling" nor adds
+  // its bubble here. Needs you, stuck and offline still apply.
+  ownHaulPage?: boolean
 }
 
-export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false }: YuStageProps) {
+export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false, ownHaulPage = false }: YuStageProps) {
   const prefs = useYuPrefs()
   const reduced = usePrefersReducedMotion()
   const paused = useAnimationPaused()
@@ -58,7 +62,11 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
   const account = useDepotAccountNeed()
   // Without a page mood, the depot decides, including the account (§6.2).
   const depotMood: Mood | null = depot
-    ? selectMood({ ...moodInputFromOverview(depot), accountNeedsYou: account !== null })
+    ? selectMood({
+        ...moodInputFromOverview(depot),
+        accountNeedsYou: account !== null,
+        ...(ownHaulPage ? { productionRunExecuting: false } : {}),
+      })
     : account ? 'needs-you' : null
   const resolvedMood: Mood | null = offline ? 'offline' : mood ?? depotMood
   // A depot mood that is not calm leads with its Board sentence (§6.3), so the

@@ -511,6 +511,7 @@ function RunDetailContent({ id }: { id?: string }) {
       </div>
       <YuStage
         prop="parcels"
+        ownHaulPage
         mood={executingNow ? 'hauling' : undefined}
         bubbles={haulDetailBubbles(run, executingNow, livePhase)}
       />
