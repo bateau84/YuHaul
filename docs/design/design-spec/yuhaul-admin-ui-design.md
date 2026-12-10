@@ -328,7 +328,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 **View: Channel Analysis** — Per-channel performance and advisories; user job: evaluate which channels produce valuable content and act on system suggestions.
 - **Regions:**
-  - Channel list region: sortable table of channels with usefulness metrics and advisory badges
+  - Channel list region: sortable table of channels with usefulness metrics and advisory badges (sort behavior: [Depot Board redesign §9.6](/docs/design/design-spec/depot-board-redesign.md))
   - Channel detail region (on selection): deep-dive into one channel
   - Duplicate provenance region (within channel detail): discovery credit vs. relevance credit breakdown
   - Retention signal provenance region (within channel detail): user-driven vs. YuHaul-routed membership breakdown

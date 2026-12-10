@@ -8,6 +8,7 @@ timestamp: 2026-12-10T00:00:00Z
 
 ## 2026-12-10
 
+- **Insights · Channels table can be sorted by any column** (decision by the owner; [experience design §9.6](/docs/design/design-spec/depot-board-redesign.md), pointer added in the [admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) Channel Analysis): header buttons with `aria-sort` and a decorative ▲/▼, default Usefulness highest first, unknown values last in both directions, ties by channel name, sort kept in `?sort=&dir=` beside other parameters with invalid values falling back to the default, and a wrapped row of sort buttons on phones.
 - **Depot Board redesign: owner's rendering report on the deployed build** ([experience design](/docs/design/design-spec/depot-board-redesign.md)):
   - **Pause animation is a small icon toggle** (decision by General): ⏸ / ▶ in the stage's top-right corner at every width, one stable accessible name "Pause animation" with `aria-pressed`, a visible tooltip on hover and keyboard focus, 28 × 28 px, fixed colours with ≥ 3:1 against every sky in both themes; the moon and sun moved left of it (§7, §8, §11 item 4, [SC-103](/docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md) step 5).
   - **Review corrections:** the Pause animation tooltip sits beside the toggle, not over the bubbles, and Escape anywhere dismisses it, also when hover showed it (§8).

@@ -299,6 +299,15 @@ The "Yu & looks" settings are stored per browser (local storage). No server sett
 
 Same content and behavior as today, restyled with shared components, with the Yu stage and the §4 vocabulary. Page headings match the navigation: the Board's `h1` is "Board", and the Insights sections are "Insights · Channels", "Insights · Trends" and "Insights · Quota".
 
+**Sorting the Insights · Channels table** (decision by the owner, 2026-12-10; realizes the admin design's "sortable table of channels"):
+
+- The column headers Channel, Discovered, Routed, Retained and Usefulness are sort controls: a native `<button>` inside each `<th>`. Activating a header sorts by that column; activating the active column again reverses the direction. A newly chosen column starts A → Z for Channel and highest first for the numbers.
+- The active column shows ▲ (ascending) or ▼ (descending). The arrow is decorative (`aria-hidden`) and sits in a fixed-width slot, so the column does not shift when it appears. The active `<th>` carries `aria-sort="ascending"` or `"descending"`; the other headers carry no `aria-sort`. A visually hidden table caption says "Column headers are buttons that sort the table."
+- Default: Usefulness, highest first.
+- Channel names sort case-insensitively with the browser's locale collation; counts and Usefulness sort numerically by the value the table shows. A row whose value for the sorted column is unknown or unavailable sorts last in both directions. Ties fall back to channel name, A → Z. Each column has its own comparator, so a later "not measured" or "not assessed" state can join the unknown group.
+- The sort is kept in the URL as `?sort={channel|discovered|routed|retained|usefulness}&dir={asc|desc}`, beside any other query parameters, so reload and bookmarks keep it. Changing the sort replaces the current history entry rather than adding one. A missing or invalid value shows the default sort.
+- On phones (below 768 px, including 320 px), where the table becomes cards, the headers stay visible as a wrapped row of the same sort buttons above the cards. Each button is at least 32 px high, above the 24 px minimum target (§11).
+
 ## 10. Visual system
 
 ### 10.1 Character
