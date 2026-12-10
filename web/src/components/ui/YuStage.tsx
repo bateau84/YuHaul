@@ -17,7 +17,7 @@ import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, withGr
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
 import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import { Bubble } from './Bubble'
 import type { Overview } from '../../api/overview'
@@ -151,10 +151,25 @@ function depotLead(mood: Mood | null, depot: Overview | null, account: AccountNe
 
 // Pause animation (§8, decision by General): a small icon toggle with one
 // stable name; aria-pressed says whether it is paused. The tooltip repeats the
-// name visibly on hover and keyboard focus; Escape hides it until the pointer
-// or focus leaves (WCAG 1.4.13).
+// name visibly on hover and keyboard focus. While it can show, Escape anywhere
+// hides it until the pointer and focus have left (WCAG 1.4.13): a hovered
+// tooltip must be dismissable without moving focus to the button.
 function PauseToggle({ paused }: { paused: boolean }) {
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
   const [tipDismissed, setTipDismissed] = useState(false)
+  const tipCanShow = hovered || focused
+  useEffect(() => {
+    if (!tipCanShow) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTipDismissed(true)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [tipCanShow])
+  const leave = (still: boolean) => {
+    if (!still) setTipDismissed(false)
+  }
   const Icon = paused ? Play : Pause
   return (
     <button
@@ -164,11 +179,10 @@ function PauseToggle({ paused }: { paused: boolean }) {
       aria-pressed={paused}
       data-tip={tipDismissed ? 'dismissed' : undefined}
       onClick={() => setAnimationPaused(!paused)}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') setTipDismissed(true)
-      }}
-      onBlur={() => setTipDismissed(false)}
-      onMouseLeave={() => setTipDismissed(false)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => { setHovered(false); leave(focused) }}
+      onFocus={() => setFocused(true)}
+      onBlur={() => { setFocused(false); leave(hovered) }}
     >
       <Icon aria-hidden="true" data-icon={paused ? 'play' : 'pause'} size={14} strokeWidth={2.5} />
       <span className="yu-stage__tip" aria-hidden="true">Pause animation</span>

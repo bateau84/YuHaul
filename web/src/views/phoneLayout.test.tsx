@@ -72,6 +72,15 @@ describe('Yu stage pause toggle', () => {
     expect(yu).toMatch(/\.yu-stage__pause:hover:not\(\[data-tip='dismissed'\]\) \.yu-stage__tip,\s*\n?\s*\.yu-stage__pause:focus-visible:not\(\[data-tip='dismissed'\]\) \.yu-stage__tip/)
   })
 
+  // The tooltip sits beside the toggle in the top row, never below it where
+  // the bubbles are (review finding: below 1024 px it covered the bubble).
+  it('places the tooltip to the left of the toggle, in the top row', () => {
+    const tip = rule('.yu-stage__tip')
+    expect(tip).toMatch(/right:\s*calc\(100% \+ 8px\)/)
+    expect(tip).toMatch(/top:\s*50%/)
+    expect(tip).toMatch(/transform:\s*translateY\(-50%\)/)
+  })
+
   it('keeps the moon and sun clear of the toggle in the top-right corner', () => {
     const celestialRight = px(rule('.yu-celestial'), 'right')
     const toggleRight = px(rule('.yu-stage__pause'), 'right')

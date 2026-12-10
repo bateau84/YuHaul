@@ -162,9 +162,11 @@
   box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #1b1a17;
 }
 .yu-stage__tip {
+  /* Beside the toggle in the top row, never over the bubbles below. */
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  top: 50%;
+  right: calc(100% + 8px);
+  transform: translateY(-50%);
   display: none;
   white-space: nowrap;
   font: 700 0.75rem/1.2 var(--font-rounded);

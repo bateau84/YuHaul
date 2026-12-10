@@ -193,6 +193,20 @@ describe('motion (design §8, §11.4)', () => {
     expect(toggle).not.toHaveAttribute('data-tip')
   })
 
+  it('Escape anywhere hides a hover-shown tooltip until the pointer leaves (WCAG 1.4.13)', () => {
+    renderStage(<YuStage mood="ready" />)
+    const toggle = within(stage()).getByRole('button', { name: 'Pause animation' })
+    fireEvent.mouseEnter(toggle)
+    // Focus is elsewhere: the key reaches the document, not the button.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(toggle).toHaveAttribute('data-tip', 'dismissed')
+    fireEvent.mouseLeave(toggle)
+    expect(toggle).not.toHaveAttribute('data-tip')
+    // Without hover or focus, Escape is none of the tooltip's business.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(toggle).not.toHaveAttribute('data-tip')
+  })
+
   it('every animation is gated on the animated class, and no cycle is under 1.2 s', () => {
     const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
     const rules = [...css.matchAll(/([^{}]+)\{[^{}]*?animation:\s*([\w-]+)\s+([\d.]+)s/g)]
