@@ -53,4 +53,4 @@ The system SHALL display terms of use that link to the YouTube Terms of Service 
 - [BR-001](br-001-secure-youtube-account-connection.md) (account connection happens only after agreement)
 - [BR-029](br-029-responsive-administration-interface.md) (reachable on desktop and mobile)
 - [BR-046](br-046-keeper-playlists-as-keep-signal.md) (a new data use that the policy must cover before it starts)
-- The pending §III.E.4.g stored-data deletion follow-up in the [index](../index.md#open-questions) (AC4.7 is updated when it exists)
+- The pending §III.E.4.g stored-data deletion follow-up listed under Open Questions in the requirements index (AC4.7 is updated when it exists)
