@@ -249,8 +249,11 @@ describe('playlist pickers: saved list and explicit refresh', () => {
     renderSheet()
     fireEvent.click(await screen.findByRole('button', { name: 'Refresh from YouTube' }))
     expect(await screen.findByText("⚠ YouTube isn't connected, so the list can't be loaded.")).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Connect YouTube account' })).toHaveAttribute('href', '/settings#youtube-account')
+    const link = screen.getByRole('link', { name: 'Connect YouTube account' })
+    expect(link).toHaveAttribute('href', '/settings#youtube-account')
     expect(screen.queryByRole('button', { name: /from YouTube/ })).toBeNull()
+    // The button that had focus is gone; focus moves to the link that replaces it.
+    await waitFor(() => expect(link).toHaveFocus())
   })
 
   it('502 keeps the list and offers View account status', async () => {
@@ -270,14 +273,38 @@ describe('playlist pickers: saved list and explicit refresh', () => {
     expect(await screen.findByText(/YuHaul couldn't save the new list\./)).toBeInTheDocument()
   })
 
-  it('a dropped connection is followed by exactly one free read and no second refresh', async () => {
-    const read = vi.spyOn(mock, 'getSavedPlaylists').mockResolvedValue(loadedList([AMBIENT]))
+  it('a dropped connection is followed by exactly one free read and no second refresh; the line, button and status stay', async () => {
+    let finishRead!: (v: ReturnType<typeof loadedList>) => void
+    const read = vi.spyOn(mock, 'getSavedPlaylists')
+      .mockResolvedValueOnce(loadedList([AMBIENT]))
+      .mockReturnValueOnce(new Promise((resolve) => { finishRead = resolve }))
+    refresh.mockRejectedValue(new TypeError('Failed to fetch'))
+    renderSheet()
+    const button = await screen.findByRole('button', { name: 'Refresh from YouTube' })
+    const status = screen.getByRole('status')
+    button.focus()
+    fireEvent.click(button)
+    expect(await screen.findByText(/Couldn't confirm whether the list was refreshed/)).toBeInTheDocument()
+    await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
+    // While the follow-up read runs, the current line, button and status region stay.
+    expect(button).toBeInTheDocument()
+    expect(button).toHaveFocus()
+    expect(screen.getByRole('status')).toBe(status)
+    await act(async () => finishRead(loadedList([AMBIENT, NEW_DISCOVERIES])))
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled'))
+    expect(button).toHaveFocus()
+    expect(screen.getByRole('status')).toBe(status)
+    expect(refresh).toHaveBeenCalledTimes(1)
+  })
+
+  it('a dropped connection whose follow-up read fails shows Read failed', async () => {
+    vi.spyOn(mock, 'getSavedPlaylists')
+      .mockResolvedValueOnce(loadedList([AMBIENT]))
+      .mockRejectedValueOnce(new Error('offline'))
     refresh.mockRejectedValue(new TypeError('Failed to fetch'))
     renderSheet()
     fireEvent.click(await screen.findByRole('button', { name: 'Refresh from YouTube' }))
-    expect(await screen.findByText(/Couldn't confirm whether the list was refreshed/)).toBeInTheDocument()
-    await waitFor(() => expect(read).toHaveBeenCalledTimes(2))
-    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load your saved playlist list.")
   })
 
   it('loaded but empty: create link opens a new tab and refresh is offered', async () => {

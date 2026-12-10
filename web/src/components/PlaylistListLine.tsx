@@ -1,7 +1,7 @@
 // The one playlist list line per editing surface (design DD-21, "Playlist
 // Pickers — Saved List and Explicit Refresh") and the picker labels that
 // depend on the saved list.
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertCircle, ExternalLink, Loader2 } from 'lucide-react'
 import { Button } from './ui'
@@ -32,6 +32,11 @@ export function PlaylistListLine({ state, connectLink = true }: PlaylistListLine
   const base = useId()
   // Under Still (or reduced motion, or Pause) the busy spinner does not rotate.
   const motion = useEffectiveMotion()
+  const connectRef = useRef<HTMLAnchorElement>(null)
+  const focusConnect = state.message?.focusConnect
+  useEffect(() => {
+    if (focusConnect) connectRef.current?.focus()
+  }, [state.message, focusConnect])
   const textId = `${base}-text`
   const r = state.read
 
@@ -108,7 +113,7 @@ export function PlaylistListLine({ state, connectLink = true }: PlaylistListLine
       </div>
       <div className="playlist-line__actions">
         {list.status === 'not_connected' && connectLink && (
-          <Link to="/settings#youtube-account">Connect YouTube account</Link>
+          <Link ref={connectRef} to="/settings#youtube-account">Connect YouTube account</Link>
         )}
         {list.status === 'loaded' && list.playlists.length === 0 && (
           <a href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">

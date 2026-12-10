@@ -17,6 +17,8 @@ export interface RefreshMessage {
   // "The list from {when} still works." is added when a list was loaded before the press.
   stillWorksFrom?: string
   accountLink?: boolean
+  // 409: the refresh button disappears, so focus moves to the connect link.
+  focusConnect?: boolean
 }
 
 export interface PlaylistListState {
@@ -51,9 +53,12 @@ export function usePlaylistList(enabled = true): PlaylistListState {
     readRef.current = read
   }, [read])
 
-  const doRead = useCallback(async (retrying: boolean) => {
+  // mode 'background' keeps the current line (and its button and status
+  // region) until the read answers; used after an unconfirmed refresh.
+  const doRead = useCallback(async (mode: 'open' | 'retry' | 'background') => {
     const seq = ++readSeq.current
-    setRead(retrying ? { phase: 'failed', retrying: true } : { phase: 'reading' })
+    if (mode === 'retry') setRead({ phase: 'failed', retrying: true })
+    else if (mode === 'open') setRead({ phase: 'reading' })
     try {
       const list = await getSavedPlaylists()
       if (mounted.current && seq === readSeq.current) setRead({ phase: 'ready', list })
@@ -67,7 +72,7 @@ export function usePlaylistList(enabled = true): PlaylistListState {
   /* eslint-disable react/set-state-in-effect -- the free read starts when the page opens */
   useEffect(() => {
     mounted.current = true
-    if (enabled) void doRead(false)
+    if (enabled) void doRead('open')
     return () => {
       mounted.current = false
     }
@@ -77,11 +82,11 @@ export function usePlaylistList(enabled = true): PlaylistListState {
   const retryRead = useCallback(() => {
     const r = readRef.current
     if (r.phase === 'failed' && r.retrying) return
-    void doRead(true)
+    void doRead('retry')
   }, [doRead])
 
   const reload = useCallback(() => {
-    void doRead(false)
+    void doRead('open')
   }, [doRead])
 
   const refresh = useCallback(() => {
@@ -122,7 +127,7 @@ export function usePlaylistList(enabled = true): PlaylistListState {
         }
         case 'not_connected':
           setRead({ phase: 'ready', list: { status: 'not_connected', fetchedAt: null, playlists: [] } })
-          next = { tone: 'bad', text: "⚠ YouTube isn't connected, so the list can't be loaded." }
+          next = { tone: 'bad', text: "⚠ YouTube isn't connected, so the list can't be loaded.", focusConnect: true }
           break
         case 'upstream_failed':
           next = { tone: 'bad', text: "⚠ Couldn't get the list from YouTube. Try again later.", stillWorksFrom: previous, accountLink: true }
@@ -135,7 +140,7 @@ export function usePlaylistList(enabled = true): PlaylistListState {
       }
       if (!mounted.current) return
       setMessage(next)
-      if (outcome.kind === 'unknown') await doRead(false)
+      if (outcome.kind === 'unknown') await doRead('background')
       busyRef.current = false
       if (mounted.current) setBusy(null)
     })()
