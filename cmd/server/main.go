@@ -34,6 +34,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/metadata"
 	"github.com/bateau84/YuHaul/internal/migration"
 	"github.com/bateau84/YuHaul/internal/pipeline"
+	"github.com/bateau84/YuHaul/internal/playlists"
 	"github.com/bateau84/YuHaul/internal/queue"
 	"github.com/bateau84/YuHaul/internal/quota"
 	"github.com/bateau84/YuHaul/internal/router"
@@ -219,6 +220,14 @@ func main() {
 		WithAuthStatusProvider(authSvc)
 	statsHandler := stats.NewHandler(statsSvc, logger)
 	advisoryHandler := advisory.NewHandler(advisorySvc, logger)
+	// Saved playlist list (ADR-039): an unservable copy is deleted at startup;
+	// a failure is logged and the copy is still never served.
+	savedPlaylists := playlists.NewService(db, authSvc,
+		&playlistFetcher{auth: authSvc, baseURL: cfg.YouTubeBaseURL, ledger: ledger},
+		playlists.WithLogger(logger))
+	if err := savedPlaylists.DeleteUnservable(ctx); err != nil {
+		logger.ErrorContext(ctx, "delete unservable saved playlist list failed", "error", err)
+	}
 	overview := &overviewProvider{stateStore: stateStore, ledger: ledger, queueSvc: queueSvc}
 	apiServer := server.NewServer(
 		pl,
@@ -235,7 +244,7 @@ func main() {
 		server.WithMetadataReader(meta),
 		server.WithConfigVersionStore(configStore),
 		server.WithOverviewProvider(overview),
-		server.WithPlaylistProvider(&playlistProvider{auth: authSvc, baseURL: cfg.YouTubeBaseURL, ledger: ledger}),
+		server.WithPlaylistList(savedPlaylists),
 		server.WithCorpusImportHandler(importHandler),
 		server.WithRunContext(ctx),
 		withTestServerOptions(),
@@ -653,27 +662,22 @@ func (a *advisoryChannelAdapter) ListDuplicateProvenance(ctx context.Context, ch
 	return out, nil
 }
 
-// playlistProvider adapts the YouTube API client to the server's
-// PlaylistProvider interface used by GET /api/playlists.
-type playlistProvider struct {
+// playlistFetcher fetches the complete playlist list for a refresh of the
+// saved list (ADR-039; POST /api/playlists/refresh is its only caller).
+type playlistFetcher struct {
 	auth    *auth.Service
 	baseURL string
 	ledger  *quota.Ledger
 }
 
-// ListPlaylists returns the authenticated user's complete playlist collection.
+// FetchPlaylists returns the bound account's complete playlist collection.
 // It follows each playlists.list nextPageToken and preserves upstream page and
-// item order. Per-page quota is charged by the client's recorder rather than
-// one post-hoc unit, so a
-// failure on a later page keeps the earlier pages' ledger entries while this
+// item order. Each admitted page is accounted through the bound read path, so
+// a failure on a later page keeps the earlier pages' ledger entries while this
 // method returns an error and no partial collection (ADR-005, ARS-001).
-func (p *playlistProvider) ListPlaylists(ctx context.Context) ([]server.Playlist, error) {
-	binding, err := p.auth.Bind(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("playlist provider: not authenticated: %w", err)
-	}
+func (p *playlistFetcher) FetchPlaylists(ctx context.Context, binding auth.AuthorizationBinding) ([]playlists.Playlist, error) {
 	if p.ledger == nil {
-		return nil, errors.New("playlist provider: quota ledger unavailable")
+		return nil, errors.New("playlist fetcher: quota ledger unavailable")
 	}
 	opts := boundReadOptions(p.auth, binding, p.ledger)
 	if p.baseURL != "" {
@@ -683,15 +687,15 @@ func (p *playlistProvider) ListPlaylists(ctx context.Context) ([]server.Playlist
 		return p.auth.Resolve(ctx, binding)
 	}, opts...)
 
-	out := []server.Playlist{}
+	out := []playlists.Playlist{}
 	pageToken := ""
 	for {
 		page, next, err := client.ListPlaylists(ctx, pageToken)
 		if err != nil {
-			return nil, fmt.Errorf("playlist provider: list playlists: %w", err)
+			return nil, fmt.Errorf("playlist fetcher: list playlists: %w", err)
 		}
 		for _, pl := range page {
-			out = append(out, server.Playlist{PlaylistID: pl.ID, PlaylistName: pl.Title})
+			out = append(out, playlists.Playlist{PlaylistID: pl.ID, PlaylistName: pl.Title})
 		}
 		if next == "" {
 			return out, nil

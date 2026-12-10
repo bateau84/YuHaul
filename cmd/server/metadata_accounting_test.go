@@ -55,7 +55,7 @@ func TestMetadataManagerAccountsActualReads(t *testing.T) {
 				_, _ = w.Write([]byte(tt.body))
 			}))
 			defer upstream.Close()
-			provider, db := newTestPlaylistProvider(t, upstream.URL)
+			provider, db := newTestPlaylistFetcher(t, upstream.URL)
 			ms := metadata.NewStore(db)
 			now := time.Now().UTC()
 			if err := ms.Upsert(context.Background(), metadata.TransientMetadata{VideoID: "v1", FetchedAt: now, ExpiresAt: now.Add(time.Hour), IsActive: true}); err != nil {
@@ -122,7 +122,7 @@ func TestMetadataManagerAccountsActualReads(t *testing.T) {
 }
 
 func TestMetadataManagerPreAdmissionRefusalHasNoConsumption(t *testing.T) {
-	provider, db := newTestPlaylistProvider(t, "http://127.0.0.1:1")
+	provider, db := newTestPlaylistFetcher(t, "http://127.0.0.1:1")
 	fetcher := &metadataFetcher{auth: auth.NewDisabledService(), baseURL: provider.baseURL, ledger: provider.ledger}
 	manager := metadata.NewManager(metadata.NewStore(db), fetcher, provider.ledger)
 	if err := manager.RefreshOnDemand(context.Background(), "v1"); err == nil {

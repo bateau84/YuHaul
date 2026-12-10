@@ -26,7 +26,7 @@ func boundMetadataManager(t *testing.T, status int, body string, limit int) (*me
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(upstream.Close)
-	p, db := newTestPlaylistProvider(t, upstream.URL)
+	p, db := newTestPlaylistFetcher(t, upstream.URL)
 	p.ledger = quota.New(db, quota.WithDefaultLimit(limit))
 	binding, err := p.auth.Bind(context.Background())
 	if err != nil {
@@ -319,7 +319,7 @@ func TestFetchMetadataDeduplicatesAndChunksIDs(t *testing.T) {
 		_, _ = w.Write([]byte(`{"items":[]}`))
 	}))
 	defer upstream.Close()
-	p, db := newTestPlaylistProvider(t, upstream.URL)
+	p, db := newTestPlaylistFetcher(t, upstream.URL)
 	fetcher := &metadataFetcher{auth: p.auth, baseURL: upstream.URL, ledger: quota.New(db)}
 	var req []string
 	for i := 0; i < 60; i++ {
