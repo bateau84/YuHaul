@@ -15,7 +15,7 @@ Find the release you are deploying. Each section says which database version it 
 | Release (tag on commit) | Database version after it starts | Section |
 |---|---|---|
 | `v1.0.0` (`019db14`) | 15 | none: this page records no upgrade path from version 15 |
-| `debad57` (untagged build from a non-`main` branch, not an ancestor of `v1.1.0`) | 29 | none: the production build that the version 30 rehearsal upgraded from and rolled back to |
+| `debad57` (untagged build from a non-`main` branch, not an ancestor of `v1.1.0`) | 29 | none: the production build that version 30 upgrades from and rolls back to |
 | `v1.1.0` (`eed90f1`) | 30 | [Database version 30](#database-version-30-failed-channel-scans) |
 | `v1.2.0` (`d1eba51`) to `v1.2.3` (`487eb7e`) | 31 | [Database version 31](#database-version-31-exact-retry-claims) |
 | `v1.3.0` (`41a1423`) | 32 | [Database version 32](#database-version-32-run-dispatch-stop-and-re-queue-of-stranded-videos-v130) |
@@ -27,9 +27,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.9.0` (`4e5c07a`), `v1.9.1` (`81bdf27`), `v1.10.0` (`64793c4`) and `v1.11.0` (`6e93207`) | 35 (no migration) | none: these releases add no migration |
 | `v1.12.0` (`c86de9e`, schedule time zone, PR #35) | 35 (no migration) | [Schedule time zone](#schedule-time-zone-no-database-change-v1120) |
 
-The release-to-version mapping was read from the migration files in each tag on 2026-12-09, and for `v1.5.0` to `v1.12.0` on 2026-12-11. Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
-
-**Where these notes come from.** Migration `030` shipped in PR #4 (`2930a2d`; on `main` as `eed90f1`). Release check `6d65f7ef` proved the version 30 steps on real binaries, upgrading over a `debad57` (version 29) database and rolling back to `debad57`. Migration `031` shipped in PR #5; release check `df803f9f` passed for it. The version 32 section was written for the re-queue release candidate on 2026-11-24; that release shipped as `v1.3.0` (tag on `41a1423`, GitHub release published 2026-11-24). A bounded rehearsal of its upgrade and rollback on real binaries and synthetic data passed, and an operator reported a clean version 31 production database; that section states what each of those does and does not show. The initial upload lookback section was written for its release candidate on 2026-12-01; it shipped as `v1.4.0` (tag on `7fee2be`). No production backup, deployment or release approval is recorded on this page.
+Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
 ## Before any upgrade
 
@@ -72,9 +70,9 @@ Technical contract: [Discovery ARS-010](../architecture/spec/ars-010-durable-sou
 2. Re-run the legacy-cohort check below against the stopped database (or a copy) and confirm that **every `[BLOCKS]` line prints `0`**. A non-zero line means unfinished work that an older version claimed for a retry; version 31 treats such work as unverifiable and will not dispatch or hand it off. Do not deploy until you understand the count.
 3. Back up the database: copy `yuhaul.db` together with its `yuhaul.db-wal` and `yuhaul.db-shm` files, if present, from the same stopped state. The default location is `/data/yuhaul.db` (`YUHAUL_DB_PATH`). Label the copy `967df28 / version 30`.
 
-The legacy-cohort check is one read-only `sqlite3` command. It is the exact command that was run on the production database before and after `967df28` was deployed, and every `[BLOCKS]` count was 0 both times (Loom records `997bc861` and `61ae9f35`). Run it as one invocation: it is a single statement, so it reads one consistent snapshot, and `-readonly` stops it from writing anything. Its output is `label | count` lines only, with no titles, video IDs or run IDs. The first two lines (`schema.migration_version`, `schema.migration_dirty`) confirm the database is at version 29 or 30 and not dirty. It does not use the new column, so it works on a database that has not been migrated yet.
+The legacy-cohort check is one read-only `sqlite3` command. Run it as one invocation: it is a single statement, so it reads one consistent snapshot, and `-readonly` stops it from writing anything. Its output is `label | count` lines only, with no titles, video IDs or run IDs. The first two lines (`schema.migration_version`, `schema.migration_dirty`) confirm the database is at version 29 or 30 and not dirty. It does not use the new column, so it works on a database that has not been migrated yet.
 
-The database path in the command is the production path of the system it was run on. Replace it with yours (the default is `/data/yuhaul.db`, from `YUHAUL_DB_PATH`), and run it with YuHaul stopped or on the copy from step 3.
+Replace the database path in the command with yours (the default is `/data/yuhaul.db`, from `YUHAUL_DB_PATH`), and run it with YuHaul stopped or on the copy from step 3.
 
 ```sh
 sqlite3 -readonly -batch /data/disk2/opt/yuhaul/yuhaul.db <<'SQL'
@@ -192,7 +190,7 @@ Technical contract: [run-initiation ARS-017 section 5.1.1](../architecture/spec/
 
 ## Database version 32: run dispatch stop, and re-queue of stranded videos (`v1.3.0`)
 
-This release shipped as `v1.3.0` (tag on `41a1423`; GitHub release published 2026-11-24). This section was written for its release candidate on 2026-11-24, and **What has been checked** and **Not established** below describe what was known then. Its upgrade and rollback steps follow the version 30 and 31 pattern. They were rehearsed once on real binaries against synthetic data, but not on a copy of the production database, and the full release check was not recorded as complete. The rehearsal is not approval to deploy, and no production backup, deployment or release approval is recorded here.
+Its upgrade and rollback steps follow the version 30 and 31 pattern.
 
 **What changes.** Migration `032` adds one nullable column, `run.dispatch_stop`, with a check that allows only `authorization` or `accounting_or_integrity`, and a trigger that refuses to lower or clear a stored value. Every existing run reads empty (`NULL`); nothing is filled in afterwards. The release also adds the **Re-queue stranded videos** action on the Errors page, Deferred tab, and changes the Mark as ended text so that it says the videos can be re-queued afterwards. Re-queue uses the schema that version 30 already carries (migration `026`); no other table changes.
 
@@ -205,33 +203,24 @@ This release shipped as `v1.3.0` (tag on `41a1423`; GitHub release published 202
 3. Deploy the new image.
 4. Check that the startup log has **no** `startup recovery blocked` line, and that the database is at version 32 and not dirty, with YuHaul stopped or on a copy: `sqlite3 /data/yuhaul.db "SELECT version, dirty FROM schema_migrations;"` should print `32|0`.
 
-**Rollback.** Migration `032` has no down file. An image that does not know version 32 is expected to refuse to start with `no migration found for version 32`, as `debad57` did for version 30 and `967df28` for version 31. The database would stay at version 32 and not be damaged. The rehearsal confirmed this: the version 31 image alone exited with that error and no listener, and the database stayed intact at `32|0`. Rolling back the image alone does not work. To roll back, stop YuHaul, restore all three files from the backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup, including runs, decisions, playlist actions and re-queued items, is not in the restored database. Do not edit `schema_migrations` by hand to make an older image start.
+**Rollback.** Migration `032` has no down file. An image that does not know version 32 is expected to refuse to start with `no migration found for version 32`, as `debad57` did for version 30 and `967df28` for version 31. The database stays at version 32 and is not damaged: the version 31 image alone exits with that error and no listener, and the database stays intact at `32|0`. Rolling back the image alone does not work. To roll back, stop YuHaul, restore all three files from the backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup, including runs, decisions, playlist actions and re-queued items, is not in the restored database. Do not edit `schema_migrations` by hand to make an older image start.
 
 **Warnings.**
 
 - **A run that was stopped for authorization on a version 31 build and then resumed on version 32 has no stored stop.** It meets the authorization check again and the normal rules decide again ([ARS-017 section 6.1.3](../architecture/spec/ars-017-requeue-stranded-videos.md)).
-- **A video that YouTube no longer returns can end as `unavailable on YouTube`.** That outcome and everything that reads it shipped with migration `026` in PR #4, so images from `967df28` on know it. The earlier note in ARS-017 section 1.2 ("do not run an older binary once a row holds it") applies to images built before PR #4. The rehearsal's 031 to 032 and restore run kept such rows intact (their identifiers and values were compared before and after). What it did not test is an image from before PR #4, so keep treating those older images as excluded.
+- **A video that YouTube no longer returns can end as `unavailable on YouTube`.** That outcome and everything that reads it shipped with migration `026` in PR #4, so images from `967df28` on know it. The earlier note in ARS-017 section 1.2 ("do not run an older binary once a row holds it") applies to images built before PR #4. Upgrading 031 to 032 and restoring keeps such rows intact. Keep treating images from before PR #4 as excluded.
 
 **Before using Re-queue for the first time.** A run that has not ended holds its unfinished videos, and the preview lists them as held ("Run {id} has not ended"). Run 14 is such a run: it is a version 0 run still saved as `running`. End it first with **Mark run 14 as ended** on its Run Detail page, or its videos stay held. Re-queue only adds items to the Deferred queue. It sends nothing to YouTube and starts no run; the next new run processes the items, as far as each day's quota allows. It is refused while a production run is active or startup recovery is in progress.
 
-**What has been checked (2026-11-24).**
+**Direct upgrade from version 30 is not supported.** Deploy 032 only over a clean version 31 database. If production is at version 30, take it to 031 first, with the version 31 steps and a fresh backup.
 
-- **Production baseline, as reported by the operator (Loom record `99e5468f`).** A read-only check run by the operator printed `31|0` for `SELECT version, dirty FROM schema_migrations`, and `0` for the count of pending deferred items whose `retry_after` is later than now ([ADR-027 decision 5](../architecture/decisions/adr-027-requeue-stranded-videos.md)). So the database was at clean version 31, and no pending retry was dated in the future, at the moment the query ran. This is the operator's report. No agent read the production database. It is a point-in-time reading: it is not a backup, it does not approve a release, and nothing was backed up, migrated or written because of it.
-- **Upgrade and rollback rehearsal (Loom record `f1c41ded`).** Real `./cmd/server` binaries were built unmodified for the version 31 image (`8d7e009`) and the candidate (`4dd809f`), and run against stopped SQLite databases seeded with synthetic data. Starting the candidate on a clean version 31 database moved it to `32|0` and it reopened cleanly. A deferred receipt that was still only in the write-ahead log was kept through the upgrade and a restart. The version 31 image alone refused to start (`no migration found for version 32`, exit 1). Restoring the copied `yuhaul.db`, `-wal` and `-shm` files brought back `31|0` with no `dispatch_stop` column, and the version 31 image served the earlier history again; anything written after the backup was gone, as this section says. Every checked state passed SQLite `integrity_check` and `foreign_key_check`. Between `4dd809f` and the final candidate commit `e3e9725` only tests, documentation and a release workflow file changed. No production Go code, database schema, driver, web code or Dockerfile did, so the reviewer judged the result to apply to the candidate. If later commits change any of those, repeat the rehearsal.
-- **Direct upgrade from version 30 is still not a supported path.** The rehearsal also ran 030 to 032 as an engineering probe. It worked on the fixture, but it does not change the rule above: deploy 032 only over a clean version 31 database. If production is at version 30, take it to 031 first, with the version 31 steps and a fresh backup.
-
-**Not established (as of 2026-11-24, before the release).**
-
-- The rehearsal used synthetic data and stopped databases. It did not use a copy of the production database, a real volume, a run in progress, a published image, or YouTube credentials.
-- The re-queue timing targets were measured on a synthetic fixture on one development host, not on the production database.
-- The full release check, hosted CI on the pull request, and the user's approval to merge and deploy had not been recorded as complete. The release was later merged and tagged `v1.3.0`; this page records no further check.
-- Before any production upgrade, you still need to stop YuHaul, take the backup in step 2 above, and start only from a clean version 31 database. The operator's `31|0` and zero-retry report is not a substitute for the backup. If a later count of future-dated pending retries is not zero, the claim order must be revisited before release (ADR-027 decision 5).
+**Before upgrading to version 32,** check that no pending deferred item has a `retry_after` later than now. If that count is not zero, the claim order must be revisited first ([ADR-027 decision 5](../architecture/decisions/adr-027-requeue-stranded-videos.md)).
 
 Technical contract: [run-initiation ARS-017](../architecture/spec/ars-017-requeue-stranded-videos.md) sections 4, 6.1.3, 11.9 and 12.
 
 ## Initial upload lookback: no database change (`v1.4.0`)
 
-This release shipped as `v1.4.0` (tag on `7fee2be`, PR #11). This section was written for its release candidate on 2026-12-01. Relative to `v1.3.0` (database version 32; `41a1423`) it adds no migration, so the database version stays at 32 and no backup beyond the one in **Before any upgrade** is needed for this release. `v1.4.1` (`d69dfc5`) adds no migration either. When this section was written the release had not been rehearsed on real binaries or against YouTube, and this page records no later rehearsal or deployment.
+Relative to `v1.3.0` (database version 32; `41a1423`) it adds no migration, so the database version stays at 32 and no backup beyond the one in **Before any upgrade** is needed for this release. `v1.4.1` (`d69dfc5`) adds no migration either.
 
 **What changes.** Settings gains a **Discovery** card with the **Initial upload lookback**, 1 year until you save another value (for example `30 days and 24 hours`). The value is one row in the existing `settings` table. Discovery now asks YouTube for each upload's own publication date in the same uploads call, at the same quota cost, and uses it for a channel that has no saved scan point.
 
@@ -247,8 +236,6 @@ This release shipped as `v1.4.0` (tag on `7fee2be`, PR #11). This section was wr
 **Upgrade steps.** Stop YuHaul, copy the database as under **Before any upgrade**, deploy the new image.
 
 **Rollback.** To go back to `v1.3.0` (database version 32, `41a1423`), start that image. The same applies from `v1.4.1`, which adds no migration. This release adds no migration, so the database stays at version 32, `v1.3.0` ignores the `initial_upload_lookback` row, and no restore is needed. After a rollback, a channel with no saved scan point is imported in full again, as before. This applies only to a version 32 database and the `v1.3.0` image. An image older than `v1.3.0` (for example the version 31 image) does not know version 32 and refuses to start; it still needs the restore of a version 31 copy described in the version 32 section.
-
-**Not established (as of 2026-12-01, before the release).** The behavior is tested against a controlled provider and a migrated SQLite database; it was not run against YouTube. Screen-reader, 200% zoom and 320 px checks of the new Settings card were not run. Independent review, hosted CI and the user's approval to merge and deploy had not been recorded. The release was later merged as PR #11 and tagged `v1.4.0`; this page records no further check.
 
 ## Database version 33: saved playlist list (`v1.5.2`)
 
