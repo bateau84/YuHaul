@@ -171,12 +171,12 @@ ARS-006's migration-015 run-local production capture/projection: recorded outcom
 
 ## Quota stop
 
-2026-11-22 hotfix for run 58, which kept sending playlist inserts after YouTube refused them for quota. The pre-scan terminal status is an open user question (Q-1).
+2026-11-22 hotfix for run 58, which kept sending playlist inserts after YouTube refused them for quota.
 
 - After a provider quota refusal in a run, the existing ledger admission refuses the rest of that run's YouTube calls in the same quota day. The stop is read from the run's own `quota` ledger rows.
 - A refused call costs 1 unit, not 50.
 - The quota day defaults to midnight Pacific.
-- A quota refusal before the channel scan ends discovery as `cut_short` instead of failing the run with `unknown_error`. The terminal status is an open user question (Q-1).
+- A quota refusal before the channel scan ends discovery as `cut_short` instead of failing the run with `unknown_error`. The run ends `completed`.
 
 Contents:
 
@@ -439,7 +439,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ARS-009 | [Durable Discovery Page Handoff](spec/ars-009-durable-discovery-page-handoff.md) | Specification | proposed | [Discovery source isolation](#discovery-source-isolation) |
 | ARS-010 | [Durable Uploads-Source Failure Record and Read-Only Errors Projection](spec/ars-010-durable-source-failure-record.md) | Specification | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ARS-011 | [Live-Status Read, Classification, Run-Scoped Clearance and Live Deferral](spec/ars-011-live-status-read-classification-and-deferral.md) | Specification | proposed | [Live status](#live-status) |
-| ARS-012 | [Run Quota Stop, Refused-Call Charging, Pacific Reset and Pre-Scan Quota Outcome](spec/ars-012-provider-quota-stop-pacific-reset.md) | Specification | proposed | [Quota stop](#quota-stop) |
+| ARS-012 | [Run Quota Stop, Refused-Call Charging, Pacific Reset and Pre-Scan Quota Outcome](spec/ars-012-provider-quota-stop-pacific-reset.md) | Specification | accepted | [Quota stop](#quota-stop) |
 | ARS-013 | [Run Initiation Schema and API — Run Now Resume and Published-Date Range](spec/ars-013-run-initiation-schema-and-api.md) | Specification | accepted | [Run initiation](#run-initiation) |
 | ARS-014 | [Discard Unusable Time-Limit Run — Endpoint, Interfaces and Tests](spec/ars-014-discard-unusable-time-limit-run.md) | Specification | accepted | [Run initiation](#run-initiation) |
 | ARS-015 | [Stop Run and Deferred Handoff — Migration 025, Interfaces, HTTP and Tests](spec/ars-015-stop-run-and-deferred-handoff.md) | Specification | accepted | [Run initiation](#run-initiation) |

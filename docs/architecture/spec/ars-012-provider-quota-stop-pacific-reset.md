@@ -3,10 +3,10 @@ type: specification
 title: ARS-012 — Run Quota Stop, Refused-Call Charging, Pacific Reset and Pre-Scan Quota Outcome
 description: Hotfix contract for run 58. A provider quota refusal stops all later provider calls in the run, durably, through the existing ledger admission. A quota refusal costs 1 unit locally, not the operation's full cost. The quota day defaults to midnight Pacific. A quota refusal before the channel scan ends discovery as cut_short instead of failing the run.
 tags: [architecture, specification, quota, hotfix, run-58, dispatch-stop, discovery, ledger, reset, deferred-queue]
-timestamp: 2026-11-22T00:00:00Z
+timestamp: 2026-12-10T00:00:00Z
 ---
 
-**Status:** proposed hotfix contract. §1.2 orders the stop before any daily-limit logic (test Q1b). §3.3 states how long the deployment-day overcount lasts and adds the optional relabel (§3.3.1, Q-4). §5's terminal status is the dispatcher's recommendation; the user's decision on it is open (Q-1).
+**Status:** accepted.
 
 ## Summary
 
@@ -17,7 +17,7 @@ This hotfix changes four things:
 1. **Run quota stop.** After an admitted call in run R gets a provider quota refusal, the ledger refuses every later admission for R in the same quota day. Every caller already handles that refusal as a quota deferral. The stop is read from R's own ledger rows, so it survives a restart without a new column.
 2. **Charging.** A call whose outcome is `quota` is recorded as 1 unit, YouTube's documented minimum, not 50.
 3. **Reset.** With no stored schedule, the quota day runs from 00:00 `America/Los_Angeles`. A stored `SetResetSchedule` still wins.
-4. **Pre-scan quota outcome.** A quota refusal before the channel loop ends discovery with `discovery_scan_outcome='cut_short'`, no error, and a fixed WARN line. The run completes (pending Q-1).
+4. **Pre-scan quota outcome.** A quota refusal before the channel loop ends discovery with `discovery_scan_outcome='cut_short'`, no error, and a fixed WARN line. The run completes (§5).
 
 **Example.** Same start as run 58, with 530 claimed videos. Insert 1 succeeds (50 units). Insert 2 gets `403 quotaExceeded`. It is recorded as 1 unit with `outcome_category='quota'`, and its video is deferred as `quota_exhausted`. Each of the other 528 videos is evaluated locally. Its send is refused by the ledger before any request is made, and it is handed back to the queue as pending `quota_exhausted`. Discovery's first budget check is refused, so the scan outcome is `cut_short`. The run completes. YouTube received 2 requests, not 200.
 
@@ -39,7 +39,7 @@ This hotfix changes four things:
 | [BR-018](../../requirements/requirements/br-018-api-consumption-accounting-and-visibility.md) | §2. The ledger amount follows the documented rule. §1.3: run-scoped bound reads that are recorded with no run today get their run ID. |
 | ARS-017 §5.2 step 2 and §6.1 "Definitive quota refusal" | §1 is the first realization of the run **dispatch stop** for quota: one `quota` attempt, close dispatch for the run, defer the rest, survive same-run recovery from typed ledger evidence. The authorization stop and §6.2 are **not** realized here. |
 | Discovery-source-isolation ADR-020 (an in-loop quota stop completes the run as `cut_short`) | §4 applies the same rule before the loop. |
-| Pre-scan terminal status | **Unspecified upstream.** §5 assumes the recommendation (Q-1). |
+| Pre-scan terminal status | §5: `completed` + `cut_short`, the only run status consistent with OC-001's "never classified as an error" and the existing run-status meanings (§5.1). |
 
 Adopted in part from the shelved coordinator ARD-005: "a provider quotaExceeded closes admission even when the estimate shows headroom" (scoped to the run here) and "provider-aligned quota windows". Its job split, durable holds, shares and pacing are not adopted.
 
@@ -210,18 +210,25 @@ The remaining phases run on zero discovered videos, and the run completes (§5).
 
 The rule stays that a run whose status is `completed` and whose outcome is `cut_short` was always cut short by quota. `ScanStopped` has no other cause.
 
-## 5. Terminal status (pending user decision Q-1)
+## 5. Terminal status
 
 ### 5.1 Server
 
-Assumed outcome:
+A quota stop before the channel scan ends the run with:
 - status `completed`;
 - `discovery_scan_outcome='cut_short'`;
 - `interrupt_reason` NULL;
 - `videos_discovered=0`;
 - `selected_video_count` captured as usual.
 
-Nothing reaches `failRun`. If the user decides on a different status, only §4.2's return value and §5.2's condition change.
+Nothing reaches `failRun`.
+
+**Why `completed`.** A run ends as `completed`, `interrupted`, `failed` or `stopped` (`internal/state/models.go`). Only `completed` fits this case:
+
+- `failed` would classify quota exhaustion as an error. OC-001 ("never classified as an error; it is always an operational deferral") and BR-013 AC2 and AC5 forbid that. It is the `unknown_error` failure that run 58 showed.
+- `stopped` means the user stopped the run ([ADR-025](../decisions/adr-025-stop-active-run-and-deferred-handoff.md)). It always carries the stop request.
+- `interrupted` means the run is unfinished and can be resumed: its execution context ended (shutdown or deadline), or its queue handoff could not be completed. Run Now and startup recovery can resume such a run. A pre-scan quota stop leaves nothing to resume. The run's claimed videos are already back in the deferred queue (§1.4), and the next run discovers again (OC-001 G3).
+- `completed` + `cut_short` is already the outcome of a quota stop inside the channel loop ([ADR-020](../decisions/adr-020-interim-channel-granular-uploads-isolation.md) D2 "Budget breaks"). §4.2 applies the same outcome before the loop. BR-023 rule 1 already treats a `cut_short` run's discovery as unfinished, whatever its status.
 
 ### 5.2 Run Detail
 
@@ -288,7 +295,6 @@ Use a fake YouTube and a scratch SQLite database, with the fake clock set as not
 
 ## 9. Open questions
 
-- **Q-1 (user):** the terminal status when quota runs out before discovery. Assumed: `completed` + `cut_short`.
 - **Q-2 (user or designer, does not block):** accept the §5.3 wording that is true in both cases, or ask for a new durable "skipped" fact later.
 - **Q-3 (requirements owner, does not block):** record the pre-scan behavior in BR-013 or OC-001, and decide whether a provider quota refusal should also block *later runs* until the reset. That would be a bucket-wide stop. It is rejected here because ARS-017 §6.1 makes the stop per run, and because YouTube now has separate pools (`search.list` has its own 100-call allowance), so one pool's refusal must not stop the others.
 - **Q-4 (user decides, operator runs; does not block the code):** whether to run the §3.3.1 relabel once after deployment. Without it, local refusals can continue until the next Pacific midnight after the deployment's UTC day ends, up to about 24 hours.
@@ -296,7 +302,7 @@ Use a fake YouTube and a scratch SQLite database, with the fake clock set as not
 
 ## 10. Implementation record
 
-**Where the assumptions live.** Q-1's terminal status (`completed` + `cut_short`) is `Engine.preScanOutcome` in `internal/discovery/engine.go` (return value) and `stoppedEarlyForQuota` in `web/src/views/RunDetailView.tsx` (condition). The Run Detail copy is the constant `QUOTA_STOPPED_EARLY_COPY` in the same file. It is the §5.3 sentence and is a placeholder pending the designer.
+**Where the terminal status lives.** The §5 terminal status (`completed` + `cut_short`) is `Engine.preScanOutcome` in `internal/discovery/engine.go` (return value) and `stoppedEarlyForQuota` in `web/src/views/RunDetailView.tsx` (condition). The Run Detail copy is the constant `QUOTA_STOPPED_EARLY_COPY` in the same file. It is the §5.3 sentence; the designer owns the final copy (Q-2).
 
 **Test mapping.** Q6 maps to `TestDefaultResetIsPacific`; Q3 to `TestRunStopIsScopedToRunAndBucket`; Q4 to `TestQuotaRefusalChargedOneUnit`; Q1, Q1b, Q11 and Q12 to `internal/pipeline/quota_stop_test.go`; Q7–Q10 to `internal/discovery/quota_stop_test.go`; Q5 to `cmd/server/quota_stop_bound_read_test.go`; Q13 to `RunDetailView.test.tsx`.
 
