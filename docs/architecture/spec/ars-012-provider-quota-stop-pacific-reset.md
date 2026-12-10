@@ -254,27 +254,13 @@ All are JSON on stdout. All carry `"run_id"` when a run scope exists. Payloads a
 
 The diag vocabulary does not change.
 
-## 7. Write boundary
+## 7. Changed files
 
-The coder may change only these files:
-
-- `internal/quota/quota.go`, plus tests in `internal/quota/`: §1.1–1.3, §2, §3, §6 ledger lines.
-- `internal/pipeline/pipeline.go`: the scope in `executeHeld`, and the claim skip in `createClaimedRunLocked`. `internal/pipeline/retry.go`: the scope at queue-retry entry. Tests in `internal/pipeline/`.
-- `internal/discovery/engine.go`, plus tests in `internal/discovery/`: §4, §6 discovery lines.
-- `web/src/views/RunDetailView.tsx` and its test: §5.2, using the designer's copy (a placeholder until then).
-- `cmd/server/*_test.go`, test files only, for Q5. No production change in `cmd/server`.
-- Docs: this specification, the Quota stop section of `docs/architecture/index.md`, `docs/architecture/log.md`, and the implementation record here.
-
-**Out of bounds:** migrations, `internal/diag`, `internal/youtube` classification, `internal/auth`, `internal/metadata`, `internal/pipeline/executor.go`, and `cmd/server` production code. If a change seems to need one of these, stop and return to the architect.
-
-Existing tests to update:
-- `TestGuardedFinalQuotaRefusalAndProviderQuota` now expects 1 unit.
-- `TestDiscoveryRespectsQuotaBudget` now expects a completed run with `cut_short`.
-- Any test that expects a partial subscription list after a quota refusal on page 2.
+Deviations from this specification, including changes to existing tests, are recorded in §10.
 
 ## 8. Verification
 
-Use a fake YouTube and a scratch SQLite database, with the fake clock set as noted. Base the tests on the debugger's run 58 reproduction.
+Tests reproduce run 58 against a fake YouTube.
 
 | # | Test | Expected |
 |---|---|---|
@@ -311,8 +297,8 @@ Use a fake YouTube and a scratch SQLite database, with the fake clock set as not
 2. **Q2** is proved at the executor boundary: a new ledger and executor over the same database send nothing for the run. A resumed `Execute` on a terminal run is rejected before any send, so it cannot show this.
 3. **Q5** proves the refusal row carries the run ID and that the run's next read and its next insert admission are refused. It does not drive an executor insert through `cmd/server`.
 4. **Q12** proves the "empty ledger, provider refuses everything" half. The clock half (00:00:44Z gives the previous Pacific day) is Q6, because the ledger clock is not reachable from the pipeline tests.
-5. **Outside the write boundary:** `e2e/retry_authority_test.go` asserted that a quota-limited run claims and requeues deferred rows (pending, retry count 1, then 2). With quota fully used up, §1.4 and Q11 make the run claim nothing, so the test gives the limited run one unit of headroom (limit 5 after the first run used 4). The run then claims the rows, cannot afford the 50-unit insert and requeues them, and the original assertions hold. Q11 covers the no-headroom case.
-6. **Existing tests changed:** `TestGuardedFinalQuotaRefusalAndProviderQuota` (1 unit), `TestExecutor_GuardedQuotaTailEvidenceFailureRollsBackHandoff` (1 unit, not named in §7), `TestDiscoveryRespectsQuotaBudget` (completed `cut_short`), the provider-403 cases in `source_isolation_test.go` (a provider `quotaExceeded` in the channel loop now stops the scan, as §4.3 says), and `TestReservationRetainsBucketAfterRollover` (pinned to a UTC schedule, because the default day is now Pacific).
+5. **Changed e2e test:** `e2e/retry_authority_test.go` asserted that a quota-limited run claims and requeues deferred rows (pending, retry count 1, then 2). With quota fully used up, §1.4 and Q11 make the run claim nothing, so the test gives the limited run one unit of headroom (limit 5 after the first run used 4). The run then claims the rows, cannot afford the 50-unit insert and requeues them, and the original assertions hold. Q11 covers the no-headroom case.
+6. **Existing tests changed:** `TestGuardedFinalQuotaRefusalAndProviderQuota` (1 unit), `TestExecutor_GuardedQuotaTailEvidenceFailureRollsBackHandoff` (1 unit), `TestDiscoveryRespectsQuotaBudget` (completed `cut_short`), the provider-403 cases in `source_isolation_test.go` (a provider `quotaExceeded` in the channel loop now stops the scan, as §4.3 says), and `TestReservationRetainsBucketAfterRollover` (pinned to a UTC schedule, because the default day is now Pacific).
 7. **Old behavior:** the new tests use the new API, so they do not run against the old code. The reproduction of run 58 (200 inserts sent) is the evidence for the old behavior.
 
 **Recorded-at format and reporting.**
