@@ -64,6 +64,8 @@ interface RouteChipProps {
   onToggle: (route: Route) => void
   onDelete: (route: Route) => void
   chipRef?: (el: HTMLLIElement | null) => void
+  // Another route has the same name: the delete name adds the short ID.
+  nameRepeats: boolean
 }
 
 /**
@@ -79,7 +81,7 @@ function domChipIndex(element: Element | null | undefined): number {
   return chips.indexOf(chip as HTMLLIElement)
 }
 
-function RouteChip({ route, index, total, onMove, onToggle, onDelete, chipRef }: RouteChipProps) {
+function RouteChip({ route, index, total, onMove, onToggle, onDelete, chipRef, nameRepeats }: RouteChipProps) {
   const navigate = useNavigate()
   const { ref, handleRef, isDragging, isDropTarget } = useSortable({ id: route.id, index })
   const label = routeLabel(route.name, route.id)
@@ -142,7 +144,7 @@ function RouteChip({ route, index, total, onMove, onToggle, onDelete, chipRef }:
           <button className="icon-button" onClick={() => navigate(`/routes/${route.id}`)} aria-label={`Edit route ${label}`}>
             <Edit2 size={16} aria-hidden="true" />
           </button>
-          <button className="icon-button" onClick={() => onDelete(route)} aria-label={`Delete this route (${label})…`}>
+          <button className="icon-button" onClick={() => onDelete(route)} aria-label={`Delete this route: ${nameRepeats ? label : route.name}…`}>
             <Trash2 size={16} aria-hidden="true" />
           </button>
         </span>
@@ -340,6 +342,7 @@ export function RoutesView() {
                   onMove={move}
                   onToggle={toggleEnabled}
                   onDelete={setDeletingRoute}
+                  nameRepeats={routes.some((o) => o.id !== r.id && o.name === r.name)}
                   chipRef={i === 0 ? (el) => { firstRowRef.current = el } : undefined}
                 />
               ))}

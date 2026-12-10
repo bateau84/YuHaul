@@ -171,7 +171,7 @@ describe('RoutesView', () => {
 
     await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
 
-    fireEvent.click(screen.getByRole('button', { name: /^Delete this route \(Music Discovery/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route: Music Discovery…' }))
 
     const dialog = await waitFor(() => screen.getByRole('alertdialog'))
     fireEvent.click(within(dialog).getByRole('button', { name: /^Delete$/i }))
@@ -191,7 +191,7 @@ describe('RoutesView', () => {
 
     await waitFor(() => expect(screen.getByText('Music Discovery')).toBeInTheDocument())
 
-    const trigger = screen.getByRole('button', { name: /^Delete this route \(Music Discovery/ })
+    const trigger = screen.getByRole('button', { name: 'Delete this route: Music Discovery…' })
     trigger.focus()
     fireEvent.click(trigger)
 
@@ -280,7 +280,7 @@ describe('RoutesView', () => {
     await waitFor(() =>
       expect(screen.getByRole('link', { name: /Ambient \(11111111\)/ })).toBeInTheDocument()
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Delete this route (Ambient (11111111))…' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete this route: Ambient (11111111)…' }))
 
     const dialog = await waitFor(() => screen.getByRole('alertdialog'))
     // The confirmation identifies which same-named route is being deleted.
