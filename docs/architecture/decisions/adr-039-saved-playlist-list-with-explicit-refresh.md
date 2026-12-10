@@ -6,7 +6,7 @@ tags: [architecture, decision, yuhaul, playlists, quota, api, route-editor, sett
 timestamp: 2026-12-10T00:00:00Z
 ---
 
-**Status:** accepted technical decision (owner direction, 2026-12-10: fix after the Depot Board redesign). Implemented 2026-12-10 on branch `fix/playlist-list-quota` (`dc6de61` backend, `972b6e9` web; migration `033_saved_playlist_list`); not merged; independent review pending. P1–P14, W1–W5 and the composition check below passed (results in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md) Implementation record). The API contract is in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists). The backend and API client can be built now. The picker's wording and freshness display are settled by the designer's answers to D1–D5 (2026-12-10; see [Designer questions](#designer-questions)). Independent critique is recommended before implementation.
+**Status:** accepted technical decision (owner direction, 2026-12-10: fix after the Depot Board redesign). Implemented on branch `fix/playlist-list-quota` (migration `033_saved_playlist_list`). Independent review of `c46bcc6` accepted it with minor findings, which were fixed on the same branch (focus kept through the follow-up read after an unconfirmed refresh, focus to the connect link after `409`, a `dailyLimitExceeded` test). Not merged. P1–P14, W1–W5 and the composition check below passed (results in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md) Implementation record). The API contract is in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists); the picker's wording follows the designer's answers to D1–D5 (see [Designer questions](#designer-questions)).
 
 ## Decision
 
@@ -132,6 +132,8 @@ These are the implementation's obligations; as of 2026-12-10 all of them have pa
 - W5. A stored target with no loaded list is shown without "(unavailable)" (exact copy per D3).
 
 **Composition (assembled binary, fake YouTube through ADR-001):** repeat the review's evidence. Open Settings, a delivery sheet and the Backtest editor: fake YouTube receives zero `playlists.list` requests and the ledger gains no rows. Press load: exactly one request per page. Set the budget to zero and press refresh: zero requests, `429`, no ERROR line in the server log.
+
+**Follow-up for the architect (2026-12-10, from the independent review; not decided).** A dropped `POST /api/playlists/refresh` can be repeated by the browser or the ingress: under fault injection the reviewer saw 5 upstream refresh sequences for one press. Rule 6 only coalesces refreshes that overlap in time. A short server-side reuse of a refresh that has just succeeded would close this, but it changes rule 6 and needs a decision.
 
 **Revisit when:** the user finds the explicit press too much friction (consider option E); several accounts or replicas are supported (the copy and the single-flight rule assume one process and one account); YouTube changes the Authorized Data retention rule; or a new feature needs playlist titles outside a picker.
 
