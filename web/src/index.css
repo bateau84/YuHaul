@@ -415,6 +415,36 @@ dialog.card::backdrop {
   font-size: 0.875rem;
 }
 
+/* Sortable column headers: the whole header label is a native button. */
+.table--sortable th {
+  padding: 6px;
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sort-button:hover {
+  color: var(--ink);
+}
+
+/* Fixed width so the arrow appearing never shifts the column. */
+.sort-button__arrow {
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+}
+
 .badge {
   display: inline-flex;
   align-items: center;
@@ -743,6 +773,26 @@ button.bottom-nav-link:focus-visible {
   .table td {
     border: none;
     padding: 6px 0;
+  }
+
+  /* Phones: the sortable headers stay as a wrapped row of sort buttons above the cards. */
+  .table--sortable thead {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .table--sortable thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .table--sortable thead th {
+    border: 0;
+    padding: 0;
   }
 
   .table td::before {

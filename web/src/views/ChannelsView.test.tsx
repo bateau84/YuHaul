@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { ChannelsView } from './ChannelsView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
@@ -32,6 +32,92 @@ describe('ChannelsView', () => {
     expect(screen.getByText('Focus Sounds')).toBeInTheDocument()
     expect(screen.getByText('Low usefulness')).toBeInTheDocument()
     expect(screen.getByText('High duplicate rate')).toBeInTheDocument()
+  })
+
+  describe('sorting the channel table', () => {
+    const rows = [
+      { channel_id: 'UCa', channel_name: 'beta', total_discovered: 9, total_routed: 1, total_retained: 1, usefulness_rate: 0.5, yield: 0 },
+      { channel_id: 'UCb', channel_name: 'Alpha', total_discovered: 100, total_routed: 2, total_retained: 2, usefulness_rate: 0.9, yield: 0 },
+      { channel_id: 'UCc', channel_name: 'gamma', total_discovered: 20, total_routed: 3, total_retained: 3, usefulness_rate: 0.1, yield: 0 },
+    ]
+
+    function LocationProbe() {
+      const loc = useLocation()
+      return <output data-testid="location">{loc.search}</output>
+    }
+
+    function renderSorted(initialEntry = '/analytics/channels') {
+      vi.spyOn(mock, 'listChannels').mockResolvedValue(rows.map((r) => ({ ...r })))
+      return render(
+        <MemoryRouter initialEntries={[initialEntry]}>
+          <ToastProvider>
+            <Routes>
+              <Route path="/analytics/channels" element={<><ChannelsView /><LocationProbe /></>} />
+            </Routes>
+          </ToastProvider>
+        </MemoryRouter>,
+      )
+    }
+
+    const order = () => within(screen.getByRole('table')).getAllByRole('link').map((a) => a.textContent)
+    const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) })
+    const sortButton = (name: string) => within(header(name)).getByRole('button')
+
+    it('defaults to usefulness, highest first, with aria-sort only on that column', async () => {
+      renderSorted()
+      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
+      expect(order()).toEqual(['Alpha', 'beta', 'gamma'])
+      expect(header('Usefulness')).toHaveAttribute('aria-sort', 'descending')
+      for (const n of ['Channel', 'Discovered', 'Routed', 'Retained']) expect(header(n)).not.toHaveAttribute('aria-sort')
+    })
+
+    it('sorts by a column, reverses on a second activation and keeps the sort in the URL', async () => {
+      renderSorted('/analytics/channels?tab=keep')
+      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
+
+      fireEvent.click(sortButton('Discovered'))
+      expect(order()).toEqual(['Alpha', 'gamma', 'beta'])
+      expect(header('Discovered')).toHaveAttribute('aria-sort', 'descending')
+      expect(header('Usefulness')).not.toHaveAttribute('aria-sort')
+      let search = new URLSearchParams(screen.getByTestId('location').textContent ?? '')
+      expect(Object.fromEntries(search)).toEqual({ tab: 'keep', sort: 'discovered', dir: 'desc' })
+
+      fireEvent.click(sortButton('Discovered'))
+      expect(order()).toEqual(['beta', 'gamma', 'Alpha'])
+      expect(header('Discovered')).toHaveAttribute('aria-sort', 'ascending')
+      search = new URLSearchParams(screen.getByTestId('location').textContent ?? '')
+      expect(search.get('dir')).toBe('asc')
+    })
+
+    it('restores the sort from the URL', async () => {
+      renderSorted('/analytics/channels?sort=channel&dir=desc')
+      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
+      expect(order()).toEqual(['gamma', 'beta', 'Alpha'])
+      expect(header('Channel')).toHaveAttribute('aria-sort', 'descending')
+    })
+
+    it('falls back to the default for invalid URL values', async () => {
+      renderSorted('/analytics/channels?sort=nope&dir=sideways')
+      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
+      expect(order()).toEqual(['Alpha', 'beta', 'gamma'])
+      expect(header('Usefulness')).toHaveAttribute('aria-sort', 'descending')
+    })
+
+    it('sort controls are native buttons reachable and operable from the keyboard', async () => {
+      renderSorted()
+      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
+      const button = sortButton('Channel')
+      expect(button.tagName).toBe('BUTTON')
+      expect(button).toHaveAttribute('type', 'button')
+      button.focus()
+      expect(button).toHaveFocus()
+      // A native button turns Enter/Space into a click; the click is what sorts.
+      fireEvent.keyDown(button, { key: 'Enter' })
+      fireEvent.click(button)
+      expect(order()).toEqual(['Alpha', 'beta', 'gamma'])
+      expect(header('Channel')).toHaveAttribute('aria-sort', 'ascending')
+      expect(button).toHaveFocus()
+    })
   })
 
   it('renders channel detail with provenance breakdowns', async () => {
