@@ -3,7 +3,7 @@ type: requirement
 title: BR-022 — User Retention and Value Signals
 description: User retention signals are required when reliable provider evidence permits measurement
 tags: [requirement, statistics, retention, signals, value, priority:MUST]
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # BR-022 — User Retention and Value Signals
@@ -24,9 +24,10 @@ The system SHALL measure user-retention and value signals when reliable evidence
 5. The user can view retention metrics through the administration interface.
 6. Retention data is durable and survives restarts.
 7. The system does not fabricate retention signals when provider data is unreliable or unavailable.
-8. **YuHaul's own work is not retention.** A video being accepted, or added to a playlist by YuHaul's own route action, is not a retention signal and is never counted, shown or used as one. Until a retention signal is measured under AC1–AC2 for a channel, that channel's retained count and any rate derived from it are shown as *not measured*, never as 0 and never as a copy of the accepted or added count. Retained counts recorded earlier that were incremented together with routing successes are not retention evidence and are not shown as such. (Added 2026-12-10; see the note below.)
+8. **YuHaul's own work is not retention.** A video being accepted, or added to a playlist by YuHaul's own route action, is not a retention signal and is never counted, shown or used as one. Until a retention signal is measured for a channel (for keeper playlists, under [BR-046](br-046-keeper-playlists-as-keep-signal.md)), that channel's retained (kept) count and any rate derived from it are shown as *not measured*, never as 0 and never as a copy of the accepted or added count. Retained counts recorded earlier that were incremented together with routing successes are not retention evidence and are not shown as such. (Added 2026-12-10; see the note below.)
+9. **Keeper playlists are the accepted keep signal.** Membership of a picked-up video in one of the owner's designated keeper playlists, as defined in [BR-046](br-046-keeper-playlists-as-keep-signal.md), is a retention signal the system measures. The owner accepted it as reliable evidence on 2026-12-11 (decision D-1). It is attributed to the channel that discovered the video (AC4). AC1 and AC2 are unchanged and remain conditional. (Added 2026-12-11.)
 
-*Added 2026-12-10 (AC8).* A necessary consequence of the Statement ("whether discovered content is ultimately valued by the user") and AC7: a playlist addition YuHaul itself made says nothing about the user's later valuation. The 2026-12-10 diagnosis found that production increments the channel's retained count together with its routed count on every acceptance (`internal/pipeline/pipeline.go:1274-1280`, on `origin/main` `197c300`), so "retained" always equalled "routed". No new signal source is chosen here; which source, if any, is owner decision D-1 in the [index](../index.md#open-questions) and [BR-045](br-045-low-usefulness-and-declining-yield-conditions.md) AC3.
+*Added 2026-12-10 (AC8).* A necessary consequence of the Statement ("whether discovered content is ultimately valued by the user") and AC7: a playlist addition YuHaul itself made says nothing about the user's later valuation. The 2026-12-10 diagnosis found that production increments the channel's retained count together with its routed count on every acceptance (`internal/pipeline/pipeline.go:1274-1280`, on `origin/main` `197c300`), so "retained" always equalled "routed". No new signal source is chosen by AC8. *Wording updated 2026-12-11:* AC8 first said “until a retention signal is measured under AC1–AC2”; it now also names BR-046's keeper playlists, chosen by the owner on 2026-12-11 (AC9).
 
 ## Derived from
 
@@ -54,6 +55,8 @@ The system SHALL measure user-retention and value signals when reliable evidence
 These clauses come from two superseded legacy requirements that were accepted. The index recorded them as conflicting with this requirement: they make designated-playlist membership the primary and unconditional retention signal, while the Statement here requires a signal only when reliable provider evidence permits, and they call retention data durable while the retention policy is unsettled.
 
 **Resolved 2026-12-09 (user decision 2026-12-09, reply “accept recommended”):** the newer accepted text wins. Every clause below is **superseded** by the Statement and AC1–AC7 here and states no requirement; it is kept word for word as history only. Designating playlists as retention/rotation playlists, and treating their membership as the primary or unconditional retention signal, are not required. The Statement and AC1–AC7 were not changed by this decision. Two questions stay open and are not settled by it: which provider signals and evidence count as reliable (Open questions below), and the retention-data lifecycle against the compliance analysis ([index](../index.md#open-questions)).
+
+*Update 2026-12-11 (owner decision D-1):* the owner chose designated **keeper** playlists as the keep signal, defined anew in [BR-046](br-046-keeper-playlists-as-keep-signal.md) and AC9 here. The clauses below stay superseded and are not revived: BR-046 differs from them (keeper membership in any playlist YuHaul did not add the video to counts; route playlists never count; keep data follows the 30-day rule; quota is bounded). For keeper playlists this also answers the lifecycle question: BR-046 AC7 applies the compliance analysis's 30-day rule.
 
 From Retention/Value Signals:
 
@@ -83,5 +86,6 @@ These clauses come from a superseded legacy requirement that was accepted. They 
 
 ## Open questions
 
-- **Which retention source, if any, at what quota cost — owner decision D-1 (2026-12-10).** Options and recommendation are in the [index](../index.md#open-questions). Until it is decided, AC8 applies and no retention-based advisory is shown ([BR-044](br-044-truthful-current-channel-advisories.md) AC3).
+- **Which retention source, if any, at what quota cost — decided 2026-12-11 (owner decision D-1). No longer open.** Keeper playlists the owner designates, economically and within a visible quota limit ([BR-046](br-046-keeper-playlists-as-keep-signal.md), AC9 here). The retrieval mechanism is the architect's decision. *History:* opened 2026-12-10 with three options (acceptance rate; keeper playlists; whether added videos stay in their target playlist).
+- *Partly answered 2026-12-11:* keeper-playlist membership is accepted as reliable evidence (AC9). For other signals the question below stays open.
 - Anchor AC22 does not specify which YouTube-provider signals or what evidence threshold qualifies as reliable. This affects which signal types trigger this conditional MUST, not whether the obligation is mandatory when reliable evidence is available. No particular YouTube API capability is presumed.

@@ -3,7 +3,7 @@ type: requirement
 title: BR-031 — User Authority Over Policy Decisions
 description: System provides evidence-backed advice but does not autonomously change policy or unsubscribe channels
 tags: [requirement, authority, user-control, policy, autonomy, priority:MUST]
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # BR-031 — User Authority Over Policy Decisions
@@ -42,6 +42,6 @@ The system SHALL provide evidence-backed recommendations and statistics to the u
 
 - BR-021 (channel usefulness statistics provide recommendation basis)
 - BR-022 (retention signals provide recommendation basis)
-- [BR-044](br-044-truthful-current-channel-advisories.md) and [BR-045](br-045-low-usefulness-and-declining-yield-conditions.md) (when channel advisories are shown, withdrawn, dismissed and ignored, and what they test; added 2026-12-10)
+- [BR-044](br-044-truthful-channel-figures-and-advice.md) and [BR-045](br-045-channel-keep-funnel-and-trend.md) (channel figures shown without judgement; Low usefulness and Declining yield retired; any remaining advisory truthful and current; added 2026-12-10, revised 2026-12-11)
 - BR-015 (decision evidence; from legacy User Authority)
 - BR-004 (route conditions and actions; from legacy User Authority)
