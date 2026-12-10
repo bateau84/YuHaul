@@ -29,7 +29,8 @@ The system SHALL display terms of use that link to the YouTube Terms of Service 
    4. explains how YuHaul uses, processes and shares that information, including with internal or external parties, and says so plainly if it shares it with no one other than Google/YouTube through the API;
    5. says whether YuHaul lets third parties serve content, including advertisements;
    6. discloses that YuHaul stores information in the user's browser (it uses the browser's local and session storage for interface preferences and progress) and any cookies or similar technology it or a third party uses;
-   7. explains that, in addition to YuHaul's own way of deleting stored data, the user can revoke YuHaul's access to their data at the Google security settings page <https://security.google.com/settings/security/permissions>, with that link;
+   7. explains that the user can revoke YuHaul's access to their data at the Google security settings page <https://security.google.com/settings/security/permissions>, with that link, and describes truthfully, beside it, what YuHaul's own ways of removing stored data actually do at the time of that policy version. Today that is only *Disconnect account*: it deletes the stored authorization and asks Google to revoke it; it does not delete routing data, statistics, configuration or other stored YouTube data. The policy does not describe a deletion feature that does not exist. A way for the user to ask YuHaul to delete their stored data (YouTube Developer Policies §III.E.4.g) is a separate, not yet specified obligation listed in the [index](../index.md#open-questions); when it exists, the policy is updated under AC5;
+   *Reworded 2026-12-11 after design review:* the earlier wording ("in addition to YuHaul's own way of deleting stored data") assumed a deletion feature that is not specified.
    8. explains how to contact the owner or developer with questions or complaints about YuHaul's privacy practices.
 5. **True to practice; re-agreement on change** (§III.A.2.d–e, §III.E.3.c). The policy describes what YuHaul actually does. Before YuHaul starts to access, collect or use data in a way or for a purpose the agreed policy does not cover, the policy is updated and the user must agree to the new version (AC2) before that new use starts. Falsified by: YuHaul reading keeper playlists ([BR-046](br-046-keeper-playlists-as-keep-signal.md)) while the agreed policy version does not mention it.
 
@@ -37,7 +38,7 @@ The system SHALL display terms of use that link to the YouTube Terms of Service 
 
 - On a fresh installation, every page except the terms of use and the privacy policy is unavailable until the policy is agreed; account connection is refused before agreement; on an upgraded installation no scheduled run starts before agreement and the interface says why; after agreement and a restart, the agreement and its version are still recorded (AC2).
 - From every page, desktop and 320 px wide, the privacy policy and terms of use open directly (AC3); the terms of use contain the binding statement and the YouTube Terms of Service link (AC1).
-- Review the policy text against AC4.1–AC4.8, and its data inventory against what YuHaul actually stores and the browser storage it uses (AC4.3, AC4.6).
+- Review the policy text against AC4.1–AC4.8 (for AC4.7, its description of deletion matches what Disconnect and any other existing removal feature actually do), and its data inventory against what YuHaul actually stores and the browser storage it uses (AC4.3, AC4.6).
 - Publish a new policy version for a new data use: the user is asked to agree again, and the new use does not start before that (AC5).
 
 ## Derived from
@@ -52,3 +53,4 @@ The system SHALL display terms of use that link to the YouTube Terms of Service 
 - [BR-001](br-001-secure-youtube-account-connection.md) (account connection happens only after agreement)
 - [BR-029](br-029-responsive-administration-interface.md) (reachable on desktop and mobile)
 - [BR-046](br-046-keeper-playlists-as-keep-signal.md) (a new data use that the policy must cover before it starts)
+- The pending §III.E.4.g stored-data deletion follow-up in the [index](../index.md#open-questions) (AC4.7 is updated when it exists)
