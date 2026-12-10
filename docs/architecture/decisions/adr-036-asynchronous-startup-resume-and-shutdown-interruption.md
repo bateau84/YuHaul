@@ -161,7 +161,7 @@ Not proven by these tests:
 - **Test 11** proves the refusal at the server wrapper and the HTTP mapping separately. No child-process test sends a retry request while the drain is running, because the drain finishes within milliseconds once the admitted POST is released.
 - **Test 1** does not observe a scheduler tick. It observes that `scheduler started` is absent until the gate opens.
 
-Also not proven: Kubernetes behaviour and the `wedge_save` timing window.
+Also not proven: SIGTERM during classification, two-run no-overtake, Kubernetes behaviour and the `wedge_save` timing window.
 
 ## Advisory: `/api/account` after a cancelled save
 

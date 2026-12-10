@@ -347,4 +347,8 @@ This section records where the code differs from §1–§9. The Run Now UI tells
 | 5 | **`date()` behavior.** SQLite `date()` rejects `2026-02-30`, so the range trigger aborts for it. | Date range | None; recorded in the M4 test log. |
 | 6 | **Selector location.** The ranged read and filter are one method, `state.Store.ListRetainedVideosPublishedIn(ctx, rng, cutoff)`, instead of a separate read plus a pipeline-side filter. The pipeline reads the range from the run row. | Date range | Same behavior; the filter cannot be bypassed by a caller. |
 
-Test realization: E2 runs headless Chromium with `timezoneId` `Pacific/Kiritimati` (UTC+14) on an SPA built with `VITE_USE_MOCK=false`, against the real binary. D4 cannot use a `metadata.Manager` spy, because the selector lives in `state` and cannot reach the manager.
+Test realization:
+
+- **E2** (real browser in a non-UTC zone) has no test in the repository. It was checked once by a reviewer, with headless Chromium in `timezoneId` `Pacific/Kiritimati` (UTC+14) on an SPA built with `VITE_USE_MOCK=false` against the real binary.
+- **D4** cannot use a `metadata.Manager` spy, because the selector lives in `state` and cannot reach the manager.
+- **D8** is not run through a real pipeline: it is a handler-level test with a fake (`internal/server/date_range_handler_test.go:114`) plus a direct `Replay` call (`internal/pipeline/replay_range_test.go`).

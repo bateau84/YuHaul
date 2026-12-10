@@ -10,7 +10,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 Every layer must agree on which error facts may leave process memory. Keep the known operation, phase, HTTP status, registered provider reason and registered database code. Never publish an error's prose merely because it is short or printable. The same rule applies before the first log call, before a database write, and when reading old records.
 
-The decided [authorization/call-safety ARS](ars-021-authorization-state-dispatch-and-send-guard.md) extends this vocabulary for accepted BR-034/OC-006: auth operations/codes, authorization deferral and uncertain mutation. Those extensions are target contracts, not implemented by this documentation update. That ARS also covers standalone auth surfaces previously outside this run-only contract; no whole-application confidentiality certification follows.
+The decided [authorization/call-safety ARS](ars-021-authorization-state-dispatch-and-send-guard.md) extends this vocabulary for accepted BR-034/OC-006: auth operations/codes, authorization deferral and uncertain mutation. Those extensions are specified there. That ARS also covers standalone auth surfaces previously outside this run-only contract; no whole-application confidentiality certification follows.
 
 For example, a real SQLite writer conflict while evaluating a video can become `diag:v1 phase=routing operation=evaluate_video code=sqlite_error sqlite=SQLITE_BUSY`. It must not retain `evaluate video <identifier>: router: record decision...`, SQL, parameter values or the driver's error message. An unrecognized historical chain is withheld, with the stored status/known phase and an unavailable-reason flag. No historical cause is reconstructed from a substring.
 

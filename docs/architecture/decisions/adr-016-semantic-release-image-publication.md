@@ -146,6 +146,8 @@ storage driver. Image ownership cannot repair a mounted PVC.
 
 The compatible Conventional Commits preset is locked to 9.3.1: preset 10
 requires a newer changelog writer than the selected notes generator supplies.
+A standard revert and its original cancel (no release) when analyzed in Git's
+newest-first order (`scripts/release.test.mjs:44–47`).
 The root npm audit reports advisories in unused bundled npm dependencies pulled
 by semantic-release's default npm plugin dependency; that plugin is not
 configured.

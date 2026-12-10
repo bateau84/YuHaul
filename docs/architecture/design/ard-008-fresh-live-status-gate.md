@@ -6,7 +6,7 @@ tags: [architecture, design, live, upcoming, deferral, deferred-queue, metadata,
 timestamp: 2026-11-19T00:00:00Z
 ---
 
-**Status:** proposed technical realization of accepted BR-042 and the amended OC-002 Guarantee 5. Not built in the current code. AC7 (time limit) is designed for its default (no limit) and leaves room for a later cap. [ARS-011](../spec/ars-011-live-status-read-classification-and-deferral.md) §10 lists its amendments to other documents; [ARD-009](ard-009-exact-target-capacity-and-waiting-work.md) and Discovery ARS-009 remain proposed.
+**Status:** proposed technical realization of accepted BR-042 and the amended OC-002 Guarantee 5. Partly built in the current code: the parser classification of [ARS-011](../spec/ars-011-live-status-read-classification-and-deferral.md) §2 (`internal/youtube/client.go`) and the `Live` requirement of `FetchForEvaluation` (§3, `internal/metadata`) exist; the run-scoped clearance, the gate, live deferral and the migration (§4 onward) do not. AC7 (time limit) is designed for its default (no limit) and leaves room for a later cap. [ARS-011](../spec/ars-011-live-status-read-classification-and-deferral.md) §10 lists its amendments to other documents; [ARD-009](ard-009-exact-target-capacity-and-waiting-work.md) and Discovery ARS-009 remain proposed.
 
 ## Summary
 
@@ -120,7 +120,7 @@ BR-042 needs a status that comes from the routing run itself. It must be obtaine
 **Where the per-run clearance is kept.**
 
 - **A. A Store A stamp (`transient_metadata.live_*` with the run id).** This was the first revision.
-  - *Fails on resume:* every start runs `ExpireStale`, which clears the stamp. A resume that starts at duplicate detection, routing or the action phase never reaches a gate placed before exclusion. The fence then refuses through a path that commits `failed` (critic MAJOR 1).
+  - *Fails on resume:* every start runs `ExpireStale`, which clears the stamp. A resume that starts at duplicate detection, routing or the action phase never reaches a gate placed before exclusion. The fence then refuses through a path that commits `failed`.
   - *Costs:* changes to six Store A writers and to `Expire`.
   - It can be patched (re-read on every resume), but each Store A writer remains a place where the rule can break.
 - **B. The run's own `run_video_outcome` row (chosen).**
@@ -134,7 +134,7 @@ BR-042 needs a status that comes from the routing run itself. It must be obtaine
 
 **How the queue item records the live reason.**
 
-- **R1 (kept).** Keep the item's origin `deferral_reason`. Add a nullable `live_hold` with the sub-kind. A new item gets the origin reason `live_or_upcoming`. This preserves `requeued_by_user` for BR-037 (critic: sound).
+- **R1 (kept).** Keep the item's origin `deferral_reason`. Add a nullable `live_hold` with the sub-kind. A new item gets the origin reason `live_or_upcoming`. This preserves `requeued_by_user` for BR-037.
 - **R2 and R3** (overwrite the reason, or use three queue reasons) are rejected because they erase `requeued_by_user`.
 
 **New discoveries without Discovery ARS-009.**

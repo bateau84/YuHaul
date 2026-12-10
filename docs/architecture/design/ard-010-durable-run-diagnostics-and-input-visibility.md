@@ -235,6 +235,10 @@ These targets define the required verification.
 7. **Diagnostic safety:** Use a fake provider response containing sentinel secret/body text plus an allow-listed status/reason. Assert the sentinel is absent from persisted newly created run/action/queue diagnostics, all API JSON, and emitted logs; safe status/reason remains. Seed a legacy unsafe `interrupt_reason`/`error_detail` and verify the API does not return it verbatim.
 8. **Real SPA build mode:** Build the shipped Docker image with `VITE_USE_MOCK=false` in the SPA build stage; serve that artifact against the real YuHaul API and its fake YouTube provider. Verify the browser sends run/status/detail requests to the API, the SSE handler is real (not the mock timer), the persisted run ID/status matches SQLite, and the fake provider observes the expected production mutation but zero dry-run/backtest mutations. Record the image/build inputs; a runtime container env var alone is not proof because Vite values are compiled into static assets.
 
+The diagnostic composition tests (`e2e/run_outcome_diagnostics_composition_test.go`) use the real encrypted token store and `auth.Service` with only YouTube controlled. Their scope is limited: metadata refresh/error execution is not exercised, and the synthetic-token fixtures do not prove Google OAuth initiation, callback/state validation, exchange, refresh or revocation, live YouTube compatibility, or a real user's account authorization.
+
+Open advisory presentation items (Designer): empty route-decision copy, the mode-qualified Run Detail toast and retry-heading focus.
+
 **Date semantics** were decided on 2026-11-10; their realization is run-initiation ADR-023/ARS-013. The Designer owns the control and saved-range presentation. **Deferred by agreement:** BR-027 AC5 same-app production comparison. **Not solved:** selected-input membership without decisions, provider-success/local-record reconciliation, BR-028 AC7–8's broader inspection obligations, and complete OC-001 all-operation accounting.
 
 ## Open questions

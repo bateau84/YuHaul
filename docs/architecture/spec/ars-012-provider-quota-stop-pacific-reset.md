@@ -288,7 +288,7 @@ Use a fake YouTube and a scratch SQLite database, with the fake clock set as not
 
 ## 9. Open questions
 
-- **Q-1 (user, blocks release of §5 only):** the terminal status when quota runs out before discovery. Assumed: `completed` + `cut_short`.
+- **Q-1 (user):** the terminal status when quota runs out before discovery. Assumed: `completed` + `cut_short`.
 - **Q-2 (user or designer, does not block):** accept the §5.3 wording that is true in both cases, or ask for a new durable "skipped" fact later.
 - **Q-3 (requirements owner, does not block):** record the pre-scan behavior in BR-013 or OC-001, and decide whether a provider quota refusal should also block *later runs* until the reset. That would be a bucket-wide stop. It is rejected here because ARS-017 §6.1 makes the stop per run, and because YouTube now has separate pools (`search.list` has its own 100-call allowance), so one pool's refusal must not stop the others.
 - **Q-4 (user decides, operator runs; does not block the code):** whether to run the §3.3.1 relabel once after deployment. Without it, local refusals can continue until the next Pacific midnight after the deployment's UTC day ends, up to about 24 hours.

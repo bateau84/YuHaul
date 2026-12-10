@@ -330,7 +330,7 @@ Unchanged:
 
 ## Release notes
 
-- **Rollback after `030`:** once migration `030` has been applied, any image built before `030` fails at startup, because its embedded migration chain ends at `029` and it refuses the version-30 database. Rolling back the image alone does not work. To roll back, stop the writers, restore a database backup taken before `030` was applied, then start the older image. Take that backup immediately before deploying the first `030` image. This applies to every later migration too. The operator-facing copy is [Upgrade notes](../../user-docs/upgrade-notes.md); a release that introduces a migration repeats it.
+- **Rollback after `030`:** once migration `030` has been applied, any image built before `030` fails at startup, because its embedded migration chain ends at `029` and it refuses the version-30 database. Rolling back the image alone does not work. To roll back, stop the writers, restore a database backup taken before `030` was applied, then start the older image. Take that backup immediately before deploying the first `030` image. This applies to every later migration too. The operator-facing copy is [Upgrade notes](../../user-docs/upgrade-notes.md); the PR body for the `030` release must repeat it.
 
 ## Open questions
 

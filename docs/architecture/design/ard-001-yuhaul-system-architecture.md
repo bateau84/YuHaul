@@ -52,8 +52,8 @@ YuHaul discovers subscription videos, flags historical title matches, and sends 
 | BR-013 Quota-Limited Work Deferral | §Quota Management | Deferral queue, no-false-rejection |
 | BR-014 Failed Work Retention and Retry | §State Management | ErrorEntry with retry/dismiss |
 | BR-015 Explainable Route Decisions | §Decision Evidence | ConditionAudit per-route trail. AC7 as amended 2026-11-10: explanation from app-owned evidence; past inputs shown as current/local or “unavailable”; no historical provider-input snapshot (decision-evidence bundle, `docs/architecture/index.md`, section "Decision evidence and metadata lifecycles"). |
-| BR-016 Configurable Scheduled Runs | §Scheduling and Recovery | Internal cron scheduler; restart catch-up (AC4, implemented); schedule time zone, save mark and next run time (AC6, AC7; ADR-043/ARS-025, released in `v1.12.0`) |
-| BR-017 Manual Run Initiation | §API Surface, §Run Recovery | POST /runs endpoint. AC7–12 (2026-11-10): Run Now first resumes the oldest time-limit-interrupted Run Now run under the production lock (run-initiation ADR-022/ARS-013); implemented, review pending. |
+| BR-016 Configurable Scheduled Runs | §Scheduling and Recovery | Internal cron scheduler; restart catch-up (AC4); schedule time zone, save mark and next run time (AC6, AC7; ADR-043/ARS-025) |
+| BR-017 Manual Run Initiation | §API Surface, §Run Recovery | POST /runs endpoint. AC7–12 (2026-11-10): Run Now first resumes the oldest time-limit-interrupted Run Now run under the production lock (run-initiation ADR-022/ARS-013). |
 | BR-018 API Consumption Accounting | §Quota Management | QuotaLedger per-operation tracking |
 | BR-019 Quota-Aware Processing | §Quota Management | Pre-flight budget check |
 | BR-020 Run-Level and Route-Level Statistics | §Statistics | Run/Route computed views; Route List lifetime match count uses distinct production-matched videos per route (ADR-006) |
@@ -63,7 +63,7 @@ YuHaul discovers subscription videos, flags historical title matches, and sends 
 | BR-024 Trend Visualization | §Web Interface | Chart endpoints, time-series API |
 | BR-025 Configuration History | §Configuration Versioning | ConfigVersion snapshots linked to runs |
 | BR-026 Dry-Run Evaluation | §Processing Pipeline | Dry-run mode, action suppression |
-| BR-027 Historical Backtesting | §Backtest Engine | Replay against retained observations. AC8–13 (2026-11-10): UTC published-day range persisted on the run, with the date taken only from an eligible local metadata row (run-initiation ADR-023/ARS-013); implemented, review pending. |
+| BR-027 Historical Backtesting | §Backtest Engine | Replay against retained observations. AC8–13 (2026-11-10): UTC published-day range persisted on the run, with the date taken only from an eligible local metadata row (run-initiation ADR-023/ARS-013). |
 | BR-028 Historical Run Inspection | §API Surface | Run detail + decision detail endpoints |
 | BR-029 Responsive Administration | §Web Interface | SPA with responsive layout |
 | BR-030 Temporary Failure Work Preservation | §Quota Management, §State Management | Deferred/error queues preserve work |
@@ -823,7 +823,7 @@ For each video with at least one matched route **in this production run** (ARD-0
 
 **Isolation guarantee (INV-8):** Non-production modes never mutate external state, production corpus, production idempotency records, or production statistics.
 
-Replay and backtest evaluate retained observations and use the existing read-only detector/candidate substrate with their selected snapshot threshold. They apply the same all-route exclusion filter first; partially excluded videos remain in detection and route evaluation even when a match is found. No separate historical candidate store is introduced or production corpus mutated. The current `evaluateHistoricalVideo` match early return violates this target and must be removed. Successful result counters derive from this simulation's distinct-video route evidence, not duplicate status or unchanged production outcomes; ARS-005 specifies the bounded counting correction and isolation proof.
+Replay and backtest evaluate retained observations and use the existing read-only detector/candidate substrate with their selected snapshot threshold. They apply the same all-route exclusion filter first; partially excluded videos remain in detection and route evaluation even when a match is found. No separate historical candidate store is introduced or production corpus mutated. A duplicate match does not end `evaluateHistoricalVideo` early; it continues to routes and actions. Successful result counters derive from this simulation's distinct-video route evidence, not duplicate status or unchanged production outcomes; ARS-005 specifies the bounded counting correction and isolation proof.
 
 **Resume invariant:** Whenever a run resumes at Phase 3 (Duplicate Detection), the video set supplied to that phase MUST already have passed the Phase 2 all-route exclusion filter. Reloading all run videos without reconstructing that filtered set would violate BR-008 AC7 and could create duplicate-match evidence for a fully excluded video. This invariant applies whether the duplicate phase was reached during the current process or restored after interruption. The order correction does not retroactively delete `DuplicateMatch` rows already persisted by an older implementation; history cleanup is not implied.
 
@@ -1136,13 +1136,13 @@ Renewal never proves an issued playlist mutation did not apply. A minimal exact-
 
 Run `status` has four states: `running`, `completed`, `interrupted`, and `failed`. `interrupted` and `failed` are distinct terminal-adjacent states with different recovery semantics; both carry a reason in `interrupt_reason` (redefined as "the reason the run is not in a normal terminal state").
 
-The [run-diagnostics realization](ard-010-durable-run-diagnostics-and-input-visibility.md) records current production/simulation failure handling, captured nullable `videos_selected`, decision-derived `videos_evaluated`, per-action reasons, vetted public diagnostics, and persisted-status polling. It includes local tests and bounded browser evidence, not exhaustive recovery, container/deployment or live-provider certification. Simulation counts remain aggregates, not selected-input membership proof; historical date filtering is specified by BR-027 AC8–13 and designed in [run-initiation ADR-023/ARS-013](../index.md#run-initiation), but not implemented; same-app production comparison remains deferred.
+The [run-diagnostics realization](ard-010-durable-run-diagnostics-and-input-visibility.md) records current production/simulation failure handling, captured nullable `videos_selected`, decision-derived `videos_evaluated`, per-action reasons, vetted public diagnostics, and persisted-status polling. It includes local tests and bounded browser evidence, not exhaustive recovery, container/deployment or live-provider certification. Simulation counts remain aggregates, not selected-input membership proof; historical date filtering is specified by BR-027 AC8–13 and realized by [run-initiation ADR-023/ARS-013](../index.md#run-initiation); same-app production comparison remains deferred.
 
 **Interrupted (resumable):** a run whose process was cleanly stopped at a phase boundary (e.g. crash mid-run):
 
 1. Run status set to `interrupted` with `interrupt_reason`
 2. Videos in `evaluating` or `acted` state are re-processing candidates
-3. Startup recovery resumes guarded interrupted runs from their last known state before producers open ([ADR-034](../decisions/adr-034-startup-recovery-for-guarded-production-runs.md)). In addition, Run Now resumes the oldest Run Now run whose saved `interrupt_cause` is `time_limit`, instead of starting a new run ([run-initiation ADR-022](../decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md), BR-017 AC7–12; implemented, review pending). Run Now does not resume scheduled, queue-retry, shutdown-interrupted or legacy runs.
+3. Startup recovery resumes guarded interrupted runs from their last known state before producers open ([ADR-034](../decisions/adr-034-startup-recovery-for-guarded-production-runs.md)). In addition, Run Now resumes the oldest Run Now run whose saved `interrupt_cause` is `time_limit`, instead of starting a new run ([run-initiation ADR-022](../decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md), BR-017 AC7–12). Run Now does not resume scheduled, queue-retry, shutdown-interrupted or legacy runs.
 4. Idempotency guards prevent duplicate insertions on resume
 5. Videos in `completed` state are never reprocessed
 
@@ -1153,7 +1153,7 @@ The [run-diagnostics realization](ard-010-durable-run-diagnostics-and-input-visi
 3. The run is NOT auto-resumed — it is excluded from the interrupted-run resume queue
 4. The operator initiates a fresh run after remedying the cause (e.g. re-connecting the account)
 
-**Per-video failure, stranded work and shutdown (decided, not yet implemented):**
+**Per-video failure, stranded work and shutdown:**
 
 - Under [ADR-035](../decisions/adr-035-per-video-action-failure-isolation-and-stranded-work-retention.md), a video whose action fails or is guard-blocked is recorded `failed` with an active error entry, and independent videos continue. Such a run can still be `completed`.
 - Before a run becomes `failed`, every unfinished video is retained: still-owned retry groups are requeued, and other videos get a runtime error entry. If that retention cannot commit, the run stays `interrupted`.

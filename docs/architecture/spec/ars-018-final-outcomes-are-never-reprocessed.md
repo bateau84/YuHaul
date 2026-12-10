@@ -43,6 +43,12 @@ See ADR-028's Satisfies table. No behavior beyond it.
 4. Migration 028 (§1.2), in the same release as step 2 or later. **Never before step 2.**
 5. ARS-017 step 6 (batched claiming and the metadata precondition), after step 3.
 
+Before release, take three read-only counts:
+
+- final videos with active queue items;
+- partly done videos whose production successes reference more than one run;
+- `processing_state='completed'` rows whose `final_outcome` is not final.
+
 ## 1. Schema
 
 `ApplyMigrations` runs `m.Up()` first and then the Go schema steps (`internal/store/store.go:91–99`). Migrations 027 and 028 therefore run **before** `widenFinalOutcomeChecks` on a database being upgraded from 025. The triggers do not depend on the CHECK, so this order is harmless.

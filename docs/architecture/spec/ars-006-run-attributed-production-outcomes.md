@@ -53,7 +53,7 @@ Migration `015_run_video_outcome.up.sql` creates the empty run/video relation wi
 
 `TestProductionRunVideoOutcomesAreRunLocal` in `internal/state/inspection_test.go` covers separate A-deferred/B-accepted projections, reason/completion separation, uncaptured legacy unavailability and receiving-run acceptance counting. The verification matrix below is the conformance target.
 
-**Known implementation gap:** retry admission inserts `not_yet_evaluated` (`internal/queue/retry.go:92–94`), rather than invariant 2's required null; the writer also retains an existing provisional classification when asked to clear it to null (`internal/state/store.go:297–301`). The invariants stand.
+Retry admission inserts a null `final_outcome` (`internal/queue/retry.go`), as invariant 2 requires, and the outcome writer's upsert replaces the stored classification, including with null (`internal/state/store.go`).
 
 First-use focus is subscription → playlist. [BR-027 AC5](../../requirements/requirements/br-027-historical-backtesting.md) defers same-app production-versus-simulation comparison while retaining it as accepted future scope; simulation isolation remains mandatory. No selected comparison baseline is currently available from this implementation. Own-server deployment is postponed/unverified; no live-provider, deployment or new assembled-product acceptance proof is claimed here.
 
@@ -132,7 +132,7 @@ Stop old writers before migration/updated workers, as already required by ARS-00
 
 ## Verification
 
-Required downstream proofs, **not tests executed here**; use real SQLite/pipeline/HTTP composition, replacing only external YouTube through the existing provider seam:
+Required downstream proofs; use real SQLite/pipeline/HTTP composition, replacing only external YouTube through the existing provider seam:
 
 1. Repeat M1: A matches then defers at insertion; B receives and inserts. A list/detail/filter stay deferred with quota reason and unchanged summary/evidence. B list/detail show accepted with its own action; summary accepted=1/discovered=0. Global video completes with original discovery ownership. Repeat reads after DB close/reopen and a third unrelated run.
 2. B instead rejects, fully excludes, permanently fails or defers again. Each run retains its own disposition/reason and one count. Include pre-decision quota failure with no decision rows and sibling queues yielding one member/result/count. Later claims/reset cannot alter earlier rows.

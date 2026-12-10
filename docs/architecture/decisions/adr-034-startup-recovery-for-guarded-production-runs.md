@@ -17,7 +17,7 @@ This repair does not recover Run 14, promote legacy rows, restart failed runs, r
 - [BR-011 — Processing State Persistence](../../requirements/requirements/br-011-processing-state-persistence.md), [BR-012 — Idempotent Playlist Actions](../../requirements/requirements/br-012-idempotent-playlist-actions.md) and [OC-006 — Refresh Authorization and Call Safety](../../requirements/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md).
 - [System Architecture](../design/ard-001-yuhaul-system-architecture.md), section Run Recovery; [ADR-002 — Failed-Phase Runs Terminate as failed](adr-002-run-status-failed-terminal-state.md); and [run-diagnostics ARD-010](../design/ard-010-durable-run-diagnostics-and-input-visibility.md).
 - [Authorization ARS-021](../spec/ars-021-authorization-state-dispatch-and-send-guard.md), especially mutation safety, restart binding, immutable receipts and exact retry-group ownership.
-- Live Run 14 mutation/recovery is forbidden without a tested procedure and separate operational authorization. [Run 14 proposal](../../requirements/obligation-contracts/oc-008-controlled-orphaned-work-recovery.md) remains provisional, not authority to execute.
+- The `auth-composition` assignment that produced this decision forbids live Run 14 mutation/recovery without a tested procedure and separate operational authorization; that prohibition is scoped to the assignment. [Run 14 proposal](../../requirements/obligation-contracts/oc-008-controlled-orphaned-work-recovery.md) remains provisional, not authority to execute.
 
 ## Satisfies
 

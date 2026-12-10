@@ -6,7 +6,7 @@ tags: [architecture, specification, live, upcoming, metadata, deferred-queue, mi
 timestamp: 2026-11-19T00:00:00Z
 ---
 
-**Status:** proposed exact contract for [ARD-008](../design/ard-008-fresh-live-status-gate.md). Not built in the current code. Its claimed paths build on [ARS-017](ars-017-requeue-stranded-videos.md) §6.1–6.2 (ARD-008 P1).
+**Status:** proposed exact contract for [ARD-008](../design/ard-008-fresh-live-status-gate.md). Partly built in the current code: §2 (parser classification, `internal/youtube/client.go`) and §3 (the `FetchForEvaluation` `Live` requirement, `internal/metadata/models.go` and `manager.go`) exist; §4 onward (run-scoped clearance, gate, live deferral, migration) does not. Its claimed paths build on [ARS-017](ars-017-requeue-stranded-videos.md) §6.1–6.2 (ARD-008 P1).
 
 ## Implements
 
@@ -228,7 +228,7 @@ One forward migration:
 - **L17. New discovery without a report.** The prefetch and the gate read are quota-refused, failed or returned an invalid envelope. The video ends `deferred` with an existing reason or `metadata_unavailable`, with exactly one pending item, and a later run claims it. It is never `not_yet_evaluated` without an item.
 - **Upgrade.** Seeded rows: IDs, the AUTOINCREMENT high-water mark, `closed_reason`, indexes, the `028` and `029` triggers and the search rows are unchanged, and the new columns are `NULL`.
 
-## 10. Amendments to other contracts (applied 2026-11-19)
+## 10. Amendments to other contracts
 
 Each target section now states its amendment and links back here. The capacity ARD-009 and Discovery ARS-009 amendments are in those documents' working-tree copies. Those documents are not yet committed, so their owners commit them. *(2026-12-09: both were committed with these amendments in `eed90f1`.)*
 

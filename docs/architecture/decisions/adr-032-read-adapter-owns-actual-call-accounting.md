@@ -96,7 +96,7 @@ Required controlled-provider tests through the **real manager → standalone fet
 - Two lifecycle batches with first success and later failure preserve earlier metadata/consumption and count the later admitted failure, not unattempted tail batches. Restart readback preserves rows/categories/times and legacy totals without inferred categories. Cross-window delayed completion buckets the call at admission.
 - Inject token/raw-body markers; ledger, logs, errors/API/UI diagnostics remain safe. Local display/expiry/cleanup paths make no provider calls and add no ledger rows.
 
-Reconsider if an adapter can make multiple underlying requests outside the explicit attempt boundary, if a second caller also charges these reads, or if crash-complete accounting becomes an acceptance dependency. Do not add speculative machinery before that premise is established. Bounded docs-only critic review `de23c4f8-3d9b-4a86-98d9-76d053081c10` reports APPROVED/SOUND, with no material flaw or simpler complete alternative. This is contract review, not runtime or whole-system accounting acceptance. No runtime tests were executed for this decision.
+Reconsider if an adapter can make multiple underlying requests outside the explicit attempt boundary, if a second caller also charges these reads, or if crash-complete accounting becomes an acceptance dependency. Do not add speculative machinery before that premise is established.
 
 ## Open questions
 
