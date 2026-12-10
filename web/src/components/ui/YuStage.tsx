@@ -113,7 +113,7 @@ export function YuStage({ mood, face, bubbles = [], prop = null, greet = true, p
           ))}
           {canPause && (
             <button type="button" className="yu-stage__pause" aria-pressed={paused} onClick={() => setAnimationPaused(!paused)}>
-              {paused ? 'Play animation' : 'Pause animation'}
+              {paused ? 'Play' : 'Pause'}{' '}<span className="yu-stage__pause-long">animation</span>
             </button>
           )}
         </div>

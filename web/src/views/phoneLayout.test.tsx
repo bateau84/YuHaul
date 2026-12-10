@@ -19,9 +19,12 @@ const block = (css: string, media: string) => {
 }
 
 describe('phone Yu stage (§7)', () => {
-  it('draws Yu at about 72 px wide on phones', () => {
+  it('draws Yu at about 72 px wide on phones, with compact label, pause and bubble text', () => {
     const phone = block(read('yu/yu.css'), '@media (max-width: 1023px)')
     expect(phone).toMatch(/\.yu-stage__yu svg\s*\{[^}]*width:\s*72px/)
+    expect(phone).toMatch(/\.ui-bubble__text\s*\{[^}]*font-size:\s*0\.8125rem/)
+    // "Pause" beside the label on phones; the full name "Pause animation" contains it.
+    expect(phone).toMatch(/\.yu-stage__pause-long\s*\{\s*display:\s*none/)
   })
 })
 
@@ -33,8 +36,9 @@ describe('board reflow at 480 px and below (§11.10)', () => {
     expect(narrow).not.toMatch(/visibility:\s*hidden/)
   })
 
-  it('lays each row out in two columns with the status under the count', () => {
-    expect(narrow).toMatch(/grid-template-columns/)
+  it('keeps each row on one line: route, then count and status (decision by General 2026-12-10)', () => {
+    expect(narrow).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto/)
+    expect(narrow).not.toMatch(/grid-column:\s*1 \/ -1/)
   })
 
   it('keeps table semantics with explicit roles, which a grid display cannot remove', () => {

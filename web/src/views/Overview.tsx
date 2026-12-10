@@ -496,11 +496,48 @@ export function Overview() {
   const activeRun = run?.status === 'running' && run.endable !== true ? run : null
   const statusWord = activeRun && isStopping(activeRun) ? 'Stopping' : 'Running'
   const outfit = prefs.seasonalOutfits ? outfitForDate(now) : null
+  // The latest haul's status (any type). While a haul is executing it holds
+  // the phase list and Stop, and takes Just delivered's place (§9.1).
+  const latestHaul = (run || startingRun) ? (
+
+        <section className="card" role="region" aria-label="Latest haul" aria-live="off" style={{ marginBottom: 16 }}>
+          {startingRun ? (
+            <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Starting haul…</strong></p>
+          ) : null}
+          {activeRun && (
+            <>
+              {isStopping(activeRun) && <p style={{ margin: 0 }}>Haul {activeRun.id} is stopping. Haul Now stays unavailable until it has stopped.</p>}
+              <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Haul {activeRun.id} — {statusStale ? `Last known status: ${statusWord}` : statusWord}{phaseLabel(activeRun.current_phase) ? ` — ${statusStale ? 'Last known phase' : 'Current phase'}: ${phaseLabel(activeRun.current_phase)}` : ` — ${statusStale ? 'last known' : 'current'} phase unavailable.`}</strong></p>
+              <PhaseList phase={activeRun.current_phase} motion={motion} />
+              <p style={{ margin: '8px 0' }}>
+                <Link to={`/runs/${activeRun.id}`}>View haul</Link>
+              </p>
+              {canOfferStop(activeRun) && <StopRunControl run={activeRun} onOutcome={handleStopOutcome} />}
+              {statusStale
+                ? <p role="alert" aria-live="assertive" style={{ margin: 0 }}>Could not refresh haul status; this haul may still be processing.</p>
+                : <p style={{ margin: 0 }}>Status checked at {statusCheckedAt?.toLocaleTimeString() ?? 'unknown'}.</p>}
+            </>
+          )}
+          {run && !activeRun && (
+            <>
+              <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Haul {run.id} — {run.run_type} — {run.status === 'running' && run.endable === true ? 'Marked as running — nothing is executing it' : statusLabel(run.status)}</strong></p>
+              {unavailableSummary(run.videos_unavailable) && <p style={{ margin: '8px 0 0' }}>{unavailableSummary(run.videos_unavailable)}</p>}
+              <p style={{ margin: '8px 0' }}><Link to={`/runs/${run.id}`}>View haul</Link></p>
+            </>
+          )}
+        </section>
+  ) : null
   return (
     <>
       {header}
       {yuStage}
       <DeparturesBoard overview={overview} haul={boardHaul} extras={extras} outfit={outfit} now={now} motion={motion} />
+      {/* Directly under the board (§9.1): what was delivered, or the phases of
+          the haul on the road, so a phone shows it right after the board. */}
+      {boardRun && !activeRun && (
+        <JustDelivered runId={boardRun.id} videos={extras.delivered} routes={extras.routes} motion={motion} />
+      )}
+      {(activeRun || startingRun) && latestHaul}
       {actions}
       {notice && (
         <div className="card" role="alert" style={{ marginBottom: 16 }}>
@@ -560,37 +597,8 @@ export function Overview() {
       {stopOutcome && (
         <StopRunMessage ref={stopMessageRef} outcome={stopOutcome} onDismiss={() => setStopOutcome(null)} />
       )}
-      {(run || startingRun) && (
-        <section className="card" role="region" aria-label="Latest haul" aria-live="off" style={{ marginBottom: 16 }}>
-          {startingRun ? (
-            <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Starting haul…</strong></p>
-          ) : null}
-          {activeRun && (
-            <>
-              {isStopping(activeRun) && <p style={{ margin: 0 }}>Haul {activeRun.id} is stopping. Haul Now stays unavailable until it has stopped.</p>}
-              <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Haul {activeRun.id} — {statusStale ? `Last known status: ${statusWord}` : statusWord}{phaseLabel(activeRun.current_phase) ? ` — ${statusStale ? 'Last known phase' : 'Current phase'}: ${phaseLabel(activeRun.current_phase)}` : ` — ${statusStale ? 'last known' : 'current'} phase unavailable.`}</strong></p>
-              <PhaseList phase={activeRun.current_phase} motion={motion} />
-              <p style={{ margin: '8px 0' }}>
-                <Link to={`/runs/${activeRun.id}`}>View haul</Link>
-              </p>
-              {canOfferStop(activeRun) && <StopRunControl run={activeRun} onOutcome={handleStopOutcome} />}
-              {statusStale
-                ? <p role="alert" aria-live="assertive" style={{ margin: 0 }}>Could not refresh haul status; this haul may still be processing.</p>
-                : <p style={{ margin: 0 }}>Status checked at {statusCheckedAt?.toLocaleTimeString() ?? 'unknown'}.</p>}
-            </>
-          )}
-          {run && !activeRun && (
-            <>
-              <p role="status" aria-live="polite" style={{ margin: 0 }}><strong>Haul {run.id} — {run.run_type} — {run.status === 'running' && run.endable === true ? 'Marked as running — nothing is executing it' : statusLabel(run.status)}</strong></p>
-              {unavailableSummary(run.videos_unavailable) && <p style={{ margin: '8px 0 0' }}>{unavailableSummary(run.videos_unavailable)}</p>}
-              <p style={{ margin: '8px 0' }}><Link to={`/runs/${run.id}`}>View haul</Link></p>
-            </>
-          )}
-        </section>
-      )}
-      {boardRun && !activeRun && (
-        <JustDelivered runId={boardRun.id} videos={extras.delivered} routes={extras.routes} motion={motion} />
-      )}
+
+      {!activeRun && !startingRun && latestHaul}
 
       <Panel title="Quota today" className="board-quota">
         <p>YouTube API quota used today—not run progress or playlist additions.</p>

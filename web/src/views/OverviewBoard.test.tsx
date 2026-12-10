@@ -221,6 +221,36 @@ describe('Latest production haul', () => {
   })
 })
 
+describe('Board reading order (§9.1, decision by General 2026-12-10)', () => {
+  // On a phone the first delivered video must follow the board directly, so
+  // Just delivered comes before Haul Now, the latest-haul status and Quota.
+  it('board, Just delivered, Haul Now, latest haul status, then Quota', async () => {
+    renderBoard()
+    await boardRows()
+    const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
+    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    const order = [
+      screen.getByRole('table', { name: 'Departures for haul 42' }),
+      panel,
+      screen.getByRole('button', { name: /Haul Now/ }),
+      screen.getByRole('region', { name: 'Latest haul' }),
+      screen.getByRole('heading', { name: 'Quota today' }),
+    ]
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
+  })
+
+  it('while a haul executes, its phase region takes Just delivered\'s place under the board', async () => {
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 10 }, last_run: { ...run, status: 'running', current_phase: 'routing' } })
+    renderBoard()
+    const phases = await screen.findByRole('list', { name: 'Haul phases' })
+    const table = screen.getByRole('table')
+    expect(table.compareDocumentPosition(phases) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(phases.compareDocumentPosition(screen.getByRole('button', { name: /Haul Now/ })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
 describe('Just delivered', () => {
   it('lists the delivered videos with thumbnails, a placeholder and journey links', async () => {
     renderBoard()

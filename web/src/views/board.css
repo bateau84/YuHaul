@@ -131,9 +131,10 @@
 .board-quota__fill--empty { background: var(--ink-faint); }
 .board-quota__numbers { font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Reflow (§11.10): two columns at narrow widths, the status under the count.
-   The column headers stay in the accessibility tree (visually hidden), and the
-   explicit ARIA roles on the board keep it a table under the grid display. */
+/* Reflow (§11.10): one compact line per row at narrow widths (route, then
+   count and status), so a phone sees the whole board and the first delivered
+   video after it. The column headers stay in the accessibility tree (visually
+   hidden), and the explicit ARIA roles keep it a table under the grid display. */
 @media (max-width: 480px) {
   .board-wrap .ui-board__table,
   .board-wrap .ui-board__table thead,
@@ -148,13 +149,38 @@
   }
   .board-wrap .ui-board__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    margin-bottom: 4px;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: baseline;
+    margin-bottom: 3px;
+    font-size: 0.8125rem;
   }
-  .board-wrap .ui-board__caption { display: block; }
-  .board-wrap .ui-board__row td { text-align: right; }
-  .board-wrap .ui-board__row td:nth-child(3) { grid-column: 1 / -1; padding-top: 0; }
-  .board-wrap .ui-board__row td:nth-child(3):empty { padding: 0; }
+  .board-wrap .ui-board__row {
+    background: var(--board-cell);
+    border-radius: 4px;
+  }
+  .board-wrap .ui-board__row th,
+  .board-wrap .ui-board__row td { padding: 6px; background: transparent; border-top: 0; }
+  .board-wrap .ui-board__row--separator { border-top: 2px dashed var(--board-muted); margin-top: 6px; }
+  .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; }
+  .board-wrap .ui-board { padding: 8px; margin-bottom: 12px; }
+  .board-wrap--christmas .ui-board { padding-top: 16px; }
+  /* The header already names the haul; the caption stays for screen readers. */
+  .board-wrap .ui-board__caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .board-delivered { padding: 12px; }
+  .board-delivered .ui-panel__title { margin-bottom: 8px; }
+  .board-delivered__thumb { width: 64px; height: 36px; }
+  .board-delivered__text { flex-direction: row; flex-wrap: wrap; column-gap: 6px; }
+  .board-delivered__text > a { flex-basis: 100%; }
+  .board-wrap .ui-board__row td { text-align: right; white-space: nowrap; }
+  .board-wrap .ui-board__row td:nth-child(3) { font-size: 0.6875rem; }
+  .board-wrap .board-tag { font-size: 0.625rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
