@@ -49,6 +49,15 @@ type PlaylistSendClaim struct {
 	RetryAuthority PlaylistRetryAuthority
 }
 
+// continuedDecisionClause names the decision a cross-run send continues
+// (ARS-018 §13.6): a production success under :decisionRun (partly done), or
+// the video is failed_after_decision and :decisionRun is its decision of
+// record. Kept separate so the send-guard owner's review touches one place.
+const continuedDecisionClause = `(EXISTS (SELECT 1 FROM executed_action s JOIN route_decision srd ON srd.id = s.route_decision_id
+         WHERE s.video_id = :video AND ` + prodSuccess + ` AND srd.run_id = :decisionRun)
+    OR EXISTS (SELECT 1 FROM video v WHERE v.id = :video
+         AND ` + FailedAfterDecisionVideo + ` AND ` + DecisionOfRecordRun + ` = :decisionRun))`
+
 // continuedAuthorityQuery replaces the same-run authority query when a retry
 // run continues another run's decision (ARS-018 §7.3, §7.4 C2/C4).
 const continuedAuthorityQuery = `SELECT 1 FROM route_decision rd
@@ -60,8 +69,7 @@ WHERE rd.id = :decision AND rd.run_id = :decisionRun AND rd.video_id = :video AN
       WHERE CAST(json_extract(route.value,'$.id') AS INTEGER) = rd.route_id
         AND json_extract(action.value,'$.action_type') = 'playlist_insert'
         AND json_extract(action.value,'$.target_playlist_id') = :target)
-  AND EXISTS (SELECT 1 FROM executed_action s JOIN route_decision srd ON srd.id = s.route_decision_id
-      WHERE s.video_id = :video AND ` + prodSuccess + ` AND srd.run_id = :decisionRun)
+  AND ` + continuedDecisionClause + `
   AND NOT EXISTS (SELECT 1 FROM executed_action s JOIN route_decision srd ON srd.id = s.route_decision_id
       WHERE s.video_id = :video AND ` + prodSuccess + ` AND srd.run_id <> :decisionRun)
   AND (EXISTS (SELECT 1 FROM deferred_item d WHERE d.video_id = :video AND d.status = 'retrying' AND d.retry_run_id = :run)

@@ -70,6 +70,13 @@ type Executor struct {
 	// onAdmissionWriterUnavailable is a test seam called when the scope could
 	// not get the writer, before the release transaction runs.
 	onAdmissionWriterUnavailable func()
+	// beforePlaylistClaim is a test seam called just before an action's send
+	// guard is prepared (after the decision, before any guard row exists).
+	beforePlaylistClaim func()
+	// afterFailedAction is a test seam called after an action returned an
+	// error, once its own evidence is committed and before the video's
+	// failure tail and sink are written.
+	afterFailedAction func()
 }
 
 // defaultAdmissionBound bounds the final POST admission scope. The writer is
@@ -384,6 +391,9 @@ func (e *Executor) execute(ctx context.Context, runID, decisionRunID, videoID in
 
 		actionCtx := context.WithValue(ctx, guardedDeferredActionsKey{}, actions[i+1:])
 		outcome, err := e.executeAction(actionCtx, runID, videoID, videoIDText, action, binding)
+		if err != nil && e.afterFailedAction != nil {
+			e.afterFailedAction()
+		}
 		if errors.Is(err, state.ErrPlaylistSendDispatchStopped) {
 			// R7: a stop was stored after R6 read it. The claim wrote nothing;
 			// the effective stop chooses the disposition.
@@ -799,6 +809,9 @@ func (e *Executor) executeGuardedAction(ctx context.Context, runID, videoID int6
 		}
 		claim.Origin = state.PlaylistSendRetry
 		claim.RetryAuthority = validateReceipt
+	}
+	if e.beforePlaylistClaim != nil {
+		e.beforePlaylistClaim()
 	}
 	claimed, receipt, err := guardStore.ClaimPlaylistSend(ctx, claim, time.Now().UTC())
 	if err != nil {

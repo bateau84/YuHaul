@@ -3,10 +3,10 @@ type: specification
 title: ARS-018 — Final Outcomes Are Never Reprocessed — Migrations 027–028, Classification, Claim Closing, Main-Loop Filter, Continuation Send, Inspection, Statistics and Tests
 description: Exact contract for BR-039. Covers migration 027 (closed_reason) and 028 (immutability triggers, with a down file); the shared final, partly-done and routable predicates; claim results and closing; the single-transaction already-final retry refusal; the production main-loop input filter; the original decision and the status-free decision authority loader; continuation with decisionRunID in the executor, loadActions and ClaimPlaylistSend; continued_actions inspection and run-attributed route statistics; handoff exclusions; the interim hold; delivery order; and the conformance tests.
 tags: [architecture, specification, outcomes, lifecycle, retry, deferred-queue, error-queue, send-guard, migration, api, statistics]
-timestamp: 2026-11-18T00:00:00Z
+timestamp: 2026-12-09T00:00:00Z
 ---
 
-**Status:** accepted — exact implementation contract; steps 1, 2a, 2b, 3 and 4 (§1, §2–§7) implemented; K6 implemented by `rq-confirm` (§12); K18 implemented by `TestK18_PartlyDoneVideoFinishesAndFinalVideoStaysFinal` (§12); the K-series tests K20 and K21 not yet. It realizes [ADR-028](../decisions/adr-028-final-outcomes-are-never-reprocessed.md) for [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md). Revised 2026-11-12 after critic review `ses_e2e6c22cfffeEhvwlTXJINOyx1` (see §11).
+**Status:** accepted — exact implementation contract; steps 1, 2a, 2b, 3 and 4 (§1, §2–§7) implemented; K6 implemented by `rq-confirm` (§12); K18 implemented by `TestK18_PartlyDoneVideoFinishesAndFinalVideoStaysFinal` (§12); the K-series tests K20 and K21 not yet. It realizes [ADR-028](../decisions/adr-028-final-outcomes-are-never-reprocessed.md) for [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md). Revised 2026-11-12 after critic review `ses_e2e6c22cfffeEhvwlTXJINOyx1` (see §11). **Amended 2026-12-09 by [ADR-038](../decisions/adr-038-retry-of-failed-video-completes-original-decision.md) for [BR-043](../../requirements/requirements/br-043-no-silent-reevaluation-after-configuration-change.md) AC6–AC7:** a retry of a video that is *failed after decision* continues its original decision like a partly done video (§13). §13 is accepted and **not implemented**; revised the same day after critic review (SOUND WITH CHANGES, F1–F4); the send-guard owner has not yet reviewed its clause change (§13.6). *Update 2026-12-09:* §13 is implemented (`1f11887`, completed in `139f558`, `3e2d312` and `a0d4879`). Every §13.9 test K23–K39 is implemented and passes. The critic's approval of §13.6, given as the send-guard owner's review, was conditional on K31 and K34–K37 passing on real migrated SQLite with the counting provider; that condition is met, and the independent reviewer reran those tests under `-race`. Only the §13.8 release counts on a production copy remain open; the user owns them (§13.10).
 
 It amends:
 
@@ -26,9 +26,13 @@ It amends:
 
 [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md) AC1–AC12; ADR-028; [BR-035](../../requirements/requirements/br-035-stop-active-run.md) AC8, AC14–15; [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC19; [BR-037](../../requirements/requirements/br-037-requeue-stranded-videos.md) AC11, AC13, AC18.
 
+[ADR-038](../decisions/adr-038-retry-of-failed-video-completes-original-decision.md) and [BR-043](../../requirements/requirements/br-043-no-silent-reevaluation-after-configuration-change.md) AC6–AC7 (§13, added 2026-12-09).
+
 ## Satisfies
 
 See ADR-028's Satisfies table. No behavior beyond it.
+
+- [BR-043](../../requirements/requirements/br-043-no-silent-reevaluation-after-configuration-change.md) AC6–AC7 (added 2026-12-09): §13, as ADR-038's Satisfies table states.
 
 ## 0. Delivery order
 
@@ -141,6 +145,8 @@ type VideoClass string // "final" | "partly_done" | "open"
 func ClassifyVideoTx(ctx context.Context, q Querier, videoID int64) (VideoClass, VideoFinalOutcome, error)
 ```
 
+*Amended 2026-12-09 (§13.1):* a fourth class, `failed_after_decision`, sits between `partly_done` and `open`, and `RoutableByRun` gains rule 2b. The definitions are `DecisionOfRecordRun` and `FailedAfterDecisionVideo` in §13.1.
+
 **Original decision.**
 
 ```go
@@ -154,6 +160,8 @@ func OriginalDecisionTx(ctx context.Context, q Querier, videoID int64) (Original
 3. `Matched` = R0's `decision='matched'` rows for the video. It must not be empty.
 
 Snapshot readability is checked by `decisionAuthority` (§7.1).
+
+*Amended 2026-12-09 (§13.2):* when the video has **no** production success, step 1 no longer returns unavailable: if the video is `failed_after_decision`, the original decision is its decision of record. The partly done rule above is unchanged.
 
 ## 3. Claims (package `queue`)
 
@@ -184,6 +192,8 @@ case open:
 ```
 
 `runOutcome` = `SELECT final_outcome FROM run_video_outcome WHERE run_id=? AND video_id=?`.
+
+*Amended 2026-12-09 (§13.3):* `failed_after_decision` takes the `partly_done` branch: the same reset to `processing_state='evaluated'`, `final_outcome='not_yet_evaluated'`. `open` alone keeps today's reset.
 
 ### 3.2 `closeFinalFamilyTx(ctx, tx, videoID, includeErrors bool, now) (int, error)`
 
@@ -252,7 +262,10 @@ Only the kept ids go on to `phaseExclusion`, `filterExcludedVideos`, `phaseDupli
 
   Return nil in both cases.
 - `partly_done` → §7.2.
+- `failed_after_decision` → §7.2, exactly as `partly_done` (*added 2026-12-09*, §13.4).
 - `open` → today's path. ARS-017 §6.2's precondition fetches metadata only for `open` videos.
+
+*Amended 2026-12-09 (§13.1):* the filter also drops a `failed_after_decision` video whose decision of record belongs to another run (rule 2b).
 
 ## 6. Handoffs and retention (amends ARS-015 §2)
 
@@ -314,6 +327,8 @@ WHERE rd.id = ? AND rd.run_id = :decisionRun AND rd.video_id = :video AND rd.dec
   AND NOT EXISTS (SELECT 1 FROM executed_action s JOIN route_decision srd ON srd.id = s.route_decision_id
       WHERE s.video_id = :video AND <prodSuccess> AND srd.run_id <> :decisionRun)
 ```
+
+*Amended 2026-12-09 (§13.6, send-guard owner review pending):* the condition "a production success under `:decisionRun`" also accepts a `failed_after_decision` video whose decision of record is `:decisionRun`. Every other line is unchanged.
 
 The receiving-run gate includes the Stop check from authorization ARS-021. The success check, `LegacySendVeto` (`receiving_run_id = RunID`, `assume_acted = 0`) and the guard insert are unchanged. The guard and the `executed_action` row get `run_id = RunID` and `route_decision_id` = the R0 decision.
 
@@ -389,6 +404,7 @@ The sums are unchanged. Attempts count for the run that made them, under the dec
 5. The count of production `succeeded` rows for a video never decreases.
 6. A refused user retry creates no run and makes no authorization or provider call.
 7. Migration 028 is never applied while the claim reset is unconditional.
+8. *(Added 2026-12-09, §13.)* A `failed_after_decision` video gets no production `route_decision`, exclusion decision, condition audit, duplicate match or metadata hydration while it is not final. Every send for it uses its decision of record, by the run holding its claim.
 
 ## 10. Verification — the test list
 
@@ -463,7 +479,7 @@ Real migrated SQLite and the counting controlled provider unless marked *unit*. 
     - `DecisionRunID=0` → V1 regression.
 19. **K13 unreadable (AC10):** run 40's config row is removed; separately, V has successes under two runs. Zero sends and zero decisions. V is `failed` with `original_decision_unavailable` and one Errors entry. A user retry gives the same result.
 20. **K14 crash mid-continuation:** kill the process after the "Study" guard claim. On restart (recovery and resume), V is continued under run 40 and nothing is resent (uncertain).
-21. **K15 open (AC6):** a deferred video with decisions and no success is evaluated under the receiving run (ARS-017 regression).
+21. **K15 open (AC6):** a deferred video with decisions and no success is evaluated under the receiving run (ARS-017 regression). *(2026-12-09: holds only when the decision has no failure evidence (§13.1); a failed video's retry is §13, tests K23–K39. A quota deferral records only `deferred` rows, so K15 is unchanged.)*
 22. **K16 no reversal audit:** every SQL statement that writes `executed_action` (a grep-maintained list) cannot change a `succeeded` row.
 23. **K19 resume after another run took over (critic F2), exact sequence:**
     1. Run R (scheduled) matches V to targets A and B. Both are deferred for quota (pending item, `run_id=R`). R is then interrupted (`time_limit` or a kill).
@@ -501,6 +517,14 @@ Real migrated SQLite and the counting controlled provider unless marked *unit*. 
 **2026-11-12, send-guard owner review (task b39-sendguard-review):** §7.3 approved with conditions C1–C5 (§7.4). C5 adds six cases to test K12. No other section changes.
 
 **2026-11-18, gate b39-gate-iii MAJOR-1 (reviewer `ses_e108def55ffel6JlGSIwaKar9U`, HEAD `b7e4a75`):** the §1.2 rollback note was wrong. Dropping the triggers left `schema_migrations` at 28, so the older binary refused to start. Deploying the new binary again then started with no triggers. §1.2 now sets the recorded version in the same transaction, warns about the silent loss of the triggers, and gives the extra version step needed to roll back past 027 and forward again. The old claim that 027 "needs no rollback" ignored the version. K22 is extended to match. The architect checked each step with golang-migrate on 2026-11-18, in a throwaway copy of the repository, with migration sources capped at 027 and 026.
+
+**2026-12-09, BR-043 AC6–AC7 (user decisions 2026-12-09; [ADR-038](../decisions/adr-038-retry-of-failed-video-completes-original-decision.md)):** new §13 (the `failed_after_decision` class, its original decision, claim reset, dispatch, main-loop rule 2b, the send-clause branch, release counts and tests K23–K33); dated pointers in §2, §3.1, §5, §7.3, §9 and K15. No migration. The send-guard owner reviews §13.6 before the implementation merges.
+
+**2026-12-09, critic review of §13 (SOUND WITH CHANGES).** F1 (major): the class required an Errors entry from the decision run, but a Stop during or just after a send, a run-stopping fault after a failed action in a retry run, and an admission writer fault leave none. §13.1 now accepts failure evidence (a)–(d) in one definition, and tests K34–K37 are added. F2: `RetainAuthorizationPendingTx` is unreachable today; a K23 case pins the reused-origin boundary. F3: normalization at dispatch for claims in flight at the upgrade, test K38 and release count 4. F4: ADR-038's findings rows on the BR-035/BR-037 notes are closed. Advisories: `DecisionOfRecordRun` aliases renamed (`dor_d`, `dor_r`); rule 2b stays in the main-loop filter only.
+
+**2026-12-09, ruling on the implementation deviation (§13.10).** §13.4 is amended: a `failed_after_decision` video whose decision of record is the receiving run itself keeps the ARS-017 §6.2 saved-decision path at dispatch and at both readiness sites. This is decided by one helper, `continuesAnotherRunsDecision`. The prefix difference reported with the deviation cannot occur while the receiving run holds the receipt, because evidence (b)–(d) under its own decision is written only after its evaluation finished. A fail-closed backstop is required anyway (the branch never evaluates), with test K39. §13.6 is unchanged.
+
+**2026-12-09, ruling on K39 (a).** Item 45 (a) said that on resume "Study" is sent once. That was a specification error. The decision's actions run in order, and one executor pass returns at its first failure, recording the rest `not_attempted` with `prior_action_failed` (`internal/pipeline/executor.go:395–434`). ADR-038 §1 relies on that rule to keep K15 valid, and K10 and K30 (a) already expect it. "Lofi" is first and vetoed by its guard, so "Study" is not attempted. This conforms to BR-043 AC6–AC7, which limit a retry to additions without a recorded success under the send-safety rules but do not require every one to be attempted in one pass. It also conforms to BR-039 AC9: a missing addition fails, so the video stays without a final outcome and is retained. Item 45 (a) is amended; the behavior and the test are unchanged.
 
 ## 12. Implementation record and deviations
 
@@ -563,3 +587,337 @@ K18 (the BR-039 example through restart, run, retry and re-queue preview) is imp
 **Deviation.** `FinalVideo` wraps the column in `COALESCE(v.final_outcome, '')`. `video.final_outcome` is nullable, and without it a NULL outcome makes `FinalVideo`, `NOT FinalVideo` and `PartlyDoneVideo` NULL, so `RoutableByRun` would drop every video with a NULL outcome. Classification is otherwise as specified.
 
 `ClassifyVideoTx` returns the stored `final_outcome` as its second value for every class (`""` when NULL), not only for `final`.
+
+## 13. Failed after decision — a retry completes the original decision (BR-043 AC6–AC7, added 2026-12-09)
+
+**Status of this section:** accepted; implemented in `1f11887` (2026-12-09). *Updated 2026-12-09:* verification is complete (all K23–K39 pass; send-guard review closed) except the §13.8 release counts on a production copy, which the user owns; see §13.10. Decision: [ADR-038](../decisions/adr-038-retry-of-failed-video-completes-original-decision.md). It adds no migration, no column, no receipt field, no API field and no `ClaimResult` value.
+
+**What changes.** Today a retry routes a failed video again under the receiving run's configuration unless it is partly done (`internal/queue/retry.go:519–528`, `internal/pipeline/retry.go:303–351`). After this section, a video that is *failed after decision* (§13.1) is continued under its original decision exactly like a partly done video, whichever queue path delivers it: the user's Errors-queue retry, the user's deferred-queue retry, an automatic claim (batch claim or new-run claim), resume or startup recovery. Final videos, partly done videos and every other open video keep their current behavior.
+
+**Example.** Run 60 matched V to "Lofi" and "Study"; both additions failed, and V has an Errors entry with `run_id=60`. The user edits the routes so V would match nothing, then retries V. Run 61 claims V, classifies it `failed_after_decision` with decision run 60, writes no decision and fetches no metadata, and sends both additions under run 60's decisions. V becomes `accepted`.
+
+### 13.1 Predicates (package `state`, `internal/state/final_outcome.go`)
+
+```go
+// DecisionOfRecordRun is a scalar subquery over alias v: the production run
+// that wrote v's newest route_decision row (by id), or NULL when none exists.
+// Its aliases (dor_d, dor_r) are distinct from every alias of
+// continuedAuthorityQuery and RoutableByRun.
+const DecisionOfRecordRun = `(SELECT dor_d.run_id FROM route_decision dor_d JOIN run dor_r ON dor_r.id = dor_d.run_id
+  WHERE dor_d.video_id = v.id AND dor_r.run_type IN ('manual','scheduled')
+  ORDER BY dor_d.id DESC LIMIT 1)`
+
+// decisionFailureEvidence: durable evidence that the decision of record
+// failed. (a) an Errors entry from the decision run, any status; (b) a failed
+// action row under one of its decisions, written by any run; (c) a send
+// refused as possibly already applied under one of its decisions; (d) a send
+// guard still held under one of its decisions.
+const decisionFailureEvidence = `(
+  EXISTS (SELECT 1 FROM error_entry fe WHERE fe.video_id = v.id
+      AND fe.run_id = ` + DecisionOfRecordRun + `)
+  OR EXISTS (SELECT 1 FROM executed_action fa JOIN route_decision fd ON fd.id = fa.route_decision_id
+      WHERE fa.video_id = v.id AND fd.video_id = v.id AND fd.run_id = ` + DecisionOfRecordRun + `
+        AND (fa.outcome = 'failed'
+          OR (fa.outcome = 'not_attempted' AND fa.outcome_reason = 'mutation_application_uncertain')))
+  OR EXISTS (SELECT 1 FROM playlist_send_guard fg JOIN route_decision gd ON gd.id = fg.route_decision_id
+      WHERE fg.video_id = v.id AND gd.run_id = ` + DecisionOfRecordRun + `))`
+
+// FailedAfterDecisionVideo: not final, no production success, the decision
+// of record matched at least one route, and that decision has failure
+// evidence. This is the single definition of the class.
+const FailedAfterDecisionVideo = `(NOT ` + FinalVideo + ` AND NOT ` + PartlyDoneVideo + `
+  AND EXISTS (SELECT 1 FROM route_decision fm WHERE fm.video_id = v.id
+      AND fm.decision = 'matched' AND fm.run_id = ` + DecisionOfRecordRun + `)
+  AND ` + decisionFailureEvidence + `)`
+
+const VideoClassFailedAfterDecision VideoClass = "failed_after_decision"
+
+// ContinuesOriginalDecision is true for partly_done and failed_after_decision.
+func (c VideoClass) ContinuesOriginalDecision() bool
+```
+
+- `ClassifyVideoTx` precedence: `final`, then `partly_done`, then `failed_after_decision`, then `open`. The second return value is unchanged.
+- `decisionFailureEvidence` is unexported; only `FailedAfterDecisionVideo` is used by callers.
+- The subqueries use the existing indexes `idx_route_decision_video_id`, `error_entry_video_status`, `idx_executed_action_video_id` and the `playlist_send_guard` primary key, whose first column is `video_id`.
+- The predicate reads `route_decision`, `run`, `error_entry`, `executed_action`, `playlist_send_guard` and `video.final_outcome` (through `FinalVideo`). The claim reset changes none of these rows. A guard row is deleted only by `ResolvePlaylistSendTx`, which writes the action row in the same transaction, and a guard that outlives its invocation blocks every later send to its target. So a video keeps its class through the claim, its own continuation, a stop handoff, a quota deferral, a restart and every later retry, until it becomes partly done or final.
+
+**What is and is not evidence, and why (ADR-038 §1).** Errors entries alone are not enough: a Stop during or just after an attempted send (`executor.go:410–413`, `:983–998`), a run-stopping fault after a failed action in a retry run (`executor.go:422–426`, `retry.go:381–386`, `authority.go:375–381`), and an admission writer fault that keeps its guard leave no Errors entry from the decision run, only (b) or (d). Not evidence: `deferred` rows (quota and authorization refusals, `executor.go:514–585`, `:879–898`), and `not_attempted` with a NULL reason. That NULL row is written both by a Stop that cancels a prepared send before admission and by a released admission writer fault (`executor.go:1040–1058`, `:1143–1167`); BR-035 AC14 requires the Stop case to be evaluated. One execution pass returns at its first failure, so a quota-deferred decision never carries (b)–(d), and K15 stays valid. `RetainAuthorizationPendingTx` in the executor (`executor.go:924–948`) is unreachable at `3023061` (the branch's `outcome` is always `deferred`), so authorization holds are deferrals and stay `open`.
+
+**`RoutableByRun` rule 2b.** Append to `RoutableByRun`:
+
+```sql
+  AND NOT (<FailedAfterDecisionVideo> AND <DecisionOfRecordRun> <> :run)
+```
+
+A production main loop therefore never acts on a `failed_after_decision` video under a decision other than its decision of record. Rule 3 already drops the video while it has an active queue row the run does not hold. Rule 2b covers the case where the user dismissed every row and an older run with its own decision for the video resumes.
+
+### 13.2 The original decision
+
+`state.OriginalDecisionTx` keeps the §2 steps for a video with production successes. Replace "zero rows → unavailable" with:
+
+1. Read `SELECT <FailedAfterDecisionVideo>, <DecisionOfRecordRun> FROM video v WHERE v.id = ?`. If the predicate is false, return `ErrOriginalDecisionUnavailable`.
+2. `RunID` = the decision run. The existing production-run check applies.
+3. `Matched` = the decision run's `decision='matched'` rows for the video, ordered by `evaluation_order, id`. Empty → unavailable.
+4. Set `OriginalDecision.FromFailure = true` (a new field; `false` on the partly done branch).
+
+`Pipeline.originalDecision` keeps its checks: `decisionAuthority(RunID)` and a `playlist_insert` target for every matched route. When `FromFailure` is true it also checks **completeness**: for every route in the `decisionAuthority` result, a `route_decision` row exists with `run_id = RunID`, `video_id = v.ID` and that `route_id`. A missing row (an interrupted evaluation that left a prefix) wraps `ErrOriginalDecisionUnavailable` with the run and route ids. The partly done branch does not run this check: a recorded success already proves that the decision reached action execution.
+
+Any unavailable result follows the existing path (§7.2 step 1 and `continueOriginalDecision`): nothing is sent, nothing is evaluated, and the retry-failure transaction retains the video as `failed` with `diag:v1 phase=action_execution operation=load_run code=original_decision_unavailable` and one active Errors entry.
+
+### 13.3 Claims (`internal/queue/retry.go`, `claimRetryGroupTx`)
+
+The reset at the end of the claim becomes:
+
+```text
+if class.ContinuesOriginalDecision():
+    UPDATE video SET processing_state='evaluated', final_outcome='not_yet_evaluated',
+                     deferred_reason=NULL, error_message=NULL WHERE id=?
+else:  // open
+    today's reset to not_yet_evaluated
+```
+
+Everything else in §3 and §4 is unchanged: final videos are still closed, a user retry of a non-final video still creates a run and claims, and the receipt and `retry_claim_provenance` keep their shape.
+
+**Normalization at dispatch (claims in flight at the upgrade).** A claim made by the old code reset the video to `not_yet_evaluated`, and same-owner recovery returns the stored receipt without resetting again (`internal/queue/retry.go:445–461`). The continuation's `evaluated → acted` transition would then be refused (`internal/state/machine.go:205–207`). So `processRetryVideo`, after classifying and before `continueOriginalDecision`, does this for a class with `ContinuesOriginalDecision()` whose `processing_state` is `not_yet_evaluated` or `evaluating`, in one `WithRetryTx`:
+
+1. `ValidateRetryReceiptTx(receipt)`; on any error, return it through the existing refusal handling, with nothing written;
+2. `UPDATE video SET processing_state='evaluated', final_outcome='not_yet_evaluated', deferred_reason=NULL, error_message=NULL WHERE id=? AND processing_state IN ('not_yet_evaluated','evaluating')`;
+3. log at info `continuation state normalized` (run id, video id, previous state).
+
+It then re-reads the video. Any other state is left as it is. This is the claim's continuing reset, applied late; it writes no outcome, decision or action.
+
+*Note 2026-12-09 (`a0d4879`):* normalization applies only when the receipt continues **another** run's decision (`continuesAnotherRunsDecision`, §13.4). A `failed_after_decision` video whose decision of record is the receiving run itself skips normalization; if it is at `not_yet_evaluated` or `evaluating`, its decision is not saved and it reaches the §13.4 fail-closed backstop (`original_decision_unavailable`; test `TestOwnDecisionLeftUnevaluatedIsNotNormalized`).
+
+### 13.4 Dispatch and the other partly done sites (package `pipeline`)
+
+*Amended 2026-12-09 (architect's ruling on the implementation deviation in §13.10).* Dispatch is decided by **whose decision the receipt continues**, not by the class alone. One helper, `continuesAnotherRunsDecision(class, video, receivingRun)`, makes the choice at all three sites (dispatch, `retry_readiness.go:382`, `:534`):
+
+- `partly_done` → **another run's decision**: the continuation path, as below. This is unchanged.
+- `failed_after_decision` whose decision of record is **another run** → the continuation path, as below.
+- `failed_after_decision` whose decision of record is **the receiving run itself** → the receiving run's own saved decision, governed by [ARS-017](ars-017-requeue-stranded-videos.md) §6.2. It takes `receivingDecisionSaved` and `executeVideoActions` at dispatch. It is treated as an open receipt with a saved decision at `:382`, where a saved decision needs no input read, and at `:534`, where it settles `authorization_pending` locally with no request and its guard is left alone. Nothing is evaluated: the saved-decision path writes no new decision.
+- `open` → unchanged.
+
+**Why the own-decision case is not a continuation.** The receiving run is resuming its own interrupted send (same-owner recovery), which ARS-017 §6.2 already governs without re-evaluation. Sending it down the cross-run path instead took it out of the authorization-stop settlement, so a guard veto ended the run. That broke five accepted ARS-017 tests (§13.10). It also gains nothing: with `DecisionRunID = RunID` the send uses the unchanged same-run authority (C1), not the §13.6 branch.
+
+**Why no completeness check is needed there.** Evidence (b)–(d) for the receiving run's own decision is written only by the executor, which `processRetryVideo` reaches only after that run's evaluation of the video finished (`processing_state` `evaluated` or `acted`). A per-video failure writes evidence (a) and then resolves the receipt in the same transaction, so the run no longer holds it. A run fault re-queues the claim, and the next claim is made by another run. Its decision is then another run's, and §13.2's completeness check applies. So while the receiving run still holds the receipt, its own failed-after-decision decision is always complete. The "prefix" difference recorded in §13.10 cannot occur.
+
+**Required backstop (fail closed).** If the own-decision branch ever finds `receivingDecisionSaved` false (for example, a receiving run with `action_authority_version = 0`, for which `evaluationFinished` is false), it must not evaluate. It sends nothing and returns `ErrOriginalDecisionUnavailable` with the `original_decision_unavailable` code through the existing retry-failure path. Test K39 (c) covers it.
+
+The table below applies to continuations of another run's decision. At `b0873b3` these sites are:
+
+| Site | Change |
+|---|---|
+| `internal/pipeline/retry.go:306` (input requirement for the readiness backstop) | Only `open` videos get it: use `!class.ContinuesOriginalDecision()`. |
+| `internal/pipeline/retry.go:316–326` (`receivingDecisionSaved` and the dispatch switch) | `failed_after_decision` → `continueOriginalDecision`; no `receivingDecisionSaved`, no `runExclusionGate`, `detectVideos` or `routeVideos`. Update the function comment, which says the originating run's matches are never replayed. |
+| `internal/pipeline/retry_readiness.go:534` (authorization-stop settlement) | Excluded from `settle` like `partly_done`. |
+| `internal/pipeline/retry_readiness.go:382` (receiving metadata precondition) | Already skips every non-`open` class; no change. |
+| `internal/queue/retry.go:523` (claim reset) | §13.3. |
+| `internal/pipeline/retry.go`, before `continueOriginalDecision` | Normalization at dispatch (§13.3). |
+
+The coder searches for further uses of `VideoClassPartlyDone` and `VideoClassOpen` before merging and lists any extra site in §13.10. The live-status gate before continuation (§7.2, amended 2026-11-19, not implemented) applies to this class exactly as to `partly_done`.
+
+### 13.5 Disposition
+
+Unchanged from §7.2 step 2 and `processRetryVideo`:
+
+- every missing addition succeeds → `accepted` (BR-039 AC9);
+- quota refusal → the guarded deferral handoff; the video is `deferred` with a pending item, and its class still holds for the next claim;
+- any other failure → `FinishRetryFailureTx` and `recordRetryVideoFailureTx`; the new Errors entry has the receiving run as origin, and the decision run's entry still holds the class;
+- an addition the send-safety rules refuse (a held guard, the legacy veto) is not sent, as today.
+
+After the first recorded success the video is `partly_done`. Its original run is still the decision run, because continuation sends record the decision run's `route_decision_id`.
+
+### 13.6 `ClaimPlaylistSend` cross-run clause (amends §7.3 and [authorization ARS-021](ars-021-authorization-state-dispatch-and-send-guard.md))
+
+In `continuedAuthorityQuery` (`internal/state/playlist_guard.go`), replace
+
+```sql
+  AND EXISTS (SELECT 1 FROM executed_action s JOIN route_decision srd ON srd.id = s.route_decision_id
+      WHERE s.video_id = :video AND <prodSuccess> AND srd.run_id = :decisionRun)
+```
+
+with
+
+```sql
+  AND (EXISTS (SELECT 1 FROM executed_action s JOIN route_decision srd ON srd.id = s.route_decision_id
+         WHERE s.video_id = :video AND <prodSuccess> AND srd.run_id = :decisionRun)
+    OR EXISTS (SELECT 1 FROM video v WHERE v.id = :video
+         AND <state.FailedAfterDecisionVideo> AND <state.DecisionOfRecordRun> = :decisionRun))
+```
+
+Unchanged: the decision, snapshot-target and production checks on `rd`; "no production success under any other run"; the exact-receipt rule; C1 (validation and normalization), C2 (one authority statement, the existing authority error, no new result), C3 (no persisted change), C4 (authority before the exact-target success check, the legacy veto and the guard insert) and every C5 case. Both constants live in package `state`, so there is no new import.
+
+**Review condition.** The send-guard owner reviews this clause before the implementation is merged and records the verdict in §13.10, as §7.4 did for the original clause.
+
+### 13.7 What does not change
+
+- Inspection and statistics: continuation sends appear in the receiving run's `continued_actions` and count in its route statistics (§8). The existing Designer label "Continues run N's decision" and the `original_decision_unavailable` copy apply unchanged.
+- Schema and migrations: none. `retry_claim_provenance`, `RetryGroupReceipt`, the `409` answers and the queue views are unchanged.
+- Final videos, partly done videos, simulations and handoffs (§3–§6) are unchanged, apart from §13.1 rule 2b.
+
+### 13.8 Release counts (read-only, before release; report the results to the user)
+
+Take these on a copy of the production database:
+
+Substitute the §13.1 constants for `<FailedAfterDecisionVideo>` and `<DecisionOfRecordRun>`.
+
+1. Videos that are `failed_after_decision` and have an active Errors entry or a `pending` or `retrying` deferred item:
+
+   ```sql
+   SELECT COUNT(*) FROM video v WHERE <FailedAfterDecisionVideo>
+     AND (EXISTS (SELECT 1 FROM error_entry e WHERE e.video_id = v.id AND e.status IN ('active','retrying'))
+       OR EXISTS (SELECT 1 FROM deferred_item d WHERE d.video_id = v.id AND d.status IN ('pending','retrying')));
+   ```
+
+2. Of those, the videos whose original decision is unavailable under §13.2, by reason (unreadable snapshot or missing configuration, incomplete decision, matched route without a target). Run the §13.2 Go checks read-only against the copy. These videos will stay in Errors with `original_decision_unavailable` on retry instead of being routed again, as BR-043 AC6 requires.
+3. Videos with live queue work that stay `open` although their decision of record matched: they will still be evaluated on their next claim. Report them split by whether their newest outcome is `failed` (failed before deciding, or a released writer fault in a retry run) or `deferred`:
+
+   ```sql
+   SELECT v.final_outcome, COUNT(*) FROM video v
+   WHERE NOT <FailedAfterDecisionVideo> AND NOT <FinalVideo> AND NOT <PartlyDoneVideo>
+     AND EXISTS (SELECT 1 FROM route_decision m WHERE m.video_id = v.id AND m.decision = 'matched'
+                 AND m.run_id = <DecisionOfRecordRun>)
+     AND (EXISTS (SELECT 1 FROM error_entry e WHERE e.video_id = v.id AND e.status IN ('active','retrying'))
+       OR EXISTS (SELECT 1 FROM deferred_item d WHERE d.video_id = v.id AND d.status IN ('pending','retrying')))
+   GROUP BY v.final_outcome;
+   ```
+
+4. Retries in flight that the normalization (§13.3) will repair: videos in a continuing class with `processing_state IN ('not_yet_evaluated','evaluating')` and a `retrying` queue row:
+
+   ```sql
+   SELECT COUNT(*) FROM video v
+   WHERE (<FailedAfterDecisionVideo> OR <PartlyDoneVideo>)
+     AND v.processing_state IN ('not_yet_evaluated','evaluating')
+     AND (EXISTS (SELECT 1 FROM error_entry e WHERE e.video_id = v.id AND e.status = 'retrying')
+       OR EXISTS (SELECT 1 FROM deferred_item d WHERE d.video_id = v.id AND d.status = 'retrying'));
+   ```
+
+### 13.9 Tests
+
+Real migrated SQLite and the counting controlled provider unless marked *unit*. **"No evaluation"** means that the receiving run writes no `route_decision`, `condition_audit` or `duplicate_match` row for the video and makes no metadata request for it. Concurrency tests run under `-race`.
+
+29. **K23 classification (unit, SQL and `ClassifyVideoTx`):**
+    - decision run R matched V and an `error_entry(V, R)` exists, in each of `active`, `resolved` and `dismissed` → `failed_after_decision` (evidence a);
+    - no Errors entry from R, but an `executed_action` row `failed` under one of R's decisions, written by R and, separately, by a later continuation run → `failed_after_decision` (b);
+    - only a `not_attempted` row with `mutation_application_uncertain` under R's decision → `failed_after_decision` (c);
+    - only a `playlist_send_guard` row under R's decision → `failed_after_decision` (d);
+    - only `deferred` rows under R's decisions (reason `quota_exhausted`, and separately `authorization_pending`) → `open`;
+    - only a `not_attempted` row with a NULL reason under R's decision → `open`;
+    - a `failed` row or guard under an older run's decision, with R newer and without evidence → `open`;
+    - an authorization Errors entry whose `run_id` is an older run R1, with R the decision run and no other evidence → `open` (pins F2: an origin reused from an older entry is not evidence for R);
+    - the same plus a production success → `partly_done`; each final outcome → `final`;
+    - R matched V and V was deferred for quota, with no Errors entry from R → `open`;
+    - an Errors entry but no production decision (failed before evaluation) → `open`;
+    - R matched V and deferred it; a later run R2 failed V before writing any decision (Errors entry from R2 only) → `open`;
+    - R's decisions for V all `not_matched` or `skipped`, with an Errors entry from R → `open`;
+    - a matched decision and an Errors entry only in a dry-run or backtest run → `open`;
+    - the decision of record is chosen by `route_decision.id`: a run with a lower id that wrote V's newest decision is the decision run;
+    - the class is unchanged by the claim reset and by moving `video.final_outcome` between `failed`, `deferred` and `not_yet_evaluated`.
+30. **K24 original decision:** for the failure branch, `OriginalDecisionTx` returns the decision run and its matched decisions in `evaluation_order, id` order, with `FromFailure`. The decision run may be `completed`, `failed` or `stopped`. Each of these makes it unavailable: the predicate is false; the configuration row is missing; the snapshot is invalid; a snapshot route has no decision row for the video (a prefix); a matched route has no `playlist_insert` target. The partly done results of F4 are unchanged.
+31. **K25 claim reset:** through `ClaimErrorGroupReceiptTx` and `ClaimDeferredBatchTx`, a `failed_after_decision` video becomes `processing_state='evaluated'`, `final_outcome='not_yet_evaluated'`. `open` and `partly_done` resets are unchanged, and the receipt and stored provenance have the same shape as before.
+32. **K26 BR-043 AC6–AC7, both retry paths:**
+    - **Seed:** run R (`completed`) matched V to route A (target "Lofi") and route B (target "Study"). Then the routes are edited so V matches nothing, and an exclusion is added that would exclude V's channel. Case (a): "Lofi" failed with a failure the send-safety rules treat as not applied, and "Study" is `not_attempted` with `prior_action_failed`. Case (b): both failed as not applied. Before the retry, assert that no `playlist_send_guard` row exists for V and that V is `failed` with an active Errors entry from R.
+    - **Paths:** (i) the user's retry through `POST /api/errors/{id}/retry` on the real HTTP handler; (ii) an automatic retry: the user's retry is stopped before it sends (K28 b), and a new scheduled run claims the handed-off item.
+    - **Assert, for each case and path:** no evaluation; the provider records exactly one insert each for "Lofi" and "Study"; each `executed_action` row has `run_id` = the receiving run and `route_decision_id` = R's decision for that route; V and the receiving run's outcome for V are `accepted`; V has no active queue row; the receiving run's video detail lists both actions under `continued_actions` with `decision_run_id` = R and no decision of its own; R's detail is unchanged; the receiving run's route statistics count both attempts and R's do not change.
+33. **K27 one addition already succeeded:** "Lofi" succeeded in R and "Study" failed as not applied. This is the existing partly done path: only "Study" is sent, with the K26 assertions (regression).
+34. **K28 the class survives later retries:**
+    - (a) The user's retry sends "Lofi"; "Study" is refused for quota. V is `deferred` with a pending item. The next new scheduled run sends only "Study" under R's decision, with no evaluation; V becomes `accepted`.
+    - (b) The user's retry is stopped (BR-035) after the claim and before any send. The claimed Errors entry is resolved and a `stopped_by_user` item is pending. The next new run continues under R.
+    - (c) The process is killed after the claim and after a guard claim for "Lofi". On restart (startup recovery, then resume) V is still continued under R; "Lofi" is not sent again (uncertain), as in K14.
+35. **K29 unreadable decision (AC6, last sentences):** separately, R's configuration row is removed; one of R's snapshot routes has no decision row for V; a matched route's action has no target. For both K26 paths: zero sends, no evaluation, V is `failed` with `original_decision_unavailable` and exactly one active Errors entry. A second user retry gives the same result.
+36. **K30 send safety:** (a) R's failed "Lofi" attempt left its send guard (a provider failure other than quota). A user retry sends nothing for "Lofi" and records it `not_attempted` with `mutation_application_uncertain`; "Study" follows the existing executor order; V stays `failed` in Errors with no evaluation (the BR-039 K10 shape). (b) A version-0 R with an unresolved matched target: the legacy veto refuses and nothing is sent.
+37. **K31 send clause (unit, package `state`):**
+    - `DecisionRunID` = the decision run, no success, class true, exact receipt held → claimed;
+    - `DecisionRunID` = an older production run that also has a matched decision for V but is not its decision of record → authority error, no guard row;
+    - class false because R has no Errors entry for V → authority error;
+    - a success under a third run → refused; the receiving run without the exact receipt → refused;
+    - after the first target succeeds, the second target is authorized through the success branch;
+    - `DecisionRunID` 0 and equal to `RunID`, and every C5 case: unchanged results.
+38. **K32 open regressions:** K15 still passes; a video that failed before any decision (for example, metadata absent) is evaluated on a user retry; the K23 "deferred, then a failure before deciding" video is evaluated on retry; K1 and K2 (final videos) still pass.
+39. **K33 main-loop rule 2b:** an older run R′ has its own matched decision for V and is interrupted. V later becomes `failed_after_decision` with a newer decision run R. The user dismisses V's Errors entry. R′ resumes, by Run Now and separately by startup recovery (the K19 variants): V is dropped, with no transition, outcome or provider request. A resumed R keeps V, because the decision of record is its own.
+
+40. **K34 Stop during an in-flight send (F1):** the provider holds the "Lofi" insert open; the user stops the run after admission. Assert a `failed` row with `mutation_application_uncertain`, the guard kept, no Errors entry, and a `stopped_by_user` deferred item. Do it (i) in a normal run that just evaluated V and (ii) in a retry run continuing R. The next new run classifies V `failed_after_decision` with decision run R, evaluates nothing, sends nothing to "Lofi" (guard veto: `not_attempted`, `mutation_application_uncertain`), and V stays retained without a final outcome. Variant: make the uncertain record fail after cancellation (fault injection on that write). Only the guard remains, and the result is the same (evidence d).
+41. **K35 Stop just after a failed send (F1):** "Lofi" fails with a provider error and its failed row commits; the Stop lands before the per-video failure sink. Normal and retry runs, as in K34. The next new run continues under R with no evaluation.
+42. **K36 Stop before any send reaches admission:** (i) a Stop after the decision and before guard preparation; (ii) a Stop that cancels a prepared guard before admission (`not_attempted`, NULL reason). Both leave no evidence. The next new run evaluates V under its own configuration (BR-035 AC14), and a quota-only deferral of the same decision (K15) is likewise evaluated.
+43. **K37 run faults (F1):**
+    - (a) In a retry run continuing R, "Lofi" fails and the `prior_action_failed` write for "Study" fails, so the error is run-stopping. The sweep re-queues the claimed rows with no Errors entry. The next claim continues under R; "Study" is sent and "Lofi" is handled by its evidence (guard veto if kept).
+    - (b) An admission writer fault whose release fails (guard kept): the next claim continues under R.
+    - (c) An admission writer fault whose release succeeds, in a fresh run: the sweep writes an Errors entry from R; the next retry continues under R.
+    - (d) The same in a retry run whose own evaluation made the decision: no evidence; the next claim evaluates V again (permitted, ADR-038 §1 table).
+    - (e) A fresh run that decided V and then hit a run fault before any action: the sweep writes an Errors entry; the next retry continues.
+44. **K38 claim in flight at the upgrade (F3):** seed a receiving run that owns V's claim with V at `processing_state='not_yet_evaluated'` (the old reset) and V `failed_after_decision` under R; resume the run (startup recovery and Run Now variants). The normalization moves V to `evaluated` under the exact receipt and the continuation sends under R with no evaluation, no `ErrInvalidTransition` and no new Errors entry. Variant `evaluating`. Variant: the receipt was removed by the user before the resume. Nothing is normalized or sent.
+
+45. **K39 the receiving run's own decision (§13.4 amendment):**
+    - (a) A retry run R2 claims open V, evaluates it (matching "Lofi" and "Study") and is killed after the "Lofi" guard claim; startup recovery and, separately, Run Now resume R2. V is `failed_after_decision` with decision of record R2. R2 takes the saved-decision path. It writes no route decision, condition audit or duplicate match and makes no metadata request. "Lofi" is vetoed by its guard and recorded `not_attempted` with `mutation_application_uncertain`. The executor takes the decision's actions in order and one pass returns at its first failure, so "Study", which comes after "Lofi", is recorded `not_attempted` with `prior_action_failed` and is **not** sent in that pass. Neither target is sent. V stays without a final outcome and is retained with an Errors entry, still `failed_after_decision` (BR-039 AC9). *Amended 2026-12-09: this item first said "Study" is sent once, which contradicted the executor's stop-at-first-failure rule; see §11.*
+    - (b) The same receipt under an authorization stop, bound and without a binding: it settles `authorization_pending` locally with no provider request, the guard stays, the stop is stored, and peer receipts are not blocked. The five ARS-017 tests named in §13.10 cover this.
+    - (c) The backstop: the own-decision branch with `receivingDecisionSaved` false (seed a receiving run with `action_authority_version = 0`, or stub `evaluationFinished`). Nothing is sent, no route decision is written, and V is retained with `original_decision_unavailable`.
+    - (d) After (b), the next new run claims V's deferred item. V's decision of record is now another run, so it continues under R2 through the cross-run path, with no evaluation.
+
+**Done for implementation** when K23–K39 pass, the §13.8 counts have been taken and reported, the send-guard owner has reviewed §13.6, §13.10 records the result, and the coder has updated BR-043's *Implementation status* note. That note must say that an automatic retry reaches a failed video through a deferred item; the automatic claim does not claim Errors rows (`internal/queue/retry.go:488–492`).
+
+### 13.10 Implementation record
+
+**Implemented 2026-12-09 in `1f11887`** (branch `fix/retry-original-decision`, from `b0873b3`). No schema, migration, receipt, `ClaimResult` or API change.
+
+**Code, as specified:**
+
+- `internal/state/final_outcome.go`: `DecisionOfRecordRun` (aliases `dor_d`, `dor_r`), unexported `decisionFailureEvidence`, `FailedAfterDecisionVideo`, `VideoClassFailedAfterDecision`, `VideoClass.ContinuesOriginalDecision()`; `ClassifyVideoTx` precedence final → partly done → failed after decision → open; `RoutableByRun` rule 2b; `OriginalDecisionTx` failure branch with `OriginalDecision.FromFailure`.
+- `internal/state/playlist_guard.go`: the §13.6 branch, isolated in one constant `continuedDecisionClause` that `continuedAuthorityQuery` uses in place of the old success-only condition.
+- `internal/queue/retry.go` (`claimRetryGroupTx`): the continuing reset for every class with `ContinuesOriginalDecision()`.
+- `internal/pipeline/retry.go`: `processRetryVideo` normalizes (§13.3, `normalizeContinuation`: one `WithRetryTx` that first runs `ValidateRetryReceiptTx`; a refusal goes through the existing `retryAdmissionRefusal` handling with nothing written; info log `continuation state normalized`), then dispatches every continuation of another run's decision to `continueOriginalDecision` with no input requirement, no `receivingDecisionSaved` and no exclusion gate, detection or routing (see *Deviation* below for a decision of record that is the receiving run itself). `originalDecision` runs the completeness check (`decisionComplete`) only when `FromFailure`. The function comment no longer says the originating run's matches are never replayed.
+- `internal/pipeline/retry_readiness.go`: continuations of another run's decision are excluded from the authorization-stop settlement (`:534`) and from the receiving metadata precondition (`:382`), through one helper, `continuesAnotherRunsDecision`.
+
+**Deviation from §13.4 — confirmed by the architect 2026-12-09; §13.4 amended to match, with a required fail-closed backstop and test K39.** A `failed_after_decision` video whose decision of record is the **receiving run itself** is not dispatched as a continuation. It takes the receiving run's saved-decision path (ARS-017 §6.2: `receivingDecisionSaved`, then `executeVideoActions`), and the two readiness sites above treat it like an open receipt with a saved decision. Partly done videos and continuations of another run are handled exactly as §13.4 says. *Why:* that video is a run's own saved decision whose send was interrupted (for example, a guard held after the process died). Evidence (d) now classifies it `failed_after_decision` with the receiving run as decision of record. Under §13.4 as written, it left the authorization-stop settlement and the metadata precondition and went to `continueOriginalDecision`, where the executor's guard veto ended the run. That broke five accepted ARS-017 tests, which passed at `2af597c`: `TestReceivingBoundPureGuardVetoDoesNotRaiseTheIntegrityStop`, `TestReceivingNoBindingGuardedReceiptDoesNotBlockItsPeers`, `TestReceivingNoBindingOnlyGuardedReceiptStillStoresTheStop`, `TestReceivingNoBindingLeavesAnUnresolvedGuardAlone` (`internal/pipeline`) and `TestStartupRecoveryGuardedReceiptDoesNotBlockItsPeerFromAuthorizationSettlement` (`cmd/server`, `-tags integration`). With the narrower rule they pass. The saved-decision path writes no new decision when the run's decision is saved, so BR-043 AC6–AC7 hold: nothing is evaluated under another configuration. *Residual difference:* if such a run's own decision were incomplete (a prefix), the run would resume its own evaluation under its own snapshot, where §13.2 would have failed closed. That needs a storage failure during routing and later failure evidence in the same run.
+
+**Change beyond the section (critic advisory, 2026-12-09).** When the decision of record is the receiving run itself (a retry run whose own decision failed and that is resumed), `continueOriginalDecision` passes no matches to `executeDecision`, which loads the run's own matched decisions in its `decisionRunID == runID` branch. Before, the list held every match twice and only `loadActions`'s per-route map removed the duplicates. Partly done videos take the same path; their behavior is unchanged (K9–K15, D1 pass).
+
+**Call sites (§13.4 search, at the implementation commit).** Every use of `VideoClassPartlyDone`, `VideoClassOpen` and `ClassifyVideoTx` outside tests:
+
+| Site | Disposition |
+|---|---|
+| `internal/pipeline/retry.go` (input requirement, dispatch switch) | Changed: continuations of another run's decision (`continuesAnotherRunsDecision`) skip the input requirement and `receivingDecisionSaved` and go to `continueOriginalDecision`; everything else, including a run's own `failed_after_decision` video, keeps the open path (*Deviation*). |
+| `internal/pipeline/retry_readiness.go:382` (receiving metadata precondition) | Changed (*Deviation*): skips final videos and continuations of another run's decision; §13.4 expected no change. |
+| `internal/pipeline/retry_readiness.go:534` (authorization-stop settlement) | Changed: continuations of another run's decision are excluded. |
+| `internal/queue/retry.go:523` (claim reset) | Changed (§13.3). |
+| `internal/queue/retry.go:370`, `:421`; `internal/pipeline/authority.go:288`; `internal/pipeline/pipeline.go:950` | Unchanged: they test only `VideoClassFinal`. |
+| `internal/pipeline/routable_filter.go` (main-loop filter) | No edit: it embeds `state.RoutableByRun`, so rule 2b applies there. |
+
+No other site was found. Existing tests changed by the new class: `TestClassifyVideoTx` (a production `failed` attempt with no success is now `failed_after_decision`, evidence b), `TestErrorOnlyRetryAuthorizationPendingHandoff` (its fixture's source is a matched decision with an Errors entry from the same run, so the claim now leaves it `evaluated`; the test asserts that instead of driving `not_yet_evaluated → evaluated` itself), and the outcome-site inventory (`internal/state/outcome_inventory_test.go`) lists the normalization statement as not applicable.
+
+**Tests.** Real migrated SQLite; the pipeline tests use the real pipeline, executor and send guard with `contEnv`'s counting local provider (`-tags integration`).
+
+| Test | Implemented by | Notes |
+|---|---|---|
+| K23 | `TestK23_FailedAfterDecisionClassification`, `TestRoutableByRunRule2b` (`internal/state/failed_after_decision_test.go`) | All listed cases. |
+| K24 | `TestK24_OriginalDecisionFromFailure` (state); unavailable cases through the pipeline in K29 | A decision run that is `completed`, `failed` or `stopped`; order by `evaluation_order, id`; `FromFailure`; predicate false → unavailable; partly done keeps `FromFailure=false`. An invalid snapshot is not tested separately for this class (the shared `decisionAuthority` path is covered by K13). |
+| K25 | `TestK25_ClaimResetForFailedAfterDecision` (`internal/queue`) | Errors claim, deferred claim and batch claim × failed after decision, partly done, open. |
+| K26 | `TestK26_RetryCompletesOriginalDecision` (`internal/pipeline/failed_after_decision_integration_test.go`) | Cases (a) and (b) × both paths, with every listed assertion. **Deviations:** path (i) calls `Pipeline.RetryQueueEntry`, the method behind `POST /api/errors/{id}/retry`, not the HTTP handler. Path (ii) reaches the automatic claim through the quota deferral of the user's continuation (the first send refused for quota, so the video has no success and keeps the class), not through a stopped retry (K28 b, not written). The product keeps the send guard for every non-quota provider failure, so the "not applied" seeds release R's guard and clear the uncertain reason after R ran; the precondition (no guard, an active Errors entry from R) is asserted. |
+| K27 | Existing `TestContinuationSendsOnlyMissingTargetK9`, `TestContinuationStillPartlyDoneK10`, `TestContinuationAfterTakeoverD1` | Regression only. |
+| K28 | (a) `TestK28a_QuotaAfterFirstSendThenNextRunCompletes`; (b) `TestK28b_StoppedUserRetryHandsOverAndNextRunContinues`; (c) `TestK28c_KilledAfterGuardClaimContinuesUnderR` (`internal/pipeline/failed_after_decision_stop_integration_test.go`) | (b): the Stop is requested from the executor's `beforePlaylistClaim` test seam, after the claim and before any guard exists; the Errors entry is resolved, a `stopped_by_user` item is pending, and the next new run continues under R and completes. (c): a real guard claim under R's decision by the receiving run, then the run is interrupted; startup recovery continues under R, does not resend "Lofi" (`not_attempted`, `mutation_application_uncertain`), evaluates nothing. |
+| K29 | `TestK29_UnreadableOriginalDecision` | Configuration row removed; a prefix (a third, not matched snapshot route without its decision row); a matched route without a target. User retry twice. The automatic path is not run separately. |
+| K30 | `TestK30_SendSafety` | (a) the product shape (R's 404 keeps the guard); (b) version-0 R. |
+| K31 | `TestK31_ContinuedSendClauseForFailedAfterDecision` (`internal/state`) | All listed cases; `DecisionRunID` 0, equal to `RunID`, and C5 are the unchanged K12 tests in `playlist_guard_test.go`. |
+| K32 | `TestK32_OpenVideosAreEvaluatedOnUserRetry` (`internal/pipeline/failed_after_decision_open_resume_integration_test.go`); existing K15, K1, K2 | Two cases through the user's retry, where a SQLite trigger fails every route-decision write so the run fails V before deciding: (1) V failed before any production decision; (2) R deferred V for quota, then R2 failed it before deciding (Errors entry from R2 only). Both stay `open`, and the next retry evaluates V under the receiving run, continues nothing and completes. Mutants: failure evidence ignored (every matched decision of record continued) fails case 2; open videos dispatched as continuations fails both. |
+| K33 | `TestK33_MainLoopFilterDropsFailedAfterDecisionOfAnotherRun` (filter level); `TestK33_ResumedOlderRunDropsFailedAfterDecisionVideo` (Run Now resume and startup recovery) | R′ matches V and is interrupted after deciding and before acting. V reaches R2 through a `requeued_by_user` item; this row is **seeded**, because the BR-037 re-queue that writes it needs R′ ended, which would make R′ unresumable. R2 is the user's retry: it evaluates V, "Lofi" fails, and V is `failed_after_decision` under R2. The user dismisses the Errors entry. On resume, R′ completes and writes nothing for V (the video's rows are unchanged), with no provider request. *A resumed R keeps V* is checked only at the filter level, because R2 completes and cannot be resumed. Mutant: rule 2b removed fails both resume variants and the filter test. (In an earlier draft, where R′ also deferred V, the mutant survived: the filter's own-deferral clause dropped V anyway.) |
+| K34 | (i) `TestK34i_StopDuringInFlightSendInNormalRun` (both variants); (ii) `TestK34_StopDuringInFlightContinuationSend` | (i): a scheduled run that just evaluated V, the provider holds the "Lofi" POST, `StopRun` after admission. Variant: a SQLite trigger makes the uncertain `failed` record fail, so only the guard remains (evidence d). In both, the next new run continues under R: no evaluation, "Lofi" vetoed. |
+| K35 | `TestK35_StopJustAfterFailedSend` (normal run; retry run continuing R) | The Stop is requested from the `afterFailedAction` seam, after "Lofi"'s failed row committed and before the failure tail and sink. No sink and no `prior_action_failed` row from the stopped run; the next new run continues under R with no evaluation. |
+| K36 | `TestK36_StopBeforeAdmissionLeavesVideoOpen` | (i) Stop from `beforePlaylistClaim`; (ii) Stop from `beforeAdmissionWriter`, which cancels the prepared guard before admission (`not_attempted`, NULL reason). Neither leaves evidence; V stays `open` and the next new run evaluates it and completes. The quota-only case is K15. |
+| K37 | (a) `TestK37a_RunStoppingFaultInContinuation`; (b) `TestK37b_WriterFaultGuardKeptContinues`; (c) `TestK37c_WriterFaultReleasedInFreshRunContinues`; (d) `TestK37d_WriterFaultReleasedInRetryRunEvaluates`; (e) `TestK37e_RunFaultBeforeAnyActionContinues` | (b)–(d) hold the SQLite writer at final admission through the existing seams (`beforeAdmissionWriter`, `onAdmissionWriterUnavailable`) with a 200 ms admission bound: (b) holds it past the release transaction's 5 s bound, so the guard is kept under R's decision; (c), (d) release it first. (e) a trigger fails the guard insert, so no action is attempted; the run's sink writes the Errors entry from R. |
+| K38 | `TestK38_ClaimInFlightAtUpgrade`; `TestK38_RunNowResumeNormalizesAndContinues` | Startup recovery (`not_yet_evaluated`, `evaluating`, receipt removed) and Run Now resume (a Run Now run that claimed V's deferred item, left at `not_yet_evaluated`, interrupted at its time limit). |
+| K39 | (a) `TestK39a_OwnDecisionResumeTakesSavedDecisionPath` (startup and Run Now); (b) the five ARS-017 tests named in *Deviation*; (c) `TestK39c_OwnDecisionNotSavedFailsClosed`; (d) `TestK39d_NextRunContinuesAfterOwnReceiptSettled` | (a) R2 claims open V, evaluates it, makes a real "Lofi" guard claim and is interrupted. On resume: no route decision, condition audit, duplicate match or metadata request; "Lofi" `not_attempted`, `mutation_application_uncertain` under R2's own decision. **Conforms to item 45 (a) as amended 2026-12-09:** "Study" is not sent in that pass. The executor takes "Lofi" first and one pass returns at its first failure, so "Study" is recorded `not_attempted`, `prior_action_failed`. Neither target is sent. (c) startup recovery and Run Now both refuse a run at `action_authority_version = 0` before dispatch ("failed check authority"), so the test calls `processRetryVideo` directly on the running R2 with its exact receipt. (d) R2 with a stored authorization stop, resumed bound: no request, the guard stays, V is queued again; the next new run continues under R2 through the cross-run path with no evaluation. |
+
+**Mutants killed (second pass, `139f558`):** the backstop removed fails K39 (c); the own decision dispatched as a continuation fails K39 (c) and the five ARS-017 tests; the decision of record taken as the oldest decision fails K39 (a), (c), (d); evidence (d) dropped fails K34 (i) and K39 (a), (c), (d); evidence (a) dropped fails K37 (c), (e); a `not_attempted` row with a NULL reason counted as evidence fails K36 and K37 (d). Evidence (b) dropped survives these integration tests, because every case also has (a) or (d); K23's unit case "(b) failed action written by R" kills it.
+
+**Mutants killed (first pass):** the class not continued (`ContinuesOriginalDecision` = partly done only) fails K26, K28a, K29, K30, K34, K37a and K38; normalization disabled fails K38; the completeness check disabled fails K29's prefix case; the send clause without the decision-of-record condition fails K31.
+
+**Send-guard review (§13.6).** A critic rechecked the design at `2af597c` on 2026-12-09 and found it SOUND with no contract change. It approved §13.6 as written at `2af597c`, **on the condition that K31 and K34–K37 pass against real migrated SQLite with the counting controlled provider.** At `1f11887`, K31, K34 (ii) and K37 (a) passed in that setup; K34 (i), K35, K36 and K37 (b)–(e) were not written. **At `139f558` the condition is met:** K31 (`internal/state`) and every part of K34–K37 above pass against real migrated SQLite with contEnv's counting local provider.
+
+**Release counts (§13.8): not taken; the tool exists (`139f558`).** No copy of the production database is in the repository or its documented tooling. `cmd/retrycounts` prints counts 1–4 together: `go run ./cmd/retrycounts --db=/path/to/copy/yuhaul.db` (add `--immutable` only for a checkpointed copy without a `-wal` file). It opens the file with `mode=ro` and `query_only(1)`, so the database contents never change. Without `--immutable`, SQLite's normal WAL read-only open creates `yuhaul.db-shm` and an empty `yuhaul.db-wal` beside the copy if they are missing; these are coordination files, not database content. With `--immutable`, no file is created. Count 2 runs the same §13.2 checks the retry runs (`originalDecisionChecked` in `internal/pipeline/retry.go`, through `pipeline.CountRetryRelease`) and splits the unavailable videos by reason: `not_identified`, `configuration`, `incomplete_decision`, `matched_route_no_target`. `cmd/retrycounts/main_test.go` checks the exact output on a seeded migrated copy, compares the full directory listing before and after (with `--immutable` nothing is new; without it only `-shm` and an empty `-wal` may appear, and `yuhaul.db` is byte-identical), and checks that a write through the same DSN fails. Owner of the counts: the user.
+
+**Fail-closed backstop (§13.4 amendment), `139f558`.** In `processRetryVideo`, a `failed_after_decision` video on the own-decision branch whose `receivingDecisionSaved` is false sends nothing and evaluates nothing. It returns `ErrOriginalDecisionUnavailable` with the `original_decision_unavailable` code through the existing retry-failure path (K39 c).
+
+**Test seams added (`139f558`).** Two unexported `Executor` fields, in the style of the existing `beforeAdmissionWriter`: `beforePlaylistClaim` (before an action's guard is prepared) and `afterFailedAction` (after an action returned an error, before the failure tail and sink). Both are nil in production.
+
+**Advisory applied after independent review (`a0d4879`).** `processRetryVideo` now normalizes (§13.3) only a continuation of another run's decision. Before, normalization ran for every continuing class before the own-decision check. So an own-decision `failed_after_decision` video left at `not_yet_evaluated` or `evaluating` was moved to `evaluated` and took the saved-decision path, bypassing the §13.4 backstop. `TestOwnDecisionLeftUnevaluatedIsNotNormalized` (both states, seeded as the pre-§13 claim reset leaves them) shows that it now fails closed: nothing is sent or evaluated, and the video is retained with `original_decision_unavailable`. Restoring the old order fails both subtests.
+
+**Done for implementation (§13.9):** every K23–K39 test is implemented and passes (`3e2d312` closed K32 and K33). The send-guard owner's review of §13.6 is closed: the critic approved it conditionally, the condition is met, and the independent reviewer reran K31 and K34–K37 under `-race`. **The only open item is the §13.8 release counts on a production copy, owned by the user** (`cmd/retrycounts`).

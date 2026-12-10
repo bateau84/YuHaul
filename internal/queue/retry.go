@@ -516,11 +516,11 @@ func (s *Store) claimRetryGroupTx(ctx context.Context, tx *sql.Tx, entryID, runI
 			}
 		}
 	}
-	// owner == 0 here: a partly done video keeps its successes, so reset only
-	// the evaluation state so its missing additions can finish (BR-039). Its
-	// continuation under the original decision arrives with ARS-018 §7.
+	// owner == 0 here: a partly done or failed_after_decision video continues
+	// its original decision (BR-039, BR-043 AC6–AC7, ARS-018 §7 and §13.3), so
+	// reset only the evaluation state; an open video is evaluated again.
 	resetSQL := `UPDATE video SET processing_state = 'not_yet_evaluated', final_outcome = 'not_yet_evaluated', deferred_reason = NULL, error_message = NULL, completed_at = NULL WHERE id = ?`
-	if class == state.VideoClassPartlyDone {
+	if class.ContinuesOriginalDecision() {
 		resetSQL = `UPDATE video SET processing_state = 'evaluated', final_outcome = 'not_yet_evaluated', deferred_reason = NULL, error_message = NULL WHERE id = ?`
 	}
 	if _, err := tx.ExecContext(ctx, resetSQL, videoID); err != nil {

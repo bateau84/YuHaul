@@ -379,7 +379,14 @@ func (p *Pipeline) prepareReceiving(ctx context.Context, qs *queue.Store, runID 
 		if err != nil {
 			return nil, err
 		}
-		if class != state.VideoClassOpen {
+		// Final videos and continuations of another run's decision are never
+		// evaluated here; a run's own failed_after_decision video is handled
+		// like an open one with a saved decision (ARS-018 §13.10).
+		continuesOther, err := p.continuesAnotherRunsDecision(ctx, class, receipt.VideoID, runID)
+		if err != nil {
+			return nil, err
+		}
+		if class == state.VideoClassFinal || continuesOther {
 			continue
 		}
 		if routes == nil {
@@ -478,6 +485,27 @@ func (p *Pipeline) prepareReceiving(ctx context.Context, qs *queue.Store, runID 
 	return ready, nil
 }
 
+// continuesAnotherRunsDecision reports whether a receipt of runID continues
+// another run's decision and so needs the guarded send path that settlement
+// without a binding cannot give: every partly done video, and a
+// failed_after_decision video whose decision of record is another run. A
+// failed_after_decision video whose decision of record is runID itself holds
+// this run's own saved decision, which settles like an open one (ARS-017
+// §6.2; ARS-018 §13.10).
+func (p *Pipeline) continuesAnotherRunsDecision(ctx context.Context, class state.VideoClass, videoID, runID int64) (bool, error) {
+	switch class {
+	case state.VideoClassPartlyDone:
+		return true, nil
+	case state.VideoClassFailedAfterDecision:
+		var decisionRun sql.NullInt64
+		if err := p.db.QueryRowContext(ctx, `SELECT `+state.DecisionOfRecordRun+` FROM video v WHERE v.id = ?`, videoID).Scan(&decisionRun); err != nil {
+			return false, fmt.Errorf("read decision of record of video %d: %w", videoID, err)
+		}
+		return !decisionRun.Valid || decisionRun.Int64 != runID, nil
+	}
+	return false, nil
+}
+
 // settleOwnedReceiptsWithoutBinding runs when the execution could not take an
 // authorization binding. If the run has a stored authorization stop, or the
 // binding was refused for an authorization cause (OC-006), there is no safe
@@ -531,7 +559,11 @@ func (p *Pipeline) settleOwnedReceiptsWithoutBinding(ctx context.Context, run *s
 		if err != nil {
 			return fail("classify", err)
 		}
-		if class != state.VideoClassPartlyDone {
+		continuesOther, err := p.continuesAnotherRunsDecision(ctx, class, receipt.VideoID, runID)
+		if err != nil {
+			return fail("classify", err)
+		}
+		if !continuesOther {
 			settle = append(settle, receipt)
 		}
 	}
