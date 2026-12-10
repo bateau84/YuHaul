@@ -17,6 +17,13 @@ describe('boardBubbles (design §6.3)', () => {
     )
   })
 
+  it('Out of fuel with an empty holding bay says nothing about it', () => {
+    expect(boardBubbles('out-of-fuel', { deferredCount: 0, quotaResetTime: '09:00' })[0].text).toBe(
+      "I've used up today's YouTube quota. I'll be back on the road after 09:00.",
+    )
+    expect(boardBubbles('out-of-fuel', { deferredCount: 0 })[0].text).toBe("I've used up today's YouTube quota.")
+  })
+
   it('Proud, Hauling, Stuck', () => {
     expect(boardBubbles('proud', { runId: 43, deliveredCount: 3 })[0].text).toBe('I delivered 3 videos in haul 43.')
     expect(boardBubbles('proud', { runId: 43, deliveredCount: 1 })[0].text).toBe('I delivered 1 video in haul 43.')

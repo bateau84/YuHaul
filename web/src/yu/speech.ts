@@ -93,10 +93,15 @@ export function boardBubbles(mood: Mood, d: BoardSpeechData): BubbleData[] {
       return out
     case 'out-of-fuel': {
       let text = "I've used up today's YouTube quota."
-      if (d.deferredCount !== undefined) {
-        text += ` ${plural(d.deferredCount, 'video is', 'videos are')} in the holding bay.`
+      // An empty holding bay is not worth a sentence, and there is nothing
+      // for "them" to refer to.
+      const waiting = d.deferredCount !== undefined && d.deferredCount > 0
+      if (waiting) text += ` ${plural(d.deferredCount!, 'video is', 'videos are')} in the holding bay.`
+      if (d.quotaResetTime) {
+        text += waiting || d.deferredCount === undefined
+          ? ` I'll take them after ${d.quotaResetTime}.`
+          : ` I'll be back on the road after ${d.quotaResetTime}.`
       }
-      if (d.quotaResetTime) text += ` I'll take them after ${d.quotaResetTime}.`
       out.push({ text })
       break
     }
