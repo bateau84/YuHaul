@@ -277,6 +277,33 @@ describe('Just delivered', () => {
     expect(within(panel).getAllByText('→ route 01')).toHaveLength(2)
   })
 
+  // BR-048: the label follows the heading, before the data; each video has
+  // Watch on YouTube, and the title still opens the Journey.
+  it('credits YouTube after its heading and offers each video on YouTube', async () => {
+    renderBoard()
+    const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
+    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    const info = within(panel).getByRole('button', { name: 'About the sources' })
+    expect(info).toHaveAccessibleDescription('Titles and channel names come from YouTube.')
+    expect(within(panel).getByText('from YouTube')).toBeInTheDocument()
+    const order = Array.from(panel.querySelectorAll('h2, button, a')).map((e) => e.textContent)
+    expect(order.slice(0, 3)).toEqual(['Just delivered', 'ⓘ', 'Video a'])
+    const watch = within(panel).getByRole('link', { name: 'Watch on YouTube: Video a (opens in a new tab)' })
+    expect(watch).toHaveAttribute('href', 'https://www.youtube.com/watch?v=a')
+    expect(within(panel).getByRole('link', { name: 'Watch on YouTube: video b (opens in a new tab)' })).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'Video a' })).toHaveAttribute('href', '/runs/42/video/a')
+    // The departures board shows nothing from YouTube.
+    expect(screen.getAllByRole('button', { name: 'About the sources' })).toHaveLength(1)
+  })
+
+  it('has no source label when nothing was delivered', async () => {
+    getRunVideos.mockResolvedValue({ videos: [], total: 0, totalPages: 1 })
+    renderBoard()
+    expect(await screen.findByText('Nothing delivered in haul 42.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'About the sources' })).not.toBeInTheDocument()
+    expect(screen.queryByText('from YouTube')).not.toBeInTheDocument()
+  })
+
   it('is replaced by the phase list while a haul is executing', async () => {
     getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 10 }, last_run: { ...run, status: 'running', current_phase: 'routing' } })
     renderBoard()

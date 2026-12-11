@@ -1,3 +1,4 @@
+import { SourceLabel } from './SourceAttribution'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import * as sourceApi from '../api/source-failures'
@@ -26,7 +27,10 @@ export function ChannelScanErrors() {
 
   return (
     <section className="card" aria-labelledby="channel-scan-errors-heading" style={{ marginTop: 16 }}>
-      <h2 id="channel-scan-errors-heading" className="section-title">Channel scan errors</h2>
+      <div className="source-row">
+        <h2 id="channel-scan-errors-heading" className="section-title">Channel scan errors</h2>
+        {list.items.some((f) => f.channel_name) && <SourceLabel text="from YouTube" details="Channel names come from YouTube." />}
+      </div>
       <p>
         A history of channel scans that failed, newest first. Each eligible fresh poll checks these channels again. An
         entry does not show whether a channel scans successfully now.

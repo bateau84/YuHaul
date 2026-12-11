@@ -1011,14 +1011,19 @@ describe('Haul detail layout (Depot Board §9.3)', () => {
     expect(within(screen.getByRole('group', { name: 'Outcome' })).getByRole('radio', { name: 'All outcomes' })).toBeChecked()
   })
 
-  it('makes the title the row\'s one link to the Journey, and the header its quota line', async () => {
+  it('makes the title the row\'s stretched link to the Journey, then Watch on YouTube, and the header its quota line', async () => {
     serveVideos([videoFixture(1, 'v1', 'evaluated', 'accepted')])
     renderView()
     const row = (await screen.findByText('Title v1')).closest('tr')!
     const links = within(row).getAllByRole('link')
-    expect(links).toHaveLength(1)
+    expect(links).toHaveLength(2)
     expect(links[0]).toHaveAccessibleName('Title v1')
     expect(links[0]).toHaveAttribute('href', '/runs/7/video/v1')
+    expect(links[0]).toHaveClass('haul-row__title')
+    expect(links[1]).toHaveAccessibleName('Watch on YouTube: Title v1 (opens in a new tab)')
+    expect(links[1]).toHaveAttribute('href', 'https://www.youtube.com/watch?v=v1')
+    expect(links[1]).toHaveAttribute('target', '_blank')
+    expect(links[1]).toHaveAttribute('rel', 'noopener noreferrer')
     expect(screen.queryByText('Journey ›')).not.toBeInTheDocument()
     expect(screen.getByTestId('haul-meta')).toHaveTextContent(`used ${runFixture.quota_cost} quota`)
   })
@@ -1094,6 +1099,23 @@ describe('Simplified video outcomes list', () => {
     mockGetRun.mockResolvedValue(runFixture)
   })
 
+  it('credits YouTube after the list heading only while a video is listed', async () => {
+    serveVideos([videoFixture(1, 'v1', 'evaluated', 'accepted')])
+    const { unmount } = renderView()
+    await screen.findByText('Title v1')
+    const heading = screen.getByRole('heading', { name: 'Video outcomes' })
+    const info = screen.getByRole('button', { name: 'About the sources' })
+    expect(heading.nextElementSibling).toContainElement(info)
+    expect(heading.parentElement).toHaveTextContent('Video outcomesfrom YouTube')
+    expect(info).toHaveAccessibleDescription('Titles, channel names and durations come from YouTube.')
+    unmount()
+    serveVideos([])
+    renderView()
+    await screen.findByRole('heading', { name: 'Video outcomes' })
+    await waitFor(() => expect(mockGetRunVideos).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: 'About the sources' })).not.toBeInTheDocument()
+  })
+
   it('gives each video one compact row: title link, channel and duration, outcome and one reason', async () => {
     serveVideos([
       { ...videoFixture(1, 'v1', 'completed', 'accepted'), continued_decision_run_ids: [], route_decisions: [
@@ -1154,7 +1176,7 @@ describe('Simplified video outcomes list', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true')
     expect(toggle).toHaveFocus()
     expect(mockGetRunVideos).toHaveBeenCalledTimes(calls)
-    expect(within(r).getByRole('link')).toHaveAttribute('href', '/runs/7/video/v1')
+    expect(within(r).getAllByRole('link')[0]).toHaveAttribute('href', '/runs/7/video/v1')
     const lines = within(region).getAllByRole('listitem').map((li) => li.textContent)
     expect(lines).toEqual([
       'Route 2 (22222222) — excluded: title contains “reaction” (any case)title contains reaction, any case',

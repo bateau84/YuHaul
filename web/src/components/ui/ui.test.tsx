@@ -84,6 +84,17 @@ describe('shared components (design §14)', () => {
     expect(screen.getByText('Delivered')).toHaveClass('ui-chip--ok')
     expect(screen.getByRole('button', { name: 'Haul now' })).toHaveAttribute('type', 'button')
   })
+
+  // A label that arrives later must not replace the heading: callers holding
+  // the heading (or its section) would be left with a detached node.
+  it('keeps the same heading element when its source label appears', () => {
+    const { rerender } = render(<Panel title="Just delivered" label={false}>x</Panel>)
+    const heading = screen.getByRole('heading', { level: 2, name: 'Just delivered' })
+    rerender(<Panel title="Just delivered" label={<span>from YouTube</span>}>x</Panel>)
+    expect(heading).toBeInTheDocument()
+    expect(heading.closest('section')).not.toBeNull()
+    expect(heading.nextElementSibling).toHaveTextContent('from YouTube')
+  })
 })
 
 describe('FlipNumber (design §8)', () => {

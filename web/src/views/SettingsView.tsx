@@ -1,3 +1,4 @@
+import { SourceLabel } from '../components/SourceAttribution'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
@@ -745,7 +746,10 @@ export function SettingsView() {
       </section>
 
       <section className="card" style={{ marginBottom: 16 }} id="keeper-playlists" aria-labelledby="keeper-playlists-title" tabIndex={-1} ref={keeperRef}>
-        <h2 className="section-title" id="keeper-playlists-title">Retention playlists</h2>
+        <div className="source-row">
+          <h2 className="section-title" id="keeper-playlists-title">Retention playlists</h2>
+          {playlists.length > 0 && <SourceLabel text="names from YouTube" details="Playlist names come from YouTube." />}
+        </div>
         <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px' }}>
           {playlists.map((p) => (
             <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)' }}>

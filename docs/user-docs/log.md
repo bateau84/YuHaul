@@ -10,6 +10,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **YouTube attribution (branch `feat/youtube-attribution-impl`, unreleased).** [Using YuHaul](/docs/user-docs/user-guide.md), Finding your way: the "from YouTube ⓘ" / "names from YouTube ⓘ" label, its popover, and **Watch on YouTube ↗** (BR-048).
 - **Updated for `v1.12.0`:** [Using YuHaul](/docs/user-docs/user-guide.md) now describes `v1.12.0`. It covers the schedule's time zone and **Next haul** on the Board as released (PR #35), the compact haul video list (PR #36, `v1.11.0`), and the Lucia crown, witch hat and outlined extras as shipped (PR #31, `v1.9.0`). Both items left the Coming list. [Upgrade notes](/docs/user-docs/upgrade-notes.md) has table rows for `v1.9.0` to `v1.12.0` (no migration since 35, read from each tag), and the schedule time zone section heading now ends `(v1.12.0)` instead of "(unreleased)".
 - **Schedule time zone (branch `feat/schedule-browser-timezone-impl`, unreleased).** [Upgrade notes](/docs/user-docs/upgrade-notes.md): new section **Schedule time zone: no database change (unreleased)** and its row: no migration; behaviour is unchanged until the owner saves a zone; how to switch; what happens when a saved zone can't be loaded; rollback; what was checked. [Using YuHaul](/docs/user-docs/user-guide.md): the Board's **Next haul** line, Settings → Schedule's **Save schedule** and time zone, and the "Coming" item marked implemented but unreleased.
 

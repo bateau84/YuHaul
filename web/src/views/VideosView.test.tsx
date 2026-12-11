@@ -147,6 +147,19 @@ describe('VideosView (design: Videos — Find a Video by Title or ID)', () => {
     expect(screen.queryByText(/0 videos on this page/)).toBeNull()
   })
 
+  // BR-048: the label follows the results heading; each result has Watch on YouTube.
+  it('credits YouTube on the results heading and offers each result on YouTube', async () => {
+    fetchMock.mockResolvedValue(json({ kind: 'results', results: pageOf() }))
+    renderAt('/videos?q=title')
+    const heading = await screen.findByRole('heading', { name: /Videos whose titles contain/ })
+    const info = screen.getByRole('button', { name: 'About the sources' })
+    expect(heading.nextElementSibling).toBe(info.parentElement)
+    expect(info).toHaveAccessibleDescription('Titles and channel names come from YouTube.')
+    const watch = screen.getAllByRole('link', { name: /^Watch on YouTube: / })[0]
+    expect(watch).toHaveAttribute('href', expect.stringMatching(/^https:\/\/www\.youtube\.com\/watch\?v=/))
+    expect(watch).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
   it('makes the Haul link in a result card at least 24 CSS px tall', async () => {
     fetchMock.mockResolvedValue(json({ kind: 'results', results: pageOf() }))
     renderAt('/videos?q=title')
@@ -282,9 +295,13 @@ describe('VideosView (design: Videos — Find a Video by Title or ID)', () => {
     expect(screen.queryByRole('button', { name: 'Previous page' })).toBeNull()
     expect(screen.queryByRole('button', { name: /last page|go to page/i })).toBeNull()
     expect(screen.getByTestId('where')).toHaveTextContent('/videos?q=title')
+    // BR-048: a pinned source popover closes when the next page is shown.
+    fireEvent.click(screen.getByRole('button', { name: 'About the sources' }))
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAttribute('aria-expanded', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     expect(await screen.findByText('Showing 51–100 of 130. Newest discovery first.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAttribute('aria-expanded', 'false')
     expect(calls()[1]).toBe('/api/videos/search?q=title&cursor=n1')
     expect(screen.getByTestId('where')).toHaveTextContent('/videos?q=title&page=2')
     expect(screen.getByText('Page 2, showing 51–100.')).toBeInTheDocument()

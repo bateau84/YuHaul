@@ -1,3 +1,5 @@
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
+import { sourceSentence } from '../lib/source-sentence'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { getVideo } from '../api/client'
@@ -229,14 +231,18 @@ export function VideoView() {
   const runs = video.runs
   const visible = showAll ? runs : runs.slice(0, RUNS_SHOWN)
   const hidden = runs.length - visible.length
+  const sources = sourceSentence({ titles: !!title, channelNames: !!video.channel.name })
   const hasSimulation = runs.some((r) => r.mode === 'simulation')
 
   return (
     <div>
       {back}
-      <h1 className="page-title" tabIndex={-1} ref={headingRef}>
-        {title ?? `Video ${video.video_id}`}
-      </h1>
+      <div className="source-row">
+        <h1 className="page-title" tabIndex={-1} ref={headingRef}>
+          {title ?? `Video ${video.video_id}`}
+        </h1>
+        {sources && <SourceLabel text="from YouTube" details={sources} />}
+      </div>
       <YuStage prop="magnifier" />
       <p style={mutedStyle}>Video ID: {video.video_id}</p>
       <p style={mutedStyle}>Shown from YuHaul's own records. YouTube was not asked.</p>
@@ -251,6 +257,7 @@ export function VideoView() {
           {channelLabel(video.channel)}
           {video.channel.name && <span style={mutedStyle}> Current/local information</span>}
         </p>
+        <p className="u-m-0 u-mt-8"><WatchOnYouTube videoId={video.video_id} title={title} /></p>
       </section>
 
       <section aria-labelledby="video-latest">

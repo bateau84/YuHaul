@@ -154,6 +154,11 @@ describe('playlist pickers: saved list and explicit refresh', () => {
     expect(button).toHaveTextContent('Refresh from YouTube')
     expect(button).toHaveFocus()
     expect(screen.getByText(/Playlists from YouTube as of/).querySelector('time')).toHaveAttribute('datetime', '2026-12-10T09:15:00Z')
+    // BR-048: once names are shown, Deliver to carries the names-only label after its title.
+    const deliver = screen.getByRole('heading', { name: 'Deliver to' })
+    expect(deliver.nextElementSibling).toHaveTextContent('names from YouTube')
+    expect(within(deliver.parentElement!).getByRole('button', { name: 'About the sources' }))
+      .toHaveAccessibleDescription('Playlist names come from YouTube.')
   })
 
   it('W3: a 429 keeps the previous list selectable and shows the quota message with the reset time', async () => {
@@ -226,6 +231,8 @@ describe('playlist pickers: saved list and explicit refresh', () => {
     expect(within(select).getByRole('option', { name: 'Playlist PLa1b2' }).selected).toBe(true)
     expect(screen.queryByText(/unavailable/i)).toBeNull()
     expect(screen.queryByText(/not in the list/)).toBeNull()
+    // No playlist name is shown yet, so no source label.
+    expect(screen.queryByRole('button', { name: 'About the sources' })).toBeNull()
     // Changing a condition and saving keeps the target.
     fireEvent.change(screen.getByLabelText('Condition 1 value'), { target: { value: 'jazz' } })
     fireEvent.click(screen.getByRole('button', { name: 'Save sheet' }))
@@ -337,5 +344,8 @@ describe('playlist pickers: saved list and explicit refresh', () => {
     )
     expect(select).toBeDisabled()
     expect(refresh).toHaveBeenCalledTimes(1)
+    // BR-048: a playlist is listed by name, so the section credits YouTube.
+    const heading = screen.getByRole('heading', { name: 'Retention playlists' })
+    expect(heading.nextElementSibling).toHaveTextContent('names from YouTube')
   })
 })

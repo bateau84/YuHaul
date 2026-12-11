@@ -139,8 +139,26 @@ describe('ChannelsView', () => {
     expect(follows(statement, screen.getByRole('table'))).toBe(true)
     // Nothing but the page header lies between the h1 and the statement.
     expect(statement.previousElementSibling).toBe(h1.closest('.page-header'))
+    // BR-048: the names-only label sits in the h1 row, before the statement.
+    const info = within(h1.closest('.page-header') as HTMLElement).getByRole('button', { name: 'About the sources' })
+    expect(h1.nextElementSibling).toBe(info.parentElement)
+    expect(h1.nextElementSibling).toHaveTextContent('names from YouTube')
+    expect(info).toHaveAccessibleDescription("Channel names come from YouTube. The figures are YuHaul's own.")
     const closing = screen.getAllByText("YuHaul's own figures, not from YouTube.")
     expect(follows(screen.getByRole('table'), closing[closing.length - 1])).toBe(true)
+  })
+
+  it('closes a pinned source popover when the period changes (BR-048)', async () => {
+    const spy = vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
+    renderView()
+    await screen.findByRole('table')
+    const info = screen.getByRole('button', { name: 'About the sources' })
+    fireEvent.click(info)
+    expect(info).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Last 30 days' }))
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
+    await screen.findByRole('table')
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('shows not measured and no data in the muted ink, and no flow bar for a row with nothing picked up', async () => {
@@ -439,6 +457,11 @@ describe('ChannelsView', () => {
       expect(screen.getByText('Discovery & Relevance Credit')).toBeInTheDocument()
       expect(screen.getByText('First discovered')).toBeInTheDocument()
       expect(screen.getByText('Test Title')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Watch on YouTube: Test Title (opens in a new tab)' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=v1')
+      const h1 = screen.getByRole('heading', { level: 1 })
+      expect(h1.nextElementSibling).toHaveTextContent('names from YouTube')
+      expect(screen.getByRole('button', { name: 'About the sources' }))
+        .toHaveAccessibleDescription("Channel names and titles come from YouTube. The figures are YuHaul's own.")
       // The retired retention model and advisories are gone (W2).
       for (const gone of ['User-added', 'YuHaul-routed', 'Retention Signal Provenance', 'Advisories', 'Usefulness', 'Yield']) {
         expect(screen.queryByText(gone)).not.toBeInTheDocument()

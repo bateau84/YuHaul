@@ -1,3 +1,5 @@
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
+import { sourceSentence } from '../lib/source-sentence'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { Check, X, AlertTriangle, Ban, Clock, Minus, PlayCircle } from 'lucide-react'
@@ -347,11 +349,17 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
   const stops = deriveJourney(detail, { simulation: !!mode })
   const hasOwnActions = (detail.route_decisions ?? []).some((d) => (d.actions ?? []).length > 0)
   const title = local?.title_availability === 'current_local' && local.title ? local.title : null
+  const sources = sourceSentence({
+    titles: title !== null,
+    channelNames: local?.channel_name_availability === 'current_local' && local.channel_name != null,
+    durations: local?.duration_availability === 'current_local' && local.duration_seconds != null,
+  })
 
   return (
     <>
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode} journey of ${title ?? 'this video'}` : `Journey of ${title ?? 'this video'}`}</h1>
+        {sources && <SourceLabel text="from YouTube" details={sources} />}
         <Link to={`/runs/${id}`} className="button">
           Back to haul
         </Link>
@@ -379,6 +387,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
             ? `Source channel: ${local.channel_name}`
             : currentLocalUnavailableLabel('channel_name', local?.channel_name_availability)}
         </p>
+        <p className="journey-muted"><WatchOnYouTube videoId={video.video_id} title={title} /></p>
         <p className="journey-muted journey-small">Current/local information — not necessarily the information evaluated by this haul.</p>
         {(local?.title_availability === 'current_local' || local?.channel_name_availability === 'current_local' || local?.duration_availability === 'current_local') && observedAt && (
           <p className="journey-muted journey-small">Observed at <time dateTime={observedAt.iso}>{observedAt.text}</time></p>

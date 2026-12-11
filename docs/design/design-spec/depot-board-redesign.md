@@ -12,6 +12,7 @@ authorities:
   - docs/requirements/requirements/br-026-dry-run-evaluation.md
   - docs/requirements/requirements/br-033-honest-manual-run-progress.md
   - docs/requirements/requirements/br-016-configurable-scheduled-runs.md
+  - docs/requirements/requirements/br-048-youtube-attribution-and-own-content-disclosure.md
 relationships:
   amends: docs/design/design-spec/yuhaul-admin-ui-design.md
   stories:
@@ -356,6 +357,10 @@ The regions, in reading order:
    - Every row is a link to its page: the route's sheet, the Holding bay tab, the Errors tab, or the latest haul filtered by outcome.
    - Implemented as a semantic table: caption "Departures for haul {id}", column headers, and status text in the cell, never colour alone.
 4. **Just delivered:** up to 6 accepted videos of the latest finished production haul, directly under the board so a phone shows the first one right after it (order decided by General, 2026-12-10). Each shows a parcel placeholder (the run-videos API sends no thumbnail, §13), the title and channel from the video's current/local metadata (or the label saying why it is unavailable), "→ {route nn}" and a link to its journey. Empty state: "Nothing delivered in haul {id}."
+   - **Source label and Watch on YouTube** *(2026-12-11, BR-048; admin design, “YouTube Attribution — Source Label and Watch on YouTube”)*:
+     - **Label:** the "Just delivered" heading row carries the muted label **"from YouTube ⓘ"** at its right end, on desktop and phones. Its popover reads "Titles and channel names come from YouTube." The parcel icon is an interface symbol, not cover art, so it gets no art credit. There is no label in the empty state or while the active-haul region is shown. The departures board needs none: nothing on it comes from YouTube.
+     - **Watch on YouTube:** each video's meta line ends with **Watch on YouTube ↗**, which opens the video on YouTube in a new tab. The title still opens the journey.
+     - **Postcard stack:** when it replaces this list (the postcard and Yu cover-art design), its heading row carries **"from YouTube · art by YuHaul ⓘ"**, with the popover "Titles and channel names come from YouTube. Cover art is drawn by YuHaul.". On phones that label takes its own line under the heading, about 24 px, so the US-101 fold is measured again and its fallback applied (admin design, "Phone fold"). Watch on YouTube goes in the info column after the meta line, and the card picture opens the journey. "YouTube" never appears in a stamp or postmark. This label is the only cover-art disclosure; there is no separate disclosure line.
 5. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions. Then the latest haul's status line (any type), then **Quota today**.
 6. The **active-haul region** (phase, stop control, stale status) replaces Just delivered, in the same place directly under the board, while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
 
@@ -375,12 +380,13 @@ The regions, in reading order:
 - **List:** one row per haul with id, type (scheduled, manual, test drive, replay, backtest), start time, status chip, and "delivered {n}".
 - **Detail header:** "Haul {id}", type, times, duration, "used {quota_cost} quota", and the status chip.
 - **Count strip** (dark board style): Picked up, Delivered, Turned away, No entry, Holding bay, Returned, plus Unavailable on YouTube and Not yet evaluated when they are non-zero. Unknown counts read "Unknown", never 0 (as today).
-- **Filter chips** use the existing outcome filter. Below them is the paged video list, **one compact row per video** (2026-12-11, owner request; replaces "thumbnail, title, channel and duration, an outcome chip, and a "Journey ›" link"): the title as the row's link to its Journey, a muted line with channel and duration, and the outcome chip with one short reason ("to mixes (6b1e20da)", "no route matched", "Fireship (6f1105be): title contains "reaction" (+2 more routes)", "YouTube quota used up"). Route-by-route results, IDs and the observed time are on the Journey. Defined in the admin interface design, “Run Detail — Simplified Video Outcomes List”.
+- **Filter chips** use the existing outcome filter. Below them is the paged video list, **one compact row per video** (2026-12-11, owner request; replaces "thumbnail, title, channel and duration, an outcome chip, and a "Journey ›" link"): the title as the row's link to its Journey, a muted line with channel and duration, and the outcome chip with one short reason ("to mixes (6b1e20da)", "no route matched", "Fireship (6f1105be): title contains "reaction" (+2 more routes)", "YouTube quota used up"). Route-by-route results, IDs and the observed time are on the Journey. Defined in the admin interface design, “Run Detail — Simplified Video Outcomes List”. *(2026-12-11)* The list heading row carries the source label **"from YouTube ⓘ"**. Each row's meta line ends with **Watch on YouTube ↗**, which sits above the row's stretched title link, so the rest of the row still opens the Journey (admin design, “YouTube Attribution — Source Label and Watch on YouTube”).
 - Stop, Discard, Mark as ended, time-limit and other explanations keep their accepted behavior and copy (with the §4 substitutions). They are placed directly under the header.
 
 ### 9.4 Journey (`/runs/:id/video/:videoId`)
 
-- **Header:** a parcel placeholder (no thumbnail is available, §13), title, channel, duration, haul, and the final outcome chip.
+- **Header:** a parcel placeholder (no thumbnail is available, §13), title, channel, duration, haul, and the final outcome chip. *(2026-12-11)* The header also has **Watch on YouTube ↗** after its meta line.
+- **Source label:** the `h1` ("Journey of {title}") and Yu's bubble already quote the title, so the label sits in the `h1` row, before the Yu stage. With the parcel icon it reads **"from YouTube ⓘ"**, with the popover "Titles, channel names and durations come from YouTube." When the header shows generated cover art, it reads **"from YouTube · art by YuHaul ⓘ"** and the popover adds "Cover art is drawn by YuHaul.". This happens in the same release as on the Board. Admin design, “YouTube Attribution — Source Label and Watch on YouTube”.
 - **The road:** a vertical dotted line with one **stop** per recorded decision, in evaluation order. Each stop has a heading ("Route 02 · Ambient: didn't match") and its evidence panel, using the existing condition-audit rows ("Duration longer than 10 min → no (6:40)"). The stop kinds are:
   - Picked up. (No published time: the run-videos API does not send one, §13.)
   - Matched, with an action outcome per playlist: added, already there, waiting for quota, returned with its safe reason, or unknown.
@@ -414,6 +420,13 @@ The "Yu & looks" settings are stored per browser (local storage). No server sett
 ### 9.6 Videos, Insights and Errors
 
 Same content and behavior as today, restyled with shared components, with the Yu stage and the §4 vocabulary. Page headings match the navigation: the Board's `h1` is "Board", and the Insights sections are "Insights · Channels", "Insights · Trends" and "Insights · Quota".
+
+**Source labels** *(2026-12-11, BR-048)*. Placement, wording, the popover, keyboard order and the 360 px layout are in the admin interface design, “YouTube Attribution — Source Label and Watch on YouTube”.
+- **Videos:** "from YouTube ⓘ" on the results heading row, and on the video page's `h1` row.
+- **Insights · Channels and the channel detail:** "names from YouTube ⓘ" on the `h1` row, before the own-figures statement. "names" keeps it from being read as crediting the figures to YouTube.
+- **Errors and Deferred:** "from YouTube ⓘ" on each list heading that shows titles or channel names.
+- **Every listed video** has **Watch on YouTube ↗**.
+- **Insights · Trends and Insights · Quota** show no YouTube data and get no label.
 
 **Sorting the Insights · Channels table** (realizes the admin design's "sortable table of channels"). Items marked *(owner)* were decided by the owner on 2026-12-10. Items marked *(review)* were proposed by the implementation and accepted by General on review on 2026-12-11. Items marked *(figures)* change the earlier items for the channel figures of [BR-045](/docs/requirements/requirements/br-045-channel-keep-funnel-and-trend.md) (2026-12-11; the columns and everything else on the page are in the admin interface design, “Channel Figures — Insights · Channels and Channel Detail”). Where a *(figures)* item and an earlier item disagree, the *(figures)* item wins.
 
@@ -505,6 +518,15 @@ These are HTML fragments made for the design companion. Opened directly they ren
 11. **Status messages (4.1.3):** unchanged from the admin interface design. Yu's bubbles are not live regions.
 12. **Ill (2026-12-11):** "Yu · ill" and the Ill bubbles are text; the face, tint and thermometer are inside the `aria-hidden` drawing and carry no meaning of their own (1.1.1, 1.4.1). The paler body and green face are decorative: no text sits on them, and the face features stay `ink` on the pale face (about 15:1). The bubbles keep the §10.2 bubble colours. [Read why] and [Open haul {id}] are links with visible text and ≥ 24 × 24 px targets (2.5.8); [Read why] moves focus to the "Haul failed" heading (2.4.3). *Check:* on a failed haul a screen reader reads "Yu · ill", "Haul 109 failed while discovering new videos.", "I couldn't tell what went wrong." and "Read why", and nothing for the drawing; with reduced motion Yu has no running animation.
 13. **Next haul (2026-12-11):** the Board's "Next haul …" line and Yu's Ready bubble are text and name the zone whenever it differs from the schedule zone, so the time is never heard or seen without it (1.3.1). The line is a link with its text as name and a target ≥ 24 px tall (2.4.4, 2.5.8). It is not a live region; a re-read that changes it is not announced. *Check:* in a browser set to America/New_York with the schedule in Europe/Oslo, a screen reader reads "Next haul tomorrow at 00:00 · America/New_York time, link"; with scheduling off, "Scheduling is off, link"; with the zone failing, "▲ Scheduled hauls stopped: the time zone can't be loaded, link", and following it puts focus on the Settings warning block.
+14. **Source label and Watch on YouTube (2026-12-11, BR-048):** these follow the admin interface design, “YouTube Attribution — Source Label and Watch on YouTube”:
+    - The label's words are visible text before the data (1.3.2).
+    - The ⓘ popover is dismissible with Escape, can be hovered, and persists (1.4.13).
+    - ⓘ is a button named "About the sources", with `aria-expanded`, whose description is the popover text (4.1.2).
+    - Each Watch link's name starts with its visible words, "Watch on YouTube: {title} (opens in a new tab)" (2.5.3).
+    - Targets are at least 24 px (2.5.8).
+    - No YouTube logo, and "YouTube" is never styled like one.
+
+    *Check:* a screen reader focusing ⓘ on a haul page reads "About the sources, button, collapsed" and "Titles, channel names and durations come from YouTube."; Escape closes the open popover and focus stays on ⓘ.
 
 ## 12. Data sources (no new backend capability needed)
 
@@ -524,6 +546,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 | Playlist pickers (delivery sheet, Backtest, Settings) | The saved list from `GET /api/playlists` (free; ADR-039). YouTube is asked only by `POST /api/playlists/refresh` when the person presses "Load playlists from YouTube" or "Refresh from YouTube" (2026-12-10) |
 | Next haul, schedule zone, scheduling off, schedule problems (2026-12-11) | `schedule_status` in `GET /api/overview` and `GET /api/settings` ([ARS-025](/docs/architecture/spec/ars-025-schedule-zone-settings-and-next-run-api.md) §2): `enabled`, `next_run_at`, the zone, and `state` (`on`, `off`, `zone_unavailable`, `expression_invalid`, `no_upcoming_time`; in ARS-025's 2026-12-11 revision). Pages that don't read it never show the schedule Needs you reason. The viewer's zone is the zone the browser reports |
 | Proud "seen" marker, Yu & looks settings | Browser local storage |
+| Source labels and Watch on YouTube (2026-12-11) | No new data: the label's wording depends only on which fields the section shows, and the link uses each video's ID, which every video response already carries |
 | Outfit and sky | Device local date and time, the §6.4 calendar, the §6.5 table, computed Easter |
 
 ## 13. Suggested future capabilities (not part of this redesign)
@@ -539,7 +562,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 ## 14. Engineering economy
 
 - Build Yu once as a single SVG component taking `mood`, `outfit`, `prop`, `size` and `motion` props. Outfits and props are small separate SVG groups. A new season is one new group and one calendar row.
-- Move all colours, radii, shadows and type into CSS custom properties (§10.2). Replace per-view inline styles with a small set of shared components: `YuStage`, `Bubble`, `Board` and `BoardRow`, `Panel`, `Chip`, `Switch`, `SegmentedControl`, `Button`, `CountStrip`, `JourneyStop`.
+- Move all colours, radii, shadows and type into CSS custom properties (§10.2). Replace per-view inline styles with a small set of shared components: `YuStage`, `Bubble`, `Board` and `BoardRow`, `Panel`, `Chip`, `Switch`, `SegmentedControl`, `Button`, `CountStrip`, `JourneyStop`, and *(2026-12-11)* `SourceLabel` (visible text plus the ⓘ button and popover) and `WatchOnYouTube`.
 - Keep the existing views' logic, API calls, tests and accessible-name rules. Most of the work is layout and component replacement, plus the §4 text substitutions (updating test expectations for "run" → "haul").
 - No route path, API or schema change.
 

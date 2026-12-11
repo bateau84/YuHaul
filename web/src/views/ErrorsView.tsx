@@ -1,3 +1,4 @@
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../api/client'
@@ -252,7 +253,12 @@ export function ErrorsView() {
       {tab === 'errors' && (
         <>
           <section className="card" aria-labelledby="video-errors-heading">
-            <h2 id="video-errors-heading" className="section-title">Video errors</h2>
+            <div className="source-row">
+              <h2 id="video-errors-heading" className="section-title">Video errors</h2>
+              {!loading && !fetchError && errors.some((e) => e.video_title) && (
+                <SourceLabel text="from YouTube" details="Titles come from YouTube." />
+              )}
+            </div>
             {topNotices.map((n) => (
               <RemovalAlert key={n.id} target={n.target} runId={n.runId} />
             ))}
@@ -302,6 +308,7 @@ export function ErrorsView() {
                             <td data-label="Video" className="cell-video">
                               {e.video_title ?? e.external_video_id ?? e.video_id}
                               {suffix && <div className="u-c-ink-faint">Video ID: {idText}</div>}
+                              {e.external_video_id && <div><WatchOnYouTube videoId={e.external_video_id} title={e.video_title ?? null} /></div>}
                             </td>
                             <td data-label="Category">{unreadable ? originalDecisionUnavailable.type : categoryLabel(e.error_category)}</td>
                             <td data-label="Reason">

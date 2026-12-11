@@ -1,3 +1,5 @@
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
+import { sourceSentence } from '../lib/source-sentence'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Sparkles, Repeat } from 'lucide-react'
@@ -289,7 +291,10 @@ function VideoProvenanceRow({ video, provenance }: { video: { video_id: string; 
   const label = outcomeLabel(video.final_outcome)
   return (
     <li className="u-flex u-center u-between u-gap-12 u-rule">
-      <span>{video.title ?? video.video_id}</span>
+      <span>
+        <span>{video.title ?? video.video_id}</span>
+        {' · '}<WatchOnYouTube videoId={video.video_id} title={video.title ?? null} />
+      </span>
       <div className="u-flex u-gap-8 u-wrap">
         {label && <span className={`badge badge--${video.final_outcome === 'accepted' ? 'accepted' : video.final_outcome === 'failed' ? 'failed' : video.final_outcome === null ? 'not-evaluated' : 'deferred'}`}>{label}</span>}
         {provenance?.duplicate_credit === 'discovery' && <ProvenanceBadge type="discovery" label="First discovered" />}
@@ -408,6 +413,11 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
   const f = channel?.figures
   const name = f ? channelLabel(f) : channelId
   const period = periodName(choice)
+  // The design's wording for this page names channel names first.
+  const recentTitles = (channel?.recent_videos ?? []).some((v) => v.title)
+  const detailSources = f?.channel_name && recentTitles
+    ? 'Channel names and titles come from YouTube.'
+    : sourceSentence({ channelNames: !!f?.channel_name, titles: recentTitles })
   const bubbles: BubbleData[] = f
     ? [
         {
@@ -425,6 +435,7 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
     <>
       <div className="page-header">
         <h1 className="page-title" tabIndex={-1}>Insights · Channel <span>{name}</span></h1>
+        {detailSources && <SourceLabel text="names from YouTube" details={`${detailSources} The figures are YuHaul's own.`} resetKey={key} />}
       </div>
       <OwnFiguresStatement />
       <YuStage prop="binoculars" bubbles={bubbles} offline={state === 'failed'} onRetry={() => { setState('loading'); setRefresh((n) => n + 1) }} />
@@ -702,6 +713,9 @@ export function ChannelsView() {
     <>
       <div className="page-header">
         <h1 className="page-title">Insights · Channels</h1>
+        {report && report.channels.some((c) => c.channel_name) && (
+          <SourceLabel text="names from YouTube" details="Channel names come from YouTube. The figures are YuHaul's own." resetKey={key} />
+        )}
       </div>
       <OwnFiguresStatement />
       <YuStage prop="binoculars" bubbles={pageBubbles(report, choice)} offline={fetchError && !report} onRetry={handleRetry} />

@@ -1,3 +1,4 @@
+import { SourceLabel } from '../components/SourceAttribution'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import * as api from '../api/client'
@@ -761,7 +762,12 @@ function RunDetailContent({ id }: { id?: string }) {
       </p>
 
       <div className="card">
-        <h2 className="section-title">{mode ? 'Hypothetical video outcomes' : 'Video outcomes'}</h2>
+        <div className="source-row">
+          <h2 className="section-title">{mode ? 'Hypothetical video outcomes' : 'Video outcomes'}</h2>
+          {!videosLoading && !videosError && videos.length > 0 && (
+            <SourceLabel text="from YouTube" details="Titles, channel names and durations come from YouTube." resetKey={`${outcomeFilter}|${page}`} />
+          )}
+        </div>
         <fieldset className="haul-filter-chips">
           <legend>{outcomeLabel}</legend>
           {([['', 'All outcomes'], ...outcomeOptions] as Array<[VideoFinalOutcome | '', string]>).map(([value, label]) => (

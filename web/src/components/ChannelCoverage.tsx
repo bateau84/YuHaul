@@ -1,3 +1,4 @@
+import { SourceLabel } from './SourceAttribution'
 import * as sourceApi from '../api/source-failures'
 import { useSourceFailures } from '../hooks/useSourceFailures'
 import { isTransientSource, showSourceChannelId, sourceChannelLabel, sourceFailureLabel, sourceFailureSentence } from '../lib/source-failure'
@@ -41,6 +42,7 @@ export function ChannelCoverage({ run }: { run: Run }) {
   // Permanent failures and transient skips (ARS-024 §4.2) are listed, each
   // with its own label; other kinds are not designed and are not shown.
   const failures = list.items.filter((f) => f.category === 'permanent' || f.category === 'transient')
+  const credit = failures.some((f) => f.channel_name) && <SourceLabel text="from YouTube" details="Channel names come from YouTube." />
 
   if (list.load === 'loading' && list.items.length === 0) {
     return <p role="status" style={{ margin: '0 0 16px' }}>Loading channel scan details…</p>
@@ -67,14 +69,21 @@ export function ChannelCoverage({ run }: { run: Run }) {
         {failures.length > 0 && (
           <>
             {variant !== 'list_only' && (
-              <h2 id="channel-coverage-heading" className="section-title">{HEADING[variant]}</h2>
+              <div className="source-row">
+                <h2 id="channel-coverage-heading" className="section-title">{HEADING[variant]}</h2>
+                {credit}
+              </div>
             )}
             {variant === 'cut_short' && <p style={{ margin: '0 0 8px' }}>See the haul status for the cause.</p>}
-            <p style={{ margin: '0 0 8px' }}>
-              {variant === 'cut_short' || variant === 'not_established' || variant === 'list_only'
-                ? 'Channels recorded as not scanned:'
-                : 'Channels not scanned:'}
-            </p>
+            {/* list_only has no heading: the label sits beside the intro line, before the names. */}
+            <div className="source-row" style={{ marginBottom: 8 }}>
+              <p style={{ margin: 0 }}>
+                {variant === 'cut_short' || variant === 'not_established' || variant === 'list_only'
+                  ? 'Channels recorded as not scanned:'
+                  : 'Channels not scanned:'}
+              </p>
+              {variant === 'list_only' && credit}
+            </div>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 12 }}>
               {failures.map((f) => (
                 <li key={f.id} style={{ overflowWrap: 'anywhere' }}>
