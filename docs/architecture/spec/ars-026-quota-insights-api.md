@@ -48,11 +48,13 @@ The web asks for one quota day; the server answers with everything the Insights 
        "operations": [{"operation_type": "playlist_items_list", "http_status": 503, "units": 3, "calls": 3},
                       {"operation_type": "playlist_items_insert", "http_status": 500, "units": 50, "calls": 1}]}, "…"
     ],
-    "hours": [{"starts_at": "2026-12-11T08:00:00Z", "activities": [{"activity": "playlist_list", "units": 2, "calls": 2}]}, "… 24 entries …"]
+    "hours": [{"starts_at": "2026-12-11T08:00:00Z", "activities": [{"activity": "playlist_list", "units": 2, "calls": 2}],
+               "operations": [{"operation_type": "playlists_list", "units": 2, "calls": 2}]}, "… 24 entries …"]
   },
   "days": [{"date": "2026-11-28", "starts_at": "2026-11-28T08:00:00Z", "units": 612, "calls": 590, "quota_refusals": 0, "first_quota_refusal_at": null}, "… 14 entries, oldest first …"],
   "forecast": {
     "state": "fits", "schedule_state": "on", "next_haul_at": "2026-12-11T18:00:00+01:00",
+    "next_haul_after_reset": false, "compared_with": "remaining",
     "remaining": 9208, "reset_at": "2026-12-12T08:00:00Z",
     "estimate": {"median": 400, "min": 288, "max": 905, "hauls": 7, "left_out": 1}
   }
@@ -134,7 +136,7 @@ Unchanged from `fix/quota-api-shape`: always the current quota day, whatever `da
 
 ### 4.5 Hours
 
-`hours` has one entry per hour bucket `k = 0, 1, …` with `starts_at = day.starts_at + k h`, while `starts_at < day.ends_at`, including empty buckets (so 23, 24 or 25 entries). A placed row belongs to bucket `floor((unixepoch(ts) − unix(day.starts_at)) / 3600)`. A placed row outside `[starts_at, ends_at)` (possible only after a reset-schedule change) is counted in `unplaced_units` and in no bucket. Each entry: `starts_at`, `activities` (only activities with units > 0 in that bucket, in §4.2 order, each with `units` and `calls`). The web labels buckets in the browser's zone and draws "now" and `forecast.next_haul_at` itself.
+`hours` has one entry per hour bucket `k = 0, 1, …` with `starts_at = day.starts_at + k h`, while `starts_at < day.ends_at`, including empty buckets (so 23, 24 or 25 entries). A placed row belongs to bucket `floor((unixepoch(ts) − unix(day.starts_at)) / 3600)`. A placed row outside `[starts_at, ends_at)` (possible only after a reset-schedule change) is counted in `unplaced_units` and in no bucket. Each entry: `starts_at`, `activities` (only activities with units > 0 in that bucket, in §4.2 order, each with `units` and `calls`) and `operations` (per `operation_type` with units > 0, ordered by `units` descending then name, each with `units` and `calls`). The web labels buckets in the browser's zone and draws "now" and `forecast.next_haul_at` itself.
 
 ### 4.6 `days`
 
@@ -151,14 +153,19 @@ Exactly 14 entries, `today − 13` to `today`, oldest first, including days with
 | `remaining` | integer | `budget.remaining`. |
 | `reset_at` | string | `budget.reset_at`. |
 | `estimate` | object or null | §4.8. Present (when computable) in every state, so the page can quote it when scheduling is off. |
-| `state` | string | First match: `scheduling_off` if `schedule_state ≠ "on"`; `after_reset` if `next_haul_at ≥ reset_at` (compared as instants); `no_estimate` if `estimate` is null; `fits` if `day.limit ≤ 0` or `remaining ≥ estimate.max`; `tight` if `remaining ≥ estimate.median`; else `not_enough`. |
+| `next_haul_after_reset` | boolean | `schedule_state = "on"` and `next_haul_at ≥ reset_at`, compared as instants. |
+| `compared_with` | string or null | `"remaining"`, `"limit"` (when `next_haul_after_reset`), or null when no comparison was made. |
+| `state` | string | First match (thresholds from the design spec's fit-state table): (1) `scheduling_off` if `schedule_state ≠ "on"`. (2) If `next_haul_after_reset`: `after_reset` when `estimate` is null, `day.limit ≤ 0` or `day.limit ≥ estimate.max`; otherwise `tight` when `day.limit ≥ estimate.min`, else `not_enough` (`compared_with = "limit"`). (3) `no_estimate` if `estimate` is null. (4) `fits` if `day.limit ≤ 0` or `remaining ≥ estimate.max`; `tight` if `remaining ≥ estimate.min`; else `not_enough` (`compared_with = "remaining"`). |
 
 ### 4.8 Estimate
 
-1. **Candidates:** the 20 most recent ended production hauls by `run.id` descending: `run_type IN ('scheduled','manual')`, `COALESCE(initiated_by, '') <> 'queue_retry'`, `status <> 'running'`.
-2. **Qualifying**, examined newest first, stopping after 7 qualify: `status = 'completed'`; `COALESCE(discovery_scan_outcome, 'completed') = 'completed'`; no `quota_ledger` row with that `run_id` and `outcome_category = 'quota'`; no `run_video_outcome` row with that `run_id`, `final_outcome = 'deferred'` and `deferred_reason = 'quota_exhausted'`; cost `SUM(units_consumed) WHERE run_id = ?` (all dates) `> 0`.
-3. If fewer than 3 qualify: `estimate = null`.
-4. Otherwise `hauls` = the number used (3–7); `min`, `max`; `median` = the middle cost, or for an even count the mean of the two middle costs rounded half up; `left_out` = candidates examined and not qualifying before the 7th qualifying haul was found (or all examined non-qualifying ones when fewer than 7 qualify).
+1. **Candidates:** the 20 most recent ended production hauls by `run.id` descending: `run_type IN ('scheduled','manual')`, `COALESCE(initiated_by, '') <> 'queue_retry'`, `status IN ('completed','failed','stopped')`.
+2. **Counted**, examined newest first, stopping after 7 are counted. A candidate is counted unless any of these holds:
+   - it was discarded or ended by the user: `status = 'failed'` and `interrupt_reason` decodes (with the same `diag` decoder Run history uses) to operation `discard_run` or `end_legacy_run`;
+   - it was cut short: `discovery_scan_outcome = 'cut_short'`, or a `quota_ledger` row with that `run_id` and `outcome_category = 'quota'` exists, or a `run_video_outcome` row with that `run_id`, `final_outcome = 'deferred'` and `deferred_reason = 'quota_exhausted'` exists;
+   - its cost, `SUM(units_consumed) WHERE run_id = ?` over all dates (the value `run.quota_cost` stores at the end), is 0.
+3. If fewer than 3 are counted: `estimate = null`.
+4. Otherwise `hauls` = the number counted (3–7); `min`, `max`; `median` = the middle cost, or for an even count the mean of the two middle costs rounded half up (the web rounds for display, to the nearest 10 in the design); `left_out` = candidates examined and not counted before the 7th counted haul was found (or all examined uncounted ones when fewer than 7 are counted).
 
 ## 5. Failure behavior
 
@@ -205,14 +212,14 @@ All tests use a file-backed database at migration head and the real handler unle
 | Q7 | Outcomes: rows of each category plus NULL → six groups in the §4.3 order; NULL is `not_recorded`; per-operation `http_status` split, null status kept. |
 | Q8 | `first_quota_refusal`: two quota rows with the same `ts` → the lower `id`'s `run_id`; an outside-haul quota row → `run_id: null`. |
 | Q9 | `days`: 14 entries oldest first, zero days included, `quota_refusals` and `first_quota_refusal_at` per day. |
-| Q10 | Estimate: 9 candidate hauls newest first: completed (cost 400), completed with a `quota` ledger row, completed with a `quota_exhausted` deferred outcome, completed with `discovery_scan_outcome = 'cut_short'`, stopped, a queue retry (not a candidate), completed costs 288, 905, 350, 420, 500, 380 → uses the 7 completed clean hauls, `median 400`, `min 288`, `max 905`, `left_out 4`. With only 2 qualifying → `estimate: null`. Even count (4 hauls 100, 200, 301, 400) → median 251 (half up of 250.5). |
-| Q11 | Fit states, each through the real handler with a stub `Status`: `off` → `scheduling_off` with an estimate; `on` with `next_haul_at` after `reset_at` → `after_reset`; no estimate → `no_estimate`; remaining 9208 / 610 / 120 against median 400, max 905 → `fits`, `tight`, `not_enough`; remaining 350 (between min 288 and median 400) → `not_enough`; `daily_limit 0` → `fits`; past `date` → `forecast: null`. |
+| Q10 | Estimate, runs newest first: completed (cost 400); completed with a `quota` ledger row; completed with a `quota_exhausted` deferred outcome; completed with `discovery_scan_outcome = 'cut_short'`; a discarded run (`failed`, `discard_run` reason); a queue retry and an `interrupted` run (not candidates); stopped (288); failed (905); completed 350, 420, 500, 380 → counts 400, 288, 905, 350, 420, 500, 380: `median 400`, `min 288`, `max 905`, `hauls 7`, `left_out 4`. With only 2 counted → `estimate: null`. Even count (4 hauls 100, 200, 301, 400) → median 251 (half up of 250.5). A cost-0 completed run is not counted. |
+| Q11 | Fit states, each through the real handler with a stub `Status` (estimate min 288, median 400, max 905, limit 10,000): `off` → `scheduling_off` with the estimate; remaining 9208 / 610 / 350 / 120 → `fits`, `tight`, `tight`, `not_enough`; no estimate → `no_estimate`; `daily_limit 0` → `fits`; next haul after `reset_at` → `after_reset` (`compared_with: "limit"`), and with limit 600 → `tight`, with limit 200 → `not_enough`, both `next_haul_after_reset: true`; past `date` → `forecast: null`. |
 | Q12 | Writers: rows written through `RecordCalls`, `RecordAttempt` and `Hold.Finalize` are all placed (`unplaced_units = 0`); a row with `recorded_at = 'garbage'` is counted in totals and `unplaced_units` only. |
 | Q13 | Composition: with the real scheduler wired as in `cmd/server`, `forecast.next_haul_at` equals `schedule_status.next_run_at` from `GET /api/settings` at the same `now`. |
 | Q14 | Plan check and timing (§6). |
 | Q15 | Read-only: row counts of every table are unchanged after a request; no YouTube client is constructed. |
 
-**Open, non-blocking:** the designer's copy for `not_enough` when remaining lies between `min` and `median`, for `scheduling_off` without an estimate, and the holding-bay correction (ADR-047 item 4).
+**Open, non-blocking:** the designer's holding-bay sentence (marked *pending* in the design; ADR-047 item 4 gives the facts) and confirmation that queue retries are not counted as hauls.
 
 ## Derived from
 

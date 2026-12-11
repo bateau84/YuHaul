@@ -1,12 +1,12 @@
 ---
 type: decision
 title: "ADR-047 — Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate"
-description: The Insights · Quota page is served by one extended GET /api/analytics/quota that aggregates the quota ledger for a selected quota day in a few indexed queries (no new table or index); hours are quota-day hours sent as UTC instants and shown in the browser's zone; the next haul is the scheduler's next_run_at; the fit estimate is the median and range of the last 7 completed production hauls, leaving out hauls cut short by quota or otherwise; past days are compared with today's limit.
+description: The Insights · Quota page is served by one extended GET /api/analytics/quota that aggregates the quota ledger for a selected quota day in a few indexed queries (no new table or index); hours are quota-day hours sent as UTC instants and shown in the browser's zone; the next haul is the scheduler's next_run_at; the fit estimate is the median and range of the last 7 production hauls the design counts, leaving out hauls cut short by quota; past days are compared with today's limit.
 tags: [architecture, decision, quota, insights, analytics, api, ledger, schedule, estimate]
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-11. Not implemented. The exact contract, queries and tests are in [ARS-026](../spec/ars-026-quota-insights-api.md). The human-facing design is being written by the designer on the same branch (`feat/quota-insights`); this decision covers only what the server computes and promises. It builds on the response field names being fixed on `fix/quota-api-shape` (`budget.daily_limit`, `consumed_today`, `remaining`, `reset_at`; `breakdown[].operation_type`, `units_consumed`, `call_count`), which were not yet pushed when this was written. Independent critique is recommended before implementation.
+**Status:** accepted technical decision, 2026-12-11. Not implemented. The exact contract, queries and tests are in [ARS-026](../spec/ars-026-quota-insights-api.md). The human-facing design is the designer's accepted Insights · Quota section of the [Depot Board redesign](../../design/design-spec/depot-board-redesign.md) on the same branch (`5e13daa`); this decision covers only what the server computes and promises, and answers the design's items marked *pending: architect*. It builds on the response field names being fixed on `fix/quota-api-shape` (`budget.daily_limit`, `consumed_today`, `remaining`, `reset_at`; `breakdown[].operation_type`, `units_consumed`, `call_count`), which were not yet pushed when this was written. Independent critique is recommended before implementation.
 
 ## Decision
 
@@ -14,13 +14,13 @@ timestamp: 2026-12-11T00:00:00Z
 2. **Aggregation from the ledger as it is.** No new table, column or index. The selected day is read with one grouped query on the existing `idx_quota_ledger_date`, plus one small query for rows outside any haul; the picker with one grouped query over 14 dates; the estimate from at most 20 recent hauls through `idx_quota_ledger_run_id`. Every query is bounded by the rows of named dates or named runs.
 3. **Hours are quota-day hours, sent as UTC instants, shown in the browser's zone.** The quota day runs from one reset to the next in the reset schedule's zone (midnight Pacific by default, ARS-012 §3). The server splits that interval into consecutive one-hour buckets starting at the day's start (23, 24 or 25 of them across daylight-saving changes) and sends each bucket's start as a UTC instant. The browser labels them in its own zone. With the default Pacific reset, bucket boundaries fall on whole hours in every whole-hour zone, so an Oslo browser sees 09:00, 10:00, …
 4. **The next haul is the scheduler's next start.** It is `schedule_status.next_run_at` from `Scheduler.Status` ([ARS-025](../spec/ars-025-schedule-zone-settings-and-next-run-api.md) §2), the same value Settings and the Board show, and only when `state` is `on`. A manual press is never predicted.
-5. **The fit estimate** is the median, minimum and maximum unit cost of the last 7 qualifying production hauls. A haul qualifies only if it ran to completion: status `completed`, its discovery scan not cut short, no provider quota refusal, no video deferred for `quota_exhausted`, and a non-zero cost. Hauls cut short by quota **can** be detected from stored facts, and they **are** left out (see "Item 3" below). With fewer than 3 qualifying hauls there is no estimate.
-6. **Fit states** are computed by the server in a fixed order: `scheduling_off`, `after_reset`, `no_estimate`, `fits` (remaining ≥ max), `tight` (median ≤ remaining < max), `not_enough` (remaining < median). For a past day the forecast is absent, and the page shows that day's facts instead, which is the seventh state in the approved draft.
+5. **The fit estimate** is the median, minimum and maximum unit cost of the last 7 counted production hauls. The design spec (`depot-board-redesign.md`, "The fit states") counts scheduled or manual hauls that ended as completed, failed or stopped, not discarded. On top of that, hauls cut short by quota **can** be detected from stored facts, and they **are** left out (see "Item 3" below). A haul's cost is the sum of its ledger units, the same value as `run.quota_cost` (`state.Machine` stores `Ledger.ConsumedByRun`). With fewer than 3 counted hauls there is no estimate.
+6. **Fit states** are computed by the server, using the design spec's thresholds: `scheduling_off`; `after_reset` (the next haul is at or after the reset and the full limit covers the largest cost); `no_estimate`; `fits` (left ≥ max); `tight` (min ≤ left < max); `not_enough` (left < min). When the next haul is after the reset but the full limit is below the largest cost, the state is `tight` or `not_enough` compared with the limit, flagged as after the reset. For a past day the forecast is absent, and the page shows that day's facts instead, which is the seventh state in the design.
 7. **Rows with no recorded outcome** (batched discovery rows written by `RecordCalls`) are their own outcome group, `not_recorded`, shown as "result not recorded". They are never counted as successes or as failures.
 8. **Past days use today's limit.** Daily limits are not stored historically. Each response states the limit it compares with and that it is the current one; the page must say so for past days.
 9. **Keeper checks** are identified by ADR-040's operation types (`keeper_playlists_list`, `keeper_playlist_items_list`), which arrive with WP4. That is the "purpose marker" keeper checks need; it is not built here. Until WP4 the keeper activity has no rows and the API reports nothing for it.
 
-**Example.** Today is quota day 11 Dec (09:00 11 Dec to 09:00 12 Dec in Oslo). At 15:40 the browser asks for `GET /api/analytics/quota`. The server reads 11 Dec's ledger rows once, grouped by run, operation, outcome, HTTP status and hour. It answers: 792 units in 157 calls; haul 112 (manual, 10:12–10:15, 471 units, 5 failed calls costing 54 units), haul 113 (scheduled, 319 units), and one playlist refresh at 09:42 (2 units); 24 hourly buckets starting at 08:00Z; and the 14-day list. The scheduler's next start is 18:00 Oslo. The last 7 qualifying hauls cost 288 to 905 units with a median of 400, and 9,208 units remain, so `forecast.state` is `fits`.
+**Example.** Today is quota day 11 Dec (09:00 11 Dec to 09:00 12 Dec in Oslo). At 15:40 the browser asks for `GET /api/analytics/quota`. The server reads 11 Dec's ledger rows once, grouped by run, operation, outcome, HTTP status and hour. It answers: 792 units in 157 calls; haul 112 (manual, 10:12–10:15, 471 units, 5 failed calls costing 54 units), haul 113 (scheduled, 319 units), and one playlist refresh at 09:42 (2 units); 24 hourly buckets starting at 08:00Z; and the 14-day list. The scheduler's next start is 18:00 Oslo. The last 7 counted hauls cost 288 to 905 units with a median of 400, and 9,208 units remain, so `forecast.state` is `fits`.
 
 ## Problem
 
@@ -43,7 +43,7 @@ Facts read on `origin/main` at `96d8dbd`:
 | BR-018 AC4 | `days` (14 quota days) and `date` selection. |
 | BR-018 AC7, AC8 | `day.spenders` (per haul, by activity) and the per-haul costs used by the estimate. |
 | [BR-019](../../requirements/requirements/br-019-quota-aware-processing.md) (quota awareness) | `forecast` tells the owner before a scheduled haul whether it is likely to run short. It changes no processing. |
-| The owner-approved Insights · Quota draft (design spec in progress on `feat/quota-insights`) | Every panel's data. Copy, labels and friendly names stay with the designer. |
+| The accepted Insights · Quota design ([Depot Board redesign](../../design/design-spec/depot-board-redesign.md), Insights · Quota section, `5e13daa`) | Every panel's data, the fit states' thresholds and counted hauls. Copy, labels, friendly names and rounding stay with the designer. |
 
 ## Decision drivers
 
@@ -83,8 +83,9 @@ Facts read on `origin/main` at `96d8dbd`:
 
 | Option | Why it wins or loses |
 |---|---|
-| **Only hauls that ran to completion (chosen)** | A haul cut short by quota spent only what was left, which biases the median low exactly when quota is tight and turns a real "won't fit" into "fits". |
-| All ended production hauls | Simple, but the bias above. |
+| **The design's counted hauls, minus hauls cut short by quota (chosen)** | A haul cut short by quota spent only what was left, which biases the median low exactly when quota is tight and turns a real "won't fit" into "fits". Leaving them out removes that bias without changing the design's set otherwise. |
+| The design's counted hauls as they are | Simple, but the bias above. |
+| Only `completed` hauls | Removes more bias (failed and stopped hauls also stopped early), but narrows the design's accepted set (completed, failed or stopped). Not chosen; see Consequences for the residual bias. |
 | Include cut-short hauls with a correction | No stored fact says how much more they would have needed. Rejected. |
 
 ## Answers to the owner's questions
@@ -103,7 +104,13 @@ The next scheduled start, `next_run_at` from `Scheduler.Status(ctx, now)` when `
 
 A haul that ran out of local budget before it found any video leaves only fact 3, which is why fact 3 is included.
 
-**They are excluded**, together with every haul that did not complete (`failed`, `interrupted`, `stopped`), queue retries (single-video runs whose cost says nothing about a haul), simulations, and hauls with a cost of 0 (runs from before per-run attribution). The response reports how many examined hauls were left out, so the page can say so. Price: when many recent hauls were cut short the estimate draws on older hauls, or falls to `no_estimate`.
+**They are excluded.** Fact 3 cannot be split by cause, so a haul whose discovery was cut short for a transient outage is left out too; it understated its cost in the same way. The counted set is otherwise the design spec's: scheduled or manual production hauls that ended `completed`, `failed` or `stopped`, not discarded. Three technical readings of that set:
+
+- **Discarded** means `status = 'failed'` with an `interrupt_reason` diagnostic whose operation is `discard_run` (ARS-014 §4). A legacy run ended by the user (`end_legacy_run`, ARS-016) is also left out: it was ended from outside, so its cost says nothing about a haul's needs.
+- **Queue retries** (`initiated_by = 'queue_retry'`, stored as `run_type = 'manual'`) are left out: each is a retry of one video, not a haul the schedule would run. *To confirm with the designer (non-blocking).*
+- **A cost of 0** (runs from before per-run attribution, or that failed before any call) is left out, since it would set `min` to 0.
+
+`interrupted` runs have not ended and are not counted. The response reports how many examined hauls were left out, so the page can say so. Price: when many recent hauls were cut short the estimate draws on older hauls, or falls to `no_estimate`.
 
 ### Item 4: does "videos that don't fit wait in the holding bay until the reset" hold?
 
@@ -126,12 +133,13 @@ Accurate copy says, in the designer's words: videos it finds but can't check or 
 - **Positive.** One read per page view; panels always agree. No migration. The estimate is conservative where it matters.
 - **Negative.** The page is only as good as the ledger: batched discovery rows have no outcome; legacy rows (before migration 023) have none either; past limits and past reset schedules are unknown. The response says so rather than guessing.
 - **Negative.** Grouping playlist refreshes uses a time-gap rule (ARS-026 §4.4): two refresh presses less than 2 minutes apart show as one refresh. A refresh has no stored identity; adding one is a ledger change not justified for this page.
+- **Residual bias.** Failed and stopped hauls stay counted, as the design says, although they also stopped early; a run of such hauls pulls `min` and the median down. **Revisit** with the designer if the owner sees `fits` for a haul that ran out.
 - **Neutral.** The estimate ignores what a haul running right now will still spend, and assumes the next haul resembles recent ones. It says "should fit", never "will fit".
 - **Revisit** the indexing if the measured response time exceeds the target in ARS-026 §6 on a production-size ledger: add the covering index then, not before. **Revisit** the estimate rule if the owner reports a `fits` that ran out, using the response's `estimate` fields from that day.
 
 ## Confirmation
 
-Ready for implementation: the API shape, aggregation rules, hour buckets, next-haul source, estimate rule, fit states and caveats are settled here and specified exactly in ARS-026, including its conformance tests (§7). Implemented conformance needs those tests to pass, the query-plan check to show index searches, and the timing figure measured on a synthetic production-size ledger. **Open for the designer (non-blocking):** the `not_enough` copy must also cover "remaining between the smallest and the median cost" (the draft's example only shows remaining below the smallest); `scheduling_off` copy must cover "no estimate yet"; and the item-4 correction. Owner of implementation: the coder; review before merge.
+Ready for implementation: the API shape, aggregation rules, hour buckets, next-haul source, estimate rule, fit states and caveats are settled here and specified exactly in ARS-026, including its conformance tests (§7). Implemented conformance needs those tests to pass, the query-plan check to show index searches, and the timing figure measured on a synthetic production-size ledger. **Open for the designer (non-blocking):** the item-4 correction of the holding-bay sentence the design marks *(pending)*; confirming that queue retries are not counted as hauls; and the design's estimate rules, also marked *(pending)*, can now point here. The design spec was pushed (`5e13daa`) while this decision was written; this decision follows its thresholds, its counted set and its after-reset rule. Owner of implementation: the coder; review before merge.
 
 ## Derived from
 
