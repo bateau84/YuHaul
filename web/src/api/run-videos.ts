@@ -24,6 +24,7 @@ interface BackendVideoOutcome {
   metadata_context_status?: VideoOutcome['metadata_context_status']
   unresolved_mutations?: VideoOutcome['unresolved_mutations']
   route_decisions?: BackendRouteDecision[] | null
+  continued_decision_run_ids?: number[]
 }
 
 interface VideoDetailResponse {
@@ -41,6 +42,7 @@ interface BackendRouteDecision {
   route_name_source?: string
   causal_exclusion?: RouteDecision['causal_exclusion']
   failed_condition?: RouteDecision['failed_condition']
+  action_counts?: RouteDecision['action_counts']
   evaluation_order: number
   decision: RouteDecision['decision']
   skip_reason?: RouteDecision['skip_reason']
@@ -90,6 +92,7 @@ function toVideoOutcome(v: BackendVideoOutcome): VideoOutcome {
     metadata_context_status: v.metadata_context_status,
     unresolved_mutations: v.unresolved_mutations,
     route_decisions: v.route_decisions?.map(toRouteDecisionSummary),
+    continued_decision_run_ids: v.continued_decision_run_ids,
   }
 }
 
@@ -138,6 +141,7 @@ function toRouteDecisionSummary(d: BackendRouteDecision) {
     route_name_source: d.route_name_source,
     causal_exclusion: d.causal_exclusion,
     failed_condition: d.failed_condition,
+    action_counts: d.action_counts,
     evaluation_order: d.evaluation_order,
     decision: d.decision,
     skip_reason: d.skip_reason,

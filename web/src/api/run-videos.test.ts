@@ -279,3 +279,32 @@ describe('getDecisionDetail continued actions', () => {
     expect((await getDecisionDetail(4, 'v'))?.continued_actions).toEqual([])
   })
 })
+
+// ARS-008 required web test 8/9 against a response recorded from the real Go
+// server (haul 112 demo data; see the fixture), not a hand-shaped object.
+describe('getRunVideos with a recorded server response', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('maps action facts and continued hauls into the compact row reasons', async () => {
+    const recorded = await import('./__fixtures__/run-112-videos.json')
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(recorded.default), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    const { rowReason, reasonText } = await import('../lib/video-row')
+    const page = await getRunVideos(112)
+    const reasons = Object.fromEntries(page.videos.map((v) => [v.video_id, reasonText(rowReason(v, { simulation: false }))]))
+    expect(reasons).toEqual({
+      '15_PV-UnXLM': 'no route matched',
+      OewCbxbMkig: 'no route matched',
+      Rk3mN0pQ2sT: 'no route took it',
+      Jz9aBcDeFgH: expect.stringMatching(/^to mixes \([0-9a-f]{8}\)$/),
+      Rx100sRust1: expect.stringMatching(/^Fireship \([0-9a-f]{8}\): title contains “reaction” \(any case\) \(\+2 more routes\)$/),
+      F10tools100: 'YouTube quota used up',
+      DeepHouse14: 'Playlist outcome unknown',
+      Lofi24seven: "continues haul 111's decision",
+      Zz9Yy8Xx7Ww: 'YouTube did not return this video.',
+    })
+    const excluded = page.videos.find((v) => v.video_id === 'Rx100sRust1')!
+    expect(excluded.route_decisions!.every((d) => d.action_counts)).toBe(true)
+  })
+})

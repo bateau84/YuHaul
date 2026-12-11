@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import * as api from '../api/client'
-import { Badge } from '../components/Badge'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
-import { RouteResults } from '../components/RouteResults'
+import { VideoOutcomeRow } from '../components/VideoOutcomeRow'
+import { repeatedTitleIds } from '../lib/video-row'
 import { StopRunControl, StopRunMessage, type StopOutcome } from '../components/StopRunControl'
 import { EndLegacyRunControl } from '../components/EndLegacyRunControl'
 import { runEnding } from '../lib/run-ending'
@@ -14,8 +14,7 @@ import { FailureReason } from '../components/FailureReason'
 import { ChannelCoverage } from '../components/ChannelCoverage'
 import { handoffSentence } from '../lib/discovery-handoff'
 import { parseDiag } from '../lib/failure-reason'
-import { formatElapsed, simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
-import { currentLocalObservedAt, currentLocalText } from '../lib/current-local-metadata'
+import { formatElapsed, simulationExplanation, simulationMode, videoOutcomeLabels } from '../lib/outcome'
 import { canOfferStop, isStopping, type PublishedRange, type Run, type RunStatus, type VideoFinalOutcome, type VideoOutcome } from '../types'
 import { Chip, CountStrip, YuStage, type ChipTone } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
@@ -175,8 +174,15 @@ function statusText(run: Run): string {
 
 const outcomeOptions = Object.entries(videoOutcomeLabels) as [VideoFinalOutcome, string][]
 
-function currentMetadata(value: VideoOutcome['current_local_metadata'], field: 'title' | 'channel_name' | 'duration_seconds'): string {
-  return currentLocalText(value, field)
+// The one page note above the list (admin design, simplified video outcomes).
+function listNote(simulation: boolean, noEntryShown: boolean): string {
+  return [
+    simulation
+      ? "Titles, channels, durations and live status are YuHaul's current information, not necessarily what this haul saw."
+      : "Titles, channels and durations are YuHaul's current information, not necessarily what this haul saw.",
+    noEntryShown && 'A rule shown under No entry is the recorded rule, not the value that was compared.',
+    "Open a video for its journey: every route's result, IDs and when the information was observed.",
+  ].filter(Boolean).join(' ')
 }
 
 // The range saved with a Backtest/Replay run. Days are shown exactly as stored
@@ -261,11 +267,13 @@ function RunDetailContent({ id }: { id?: string }) {
     return q && q in videoOutcomeLabels ? (q as VideoFinalOutcome) : ''
   })
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const listNoteId = useId()
   const statusRetryRef = useRef<HTMLButtonElement>(null)
   const runStatusRef = useRef<RunStatus | undefined>(undefined)
   const runReadRequestRef = useRef(0)
   const runReadInFlightRef = useRef<Promise<void> | null>(null)
   const loaded = run !== null
+  const repeated = useMemo(() => repeatedTitleIds(videos), [videos])
 
   useEffect(() => {
     if (admission) navigate(location.pathname + location.search, { replace: true, state: null })
@@ -809,67 +817,27 @@ function RunDetailContent({ id }: { id?: string }) {
           )
         ) : (
           <>
-            <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
-              Video information is current/local display context, not necessarily the information evaluated by this haul.
+            <p id={listNoteId} className="haul-list-note">
+              {listNote(Boolean(mode), videos.some((v) => v.final_outcome === 'excluded'))}
             </p>
-            {videos.some((v) => v.route_decisions?.length) && (
-              <p style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
-                Route results show the recorded rule, not the video value that was compared. Use Details for the full record.
-              </p>
-            )}
-            <table className="table">
+            <table className="table haul-rows" aria-describedby={listNoteId}>
               <thead>
                 <tr>
-                  <th scope="col">Title</th>
-                  <th scope="col">Source channel</th>
-                  <th scope="col">{outcomeLabel}</th>
+                  <th scope="col">Video</th>
+                  <th scope="col" className="haul-rows__out">What happened</th>
                 </tr>
               </thead>
               <tbody>
-                {videos.map((v) => {
-                  const observedAt = currentLocalObservedAt(v.current_local_metadata?.source_fetched_at)
-                  return <tr key={v.id}>
-                    <td data-label="Title">
-                      <span className="haul-video">
-                      {/* The run-videos API sends no thumbnail (§13): always the parcel. */}
-                      <span className="haul-video__thumb haul-video__thumb--placeholder" aria-hidden="true">📦</span>
-                      <Link to={`/runs/${runId}/video/${v.video_id}`} aria-label={`${currentMetadata(v.current_local_metadata, 'title')}. Video ID: ${v.video_id}`}>
-                        {currentMetadata(v.current_local_metadata, 'title')}
-                        {(v.current_local_metadata?.title_availability === 'current_local' || v.current_local_metadata?.channel_name_availability === 'current_local') && <small style={{ display: 'block', marginTop: 4 }}>Current/local information</small>}
-                        <small style={{ display: 'block', marginTop: 4 }}>Video ID: {v.video_id}</small>
-                        {(v.current_local_metadata?.title_availability === 'current_local' || v.current_local_metadata?.channel_name_availability === 'current_local') && observedAt && <small style={{ display: 'block', marginTop: 4 }}>{observedAt}</small>}
-                      </Link>
-                      </span>
-                      <Link className="haul-journey-link" to={`/runs/${runId}/video/${v.video_id}`} aria-label={`Journey of ${currentMetadata(v.current_local_metadata, 'title')}`}>
-                        Journey ›
-                      </Link>
-                    </td>
-                    <td data-label="Source channel">
-                      <span style={{ display: 'block' }}>{currentMetadata(v.current_local_metadata, 'channel_name')}</span>
-                      <small style={{ display: 'block', marginTop: 4 }}>Channel ID: {v.channel_id}</small>
-                    </td>
-                    <td data-label={outcomeLabel}>
-                       <Badge state={v.processing_state} finalOutcome={v.final_outcome} mode={run.run_type} />
-                       {v.final_outcome === 'unavailable_on_youtube' && !mode && (
-                         <>
-                           <p>{unavailableRowText}</p>
-                           <p>{unavailableNoRoutesRow}</p>
-                         </>
-                       )}
-                       {v.final_outcome !== 'unavailable_on_youtube' && v.route_decisions && v.route_decisions.length > 0 && (
-                         <RouteResults
-                           decisions={v.route_decisions}
-                           runId={runId}
-                           videoId={v.video_id}
-                           videoTitle={currentMetadata(v.current_local_metadata, 'title')}
-                           simulation={Boolean(mode)}
-                         />
-                       )}
-                      {v.unresolved_mutations?.length ? <p>Playlist outcome unknown</p> : null}
-                      {v.final_outcome === 'deferred' && v.deferred_reason === 'authorization_pending' && <p>Waiting for YouTube access</p>}
-                    </td>
-                  </tr>
-                })}
+                {videos.map((v) => (
+                  <VideoOutcomeRow
+                    key={v.id}
+                    video={v}
+                    runId={runId}
+                    runType={run.run_type}
+                    simulation={Boolean(mode)}
+                    repeatedTitle={repeated.has(v.video_id)}
+                  />
+                ))}
               </tbody>
             </table>
             {videos.some((v) => v.metadata_context_status) && (

@@ -76,3 +76,111 @@
   color: var(--ink-muted);
   margin: -4px 0 12px;
 }
+
+/* Haul detail "Video outcomes": one compact row per video (admin design,
+   "Run Detail — Simplified Video Outcomes List"). The title link is
+   stretched over its row; only the No entry disclosure sits above it. */
+.haul-list-note {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  margin: 0 0 6px;
+}
+.haul-rows .haul-row {
+  position: relative;
+  cursor: pointer;
+}
+.haul-rows td {
+  vertical-align: top;
+  padding: 10px 8px;
+}
+.haul-rows .haul-row:hover td {
+  background: var(--paper);
+}
+.haul-rows__out,
+.haul-row__out {
+  width: 46%;
+}
+.haul-row__title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.haul-row__title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.haul-row__meta,
+.haul-row__sid,
+.haul-row__reason--muted {
+  color: var(--ink-muted);
+}
+.haul-row__meta {
+  font-size: 0.875rem;
+  margin-top: 2px;
+}
+.haul-row__sid {
+  font-size: 0.8125rem;
+}
+.haul-row__reason {
+  overflow-wrap: anywhere;
+}
+.haul-row__out .badge {
+  margin-right: 4px;
+}
+.haul-rows .haul-row__out {
+  padding-right: 24px;
+}
+.haul-row__chevron {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-muted);
+}
+.haul-row__disclosure {
+  position: relative;
+  z-index: 1;
+  margin-top: 4px;
+  cursor: auto;
+}
+.haul-row__toggle {
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.haul-row__toggle:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.haul-row__exclusions {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+}
+.haul-row__exclusions li {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .haul-rows td::before {
+    display: none;
+  }
+  .haul-rows td {
+    padding: 0;
+  }
+  .haul-rows .haul-row__video,
+  .haul-rows .haul-row__out {
+    padding-right: 20px;
+  }
+  .haul-rows .haul-row__out {
+    width: 100%;
+    margin-top: 6px;
+  }
+}
