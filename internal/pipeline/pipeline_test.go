@@ -519,8 +519,8 @@ func TestPipeline_ActionExecutionUpdatesChannelCounters(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = db.ExecContext(ctx,
-		`INSERT INTO channel (channel_id, channel_name, first_discovered_at, last_discovered_at, total_discovered, total_routed, total_retained)
-		 VALUES (?, 'Counter Channel', ?, ?, 1, 0, 0);`,
+		`INSERT INTO channel (channel_id, channel_name, first_discovered_at, last_discovered_at, total_discovered, total_routed)
+		 VALUES (?, 'Counter Channel', ?, ?, 1, 0);`,
 		"counter_ch", time.Now().UTC(), time.Now().UTC())
 	require.NoError(t, err)
 
@@ -554,12 +554,17 @@ func TestPipeline_ActionExecutionUpdatesChannelCounters(t *testing.T) {
 	assert.Equal(t, state.FinalOutcomeAccepted, outcome)
 	require.Len(t, inserter.calls, 1)
 
-	var totalRouted, totalRetained int
+	var totalRouted int
 	err = db.QueryRowContext(ctx,
-		`SELECT total_routed, total_retained FROM channel WHERE channel_id = ?;`, "counter_ch").Scan(&totalRouted, &totalRetained)
+		`SELECT total_routed FROM channel WHERE channel_id = ?;`, "counter_ch").Scan(&totalRouted)
 	require.NoError(t, err)
 	assert.Equal(t, 1, totalRouted, "total_routed should increment for an accepted video")
-	assert.Equal(t, 1, totalRetained, "total_retained should increment for an accepted video in v1")
+	// ARS-022 F10: an accepted video writes no retained count. The column is
+	// gone, so a delivery can never again be presented as a keep.
+	var retainedColumns int
+	require.NoError(t, db.QueryRowContext(ctx,
+		`SELECT count(*) FROM pragma_table_info('channel') WHERE name = 'total_retained';`).Scan(&retainedColumns))
+	assert.Zero(t, retainedColumns, "channel.total_retained must not exist")
 }
 
 func TestDeferredDispositionRollsBackQueueOnOutcomeFailure(t *testing.T) {

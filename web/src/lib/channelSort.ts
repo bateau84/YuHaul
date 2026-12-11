@@ -1,50 +1,57 @@
-import type { ChannelStats } from '../types'
+import type { ChannelFigures, FigureCount, FigureRate, FigureTrend } from '../types'
 
-// Sorting of the Insights → Channels table (design: depot-board-redesign §9.6).
-// Each column owns its comparator, so a column can later gain a value that is
-// not known (for example "not assessed") and still sort last.
+// Sorting of the Insights → Channels table (design: Channel Figures, and
+// depot-board-redesign §9.6; BR-045 AC9). A value that is not measured or has
+// no data is unknown and sorts last in both directions; ties fall back to the
+// channel name.
 
 export type SortDir = 'asc' | 'desc'
-export type ChannelSortKey = 'channel' | 'discovered' | 'routed' | 'retained' | 'usefulness'
+export type ChannelSortKey =
+  | 'channel'
+  | 'picked_up'
+  | 'delivered'
+  | 'kept'
+  | 'kept_of_picked_up'
+  | 'kept_of_delivered'
+  | 'duplicates'
+  | 'duplicate_share'
+  | 'trend'
 export interface ChannelSort {
   key: ChannelSortKey
   dir: SortDir
 }
+/** Which trend the table shows: the delivery rate or the keep rate. */
+export type TrendMode = 'delivery' | 'keep'
 
-export const DEFAULT_CHANNEL_SORT: ChannelSort = { key: 'usefulness', dir: 'desc' }
+export const DEFAULT_CHANNEL_SORT: ChannelSort = { key: 'picked_up', dir: 'desc' }
 
 const collator = new Intl.Collator(undefined, { sensitivity: 'base' })
 
-// A column's value: a string or number, or null when the value is unknown.
 type Value = string | number | null
 
 interface Column {
-  value: (c: ChannelStats) => Value
+  value: (c: ChannelFigures, trend: TrendMode) => Value
   // Direction chosen when the column first becomes active.
   firstDir: SortDir
 }
 
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const count = (c: FigureCount): number | null => (c.status === 'measured' ? c.value : null)
+const rateValue = (r: FigureRate): number | null => (r.status === 'measured' ? r.value : null)
+const shownTrend = (c: ChannelFigures, mode: TrendMode): FigureTrend => (mode === 'keep' ? c.keep_trend : c.delivery_trend)
 
-// Usefulness as the table shows it: a percentage rounded to one decimal, or
-// null when the server sent no value.
-function usefulnessPercent(rate: number | null | undefined): number | null {
-  const r = num(rate)
-  return r === null ? null : Number((r * 100).toFixed(1))
-}
-
-export function formatUsefulness(rate: number | null | undefined): string {
-  const p = usefulnessPercent(rate)
-  return p === null ? '—' : `${p.toFixed(1)}%`
-}
+/** The label a channel is known by: its name, or its ID when no name is held. */
+export const channelLabel = (c: ChannelFigures): string => c.channel_name ?? c.channel_id
 
 const columns: Record<ChannelSortKey, Column> = {
-  channel: { value: (c) => c.channel_name ?? null, firstDir: 'asc' },
-  discovered: { value: (c) => num(c.total_discovered), firstDir: 'desc' },
-  routed: { value: (c) => num(c.total_routed), firstDir: 'desc' },
-  retained: { value: (c) => num(c.total_retained), firstDir: 'desc' },
-  // Sorted by the percentage as displayed, so rows that look equal tie on name.
-  usefulness: { value: (c) => usefulnessPercent(c.usefulness_rate), firstDir: 'desc' },
+  channel: { value: (c) => channelLabel(c), firstDir: 'asc' },
+  picked_up: { value: (c) => c.picked_up, firstDir: 'desc' },
+  delivered: { value: (c) => c.delivered, firstDir: 'desc' },
+  kept: { value: (c) => count(c.kept), firstDir: 'desc' },
+  kept_of_picked_up: { value: (c) => rateValue(c.kept_of_picked_up), firstDir: 'desc' },
+  kept_of_delivered: { value: (c) => rateValue(c.kept_of_delivered), firstDir: 'desc' },
+  duplicates: { value: (c) => c.duplicates, firstDir: 'desc' },
+  duplicate_share: { value: (c) => rateValue(c.duplicate_share), firstDir: 'desc' },
+  trend: { value: (c, mode) => shownTrend(c, mode).change, firstDir: 'desc' },
 }
 
 function isKey(v: string | null): v is ChannelSortKey {
@@ -68,14 +75,13 @@ function compareValues(a: string | number, b: string | number): number {
   return collator.compare(String(a), String(b))
 }
 
-export function sortChannels(channels: readonly ChannelStats[], sort: ChannelSort): ChannelStats[] {
+export function sortChannels(channels: readonly ChannelFigures[], sort: ChannelSort, trend: TrendMode): ChannelFigures[] {
   const { value } = columns[sort.key]
   const sign = sort.dir === 'asc' ? 1 : -1
-  const byName = (a: ChannelStats, b: ChannelStats) => collator.compare(a.channel_name ?? '', b.channel_name ?? '')
+  const byName = (a: ChannelFigures, b: ChannelFigures) => collator.compare(channelLabel(a), channelLabel(b))
   return [...channels].sort((a, b) => {
-    const va = value(a)
-    const vb = value(b)
-    // Unknown values sort last in both directions.
+    const va = value(a, trend)
+    const vb = value(b, trend)
     if (va === null || vb === null) {
       if (va !== vb) return va === null ? 1 : -1
       return byName(a, b)

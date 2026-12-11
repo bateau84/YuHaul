@@ -6,7 +6,7 @@ tags: [architecture, design, yuhaul, youtube, routing]
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted
+**Status:** accepted. *Amended 2026-12-11 by the proposed [ARD-012](ard-012-channel-figures-and-keeper-keep-signal.md):* the channel statistics, retention signals, advisory system, data model and API table now also describe the **planned** realization of BR-044–BR-047. Each amended passage is marked *Planned, not implemented*. The requirements state the intended behavior; ARD-012 and its specifications state the planned realization; the source code at `686d426` still has the advisory system, the retention tables and `total_retained`, and none of the planned changes. Until the owner accepts ARD-012 and the code ships, the superseded text quoted beside each change describes what is implemented. *Updated 2026-12-11:* ARD-012 work package 1 is implemented on branch `feat/insights-figures-wp1` (release gate met 2026-12-11 (owner-run on the production database: table slowest 861 ms); ships with PR #25 as v1.8.0): the channel figures read model, the trend settings and the removal of advisories, retention signals and `total_retained`. Passages it realizes are marked *Implemented by WP1*; keeper playlists, the agreement gate and keeper checks (WP2–WP4) remain planned.
 
 YuHaul discovers subscription videos, flags historical title matches, and sends eligible videos through ordered routes to playlists. A distinct duplicate still continues: for example, another upload of the same song can match an earlier reference and also reach a matching playlist. Exclusions, conditions, final routes, idempotency, and operational constraints still apply. ADR-017/ARS-005 retire effective skip while preserving recorded history. The later ARD-007/ARS-005 production correction requires actual actions to use only their own run's matched decisions and captured targets; a simulation must not influence a later production mutation. Source/reviewer findings below distinguish implemented paths from outstanding corrections.
 
@@ -30,6 +30,7 @@ YuHaul discovers subscription videos, flags historical title matches, and sends 
 - [ARS-005 — Duplicate Continuation Compatibility and Results Contract](../spec/ars-005-duplicate-continuation-compatibility-results.md)
 - [ARD-011 — Shared YouTube Renewal and Mutation Send Safety](ard-011-shared-renewal-and-mutation-send-safety.md)
 - [ARS-021 — Authorization State, Dispatch and Send Guard](../spec/ars-021-authorization-state-dispatch-and-send-guard.md)
+- [ARD-012 — Channel Figures and the Keeper-Playlist Keep Signal](ard-012-channel-figures-and-keeper-keep-signal.md) (proposed amendment, 2026-12-11)
 
 ## Satisfies
 
@@ -55,8 +56,8 @@ YuHaul discovers subscription videos, flags historical title matches, and sends 
 | BR-018 API Consumption Accounting | §Quota Management | QuotaLedger per-operation tracking |
 | BR-019 Quota-Aware Processing | §Quota Management | Pre-flight budget check |
 | BR-020 Run-Level and Route-Level Statistics | §Statistics | Run/Route computed views; Route List lifetime match count uses distinct production-matched videos per route (ADR-006) |
-| BR-021 Source and Channel Usefulness Statistics | §Statistics | ChannelStats entity |
-| BR-022 User Retention and Value Signals | §Statistics, §Retention Signals | RetentionSignal entity (contingent on provider data) |
+| BR-021 Source and Channel Usefulness Statistics | §Statistics | Implemented by WP1 (ARD-012): channel figures computed when read from production evidence, replacing the counters for display. |
+| BR-022 User Retention and Value Signals | §Statistics, §Retention Signals | Planned (ARD-012 WP4, not implemented): kept comes only from keeper-playlist counted marks, and YuHaul's own additions never count (AC8, AC9). Implemented by WP1: the RetentionSignal entity and `total_retained` are removed, and kept reads *not measured*. |
 | BR-023 Historical Statistics Over Time | §Statistics | Time-bucketed materialization |
 | BR-024 Trend Visualization | §Web Interface | Chart endpoints, time-series API |
 | BR-025 Configuration History | §Configuration Versioning | ConfigVersion snapshots linked to runs |
@@ -65,7 +66,9 @@ YuHaul discovers subscription videos, flags historical title matches, and sends 
 | BR-028 Historical Run Inspection | §API Surface | Run detail + decision detail endpoints |
 | BR-029 Responsive Administration | §Web Interface | SPA with responsive layout |
 | BR-030 Temporary Failure Work Preservation | §Quota Management, §State Management | Deferred/error queues preserve work |
-| BR-031 User Authority Over Policy Decisions | §Advisory System | Evidence-backed, no autonomous changes |
+| BR-031 User Authority Over Policy Decisions | §Statistics and Analytics | No autonomous changes. Implemented by WP1 (ARD-012): figures without judgement; the Advisory System is removed (BR-044 AC6). |
+| [BR-044 Truthful Channel Figures and Advice](../../requirements/requirements/br-044-truthful-channel-figures-and-advice.md), [BR-045 Channel Keep Funnel and Trend](../../requirements/requirements/br-045-channel-keep-funnel-and-trend.md), [BR-046 Keeper Playlists as the Keep Signal](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) | §Statistics and Analytics | Realized by ARD-012, ADR-040 and ARS-022 (proposed 2026-12-11). |
+| [BR-047 Terms of Use and Privacy Policy](../../requirements/requirements/br-047-terms-of-use-and-privacy-policy.md) | §API Surface, §Scheduling and Recovery | Agreement gate at HTTP, scheduler, startup resume and keeper checks; ADR-041 and ARS-023 (proposed 2026-12-11). |
 | BR-032 Processing Outcome Distinction | §Outcome Model, §API Surface | Five primary categories + not-yet-evaluated; run-detail video outcomes filter by category (ARS-001) |
 | [BR-034 Automatic YouTube Token Refresh](../../requirements/requirements/br-034-automatic-youtube-token-refresh.md) | §OAuth and Credential Storage; authorization ARD/ARS | Shared owner, encrypted commit-before-use renewal, per-request expiry/rejection resolution, truthful status and conservative mutation replay veto. Decided target, not implementation proof. |
 | OC-001 YouTube API Quota and Failure Semantics | §Quota Management | Quota exhaustion = operational state |
@@ -107,7 +110,7 @@ Two architectural tensions dominate:
 | **Decision explainability** | ConditionAudit per-route | Storage cost per evaluation |
 | **Operational simplicity** | Single container, SQLite | No horizontal scaling, single-writer |
 | **Migration fidelity** | Identical schema for imported/native titles | Must not break existing corpus |
-| **User authority** | Advisory system without autonomous action | More UI complexity for manual decision loop |
+| **User authority** | No autonomous action; figures without judgement instead of advisories (ARD-012 WP1) | The owner reads the numbers and decides |
 
 ## Outcome Model
 
@@ -646,26 +649,21 @@ The public API serializes this action as `add_to_playlist` per ADR-007; the inte
 └──────────────────────────────────────┘
 
 ┌──────────────────────────────────────┐
-│ RetentionPlaylist                    │
+│ KeeperPlaylist                       │
 │──────────────────────────────────────│
-│ id INTEGER PRIMARY KEY               │
-│ playlist_id TEXT NOT NULL UNIQUE    │
-│ playlist_name TEXT NOT NULL         │
-│ designated_at TIMESTAMP NOT NULL    │
-│ un_designated_at TIMESTAMP          │
-│ is_active BOOLEAN DEFAULT true      │
-│ last_checked_at TIMESTAMP           │
+│ playlist_id TEXT PRIMARY KEY         │
+│ designated_at TEXT NOT NULL          │
+│ item_count, item_count_fetched_at    │  ← YouTube statistic, ≤ 30 days
+│ first/last_completed_at,             │
+│ last_full_scan_at, last_attempt_*    │
 └──────────────────────────────────────┘
 
 ┌──────────────────────────────────────┐
-│ RetentionSignal                      │
+│ KeptVideo (counted mark)             │
 │──────────────────────────────────────│
-│ id INTEGER PRIMARY KEY               │
-│ video_id TEXT NOT NULL               │
-│ playlist_id TEXT NOT NULL           │
-│ membership_source TEXT NOT NULL     │  ← 'yuhaul_routed' | 'user_driven' | 'unknown'
-│ detected_at TIMESTAMP NOT NULL      │
-│ is_retention_signal BOOLEAN NOT NULL│
+│ video_id INTEGER PRIMARY KEY → Video │
+│ counted_at TEXT NOT NULL             │
+│ initial_backlog INTEGER NOT NULL     │
 └──────────────────────────────────────┘
 
 ┌──────────────────────────────────────┐
@@ -676,26 +674,20 @@ The public API serializes this action as `add_to_playlist` per ADR-007; the inte
 │ channel_name TEXT                   │
 │ first_discovered_at TIMESTAMP       │
 │ last_discovered_at TIMESTAMP        │
-│ total_discovered INTEGER DEFAULT 0  │
-│ total_routed INTEGER DEFAULT 0      │
-│ total_retained INTEGER DEFAULT 0    │
+│ total_discovered INTEGER DEFAULT 0  │  ← no longer read by channel figures
+│ total_routed INTEGER DEFAULT 0      │  ← no longer read by channel figures
 └──────────────────────────────────────┘
 
 ┌──────────────────────────────────────┐
-│ Advisory                             │
+│ PolicyAgreement                      │
 │──────────────────────────────────────│
 │ id INTEGER PRIMARY KEY               │
-│ channel_id INTEGER NOT NULL         │
-│ advisory_type TEXT NOT NULL         │
-│ generated_at TIMESTAMP NOT NULL     │
-│ status TEXT NOT NULL                │
-│ ignored_until TIMESTAMP             │
-│ action_taken TEXT                   │
-│ dismissed_at TIMESTAMP              │
-│ acted_upon_at TIMESTAMP             │
-│ evidence_snapshot JSON              │
+│ policy_version TEXT NOT NULL         │  ← SHA-256 of the shipped texts
+│ agreed_at TEXT NOT NULL              │
 └──────────────────────────────────────┘
 ```
+
+**Planned, not implemented** (proposed [ARD-012](ard-012-channel-figures-and-keeper-keep-signal.md), 2026-12-11; [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §2, [ARS-023](../spec/ars-023-terms-and-privacy-agreement.md) §3.1). The KeeperPlaylist, KeptVideo and PolicyAgreement boxes above, and the reduced Channel box, show the planned schema. Implemented today (migrations 001 and 007) are RetentionPlaylist (`playlist_id`, `playlist_name`, designation dates, `is_active`, `last_checked_at`), RetentionSignal (`video_id`, `playlist_id`, `membership_source`, `detected_at`, `is_retention_signal`), Advisory (type, status, ignore and action fields, `evidence_snapshot`) and `Channel.total_retained`; their full boxes are in git history (this file before 2026-12-11). *Implemented by WP1 (migration `034`):* Advisory, RetentionSignal and `Channel.total_retained` are removed; RetentionPlaylist remains until WP2. The plan removes all four: RetentionSignal stores playlist membership, which BR-046 AC8 forbids; RetentionPlaylist stores playlist titles with no 30-day limit; advisories are retired by BR-044 AC6; and `total_retained` copies the routed count (BR-022 AC8). Active designations move to KeeperPlaylist, and the other rows are deleted. The planned one-row table `keeper_check` (last check outcome) is omitted from this overview.
 
 `CorpusImportMetadata` is one row of YuHaul operational state: the latest successful corpus-import completion timestamp. It is not a video publication date or YouTube API metadata. The timestamp survives process restarts; import-job status does not. Its migration and exact update/read rules are specified in ARS-002 and ADR-015.
 
@@ -712,7 +704,7 @@ Video 1──N RouteDecision
 Video 1──1 TitleFingerprint (via video_id)
 Video 0──1 TransientMetadata (via video_id, may expire)
 Video 0──N DuplicateMatch
-Video 0──N RetentionSignal
+Video 0──1 KeptVideo
 
 RouteDecision N──1 Route
 Route 1──1 RouteIdentity (public UUID; registry can also retain historical-only IDs)
@@ -728,7 +720,7 @@ ConfigVersion 1──N Run
 TitleFingerprint 1──0..1 TransientMetadata
 TitleFingerprint 0──N DuplicateMatch (as matched reference)
 
-Channel 1──N Advisory
+KeeperPlaylist (no foreign keys; a playlist ID that no live RouteAction may target)
 ```
 
 ### Processing Pipeline
@@ -985,12 +977,17 @@ The Route List's lifetime `match_count` is a separate cross-run projection: it c
 
 #### Channel Statistics
 
-Per-channel, cumulative and per-period:
+**Implemented by WP1, except kept** (rewritten 2026-12-11 for BR-044–BR-046 by [ARD-012](ard-012-channel-figures-and-keeper-keep-signal.md); `internal/stats/figures.go`). Per channel, for a stated period (default all time) and two trend windows (default the last 30 days and the 90 days before, set in Settings → Channel trend), the read model computes figures from production evidence when they are read:
 
-- Videos discovered, routed, rejected (with reason breakdown), retained
-- Usefulness rate: retained / discovered
-- Yield: routed / discovered
-- Time since last useful discovery
+- **Picked up:** videos discovered by scheduled or manual production runs that have ended, whatever their scan outcome (owner decision 2026-12-11). Trends keep *discovery finished* only for `videos_discovered`; the run selection is the same predicate as the trends query.
+- **Delivered:** those of them with a succeeded production playlist addition.
+- **Kept:** those of them with a keeper-playlist counted mark. Shown as *not measured* until a keeper check has completed; until WP4 it is always *not measured*, with the reason derived from the active retention-playlist designations.
+- **Duplicates:** those of them with a recorded duplicate match.
+- Both keep rates, the duplicate share, and a delivery-rate trend and a keep-rate trend.
+
+No threshold or judgement is applied, and the client sorts every column. Exact contract: [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md).
+
+*Superseded by WP1:* "videos discovered, routed, rejected (with reason breakdown), retained; usefulness rate retained / discovered; yield routed / discovered; time since last useful discovery", realized as lifetime counters in which "retained" copied "routed".
 
 #### Duplicate Provenance Credit (BR-010, OC-004)
 
@@ -1000,45 +997,17 @@ For each observed selected distinct match, retain the evaluated video, selected 
 
 **Confirmation:** ADR-014 requires independent selected-pair readback for the A–B/B–C chain, retained identities/available channels when native chronology is unknown, no inferred A–C event or inherited credit, and no all-candidate completeness promise. This documentation reconciliation ran no runtime tests; existing pairwise implementation/composition reports do not by themselves establish that new chain confirmation or Product Acceptance.
 
-**Channel counter maintenance:** Denormalized counters updated atomically within processing pipeline:
-- `total_discovered` incremented during Phase 1 (Discovery)
-- `total_routed` incremented during Phase 5 (Action Execution) when action succeeds
-- `total_retained` updated during retention signal monitoring
+**Channel counter maintenance:** `total_discovered` (Phase 1) and `total_routed` (Phase 5) are incremented. *Implemented by WP1:* `total_retained`, which was incremented with `total_routed` on every acceptance and so measured routing, not retention (BR-022 AC8), is no longer written and its column is dropped ([ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §2.1). The channel figures do not read the other two counters.
 
 #### Retention Signals (BR-022)
 
-Retention signals measured from designated retention playlists:
+**Planned, not implemented** (rewritten 2026-12-11 for BR-046 by the proposed [ARD-012](ard-012-channel-figures-and-keeper-keep-signal.md) and [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md)). Today no retention signal is measured. The plan: the only measured retention signal is membership in the owner's **keeper playlists**. A keeper can never be a route target. Once a day, and when the owner asks, a keeper check reads each keeper's item count in one call and reads in full only the keepers that changed, that have not been fully read for 7 days, or that were never read. It marks each newly seen video once, if YuHaul picked it up by an ended production run and did not itself add it to that playlist. Marks are never removed. Only the marks are stored long term: no membership, no keeper titles, and item counts for at most 30 days. Keeper calls use their own quota operation types under an owner-set daily limit (default 5 %). Whether the marks may be kept long term is ARD-002's open question (BR-046 AC10).
 
-- Periodically check playlist membership for previously routed videos
-- Distinguish `yuhaul_routed` from `user_driven` membership
-- Only `user_driven` counts as retention signal
-- Supplementary provider signals (watch time, engagement) captured where available; graceful degradation when unavailable
+*Superseded by the plan; never implemented:* the earlier design periodically checked the membership of routed videos in "designated retention playlists", stored a `RetentionSignal` per video and playlist with `membership_source` (`yuhaul_routed`, `user_driven`, `unknown`), and kept those records after de-designation. It was never wired: `RecordRetentionSignal` had no caller. Storing membership is now forbidden (BR-046 AC8).
 
-De-designating a playlist stops future membership checks but preserves historical RetentionSignal records for statistical integrity.
+### Advisory System (removed by WP1, 2026-12-11)
 
-**Data availability contingency:** BR-022 specifies retention signals are measured "where reliable provider evidence permits." The retention signal model is designed to degrade gracefully: if YouTube does not provide retention-quality signals beyond playlist membership, the system falls back to membership-only provenance tracking. The `membership_source` field distinguishes YuHaul-routed from user-driven membership regardless of what supplementary signals are available.
-
-### Advisory System
-
-#### Advisory Generation
-
-Evidence-backed recommendations computed from channel statistics at end of each production run:
-
-- **Low usefulness:** Usefulness rate below configurable threshold over configurable window
-- **Declining yield:** Yield rate decreased significantly from historical baseline
-- **High duplicate rate:** Channel's videos frequently match existing corpus
-
-Each advisory captures metrics at generation time in `evidence_snapshot` (JSON).
-
-#### User Actions (Design Decisions D-1, D-2)
-
-Per the design spec, three actions per advisory:
-
-1. **Take action:** User manually acts, logs action. Status → `acted_upon`.
-2. **Dismiss:** Permanent acknowledge. Status → `dismissed`. Never reappears.
-3. **Ignore for 30 days:** Temporary hide. Status → `ignored`, `ignored_until` set. Reappears when expired and condition persists.
-
-These are design-level behaviors supporting BR-031's user authority requirement. They are not Anchor-entailed obligations.
+The advisory system (Low usefulness, Declining yield and High duplicate rate, generated at the end of each production run, with Take action, Dismiss and Ignore for 30 days) is retired by the owner's decisions D-2, D-3 and Q-5 ([BR-044](../../requirements/requirements/br-044-truthful-channel-figures-and-advice.md) AC6). *Implemented by WP1:* generation, endpoints, `internal/advisory`, the `advisory` table and the `advisory_*` settings are removed; migration `034` deletes earlier advisories, including logged action text, after the upgrade notes' export step. See [ARD-012](ard-012-channel-figures-and-keeper-keep-signal.md) and [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §2.1 and §5.5. After that, BR-031's user authority is served by figures without judgement. The full design text of the implemented system is kept in git history (this file before 2026-12-11).
 
 ### Configuration Versioning
 
@@ -1070,19 +1039,19 @@ Diffs are computed as structural JSON comparison of the snapshot objects, highli
 | `POST` | `/api/routes` | Create route |
 | `GET` | `/api/routes/:route_uuid` | Route detail by UUID (404 if unknown/soft-deleted) |
 | `PUT` | `/api/routes/:route_uuid` | Update route by UUID (creates ConfigVersion) |
+| `PATCH` | `/api/routes/:route_uuid` | *Planned:* enable or disable only (`{"is_enabled"}`); writes no action, so it is allowed during a keeper overlap; `404` for unknown or soft-deleted routes (ARS-022 §5.3) |
 | `DELETE` | `/api/routes/:route_uuid` | Soft-delete route by UUID (preserves history; ADR-003/011) |
 | `PUT` | `/api/routes/reorder` | Update evaluation order using UUID `route_ids` (active routes only) |
 | `GET` | `/api/playlists` | Saved copy of the user's YouTube playlists; never calls YouTube (ADR-039; ADR-005) |
 | `POST` | `/api/playlists/refresh` | Fetch all playlist pages from YouTube on explicit user request and replace the saved copy (ADR-039) |
 | `GET` | `/api/analytics/trends` | Temporal trend data |
-| `GET` | `/api/analytics/channels` | Channel statistics |
-| `GET` | `/api/analytics/channels/:id` | Channel detail with advisories and per-route UUID/name/production match-count objects |
+| `GET` | `/api/analytics/channels` | Channel figures for a period (`?from&to`) with trend windows and keep status (ARS-022 §5.1; WP1) |
+| `GET` | `/api/analytics/channels/:id` | The channel's figures from the same read as the table, plus per-route UUID/name/production match-count objects, duplicate credit and recent videos (WP1) |
 | `GET` | `/api/analytics/channels/:id/duplicate-provenance` | Duplicate provenance breakdown |
-| `GET` | `/api/analytics/channels/:id/advisories` | Advisory list for channel |
-| `GET` | `/api/analytics/advisories` | All active advisories |
-| `POST` | `/api/analytics/advisories/:id/dismiss` | Dismiss advisory |
-| `POST` | `/api/analytics/advisories/:id/ignore` | Ignore 30 days |
-| `POST` | `/api/analytics/advisories/:id/act` | Log user action |
+| `GET` `POST` `DELETE` | `/api/keepers`, `/api/keepers/:playlist_id` | *Planned:* keeper designations (ARS-022 §5.2) |
+| `POST` | `/api/keepers/check` | *Planned:* run a keeper check now (ARS-022 §5.2) |
+| `GET` | `/api/legal` | *Planned:* terms, privacy policy and agreement state (ARS-023) |
+| `POST` | `/api/legal/agreement` | *Planned:* record agreement to the current policy version (ARS-023) |
 | `GET` | `/api/analytics/quota` | Quota ledger |
 | `GET` | `/api/errors` | Error queue |
 | `POST` | `/api/errors/:id/retry` | Retry failed item |
@@ -1101,8 +1070,8 @@ Diffs are computed as structural JSON comparison of the snapshot objects, highli
 | `PUT` | `/api/settings/initial-upload-lookback` | Save the initial upload lookback `{"value": text}` in the existing `settings` table (key `initial_upload_lookback`, no migration): `200 {"initial_upload_lookback": canonical}`, `400 {error, reason}` (`blank`, `not_positive`, `fractional`, `unsupported`, `repeated_unit`, `unrepresentable`), or a 5xx whose outcome is unknown. Creates no ConfigVersion and starts no run |
 | `GET` | `/api/settings/duplicate-threshold` | Current threshold |
 | `PUT` | `/api/settings/duplicate-threshold` | Update threshold (creates ConfigVersion) |
-| `GET` | `/api/settings/retention-playlists` | Designated playlists |
-| `PUT` | `/api/settings/retention-playlists` | Update designations |
+| `GET` | `/api/settings/retention-playlists` | Designated playlists (implemented; *planned:* removed in favor of `/api/keepers`) |
+| `PUT` | `/api/settings/retention-playlists` | Update designations (implemented; *planned:* removed in favor of `/api/keepers`) |
 | `POST` | `/api/corpus/import/preview` | Preview a prior-application SQLite corpus |
 | `POST` | `/api/corpus/import` | Start append-only historical corpus import |
 | `GET` | `/api/corpus/import` | Recover active or most recent in-process import status after navigation |
@@ -1114,6 +1083,8 @@ Diffs are computed as structural JSON comparison of the snapshot objects, highli
 | `GET` | `/api/auth/callback` | OAuth2 callback |
 | `DELETE` | `/api/account` | Disconnect account |
 | `GET` | `/api/runs/:id/stream` | SSE stream for run progress |
+
+**Planned, not implemented** (2026-12-11, [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §5.5 and [ADR-041](../decisions/adr-041-terms-and-privacy-agreement-gate.md)): removal of `/api/settings/retention-playlists` (WP2). *Implemented by WP1:* the advisory endpoints (`/api/analytics/advisories`, its dismiss, ignore and act actions, and `/api/analytics/channels/:id/advisories`) and `/api/analytics/channels/:id/retention-signals` are unregistered and answer `404`. After WP3 ships, every `/api/` path except `GET /api/version`, `GET /api/legal` and `POST /api/legal/agreement` answers `403 agreement_required` until the owner has agreed to the current policy version. The implemented advisory endpoints are not listed in this table; see git history.
 
 #### Route, playlist, and list-response contracts
 
@@ -1343,12 +1314,12 @@ This architecture delivers all v1 elements defined in the Anchor:
 - ✅ Replay — re-evaluation against current config
 - ✅ Backtesting — offline evaluation with proposed config
 - ✅ Source/channel analysis — per-channel yield and usefulness
-- ✅ Advisory system — evidence-backed recommendations, user decides
+- ✅ Evidence for the user, who decides (figures without judgement, advisories removed, BR-044 AC6; ARD-012 WP1)
 
 ### Not This
 
 - ✅ No continuous monitoring — polling only
-- ✅ No auto-unsubscribe — advisory system, user decides
+- ✅ No auto-unsubscribe — user decides
 - ✅ No autonomous rule optimization — system advises, user acts
 - ✅ No ML classification — threshold-based fuzzy matching
 - ✅ No multi-provider — YouTube Data API v3 only

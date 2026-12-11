@@ -308,76 +308,6 @@ func (s *Store) enrichRouteStats(ctx context.Context, runID, routeKey int64, rs 
 	return nil
 }
 
-// ListChannelStats returns statistics for all known channels.
-func (s *Store) ListChannelStats(ctx context.Context) ([]ChannelStats, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT channel_id, channel_name, total_discovered, total_routed, total_retained,
-		        last_discovered_at
-		 FROM channel
-		 ORDER BY channel_id;`)
-	if err != nil {
-		return nil, fmt.Errorf("list channel stats: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]ChannelStats, 0)
-	for rows.Next() {
-		cs, err := scanChannelStats(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, cs)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate channel stats: %w", err)
-	}
-	return out, nil
-}
-
-// GetChannelStats loads statistics for a single channel.
-func (s *Store) GetChannelStats(ctx context.Context, channelIDText string) (*ChannelStats, error) {
-	row := s.db.QueryRowContext(ctx,
-		`SELECT channel_id, channel_name, total_discovered, total_routed, total_retained,
-		        last_discovered_at
-		 FROM channel WHERE channel_id = ?;`, channelIDText)
-	cs, err := scanChannelStats(row)
-	if err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, fmt.Errorf("channel %s: %w", channelIDText, state.ErrNotFound)
-		}
-		return nil, fmt.Errorf("load channel stats %s: %w", channelIDText, err)
-	}
-	return &cs, nil
-}
-
-func scanChannelStats(sc scanner) (ChannelStats, error) {
-	var cs ChannelStats
-	var lastDiscovered sql.NullString
-	err := sc.Scan(&cs.ChannelID, &cs.ChannelName, &cs.TotalDiscovered, &cs.TotalRouted,
-		&cs.TotalRetained, &lastDiscovered)
-	if err != nil {
-		return ChannelStats{}, err
-	}
-	if lastDiscovered.Valid {
-		t, _ := time.Parse(time.RFC3339Nano, lastDiscovered.String)
-		cs.LastDiscoveredAt = &t
-	}
-	cs.Yield = safeRate(cs.TotalRouted, cs.TotalDiscovered)
-	cs.UsefulnessRate = safeRate(cs.TotalRetained, cs.TotalDiscovered)
-	cs.DuplicateRate = 0 // populated by service if needed
-	return cs, nil
-}
-
-// IncrementChannelRouted increments total_routed for a channel.
-func (s *Store) IncrementChannelRouted(ctx context.Context, channelIDText string) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE channel SET total_routed = total_routed + 1 WHERE channel_id = ?;`, channelIDText)
-	if err != nil {
-		return fmt.Errorf("increment channel routed %s: %w", channelIDText, err)
-	}
-	return nil
-}
-
 // GetTemporalStats returns run outcomes grouped by bucket. Bucketing is done
 // in Go because run.started_at is stored as RFC3339Nano, which SQLite's
 // strftime cannot parse reliably.
@@ -392,12 +322,10 @@ func (s *Store) GetTemporalStats(ctx context.Context, from, to time.Time, granul
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT started_at, videos_discovered, videos_accepted, videos_rejected,
 		        videos_deferred, videos_failed, videos_not_yet_evaluated, videos_unavailable,
-		        CASE WHEN discovery_scan_outcome IS NOT NULL THEN discovery_scan_outcome = 'completed'
-		             ELSE status = 'completed' END
+		        `+DiscoveryFinished("run")+`
 		 FROM run
 		 WHERE started_at >= ? AND started_at < ?
-		   AND run_type IN ('manual','scheduled')
-		   AND status IN ('completed','failed','stopped')
+		   AND `+EndedProductionRun("run")+`
 		 ORDER BY started_at;`, from.UTC().Format(state.RunTimestampLayout), to.UTC().Format(state.RunTimestampLayout))
 	if err != nil {
 		return nil, fmt.Errorf("temporal stats: %w", err)
@@ -633,37 +561,6 @@ func (s *Store) DuplicateProvenanceBreakdown(ctx context.Context, channelIDText 
 	return out, nil
 }
 
-// RetentionSignalBreakdown counts user-driven versus YuHaul-routed retention
-// signals for a channel.
-func (s *Store) RetentionSignalBreakdown(ctx context.Context, channelIDText string) (RetentionProvenanceBreakdown, error) {
-	var out RetentionProvenanceBreakdown
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT rs.membership_source, rs.is_retention_signal
-		 FROM retention_signal rs
-		 JOIN video v ON v.video_id = rs.video_id
-		 WHERE v.channel_id = ?;`, channelIDText)
-	if err != nil {
-		return out, fmt.Errorf("retention signals for %s: %w", channelIDText, err)
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var source string
-		var isSignal bool
-		if err := rows.Scan(&source, &isSignal); err != nil {
-			return out, fmt.Errorf("scan retention signal for %s: %w", channelIDText, err)
-		}
-		if source == "user_driven" && isSignal {
-			out.UserDriven++
-		} else if source == "yuhaul_routed" {
-			out.YuhaulRouted++
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return out, fmt.Errorf("iterate retention signals for %s: %w", channelIDText, err)
-	}
-	return out, nil
-}
-
 const recentVideoLimit = 10
 
 // ListRecentVideos returns the last N videos discovered for a channel, joined
@@ -713,18 +610,16 @@ func (s *Store) ListRecentVideos(ctx context.Context, channelIDText string) ([]V
 	return out, nil
 }
 
-// ListRecentVideoProvenance returns per-video duplicate and retention
+// ListRecentVideoProvenance returns per-video duplicate
 // provenance for a channel's videos. Duplicate credit follows the recorded
 // pair's native chronology (ADR-014): a video tagged 'discovery' was the
 // earlier native observation in a distinct matched pair, and 'relevance' the
 // later one; discovery takes precedence because it is the stronger credit.
 // Pairs without orderable native evidence and legacy same-ID self-matches
-// contribute no credit. Retention source reflects recorded playlist-
-// membership provenance.
+// contribute no credit.
 func (s *Store) ListRecentVideoProvenance(ctx context.Context, channelIDText string) ([]VideoProvenance, error) {
 	type provenance struct {
 		duplicateCredit *string
-		retentionSource *string
 	}
 	byVideo := make(map[string]*provenance)
 	get := func(videoID string) *provenance {
@@ -760,38 +655,11 @@ func (s *Store) ListRecentVideoProvenance(ctx context.Context, channelIDText str
 		}
 	}
 
-	retRows, err := s.db.QueryContext(ctx,
-		`SELECT rs.video_id, rs.membership_source
-		 FROM retention_signal rs
-		 JOIN video v ON v.video_id = rs.video_id
-		 WHERE v.channel_id = ?
-		   AND ((rs.membership_source = 'user_driven' AND rs.is_retention_signal = 1)
-		     OR rs.membership_source = 'yuhaul_routed');`, channelIDText)
-	if err != nil {
-		return nil, fmt.Errorf("recent video retention provenance for %s: %w", channelIDText, err)
-	}
-	defer retRows.Close()
-	for retRows.Next() {
-		var videoID, source string
-		if err := retRows.Scan(&videoID, &source); err != nil {
-			return nil, fmt.Errorf("scan recent video retention provenance: %w", err)
-		}
-		p := get(videoID)
-		if p.retentionSource == nil {
-			s := source
-			p.retentionSource = &s
-		}
-	}
-	if err := retRows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate recent video retention provenance: %w", err)
-	}
-
 	out := make([]VideoProvenance, 0, len(byVideo))
 	for videoID, p := range byVideo {
 		out = append(out, VideoProvenance{
 			VideoID:         videoID,
 			DuplicateCredit: p.duplicateCredit,
-			RetentionSource: p.retentionSource,
 		})
 	}
 	return out, nil
@@ -901,36 +769,6 @@ func (s *Store) ListDuplicateProvenance(ctx context.Context, channelIDText strin
 	return out, nil
 }
 
-// ListRetentionSignals returns retention signals for videos from a channel.
-func (s *Store) ListRetentionSignals(ctx context.Context, channelIDText string) ([]RetentionSignal, error) {
-	rows, err := s.db.QueryContext(ctx,
-		`SELECT rs.id, rs.video_id, rs.playlist_id, rs.membership_source, rs.is_retention_signal, rs.detected_at
-		 FROM retention_signal rs
-		 JOIN video v ON v.video_id = rs.video_id
-		 WHERE v.channel_id = ?
-		 ORDER BY rs.detected_at DESC;`, channelIDText)
-	if err != nil {
-		return nil, fmt.Errorf("retention signals for %s: %w", channelIDText, err)
-	}
-	defer rows.Close()
-
-	out := make([]RetentionSignal, 0)
-	for rows.Next() {
-		var rs RetentionSignal
-		var detectedAt string
-		if err := rows.Scan(&rs.ID, &rs.VideoID, &rs.PlaylistID, &rs.MembershipSource,
-			&rs.IsRetentionSignal, &detectedAt); err != nil {
-			return nil, fmt.Errorf("scan retention signal: %w", err)
-		}
-		rs.DetectedAt, _ = time.Parse(time.RFC3339Nano, detectedAt)
-		out = append(out, rs)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate retention signals: %w", err)
-	}
-	return out, nil
-}
-
 // ListRetentionPlaylists returns active retention playlists.
 func (s *Store) ListRetentionPlaylists(ctx context.Context) ([]RetentionPlaylist, error) {
 	rows, err := s.db.QueryContext(ctx,
@@ -1002,42 +840,6 @@ func (s *Store) DeleteRetentionPlaylist(ctx context.Context, id int64) error {
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("retention playlist %d: %w", id, state.ErrNotFound)
-	}
-	return nil
-}
-
-// RecordRetentionSignal inserts or replaces a retention signal observation.
-func (s *Store) RecordRetentionSignal(ctx context.Context, videoID, playlistID, membershipSource string, isSignal bool) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO retention_signal (video_id, playlist_id, membership_source, is_retention_signal, detected_at)
-		 VALUES (?, ?, ?, ?, ?)
-		 ON CONFLICT(video_id, playlist_id) DO UPDATE SET
-		  membership_source = excluded.membership_source,
-		  is_retention_signal = excluded.is_retention_signal,
-		  detected_at = excluded.detected_at;`,
-		videoID, playlistID, membershipSource, isSignal, time.Now().UTC())
-	if err != nil {
-		return fmt.Errorf("record retention signal: %w", err)
-	}
-	return nil
-}
-
-// UpdateChannelRetained recomputes total_retained for a channel from retention
-// signals that count as genuine user-driven retention.
-func (s *Store) UpdateChannelRetained(ctx context.Context, channelIDText string) error {
-	var count int
-	err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(DISTINCT rs.video_id)
-		 FROM retention_signal rs
-		 JOIN video v ON v.video_id = rs.video_id
-		 WHERE v.channel_id = ? AND rs.is_retention_signal = 1;`, channelIDText).Scan(&count)
-	if err != nil {
-		return fmt.Errorf("count retained for %s: %w", channelIDText, err)
-	}
-	_, err = s.db.ExecContext(ctx,
-		`UPDATE channel SET total_retained = ? WHERE channel_id = ?;`, count, channelIDText)
-	if err != nil {
-		return fmt.Errorf("update retained for %s: %w", channelIDText, err)
 	}
 	return nil
 }

@@ -1,14 +1,24 @@
-import type { ChannelStats, ChannelDetail, TrendBucket, RouteMatchRate, RetentionPlaylist } from '../types'
+import type { ChannelsReport, ChannelDetail, TrendBucket, RouteMatchRate, RetentionPlaylist } from '../types'
 import { api } from './core'
 
-export async function listChannels(): Promise<ChannelStats[]> {
-  const data = await api<{ channels: ChannelStats[] }>('/api/analytics/channels')
-  return data.channels ?? []
+/** An inclusive range of UTC days (YYYY-MM-DD); omitted means all time. */
+export interface FiguresRange {
+  from: string
+  to: string
 }
 
-export async function getChannel(id: string): Promise<ChannelDetail | undefined> {
+function rangeQuery(range?: FiguresRange): string {
+  return range ? `?${new URLSearchParams({ from: range.from, to: range.to }).toString()}` : ''
+}
+
+export async function listChannels(range?: FiguresRange): Promise<ChannelsReport> {
+  const data = await api<ChannelsReport>(`/api/analytics/channels${rangeQuery(range)}`)
+  return { ...data, channels: data.channels ?? [] }
+}
+
+export async function getChannel(id: string, range?: FiguresRange): Promise<ChannelDetail | undefined> {
   try {
-    return await api<ChannelDetail>(`/api/analytics/channels/${encodeURIComponent(id)}`)
+    return await api<ChannelDetail>(`/api/analytics/channels/${encodeURIComponent(id)}${rangeQuery(range)}`)
   } catch (err) {
     if (err instanceof Error && err.message.includes('not found')) {
       return undefined

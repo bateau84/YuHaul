@@ -352,7 +352,6 @@ func TestSchemaContainsAllEntities(t *testing.T) {
 	require.NoError(t, rows.Err())
 
 	expected := []string{
-		"advisory",
 		"auth_tokens",
 		"channel",
 		"condition_audit",
@@ -365,7 +364,6 @@ func TestSchemaContainsAllEntities(t *testing.T) {
 		"quota_ledger",
 		"quota_settings",
 		"retention_playlist",
-		"retention_signal",
 		"route",
 		"route_action",
 		"route_condition",

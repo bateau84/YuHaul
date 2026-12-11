@@ -4,7 +4,7 @@ title: "SC-002: Investigating a Specific Rejection (Desktop, 3 minutes)"
 description: "Design scenario SC-002 of the YuHaul admin interface design specification."
 tags: [design, scenario, sc-002]
 status: accepted
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # SC-002: Investigating a Specific Rejection (Desktop, 3 minutes)
@@ -15,7 +15,7 @@ timestamp: 2026-12-09T00:00:00Z
 
 **Task sequence:**
 1. User navigates to Analytics > Channels
-2. User searches or scrolls to find the channel — sees it has 12 discoveries, 8 routed, 2 retained
+2. User searches or scrolls to find the channel — sees it has 12 picked up, 8 delivered and its kept figures *(wording updated 2026-12-11 for the channel figures of BR-045; it read "12 discoveries, 8 routed, 2 retained")*
 3. User clicks the channel — channel detail shows recent videos
 4. User finds the specific video — it shows "Rejected" badge
 5. User clicks the video — Decision Detail opens

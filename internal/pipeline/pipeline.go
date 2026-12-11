@@ -40,12 +40,6 @@ type Versioner interface {
 	ActiveVersionID(ctx context.Context) (*int64, error)
 }
 
-// AdvisoryGenerator scans channel statistics after a production run and creates
-// evidence-backed advisories. The system never acts autonomously.
-type AdvisoryGenerator interface {
-	GenerateAdvisories(ctx context.Context) error
-}
-
 // ConfigStore creates and retrieves configuration snapshots. It is a subset of
 // config.Store used by the pipeline to persist draft configurations for dry-run
 // and backtest modes. CreateTx lets proposal ingest commit the translated
@@ -84,14 +78,13 @@ type Pipeline struct {
 		GetDisplayMetadata(context.Context, string) (*metadata.TransientMetadata, error)
 		RunLifecycle(context.Context) error
 	}
-	auth              *auth.Service
-	broadcast         *Broadcaster
-	versioner         Versioner
-	queueStore        *queue.Store
-	configStore       ConfigStore
-	advisoryGenerator AdvisoryGenerator
-	logger            *slog.Logger
-	executionBinding  *auth.AuthorizationBinding
+	auth             *auth.Service
+	broadcast        *Broadcaster
+	versioner        Versioner
+	queueStore       *queue.Store
+	configStore      ConfigStore
+	logger           *slog.Logger
+	executionBinding *auth.AuthorizationBinding
 	// producerGate is the one-way startup-recovery gate (ADR-036 §2). It is
 	// producersUngated for a Pipeline that never began startup recovery.
 	producerGate atomic.Int32
@@ -160,16 +153,6 @@ func WithConfigStore(cs ConfigStore) Option {
 	return func(p *Pipeline) {
 		if cs != nil {
 			p.configStore = cs
-		}
-	}
-}
-
-// WithAdvisoryGenerator sets the generator that creates evidence-backed
-// advisories after production runs complete.
-func WithAdvisoryGenerator(g AdvisoryGenerator) Option {
-	return func(p *Pipeline) {
-		if g != nil {
-			p.advisoryGenerator = g
 		}
 	}
 }
@@ -602,12 +585,6 @@ func (p *Pipeline) completeRun(ctx context.Context, runID int64) {
 	}
 	if run == nil {
 		return
-	}
-
-	if p.isProductionRun(run.RunType) && p.advisoryGenerator != nil {
-		if err := p.advisoryGenerator.GenerateAdvisories(ctx); err != nil {
-			p.logger.WarnContext(ctx, "advisory generation failed", "run_id", runID, "diagnostic", diag.Encode(err, "unknown", "generate_advisory"))
-		}
 	}
 
 	p.broadcastEvent(runID, EventRunCompleted, payload(completedPayload{
@@ -1142,9 +1119,9 @@ func (p *Pipeline) executeDecision(ctx context.Context, runID int64, v *state.Vi
 
 	switch outcome {
 	case state.FinalOutcomeAccepted:
-		// Atomically mark the video completed and update channel counters. For
-		// v1, a routed (accepted) video is treated as retained because the
-		// retention-signal monitoring path is not yet wired into the pipeline.
+		// Atomically mark the video completed and update the channel's routed
+		// counter. A delivery is never a keep (BR-022 AC8): nothing here
+		// counts a video as kept.
 		if err := p.markVideoAccepted(ctx, runID, v); err != nil {
 			return outcome, err
 		}
@@ -1293,10 +1270,6 @@ func (p *Pipeline) markVideoAccepted(ctx context.Context, runID int64, v *state.
 	if err := p.stateStore.IncrementChannelRoutedTx(ctx, tx, v.ChannelID); err != nil {
 		_ = tx.Rollback()
 		return fmt.Errorf("increment routed for video %d: %w", v.ID, err)
-	}
-	if err := p.stateStore.IncrementChannelRetainedTx(ctx, tx, v.ChannelID); err != nil {
-		_ = tx.Rollback()
-		return fmt.Errorf("increment retained for video %d: %w", v.ID, err)
 	}
 
 	if err := tx.Commit(); err != nil {

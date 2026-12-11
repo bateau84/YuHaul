@@ -95,6 +95,8 @@ The derived metrics exception (above) waives part (ii) for approved analytics us
 | Authorization tokens | OAuth2 flow | §III.E.4.a | **Indefinite** |
 | Retention playlist membership | YouTube Data API | Authorized Data (structural) | 30 days (refresh cycle) |
 
+*Note 2026-12-11 ([ARD-012](ard-012-channel-figures-and-keeper-keep-signal.md), proposed; [BR-046](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC8).* Under the keeper-playlist design, membership is not stored beyond the check that reads it. Keeper playlist titles are not stored, and keeper item counts are held for at most 30 days. The counted marks and the per-channel kept counts derived from them are covered under [Open Questions](#open-questions). The row above is kept as written.
+
 ### The Fingerprint Question
 
 A "title fingerprint" is a normalized, lossy transformation of a video title computed for duplicate detection. Examples: lowercased token set, sorted word n-grams, phonetic hash.
@@ -234,6 +236,8 @@ This means recent decisions (within 30 days) display fully. Older decisions disp
 | Display of historical video titles | **Degraded** | Titles > 30 days old require refresh to display; fingerprint always available |
 
 ## Open Questions
+
+**Kept counts from keeper playlists (noted 2026-12-11).** [BR-046](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) has YuHaul store, long term, a counted mark for each video seen in one of the owner's keeper playlists, and the per-channel kept counts derived from those marks ([ARD-012](ard-012-channel-figures-and-keeper-keep-signal.md)). These are figures YuHaul derives from YouTube API data. Whether they may be stored long term falls under the questions below: the derived-data reading in OQ-1 and the derived-metrics exception in OQ-2. BR-046 AC10 and [BR-023](../../requirements/requirements/br-023-historical-statistics-over-time.md) point here. This note records the dependency only; it does not answer either question.
 
 ### OQ-1 — Fingerprint defensibility under strict reading
 

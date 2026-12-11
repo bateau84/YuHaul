@@ -579,8 +579,8 @@ func TestBacktest_DoesNotChangeChannelCounters(t *testing.T) {
 	createRetainedVideo(t, ctx, deps, prodRunID, "vid1", "ch1", "cool jazz live")
 
 	_, err = deps.db.ExecContext(ctx,
-		`INSERT INTO channel (channel_id, channel_name, first_discovered_at, last_discovered_at, total_discovered, total_routed, total_retained)
-		 VALUES (?, 'Channel One', ?, ?, 1, 0, 0);`,
+		`INSERT INTO channel (channel_id, channel_name, first_discovered_at, last_discovered_at, total_discovered, total_routed)
+		 VALUES (?, 'Channel One', ?, ?, 1, 0);`,
 		"ch1", time.Now().UTC(), time.Now().UTC())
 	require.NoError(t, err)
 

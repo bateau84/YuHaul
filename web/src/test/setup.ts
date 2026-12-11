@@ -41,12 +41,14 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
   const method = init?.method?.toUpperCase() ?? 'GET'
 
   // Analytics
+  // Channel figures take an optional inclusive day range (ARS-022 §5.1).
+  const figuresRange = search.get('from') && search.get('to') ? { from: search.get('from')!, to: search.get('to')! } : undefined
   if (path === '/api/analytics/channels' && method === 'GET') {
-    return jsonResponse({ channels: await mock.listChannels() })
+    return jsonResponse(await mock.listChannels(figuresRange))
   }
   const channelMatch = path.match(/^\/api\/analytics\/channels\/([^/]+)$/)
   if (channelMatch && method === 'GET') {
-    const channel = await mock.getChannel(decodeURIComponent(channelMatch[1]))
+    const channel = await mock.getChannel(decodeURIComponent(channelMatch[1]), figuresRange)
     if (!channel) return jsonResponse({ error: 'not found' }, 404)
     return jsonResponse(channel)
   }
@@ -263,24 +265,6 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     const state = await mock.cancelCorpusImport(decodeURIComponent(importCancelMatch[1]))
     if (!state) return jsonResponse({ error: 'import not found' }, 404)
     return jsonResponse(state, 202)
-  }
-
-  // Advisories
-  if (path === '/api/analytics/advisories' && method === 'GET') {
-    return jsonResponse({ advisories: await mock.listAdvisories() })
-  }
-  const channelAdvisoryMatch = path.match(/^\/api\/analytics\/channels\/([^/]+)\/advisories$/)
-  if (channelAdvisoryMatch && method === 'GET') {
-    return jsonResponse({ advisories: await mock.listChannelAdvisories(decodeURIComponent(channelAdvisoryMatch[1])) })
-  }
-  const advisoryActionMatch = path.match(/^\/api\/analytics\/advisories\/(\d+)\/(dismiss|ignore|act)$/)
-  if (advisoryActionMatch && method === 'POST') {
-    const id = Number(advisoryActionMatch[1])
-    const action = advisoryActionMatch[2]
-    if (action === 'dismiss') await mock.dismissAdvisory(id)
-    else if (action === 'ignore') await mock.ignoreAdvisory(id)
-    else await mock.actOnAdvisory(id, 'Reviewed channel on YouTube')
-    return new Response(null, { status: 204 })
   }
 
   // Account

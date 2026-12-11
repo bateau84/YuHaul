@@ -1,109 +1,95 @@
 import { describe, it, expect } from 'vitest'
-import { parseChannelSort, sortChannels, nextChannelSort, formatUsefulness, DEFAULT_CHANNEL_SORT } from './channelSort'
-import type { ChannelStats } from '../types'
+import { parseChannelSort, sortChannels, nextChannelSort, DEFAULT_CHANNEL_SORT, type ChannelSortKey } from './channelSort'
+import type { ChannelFigures, FigureRate } from '../types'
 
-function ch(name: string, over: Partial<ChannelStats> = {}): ChannelStats {
+const notMeasured = { status: 'not_measured', reason: 'no_keeper_designated' } as const
+const rate = (n: number, d: number): FigureRate =>
+  d === 0 ? { status: 'no_data', numerator: n, denominator: 0 } : { status: 'measured', numerator: n, denominator: d, value: n / d }
+
+function ch(name: string, over: Partial<ChannelFigures> = {}): ChannelFigures {
   return {
     channel_id: `UC${name}`,
     channel_name: name,
-    total_discovered: 0,
-    total_routed: 0,
-    total_retained: 0,
-    usefulness_rate: 0,
-    yield: 0,
+    last_discovered_at: null,
+    picked_up: 0,
+    delivered: 0,
+    kept: notMeasured,
+    kept_of_picked_up: notMeasured,
+    kept_of_delivered: notMeasured,
+    duplicates: 0,
+    duplicate_share: rate(0, 0),
+    delivery_trend: { recent: rate(0, 0), earlier: rate(0, 0), direction: null, change: null, left_out_initial_backlog: null },
+    keep_trend: { recent: notMeasured, earlier: notMeasured, direction: null, change: null, left_out_initial_backlog: null },
     ...over,
   }
 }
 
-const names = (cs: ChannelStats[]) => cs.map((c) => c.channel_name)
-
-describe('formatUsefulness', () => {
-  it('shows one decimal percent, and a dash when there is no value', () => {
-    expect(formatUsefulness(0.4444)).toBe('44.4%')
-    expect(formatUsefulness(0)).toBe('0.0%')
-    expect(formatUsefulness(null)).toBe('—')
-    expect(formatUsefulness(undefined)).toBe('—')
-    expect(formatUsefulness(Number.NaN)).toBe('—')
-  })
-})
+const names = (cs: ChannelFigures[]) => cs.map((c) => c.channel_name)
 
 describe('parseChannelSort', () => {
-  it('defaults to usefulness, highest first', () => {
-    expect(parseChannelSort(new URLSearchParams())).toEqual({ key: 'usefulness', dir: 'desc' })
-    expect(DEFAULT_CHANNEL_SORT).toEqual({ key: 'usefulness', dir: 'desc' })
+  it('defaults to picked up, highest first', () => {
+    expect(parseChannelSort(new URLSearchParams())).toEqual({ key: 'picked_up', dir: 'desc' })
+    expect(DEFAULT_CHANNEL_SORT).toEqual({ key: 'picked_up', dir: 'desc' })
   })
 
-  it('reads a valid sort and direction', () => {
-    expect(parseChannelSort(new URLSearchParams('sort=channel&dir=asc'))).toEqual({ key: 'channel', dir: 'asc' })
-    expect(parseChannelSort(new URLSearchParams('tab=x&sort=routed&dir=desc'))).toEqual({ key: 'routed', dir: 'desc' })
+  it('reads every new key', () => {
+    for (const key of ['channel', 'picked_up', 'delivered', 'kept', 'kept_of_picked_up', 'kept_of_delivered', 'duplicates', 'duplicate_share', 'trend'] as ChannelSortKey[]) {
+      expect(parseChannelSort(new URLSearchParams(`sort=${key}&dir=asc`))).toEqual({ key, dir: 'asc' })
+    }
   })
 
-  it.each(['sort=bogus&dir=asc', 'sort=channel&dir=up', 'sort=channel', 'dir=asc', 'sort=__proto__&dir=asc'])(
-    'falls back to the default for invalid %s',
-    (q) => {
-      expect(parseChannelSort(new URLSearchParams(q))).toEqual(DEFAULT_CHANNEL_SORT)
-    },
+  it.each(['sort=discovered&dir=asc', 'sort=routed&dir=desc', 'sort=retained&dir=asc', 'sort=usefulness&dir=desc', 'sort=channel&dir=up', 'sort=__proto__&dir=asc'])(
+    'falls back to the default for the retired or invalid %s',
+    (q) => expect(parseChannelSort(new URLSearchParams(q))).toEqual(DEFAULT_CHANNEL_SORT),
   )
 })
 
 describe('nextChannelSort', () => {
-  it('reverses the active column', () => {
-    expect(nextChannelSort({ key: 'usefulness', dir: 'desc' }, 'usefulness')).toEqual({ key: 'usefulness', dir: 'asc' })
-    expect(nextChannelSort({ key: 'usefulness', dir: 'asc' }, 'usefulness')).toEqual({ key: 'usefulness', dir: 'desc' })
-  })
-
-  it('starts text ascending and numbers highest first', () => {
+  it('reverses the active column and starts numbers high, names low', () => {
+    expect(nextChannelSort({ key: 'picked_up', dir: 'desc' }, 'picked_up')).toEqual({ key: 'picked_up', dir: 'asc' })
     expect(nextChannelSort(DEFAULT_CHANNEL_SORT, 'channel')).toEqual({ key: 'channel', dir: 'asc' })
-    expect(nextChannelSort(DEFAULT_CHANNEL_SORT, 'retained')).toEqual({ key: 'retained', dir: 'desc' })
+    expect(nextChannelSort(DEFAULT_CHANNEL_SORT, 'trend')).toEqual({ key: 'trend', dir: 'desc' })
   })
 })
 
 describe('sortChannels', () => {
-  it('sorts names case-insensitively in both directions', () => {
-    const cs = [ch('beta'), ch('Alpha'), ch('gamma')]
-    expect(names(sortChannels(cs, { key: 'channel', dir: 'asc' }))).toEqual(['Alpha', 'beta', 'gamma'])
-    expect(names(sortChannels(cs, { key: 'channel', dir: 'desc' }))).toEqual(['gamma', 'beta', 'Alpha'])
+  it('sorts counts both ways with ties by name', () => {
+    const cs = [ch('b', { picked_up: 5 }), ch('a', { picked_up: 5 }), ch('c', { picked_up: 9 })]
+    expect(names(sortChannels(cs, { key: 'picked_up', dir: 'desc' }, 'delivery'))).toEqual(['c', 'a', 'b'])
+    expect(names(sortChannels(cs, { key: 'picked_up', dir: 'asc' }, 'delivery'))).toEqual(['a', 'b', 'c'])
   })
 
-  it('sorts numbers numerically, not as text', () => {
-    const cs = [ch('a', { total_discovered: 9 }), ch('b', { total_discovered: 100 }), ch('c', { total_discovered: 20 })]
-    expect(names(sortChannels(cs, { key: 'discovered', dir: 'asc' }))).toEqual(['a', 'c', 'b'])
-    expect(names(sortChannels(cs, { key: 'discovered', dir: 'desc' }))).toEqual(['b', 'c', 'a'])
+  // W1: no data and not measured sort last in both directions.
+  it('puts no-data rates last in both directions', () => {
+    const cs = [ch('empty', { duplicate_share: rate(0, 0) }), ch('half', { duplicate_share: rate(1, 2) }), ch('tenth', { duplicate_share: rate(1, 10) })]
+    expect(names(sortChannels(cs, { key: 'duplicate_share', dir: 'desc' }, 'delivery'))).toEqual(['half', 'tenth', 'empty'])
+    expect(names(sortChannels(cs, { key: 'duplicate_share', dir: 'asc' }, 'delivery'))).toEqual(['tenth', 'half', 'empty'])
   })
 
-  it.each([
-    ['routed', 'total_routed'],
-    ['retained', 'total_retained'],
-    ['usefulness', 'usefulness_rate'],
-  ] as const)('sorts %s by %s', (key, field) => {
-    const cs = [ch('a', { [field]: 0.5 }), ch('b', { [field]: 0.9 }), ch('c', { [field]: 0.1 })]
-    expect(names(sortChannels(cs, { key, dir: 'desc' }))).toEqual(['b', 'a', 'c'])
+  it('puts not-measured kept last in both directions, ties by name', () => {
+    const measuredKept = (v: number) => ({ status: 'measured', value: v }) as const
+    const cs = [ch('z'), ch('two', { kept: measuredKept(2) }), ch('y'), ch('one', { kept: measuredKept(1) })]
+    expect(names(sortChannels(cs, { key: 'kept', dir: 'desc' }, 'delivery'))).toEqual(['two', 'one', 'y', 'z'])
+    expect(names(sortChannels(cs, { key: 'kept', dir: 'asc' }, 'delivery'))).toEqual(['one', 'two', 'y', 'z'])
   })
 
-  it('puts unknown values last in both directions', () => {
-    const unknown = ch('unknown', { usefulness_rate: null as unknown as number })
-    const nan = ch('nan', { usefulness_rate: Number.NaN })
-    const cs = [unknown, ch('low', { usefulness_rate: 0.1 }), nan, ch('high', { usefulness_rate: 0.9 })]
-    expect(names(sortChannels(cs, { key: 'usefulness', dir: 'desc' }))).toEqual(['high', 'low', 'nan', 'unknown'])
-    expect(names(sortChannels(cs, { key: 'usefulness', dir: 'asc' }))).toEqual(['low', 'high', 'nan', 'unknown'])
+  it('sorts rates by exact value, not the rounded display', () => {
+    // 1/3 and 333/1000 both show 33.3%.
+    const cs = [ch('third', { duplicate_share: rate(1, 3) }), ch('close', { duplicate_share: rate(333, 1000) })]
+    expect(names(sortChannels(cs, { key: 'duplicate_share', dir: 'desc' }, 'delivery'))).toEqual(['third', 'close'])
   })
 
-  it('breaks ties by channel name ascending, whatever the direction', () => {
-    const cs = [ch('zed', { total_routed: 3 }), ch('Amy', { total_routed: 3 }), ch('mid', { total_routed: 5 })]
-    expect(names(sortChannels(cs, { key: 'routed', dir: 'desc' }))).toEqual(['mid', 'Amy', 'zed'])
-    expect(names(sortChannels(cs, { key: 'routed', dir: 'asc' }))).toEqual(['Amy', 'zed', 'mid'])
+  it('sorts the shown trend by its change, unknown last', () => {
+    const tr = (change: number | null) => ({ recent: rate(1, 2), earlier: rate(1, 2), direction: change === null ? null : ('up' as const), change, left_out_initial_backlog: null })
+    const cs = [ch('none', { delivery_trend: tr(null) }), ch('down', { delivery_trend: tr(-0.2) }), ch('up', { delivery_trend: tr(0.1) })]
+    expect(names(sortChannels(cs, { key: 'trend', dir: 'desc' }, 'delivery'))).toEqual(['up', 'down', 'none'])
+    expect(names(sortChannels(cs, { key: 'trend', dir: 'asc' }, 'delivery'))).toEqual(['down', 'up', 'none'])
+    // With the keep trend shown, every row is not measured: name order.
+    expect(names(sortChannels(cs, { key: 'trend', dir: 'desc' }, 'keep'))).toEqual(['down', 'none', 'up'])
   })
 
-  it('sorts usefulness by the value as displayed, so visibly equal rows fall back to name', () => {
-    // 0.4444 and 0.4436 both display as 44.4%.
-    const cs = [ch('zed', { usefulness_rate: 0.4444 }), ch('amy', { usefulness_rate: 0.4436 }), ch('low', { usefulness_rate: 0.1 })]
-    expect(names(sortChannels(cs, { key: 'usefulness', dir: 'desc' }))).toEqual(['amy', 'zed', 'low'])
-    expect(names(sortChannels(cs, { key: 'usefulness', dir: 'asc' }))).toEqual(['low', 'amy', 'zed'])
-  })
-
-  it('does not mutate its input', () => {
-    const cs = [ch('b'), ch('a')]
-    sortChannels(cs, { key: 'channel', dir: 'asc' })
-    expect(names(cs)).toEqual(['b', 'a'])
+  it('orders a channel without a name by its ID', () => {
+    const cs = [ch('Zed'), { ...ch('x'), channel_name: null, channel_id: 'UCa' }]
+    expect(sortChannels(cs, { key: 'channel', dir: 'asc' }, 'delivery').map((c) => c.channel_id)).toEqual(['UCa', 'UCZed'])
   })
 })

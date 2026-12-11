@@ -1012,17 +1012,6 @@ func (s *Store) IncrementChannelRoutedTx(ctx context.Context, tx *sql.Tx, channe
 	return nil
 }
 
-// IncrementChannelRetainedTx increments a channel's total_retained counter
-// within an existing transaction.
-func (s *Store) IncrementChannelRetainedTx(ctx context.Context, tx *sql.Tx, channelIDText string) error {
-	_, err := tx.ExecContext(ctx,
-		`UPDATE channel SET total_retained = total_retained + 1 WHERE channel_id = ?;`, channelIDText)
-	if err != nil {
-		return fmt.Errorf("increment channel retained %s: %w", channelIDText, err)
-	}
-	return nil
-}
-
 // RecomputeRunCountersFromDecisions recomputes outcome counters for a
 // replay/backtest run from the route decisions recorded in the run. Videos are
 // counted as accepted when at least one route matched, rejected when no route

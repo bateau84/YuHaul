@@ -7,7 +7,11 @@ import type {
   Run,
   VideoOutcome,
   DecisionDetail,
-  ChannelStats,
+  ChannelFigures,
+  ChannelsReport,
+  FigureRate,
+  FigureTrend,
+  VideoProvenance,
   ChannelDetail,
   TrendBucket,
   RouteMatchRate,
@@ -20,7 +24,6 @@ import type {
   DeferredItem,
   DeferredPage,
   DeferredReason,
-  Advisory,
   RetentionPlaylist,
   Playlist,
   CorpusImportPreview,
@@ -228,75 +231,86 @@ const mockDecisionDetails: Record<string, DecisionDetail> = {
   },
 }
 
-const mockChannels: ChannelDetail[] = [
+// Channel figures (ARS-022 §7). Kept is not measured until keeper checks exist.
+const keepNotMeasured = { status: 'not_measured', reason: 'no_keeper_designated' } as const
+
+function rate(numerator: number, denominator: number): FigureRate {
+  return denominator === 0
+    ? { status: 'no_data', numerator, denominator: 0 }
+    : { status: 'measured', numerator, denominator, value: numerator / denominator }
+}
+
+function trend(recent: FigureRate, earlier: FigureRate): FigureTrend {
+  if (recent.status !== 'measured' || earlier.status !== 'measured') {
+    return { recent, earlier, direction: null, change: null, left_out_initial_backlog: null }
+  }
+  const diff = recent.numerator * earlier.denominator - earlier.numerator * recent.denominator
+  return {
+    recent,
+    earlier,
+    direction: diff > 0 ? 'up' : diff < 0 ? 'down' : 'unchanged',
+    change: recent.value - earlier.value,
+    left_out_initial_backlog: null,
+  }
+}
+
+function figures(channel_id: string, channel_name: string, pickedUp: number, delivered: number, duplicates: number, recent: [number, number], earlier: [number, number]): ChannelFigures {
+  return {
+    channel_id,
+    channel_name,
+    last_discovered_at: '2026-09-08T06:00:00Z',
+    picked_up: pickedUp,
+    delivered,
+    kept: keepNotMeasured,
+    kept_of_picked_up: keepNotMeasured,
+    kept_of_delivered: keepNotMeasured,
+    duplicates,
+    duplicate_share: rate(duplicates, pickedUp),
+    delivery_trend: trend(rate(recent[0], recent[1]), rate(earlier[0], earlier[1])),
+    keep_trend: { recent: keepNotMeasured, earlier: keepNotMeasured, direction: null, change: null, left_out_initial_backlog: null },
+  }
+}
+
+interface MockChannel {
+  figures: ChannelFigures
+  duplicate_provenance: ChannelDetail['duplicate_provenance']
+  recent_videos: ChannelDetail['recent_videos']
+  recent_video_provenance: VideoProvenance[]
+  matched_routes: ChannelDetail['matched_routes']
+}
+
+const mockChannels: MockChannel[] = [
   {
-    channel_id: 'UCdemo1',
-    channel_name: 'Jazz Club',
-    total_discovered: 60,
-    total_routed: 12,
-    total_retained: 8,
-    usefulness_rate: 0.133,
-    yield: 0.2,
-    duplicate_rate: 0.25,
+    figures: figures('UCdemo1', 'Jazz Club', 60, 12, 15, [3, 20], [9, 40]),
     duplicate_provenance: { discovery_credit: 45, relevance_credit: 15 },
-    retention_signals: { user_driven: 6, yuhaul_routed: 2 },
     recent_videos: [{ id: 1001, video_id: 'dQw4w9WgXcQ', channel_id: 'UCdemo1', title: 'Late Night Jazz Mix', processing_state: 'completed', final_outcome: 'accepted', discovered_at: '2026-09-08T06:00:00Z' }],
-    recent_video_provenance: [
-      { video_id: 'dQw4w9WgXcQ', title: 'Late Night Jazz Mix', duplicate_credit: 'discovery', retention_source: 'user_driven' },
-    ],
+    recent_video_provenance: [{ video_id: 'dQw4w9WgXcQ', title: 'Late Night Jazz Mix', duplicate_credit: 'discovery' }],
     matched_routes: [{ route_id: '3a554e96-47ba-4f3d-a7bb-a61e3f50c1ce', name: 'Music Discovery', match_count: 2 }],
-    advisories: [
-      {
-        id: 1,
-        channel_id: 'UCdemo1',
-        channel_name: 'Jazz Club',
-        advisory_type: 'low_usefulness',
-        generated_at: '2026-09-08T00:00:00Z',
-        status: 'active',
-        evidence_snapshot: {
-          window_days: 90,
-          discovered: 60,
-          routed: 12,
-          retained: 8,
-          threshold: 0.1,
-        },
-      },
-    ],
   },
   {
-    channel_id: 'UCdemo2',
-    channel_name: 'Focus Sounds',
-    total_discovered: 30,
-    total_routed: 4,
-    total_retained: 1,
-    usefulness_rate: 0.033,
-    yield: 0.133,
-    duplicate_rate: 0.667,
+    figures: figures('UCdemo2', 'Focus Sounds', 30, 4, 20, [0, 0], [4, 30]),
     duplicate_provenance: { discovery_credit: 10, relevance_credit: 20 },
-    retention_signals: { user_driven: 1, yuhaul_routed: 0 },
     recent_videos: [{ id: 1002, video_id: 'abc123', channel_id: 'UCdemo2', title: 'Ambient Study Session', processing_state: 'evaluated', final_outcome: 'rejected', discovered_at: '2026-09-08T06:00:00Z' }],
-    recent_video_provenance: [
-      { video_id: 'abc123', title: 'Ambient Study Session', duplicate_credit: 'relevance', retention_source: 'user_driven' },
-    ],
+    recent_video_provenance: [{ video_id: 'abc123', title: 'Ambient Study Session', duplicate_credit: 'relevance' }],
     matched_routes: [{ route_id: '4c7c3b7e-f09e-4bf4-9b55-aec0cf479b51', name: 'Ambient', match_count: 1 }],
-    advisories: [
-      {
-        id: 2,
-        channel_id: 'UCdemo2',
-        channel_name: 'Focus Sounds',
-        advisory_type: 'high_duplicate_rate',
-        generated_at: '2026-09-07T00:00:00Z',
-        status: 'active',
-        evidence_snapshot: {
-          window_days: 90,
-          discovered: 30,
-          duplicate_matches: 20,
-          threshold: 0.5,
-        },
-      },
-    ],
   },
 ]
+
+function mockReportFrame(range?: { from: string; to: string }): Omit<ChannelsReport, 'channels'> {
+  const recentDays = mockSettings.channel_trend_recent_days ?? 30
+  const earlierDays = mockSettings.channel_trend_earlier_days ?? 90
+  const now = Date.parse('2026-12-11T09:00:00Z')
+  const day = 24 * 60 * 60 * 1000
+  const iso = (ms: number) => new Date(ms).toISOString()
+  return {
+    period: range ? { kind: 'range', from: range.from, to: range.to } : { kind: 'all_time' },
+    trend_windows: {
+      recent: { from: iso(now - recentDays * day), to: iso(now), days: recentDays },
+      earlier: { from: iso(now - (recentDays + earlierDays) * day), to: iso(now - recentDays * day), days: earlierDays },
+    },
+    keep: { status: 'not_measured', reason: 'no_keeper_designated', as_of: null, keepers_not_yet_checked: 0, keepers_not_counting: 0, last_check: null },
+  }
+}
 
 const mockTrends: TrendBucket[] = Array.from({ length: 14 }).map((_, i) => ({
   bucket: `2026-08-${String(26 + i).padStart(2, '0')}T00:00:00Z`,
@@ -348,6 +362,8 @@ let mockSettings: Settings = {
   duplicate_behavior: 'continue',
   account_connected: true,
   account_email: 'user@example.com',
+  channel_trend_recent_days: 30,
+  channel_trend_earlier_days: 90,
 }
 
 const mockErrors: ErrorEntry[] = [
@@ -604,14 +620,17 @@ export async function startBacktest(proposed: { routes: Route[]; duplicate_thres
   return { run_id: id, status: 'completed', comparison }
 }
 
-export async function listChannels(): Promise<ChannelStats[]> {
+export async function listChannels(range?: { from: string; to: string }): Promise<ChannelsReport> {
   await delay()
-  return mockChannels.map((c) => ({ ...c }))
+  return { ...mockReportFrame(range), channels: mockChannels.map((c) => ({ ...c.figures })) }
 }
 
-export async function getChannel(id: string): Promise<ChannelDetail | undefined> {
+export async function getChannel(id: string, range?: { from: string; to: string }): Promise<ChannelDetail | undefined> {
   await delay()
-  return mockChannels.find((c) => c.channel_id === id)
+  const c = mockChannels.find((x) => x.figures.channel_id === id)
+  if (!c) return undefined
+  const { figures: f, ...rest } = c
+  return { ...mockReportFrame(range), figures: { ...f }, ...rest }
 }
 
 export async function getTrends(
@@ -889,46 +908,6 @@ export async function getCorpusImportMetadata(): Promise<CorpusImportMetadata> {
 
 export async function cancelCorpusImport(_importId: string): Promise<CorpusImportStatus | undefined> {
   throw new Error('corpus import cancel is not configured in the mock layer')
-}
-
-export async function listAdvisories(): Promise<Advisory[]> {
-  await delay()
-  return mockChannels.flatMap((c) => c.advisories ?? [])
-}
-
-export async function listChannelAdvisories(channelId: string): Promise<Advisory[]> {
-  await delay()
-  return mockChannels.find((c) => c.channel_id === channelId)?.advisories ?? []
-}
-
-export async function dismissAdvisory(id: number): Promise<void> {
-  await delay()
-  for (const c of mockChannels) {
-    const a = c.advisories?.find((x) => x.id === id)
-    if (a) a.status = 'dismissed'
-  }
-}
-
-export async function ignoreAdvisory(id: number): Promise<void> {
-  await delay()
-  for (const c of mockChannels) {
-    const a = c.advisories?.find((x) => x.id === id)
-    if (a) {
-      a.status = 'ignored'
-      a.ignored_until = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
-    }
-  }
-}
-
-export async function actOnAdvisory(id: number, action: string): Promise<void> {
-  await delay()
-  for (const c of mockChannels) {
-    const a = c.advisories?.find((x) => x.id === id)
-    if (a) {
-      a.status = 'acted_upon'
-      a.action_taken = action
-    }
-  }
 }
 
 export async function getAccountStatus() {

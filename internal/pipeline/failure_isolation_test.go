@@ -507,7 +507,7 @@ func TestADR006_SweepIsIdempotentAcrossCrashAndRestart(t *testing.T) {
 	require.Equal(t, state.RunStatusInterrupted, e.run(t).Status)
 	sinks := e.rows(t, `SELECT id, video_id, run_id, status, created_at FROM error_entry ORDER BY id`)
 	require.Len(t, sinks, 3)
-	routedBefore := e.rows(t, `SELECT channel_id, total_routed, total_retained FROM channel ORDER BY channel_id`)
+	routedBefore := e.rows(t, `SELECT channel_id, total_routed FROM channel ORDER BY channel_id`)
 
 	// Restart: the run is resumed to the same failure and the sweep runs again.
 	_, err = e.db().ExecContext(e.ctx, `DROP TRIGGER crash_before_failed`)
@@ -519,7 +519,7 @@ func TestADR006_SweepIsIdempotentAcrossCrashAndRestart(t *testing.T) {
 	for _, v := range e.routed {
 		require.Equal(t, 1, e.activeSinks(t, v.ID, e.runID))
 	}
-	require.Equal(t, routedBefore, e.rows(t, `SELECT channel_id, total_routed, total_retained FROM channel ORDER BY channel_id`), "the sweep changes no counters")
+	require.Equal(t, routedBefore, e.rows(t, `SELECT channel_id, total_routed FROM channel ORDER BY channel_id`), "the sweep changes no counters")
 }
 
 // guardBlockedRun runs test 1's scenario and returns A's retained sink.

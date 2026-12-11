@@ -1259,6 +1259,14 @@ func TestAnalyticsRoutesReachable(t *testing.T) {
 		{"POST", "/api/settings/retention-playlists", `{"playlist_id":"PLx","playlist_name":"x"}`, http.StatusCreated},
 		{"GET", "/api/runs/" + strconv.FormatInt(runID, 10) + "/stats", "", http.StatusOK},
 		{"GET", "/api/runs/" + strconv.FormatInt(runID, 10) + "/route-stats", "", http.StatusOK},
+		{"GET", "/api/analytics/channels", "", http.StatusOK},
+		// Channel advisories are retired (BR-044 AC6, ARS-022 §5.5, F11).
+		{"GET", "/api/analytics/advisories", "", http.StatusNotFound},
+		{"POST", "/api/analytics/advisories/1/dismiss", "", http.StatusNotFound},
+		{"POST", "/api/analytics/advisories/1/ignore", "", http.StatusNotFound},
+		{"POST", "/api/analytics/advisories/1/act", `{"action_taken":"x"}`, http.StatusNotFound},
+		{"GET", "/api/analytics/channels/UC1/advisories", "", http.StatusNotFound},
+		{"GET", "/api/analytics/channels/UC1/retention-signals", "", http.StatusNotFound},
 	}
 
 	for _, tc := range cases {

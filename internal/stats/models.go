@@ -1,5 +1,5 @@
 // Package stats implements YuHaul's analytics layer: run/route/channel
-// statistics, temporal aggregation, duplicate provenance, and retention signals.
+// statistics, temporal aggregation, channel figures and duplicate provenance.
 package stats
 
 import "time"
@@ -57,20 +57,6 @@ type RouteStats struct {
 	ActionsFailed    int `json:"actions_failed"`
 }
 
-// ChannelStats are materialized counters for a channel.
-type ChannelStats struct {
-	ChannelID        string            `json:"channel_id"`
-	ChannelName      string            `json:"channel_name"`
-	TotalDiscovered  int               `json:"total_discovered"`
-	TotalRouted      int               `json:"total_routed"`
-	TotalRetained    int               `json:"total_retained"`
-	Yield            float64           `json:"yield"`
-	UsefulnessRate   float64           `json:"usefulness_rate"`
-	DuplicateRate    float64           `json:"duplicate_rate"`
-	LastDiscoveredAt *time.Time        `json:"last_discovered_at,omitempty"`
-	Advisories       []AdvisorySummary `json:"advisories,omitempty"`
-}
-
 // TemporalBucket aggregates run outcomes over a calendar period (BR-023
 // AC10–AC13). Outcome counts come from every counted run; VideosDiscovered
 // and AcceptanceRate come only from runs whose discovery finished.
@@ -119,17 +105,6 @@ type RetentionPlaylist struct {
 	LastCheckedAt  *time.Time `json:"last_checked_at,omitempty"`
 }
 
-// RetentionSignal records whether a video's playlist membership counts as a
-// genuine retention signal, and why.
-type RetentionSignal struct {
-	ID                int64     `json:"id"`
-	VideoID           string    `json:"video_id"`
-	PlaylistID        string    `json:"playlist_id"`
-	MembershipSource  string    `json:"membership_source"`
-	IsRetentionSignal bool      `json:"is_retention_signal"`
-	DetectedAt        time.Time `json:"detected_at"`
-}
-
 // QuotaBreakdown returns the ledger entries for a run or date range.
 type QuotaBreakdown struct {
 	Date      string `json:"date"`
@@ -159,12 +134,6 @@ type DuplicateProvenanceBreakdown struct {
 	RelevanceCredit int `json:"relevance_credit"`
 }
 
-// RetentionProvenanceBreakdown counts retention signals by source.
-type RetentionProvenanceBreakdown struct {
-	UserDriven   int `json:"user_driven"`
-	YuhaulRouted int `json:"yuhaul_routed"`
-}
-
 // MatchedRoute is one route identity's production match evidence for a
 // channel: the stable public UUID, the current display label, and the number
 // of distinct channel videos that route matched in production runs. Name is a
@@ -175,39 +144,42 @@ type MatchedRoute struct {
 	MatchCount int    `json:"match_count"`
 }
 
-// ChannelDetail enriches ChannelStats with provenance, recent videos, matched
-// routes, and advisories for the channel analysis view.
+// ChannelDetail is one channel's analysis view: its figures for the period,
+// computed by the same read as the channels table so the values agree
+// (BR-045 AC10), plus matched routes, duplicate credit and recent videos.
 type ChannelDetail struct {
-	ChannelStats
+	Period       PeriodView     `json:"period"`
+	TrendWindows TrendWindows   `json:"trend_windows"`
+	Keep         KeepStatus     `json:"keep"`
+	Figures      ChannelFigures `json:"figures"`
+	// DuplicateProvenance is the channel's discovery versus relevance credit.
 	DuplicateProvenance DuplicateProvenanceBreakdown `json:"duplicate_provenance"`
-	RetentionSignals    RetentionProvenanceBreakdown `json:"retention_signals"`
 	RecentVideos        []VideoSummary               `json:"recent_videos"`
-	// RecentVideoProvenance is the depth-0 JSON key for per-video provenance;
-	// it is matched client-side against recent_videos by video_id.
+	// RecentVideoProvenance is matched client-side against recent_videos by
+	// video_id.
 	RecentVideoProvenance []VideoProvenance `json:"recent_video_provenance"`
 	// MatchedRoutes holds one entry per route identity with production match
 	// evidence for this channel; same-named routes stay separate (ARS-001).
 	MatchedRoutes []MatchedRoute `json:"matched_routes"`
-	// Advisories shadows the embedded ChannelStats.Advisories at JSON depth 0.
-	// Both serialize under "advisories" (the client contract); only this one is
-	// populated on the detail path.
-	Advisories []AdvisorySummary `json:"advisories"`
+
+	timings readTimings
 }
 
 // VideoSummary is the subset of video state exposed on the channel detail view.
 type VideoSummary struct {
-	ID              int64      `json:"id"`
-	VideoID         string     `json:"video_id"`
-	ChannelID       string     `json:"channel_id"`
-	Title           string     `json:"title,omitempty"`
-	ProcessingState string     `json:"processing_state"`
-	FinalOutcome    string     `json:"final_outcome"`
-	PublishedAt     *time.Time `json:"published_at,omitempty"`
-	DiscoveredAt    time.Time  `json:"discovered_at"`
-	CompletedAt     *time.Time `json:"completed_at,omitempty"`
+	ID              int64  `json:"id"`
+	VideoID         string `json:"video_id"`
+	ChannelID       string `json:"channel_id"`
+	Title           string `json:"title,omitempty"`
+	ProcessingState string `json:"processing_state"`
+	// FinalOutcome is null while the video has no final outcome yet.
+	FinalOutcome *string    `json:"final_outcome"`
+	PublishedAt  *time.Time `json:"published_at,omitempty"`
+	DiscoveredAt time.Time  `json:"discovered_at"`
+	CompletedAt  *time.Time `json:"completed_at,omitempty"`
 }
 
-// VideoProvenance tags a recent video with duplicate/retention provenance.
+// VideoProvenance tags a recent video with duplicate provenance.
 // DuplicateCredit is "discovery" when the video was the earlier native
 // observation of a distinct matched pair and "relevance" when it was the
 // later one (ADR-014); it is absent when the video holds no chronology-based
@@ -215,19 +187,4 @@ type VideoSummary struct {
 type VideoProvenance struct {
 	VideoID         string  `json:"video_id"`
 	DuplicateCredit *string `json:"duplicate_credit,omitempty"`
-	RetentionSource *string `json:"retention_source,omitempty"`
-}
-
-// AdvisorySummary is the subset of an advisory shown on the channel view. Its
-// JSON vocabulary matches the web client's Advisory type.
-type AdvisorySummary struct {
-	ID               int64          `json:"id"`
-	ChannelID        string         `json:"channel_id"`
-	ChannelName      string         `json:"channel_name"`
-	AdvisoryType     string         `json:"advisory_type"`
-	Status           string         `json:"status"`
-	GeneratedAt      time.Time      `json:"generated_at"`
-	IgnoredUntil     *time.Time     `json:"ignored_until,omitempty"`
-	ActionTaken      *string        `json:"action_taken,omitempty"`
-	EvidenceSnapshot map[string]any `json:"evidence_snapshot"`
 }

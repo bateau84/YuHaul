@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,7 +18,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bateau84/YuHaul/internal/advisory"
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
@@ -68,17 +68,178 @@ func TestHandler_ListChannels(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 10, 5, 1)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 10, 5)
+	runID := seedRun(t, ctx, db)
+	seedVideo(t, ctx, db, "v1", "UC1", runID)
 
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := NewHandler(service, logger).Handler()
-
+	handler := NewHandler(service, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 	req := httptest.NewRequest(http.MethodGet, "/api/analytics/channels", nil)
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 
-	assert.Equal(t, http.StatusOK, rec.Code)
-	assert.Contains(t, rec.Body.String(), "UC1")
+	var payload map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+	assert.Equal(t, map[string]any{"kind": "all_time"}, payload["period"])
+	assert.Equal(t, map[string]any{
+		"status": "not_measured", "reason": "no_keeper_designated", "as_of": nil,
+		"keepers_not_yet_checked": float64(0), "keepers_not_counting": float64(0), "last_check": nil,
+	}, payload["keep"])
+	windows := payload["trend_windows"].(map[string]any)
+	assert.Equal(t, float64(30), windows["recent"].(map[string]any)["days"])
+	assert.Equal(t, float64(90), windows["earlier"].(map[string]any)["days"])
+
+	channels := payload["channels"].([]any)
+	require.Len(t, channels, 1)
+	row := channels[0].(map[string]any)
+	assert.Equal(t, "UC1", row["channel_id"])
+	assert.Equal(t, "Channel One", row["channel_name"])
+	assert.Equal(t, float64(1), row["picked_up"])
+	assert.Equal(t, float64(0), row["delivered"])
+	notMeasured := map[string]any{"status": "not_measured", "reason": "no_keeper_designated"}
+	assert.Equal(t, notMeasured, row["kept"], "a not-measured count carries no value")
+	assert.Equal(t, notMeasured, row["kept_of_picked_up"])
+	assert.Equal(t, notMeasured, row["kept_of_delivered"])
+	assert.Equal(t, map[string]any{"status": "measured", "numerator": float64(0), "denominator": float64(1), "value": float64(0)}, row["duplicate_share"])
+	assert.Equal(t, map[string]any{
+		"recent":    map[string]any{"status": "measured", "numerator": float64(0), "denominator": float64(1), "value": float64(0)},
+		"earlier":   map[string]any{"status": "no_data", "numerator": float64(0), "denominator": float64(0)},
+		"direction": nil, "change": nil, "left_out_initial_backlog": nil,
+	}, row["delivery_trend"])
+	for _, removed := range []string{"total_discovered", "total_routed", "total_retained", "yield", "usefulness_rate", "duplicate_rate", "advisories", "retention_signals"} {
+		assert.NotContains(t, row, removed)
+	}
+}
+
+func TestHandler_ChannelsInvalidPeriod(t *testing.T) {
+	_, _, service, cleanup := setupStatsTest(t)
+	defer cleanup()
+	handler := NewHandler(service, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	for _, path := range []string{
+		"/api/analytics/channels?from=2026-11-01",
+		"/api/analytics/channels?to=2026-11-01",
+		"/api/analytics/channels?from=2026-12-01&to=2026-11-01",
+		"/api/analytics/channels?from=yesterday&to=2026-11-01",
+		"/api/analytics/channels/UC1?from=2026-11-01",
+	} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusBadRequest, rec.Code, path)
+		assert.JSONEq(t, `{"error":"invalid_period"}`, rec.Body.String(), path)
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels?from=2026-11-01&to=2026-11-30", nil))
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), `"period":{"kind":"range","from":"2026-11-01","to":"2026-11-30"}`)
+}
+
+// A channel YuHaul never discovered a video from has no figures: 404, even
+// when a channel row exists.
+func TestHandler_GetChannelUnknown(t *testing.T) {
+	ctx := context.Background()
+	db, _, service, cleanup := setupStatsTest(t)
+	defer cleanup()
+	seedChannel(t, ctx, db, "UCrow", "Only a row", 0, 0)
+	handler := NewHandler(service, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	for _, id := range []string{"UCrow", "UCnone"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels/"+id, nil))
+		assert.Equal(t, http.StatusNotFound, rec.Code, id)
+	}
+}
+
+// ARS-022 §6.4 / P1: a figures request at or above the threshold writes one
+// WARN with only the allowed fields, never a channel or video ID.
+func TestHandler_ChannelFiguresSlowReadWarn(t *testing.T) {
+	ctx := context.Background()
+	db, _, service, cleanup := setupStatsTest(t)
+	defer cleanup()
+	runID := seedRun(t, ctx, db)
+	seedVideo(t, ctx, db, "vSecretVideo", "UCsecretChannel", runID)
+
+	var out bytes.Buffer
+	h := NewHandler(service, slog.New(slog.NewJSONHandler(&out, nil)))
+	h.slowRead = 0
+	handler := h.Handler()
+	for _, path := range []string{"/api/analytics/channels", "/api/analytics/channels/UCsecretChannel"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		require.Equal(t, http.StatusOK, rec.Code)
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	require.Len(t, lines, 2)
+	for i, scope := range []string{"table", "detail"} {
+		var entry map[string]any
+		require.NoError(t, json.Unmarshal([]byte(lines[i]), &entry))
+		assert.Equal(t, "WARN", entry["level"])
+		assert.Equal(t, "channel figures slow", entry["msg"])
+		assert.Equal(t, scope, entry["scope"])
+		assert.Equal(t, "ok", entry["outcome"])
+		assert.Equal(t, "all_time", entry["period_kind"])
+		assert.Equal(t, float64(1), entry["channels"])
+		keys := make([]string, 0, len(entry))
+		for k := range entry {
+			keys = append(keys, k)
+		}
+		assert.ElementsMatch(t, []string{"time", "level", "msg", "scope", "outcome", "total_ms", "cohort_query_ms", "keep_query_ms", "channels", "period_kind"}, keys)
+	}
+	assert.NotContains(t, out.String(), "Secret")
+
+	// Below the threshold nothing is written.
+	out.Reset()
+	h.slowRead = time.Hour
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels", nil))
+	assert.Empty(t, out.String())
+}
+
+// The slow-read WARN reports a failed read as error, and a read the client
+// abandoned as client_aborted, still without any ID.
+func TestHandler_ChannelFiguresSlowReadWarnOutcomes(t *testing.T) {
+	db, _, service, cleanup := setupStatsTest(t)
+	defer cleanup()
+	var out bytes.Buffer
+	h := NewHandler(service, slog.New(slog.NewJSONHandler(&out, nil)))
+	h.slowRead = 0
+	handler := h.Handler()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels/UCaborted", nil).WithContext(ctx))
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	require.NoError(t, db.Close())
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels", nil))
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var warns []map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var e map[string]any
+		require.NoError(t, json.Unmarshal([]byte(line), &e))
+		if e["msg"] == "channel figures slow" {
+			warns = append(warns, e)
+		}
+	}
+	require.Len(t, warns, 2, out.String())
+	assert.Equal(t, "detail", warns[0]["scope"])
+	assert.Equal(t, "client_aborted", warns[0]["outcome"])
+	assert.Equal(t, "table", warns[1]["scope"])
+	assert.Equal(t, "error", warns[1]["outcome"])
+	for _, w := range warns {
+		assert.NotContains(t, fmt.Sprint(w), "UCaborted")
+	}
+}
+
+// F11: the retired advisory and retention-signal endpoints are gone.
+func TestHandler_RetiredEndpointsAreGone(t *testing.T) {
+	_, _, service, cleanup := setupStatsTest(t)
+	defer cleanup()
+	handler := NewHandler(service, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels/UC1/retention-signals", nil))
+	assert.Equal(t, http.StatusNotFound, rec.Code)
 }
 
 func TestHandler_GetChannel(t *testing.T) {
@@ -86,7 +247,7 @@ func TestHandler_GetChannel(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 100, 40, 5)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 100, 40)
 	runID := seedRun(t, ctx, db)
 	routeID := seedRoute(t, ctx, db, "Music", 1)
 
@@ -111,10 +272,12 @@ func TestHandler_GetChannel(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, rec.Code)
 	body := rec.Body.String()
-	assert.Contains(t, body, `"yield":`)
+	assert.Contains(t, body, `"figures":`)
 	assert.Contains(t, body, `"duplicate_provenance":`)
-	assert.Contains(t, body, `"retention_signals":`)
 	assert.Contains(t, body, `"matched_routes":`)
+	assert.NotContains(t, body, `"yield"`)
+	assert.NotContains(t, body, `"retention_signals"`)
+	assert.NotContains(t, body, `"advisories"`)
 
 	// matched_routes entries are route-identity objects, not name strings.
 	var payload struct {
@@ -132,7 +295,7 @@ func TestHandler_GetChannel_RealResponseShape(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 100, 40, 5)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 100, 40)
 	runID := seedRun(t, ctx, db)
 
 	publishedAt := time.Now().UTC().Add(-24 * time.Hour)
@@ -160,17 +323,6 @@ func TestHandler_GetChannel_RealResponseShape(t *testing.T) {
 		 VALUES (?, ?, 0.95, 'fuzzy_title', 0.9);`, videoID, fingerprintID)
 	require.NoError(t, err)
 
-	var channelID int64
-	require.NoError(t, db.QueryRowContext(ctx, `SELECT id FROM channel WHERE channel_id = 'UC1';`).Scan(&channelID))
-	advisoryStore := advisory.NewStore(db)
-	service.WithAdvisories(advisoryStore)
-	_, err = advisoryStore.CreateAdvisory(ctx, channelID, advisory.AdvisoryTypeLowUsefulness, map[string]any{
-		"window_days": 90,
-		"discovered":  100,
-		"retained":    5,
-	})
-	require.NoError(t, err)
-
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	handler := NewHandler(service, logger).Handler()
 
@@ -182,18 +334,7 @@ func TestHandler_GetChannel_RealResponseShape(t *testing.T) {
 	var payload map[string]any
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
 
-	// Advisories use the web client's vocabulary: advisory_type + channel_id,
-	// never the old type/channel_id_text pair.
-	rawAdvisories, ok := payload["advisories"].([]any)
-	require.True(t, ok, "advisories must be a JSON array, got %T", payload["advisories"])
-	require.Len(t, rawAdvisories, 1)
-	first, ok := rawAdvisories[0].(map[string]any)
-	require.True(t, ok)
-	assert.Equal(t, "low_usefulness", first["advisory_type"])
-	assert.Equal(t, "UC1", first["channel_id"])
-	assert.NotContains(t, first, "type")
-	assert.NotContains(t, first, "channel_id_text")
-	assert.NotContains(t, rec.Body.String(), "channel_id_text")
+	assert.NotContains(t, payload, "advisories")
 
 	// Recent videos come from real pipeline state joined with metadata.
 	rawVideos, ok := payload["recent_videos"].([]any)
@@ -205,48 +346,6 @@ func TestHandler_GetChannel_RealResponseShape(t *testing.T) {
 	assert.Equal(t, "Test Title", video["title"])
 	assert.Equal(t, "accepted", video["final_outcome"])
 	assert.NotNil(t, video["published_at"])
-}
-
-func TestHandler_ListChannels_AdvisoryBadges(t *testing.T) {
-	ctx := context.Background()
-	db, _, service, cleanup := setupStatsTest(t)
-	defer cleanup()
-
-	seedChannel(t, ctx, db, "UC1", "Channel One", 100, 40, 5)
-
-	var channelID int64
-	require.NoError(t, db.QueryRowContext(ctx, `SELECT id FROM channel WHERE channel_id = 'UC1';`).Scan(&channelID))
-	advisoryStore := advisory.NewStore(db)
-	service.WithAdvisories(advisoryStore)
-	_, err := advisoryStore.CreateAdvisory(ctx, channelID, advisory.AdvisoryTypeLowUsefulness, map[string]any{
-		"window_days": 90,
-		"discovered":  100,
-		"retained":    5,
-	})
-	require.NoError(t, err)
-
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := NewHandler(service, logger).Handler()
-
-	req := httptest.NewRequest(http.MethodGet, "/api/analytics/channels", nil)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-
-	var payload map[string]any
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
-	channels, ok := payload["channels"].([]any)
-	require.True(t, ok, "channels must be a JSON array, got %T", payload["channels"])
-	require.Len(t, channels, 1)
-	row, ok := channels[0].(map[string]any)
-	require.True(t, ok)
-	advisories, ok := row["advisories"].([]any)
-	require.True(t, ok, "channel row must carry advisories, got %T", row["advisories"])
-	require.Len(t, advisories, 1)
-	first, ok := advisories[0].(map[string]any)
-	require.True(t, ok)
-	assert.Equal(t, "low_usefulness", first["advisory_type"])
-	assert.Equal(t, "UC1", first["channel_id"])
 }
 
 func TestHandler_RetentionPlaylistCRUD(t *testing.T) {
@@ -555,7 +654,8 @@ func TestHandler_ChannelDetail_MatchedRoutesEmptyArray(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 0, 0)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 0)
+	seedVideo(t, ctx, db, "v1", "UC1", seedRun(t, ctx, db))
 
 	handler := NewHandler(service, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
 
@@ -632,7 +732,7 @@ func TestHandler_RouteIdentityMissingFailsClosed(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 0, 0)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 0)
 	runID := seedRun(t, ctx, db)
 	routeID := seedRouteWithoutIdentity(t, ctx, db, "Ghost", 1)
 	videoKey := seedVideo(t, ctx, db, "v1", "UC1", runID)
