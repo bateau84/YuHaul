@@ -58,6 +58,7 @@ var outcomeInventory = []outcomeSite{
 	// internal/state
 	{"internal/state/models.go", `^\s*case FinalOutcomeAccepted, FinalOutcomeRejected, FinalOutcomeExcluded,$|^\s*FinalOutcomeDeferred, FinalOutcomeFailed, FinalOutcomeNotYetEvaluated,$|^\s*FinalOutcomeUnavailableOnYouTube:$`, inventoryHandled, "VideoFinalOutcome.Valid accepts the value"},
 	{"internal/state/store.go", `completedAt|FinalOutcomeAccepted \|\| outcome|FinalOutcomeExcluded \|\| outcome|FinalOutcomeUnavailableOnYouTube \{`, inventoryHandled, "updateVideoState sets completed_at for every final outcome"},
+	{"internal/stats/quota_insights.go", `final_outcome = 'deferred' AND deferred_reason = 'quota_exhausted'`, inventoryNotApplicable, "the quota fit estimate leaves out a haul with a quota_exhausted deferral (ARS-026 §4.8); unavailable_on_youtube says nothing about quota"},
 	{"internal/state/store.go", `FinalOutcomeDeferred\) != |FinalOutcomeFailed\) != `, inventoryNotApplicable, "deferred_reason and error_message pairing; unavailable carries neither"},
 	{"internal/state/store.go", `FinalOutcomeNotYetEvaluated\)`, inventoryNotApplicable, "only not_yet_evaluated may be overwritten, so a recorded unavailable is protected as terminal"},
 	{"internal/state/store.go", `THEN 'accepted'|THEN 'rejected'|THEN 'excluded'|ELSE 'not_yet_evaluated'`, inventoryNotApplicable, "derives dry-run/replay/backtest outcomes from decisions; production runs read run_video_outcome as-is"},

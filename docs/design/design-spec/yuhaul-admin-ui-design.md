@@ -11,7 +11,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 **Presentation amended 2026-12-09:** the [Depot Board redesign](depot-board-redesign.md) replaces this interface's navigation, layout and visual semantics, and applies a defined vocabulary substitution to its copy (for example "run" becomes "haul" and "Run Now" becomes "Haul Now"). Behavior, states, refusals, confirmations, recovery and all other copy in this document remain authoritative.
 
-**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-026; US-017 superseded on 2026-12-11) and Scenarios (SC-001 to SC-013) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-30), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep the date of that decision.
+**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-027; US-017 superseded on 2026-12-11) and Scenarios (SC-001 to SC-014) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-30), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep the date of that decision.
 
 ### Experience Context
 
@@ -128,6 +128,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 - [US-025: Hauls start at the time I mean](../user-stories/us-025-hauls-start-at-the-time-i-mean.md) (2026-12-11)
 - [US-026: Know what comes from YouTube, and watch a video there](../user-stories/us-026-know-what-comes-from-youtube.md) (2026-12-11)
+- [US-027: Know where my quota went and whether the next haul will fit](../user-stories/us-027-know-where-my-quota-went.md) (2026-12-11; Depot Board redesign §9.7)
 
 #### Privacy and Terms
 
@@ -154,6 +155,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - [SC-011: Agreeing before first use and after a change (Phone and desktop)](../scenarios/sc-011-agreeing-before-first-use-and-after-a-change.md)
 - [SC-012: The 06:00 haul that ran at 07:00 (Desktop, then a phone abroad)](../scenarios/sc-012-the-six-oclock-haul-that-ran-at-seven.md) (2026-12-11)
 - [SC-013: Where did this title come from? (Phone, then keyboard and screen reader)](../scenarios/sc-013-where-did-this-title-come-from.md) (2026-12-11)
+- [SC-014: Why did the quota run out on Tuesday? (Phone, then desktop)](../scenarios/sc-014-why-did-the-quota-run-out-on-tuesday.md) (2026-12-11; Depot Board redesign §9.7)
 
 ---
 
@@ -319,7 +321,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - **Regions:**
   - Time range selector region: preset ranges (7d, 30d, 90d, all) + custom date picker
   - Trend charts region: acceptance rate, videos processed, route match rates over time. Each route series in the route-match chart legend shows route name and short UUID suffix (`Route Name (a3f5b2c1)`), so same-named routes produce distinct series and are never merged by name (ARS-004).
-  - Quota ledger region: API consumption breakdown
+  - Quota ledger region: API consumption breakdown. *(2026-12-11)* This lives on Insights · Quota, designed in the [Depot Board redesign](depot-board-redesign.md) §9.7.
   - Summary statistics region: lifetime and period aggregates
 - **Components:** Date range picker, line chart, bar chart, statistic card, sparkline, quota ledger table
 
@@ -2271,6 +2273,8 @@ A video in YuHaul has three independent outcome layers. The summary badge on vid
 #### Quota Ledger
 
 The quota ledger provides visibility into API consumption, fulfilling AC 18.
+
+*2026-12-11:* Insights · Quota (Depot Board redesign §9.7) is the full view of this ledger: today and the last 14 quota days, the next haul's fit, by haul, by activity and call with plain names, hour by hour, and calls that didn't succeed. Its activities cover this table's categories: **Discovery** covers Discovery calls and Metadata reads, **Delivery** is Playlist additions, and **Playlist list** loads and **Keeper checks** (once they exist) have their own lines. Per-run cost stays on the haul page.
 
 **Displayed in Analytics Dashboard and Run Detail:**
 

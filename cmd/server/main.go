@@ -231,7 +231,10 @@ func main() {
 		WithClock(scheduleClock).
 		WithQuotaProvider(ledger).
 		WithAuthStatusProvider(authSvc)
-	statsHandler := stats.NewHandler(statsSvc, logger)
+	// The quota forecast checks the scheduler's next start at the scheduler's
+	// clock, the same value Settings shows (ARS-026 §4.7, Q13).
+	statsSvc.WithScheduleStatus(sch)
+	statsHandler := stats.NewHandler(statsSvc, logger).WithClock(scheduleClock)
 	// Saved playlist list (ADR-039): an unservable copy is deleted at startup;
 	// a failure is logged and the copy is still never served.
 	savedPlaylists := playlists.NewService(db, authSvc,

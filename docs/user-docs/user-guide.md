@@ -3,7 +3,7 @@ type: guide
 title: Using YuHaul
 description: How to read the Depot Board, what Yu's moods mean, the depot words used on screen, where each page is, and how hauls, the holding bay, Insights and Settings behave in the current release.
 tags: [user-guide, web-ui, depot-board, yu, operations]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-11T18:30:00Z
 ---
 
 # Using YuHaul
@@ -158,7 +158,22 @@ These are figures, not advice: since `v1.8.0` YuHaul no longer flags channels as
 
 **Kept** and both keep rates read **not measured**. YuHaul cannot yet tell which delivered videos you kept. Choosing **keeper playlists** and counting a video as kept when it reaches one is **coming**; until then the Settings section is still called "Retention playlists" and does not feed these figures.
 
-**Trends** shows discovery and routing over time; **Quota** shows today's quota budget and what it was spent on.
+**Trends** shows discovery and routing over time.
+
+### Quota
+
+**Insights · Quota** answers four questions: where today's YouTube quota went, which haul or activity spent it, whether any of it went on calls that failed, and whether the next scheduled haul should fit.
+
+- **Quota day.** YouTube's quota resets at midnight Pacific Time (or at the reset schedule stored on the server). A *quota day* runs from one reset to the next; the page shows its start and end in your own time, for example "09:00 today to 09:00 tomorrow". *Today* always means the quota day in progress.
+- **Today's quota.** Daily limit, Used, Left and when it resets, with one bar split by activity: **Discovery** (finding and checking new videos), **Delivery** (adding videos to route playlists), **Playlist list** (when you press Load or Refresh from YouTube) and **Other**.
+- **Will the next haul fit?** Compares what is left with what your recent hauls needed: the median and range of your last 7 scheduled or Run Now hauls that weren't cut short by quota (hauls you stopped, discarded or that cost nothing are left out too). It answers *Yes*, *may not fit*, *probably won't fit*, *after the reset*, *not enough hauls to estimate yet* or *scheduling is off*. It checks only the next scheduled haul, and says "should fit", never "will fit".
+- **Quota day picker.** The last 14 quota days, oldest first; a day whose quota ran out is marked **used up**. Choosing a day adds `&day=YYYY-MM-DD` to the address, so you can bookmark or share it. Past days are compared with **today's** limit, because past limits aren't recorded.
+- **Hour by hour.** A bar per hour of the quota day in your time (23 or 25 bars on a daylight-saving change day), with *now* and the next haul marked.
+- **Who spent it.** Each haul (linked to its page) and each playlist load, in time order, with units, calls and calls that didn't succeed.
+- **Where it went.** By activity, then by call, with the cost per call: adding a video to a playlist costs 50 units, most reads cost 1.
+- **Calls that didn't succeed.** Grouped by result. Calls counted in batches have no recorded result; they count in every total but never as failed. A call refused because the quota was used up costs 1 unit.
+
+The page reads its figures when you open it, when you press **Refresh**, about a minute after the reset, and when a haul ends while it is open. It does not keep polling. These are YuHaul's own counts; Google Cloud Console may differ slightly.
 
 ## Coming
 

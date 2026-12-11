@@ -25,6 +25,7 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
 - [Duplicate continuation](#duplicate-continuation): duplicates continue through routes; runs act only on their own decisions.
 - [Live status](#live-status): live and upcoming videos wait until they have ended.
 - [Playlist capacity](#playlist-capacity): full playlists and bounded waiting work.
+- [Quota insights](#quota-insights): the Insights · Quota page's data: a selected quota day, who spent it, hour by hour, outcomes, 14 days of history and whether the next haul should fit (ADR-047, ARS-026).
 - [Quota stop](#quota-stop): a provider quota refusal stops the run's YouTube calls.
 - [Release automation architecture](#release-automation-architecture): semantic releases and container images.
 - [Run 14 recovery assessment](#run-14-recovery-assessment): declined incident recommendation, kept as history.
@@ -169,6 +170,13 @@ ARS-006's migration-015 run-local production capture/projection: recorded outcom
 ## Playlist capacity
 
 - [ARD-009 — Exact-Target Capacity Checks and Bounded Waiting Work](design/ard-009-exact-target-capacity-and-waiting-work.md) — Target architecture for BR-040, BR-041 and OC-007. Uses an authorized YouTube count, the existing guarded send path, and atomic target-scoped waiting and eviction in SQLite. Proposed; not built in the current code. The capacity design, including the user's later decisions (such as BR-041 AC7), is maintained on the unmerged branch `feat/playlist-capacity` (user decision 2026-12-09); this copy does not reflect them.
+
+## Quota insights
+
+**Summary (accepted 2026-12-11; implemented).** `GET /api/analytics/quota` gains `?date=` (one of the last 14 quota days) and returns, already grouped from the quota ledger: the day's activities, call types, hauls and outside-haul sessions (such as a playlist refresh), outcome groups (rows with no stored outcome are "result not recorded"), hour buckets of the quota day as UTC instants for the browser to label in its own zone, the 14-day history, and for today a forecast of whether the scheduler's next haul should fit. The estimate is the median and range of the last 7 production hauls the design counts (ended completed or failed, not discarded); hauls cut short by quota and hauls the user stopped are left out. Fit thresholds follow the design: Tight when min ≤ left < max, Won't fit when left < min. Past days are compared with today's limit. No new table or index. Also answers the draft's holding-bay copy: videos already found wait in the holding bay for the first haul after the reset; channels not reached are scanned again, and nothing happens at the reset itself.
+
+- [ADR-047 — Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) — the decisions, the evidence for detecting quota-limited hauls, the holding-bay correction, caveats (past limits, keeper checks in WP4).
+- [ARS-026 — Quota Insights API](spec/ars-026-quota-insights-api.md) — request, response fields, activity map, grouping and estimate rules, fit states, bounded queries with the plan check and timing target, tests Q1–Q15, and implementation notes (§8).
 
 ## Quota stop
 
@@ -431,6 +439,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-042 | [Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-042-discovery-survives-transient-read-faults.md) | Decision | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ADR-043 | [Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) | Decision | accepted | [Schedule time zone](#schedule-time-zone) |
 | ADR-044 | [Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) | Decision | not adopted (parked) | [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles) |
+| ADR-047 | [Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) | Decision | accepted | [Quota insights](#quota-insights) |
 | ARS-001 | [Route, Playlist, and Run-Outcome API Contracts](spec/ars-001-route-and-playlist-api-contracts.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-002 | [Web Corpus Import API Contract](spec/ars-002-web-corpus-import-api.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-003 | [Traefik BasicAuth and TLS Kubernetes Contract](spec/ars-003-traefik-basic-auth-kubernetes-contract.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
@@ -456,3 +465,4 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ARS-023 | [Terms and Privacy Agreement](spec/ars-023-terms-and-privacy-agreement.md) | Specification | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ARS-024 | [Incremental Discovery Admission and Transient Read Recovery](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) | Specification | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ARS-025 | [Schedule Zone, Save Mark, Cron Slot Resolution and the Next-Run API](spec/ars-025-schedule-zone-settings-and-next-run-api.md) | Specification | accepted | [Schedule time zone](#schedule-time-zone) |
+| ARS-026 | [Quota Insights API](spec/ars-026-quota-insights-api.md) | Specification | accepted | [Quota insights](#quota-insights) |

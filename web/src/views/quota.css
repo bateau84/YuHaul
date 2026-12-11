@@ -1,0 +1,178 @@
+/* Insights · Quota (Depot Board design §9.7). Only §10.2 tokens. Activity
+   colours: Discovery info-text, Delivery orange-text, Playlist list ok-text,
+   Keeper checks warn-text, Other neutral-text; segments are separated by a
+   1 px panel-coloured gap and always come with their names in text. */
+
+.quota-seg { display: block; min-width: 2px; }
+.quota-seg--discovery { background: var(--info-text); }
+.quota-seg--delivery { background: var(--orange-text); }
+.quota-seg--playlist_list { background: var(--ok-text); }
+.quota-seg--keeper { background: var(--warn-text); }
+.quota-seg--other { background: var(--neutral-text); }
+.quota-seg--left { background: var(--neutral-chip-bg); }
+
+@media (forced-colors: active) {
+  .quota-seg, .quota-day__fill { forced-color-adjust: auto; background: CanvasText; }
+  .quota-seg--left { background: Canvas; }
+}
+
+.quota-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+.quota-two > .ui-panel { margin-bottom: 0; }
+.quota-two + * { margin-top: 12px; }
+
+/* Tiles: the departures-board cells. */
+.quota-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.quota-tiles--past { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.quota-tile {
+  background: var(--board);
+  color: var(--board-text);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.quota-tile dd { margin: 0; }
+.quota-tile__label, .quota-tile__sub { color: var(--board-muted); font-size: 0.75rem; }
+.quota-tile__value { font: 700 1.25rem/1.3 var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.quota-bar {
+  display: flex;
+  height: 14px;
+  gap: 1px;
+  background: var(--panel);
+  border: 1px solid var(--ink-faint);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.quota-bar .quota-seg { height: 100%; }
+.quota-bar--mix { height: 6px; width: 80px; margin: 4px 0 0 auto; }
+.quota-legend { margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+
+/* Fit panel: symbols and words carry the meaning, never colour alone. */
+.quota-fit p { margin: 0 0 6px; }
+.quota-fit__first { font-size: 1rem; }
+.quota-fit__first--ok { color: var(--ok-text); }
+.quota-fit__first--warn { color: var(--warn-text); }
+
+/* The 14-day picker. */
+.quota-days__hint { margin: 0 0 8px; }
+.quota-days__row { display: flex; gap: 6px; align-items: flex-end; }
+.quota-day {
+  flex: 1 1 0;
+  min-width: 40px;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 0 3px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink);
+  font: 600 0.6875rem/1.15 var(--font-body);
+  cursor: pointer;
+}
+.quota-day:focus-visible { outline: 3px solid var(--orange-text); outline-offset: 2px; }
+.quota-day--selected { border-color: var(--ink); background: var(--nav-surface); }
+.quota-day__bar {
+  height: 58px;
+  width: 60%;
+  display: flex;
+  align-items: flex-end;
+  background: var(--neutral-chip-bg);
+  border-radius: 3px;
+}
+.quota-day__fill { display: block; width: 100%; background: var(--ink-faint); border-radius: 3px 3px 0 0; }
+.quota-day--selected .quota-day__fill { background: var(--orange); }
+.quota-day__fill--up, .quota-day--selected .quota-day__fill--up { background: var(--bad-text); }
+.quota-day__label { text-align: center; }
+.quota-day__up { color: var(--bad-text); font-size: 0.625rem; font-weight: 700; }
+.quota-days__under { margin-top: 8px; }
+.quota-days__under p { margin: 0 0 4px; }
+.quota-day-error { margin: 0 0 12px; }
+.quota-loading { margin: 0 0 12px; }
+
+/* Hour chart (aria-hidden; its summary is text). */
+.quota-chart {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  grid-template-rows: 150px 18px;
+  margin: 4px 0 6px;
+}
+.quota-chart__y { position: relative; font-size: 0.6875rem; color: var(--ink-muted); }
+.quota-chart__y span { position: absolute; right: 4px; transform: translateY(50%); }
+.quota-chart__plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  border-left: 1px solid var(--ink-faint);
+  border-bottom: 1px solid var(--ink-faint);
+  background: linear-gradient(to bottom, transparent calc(50% - 0.5px), var(--shelf) calc(50% - 0.5px), var(--shelf) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+}
+.quota-chart__bar { flex: 1 1 0; height: 100%; display: flex; flex-direction: column-reverse; gap: 1px; }
+.quota-chart__bar--future { background: var(--neutral-chip-bg); opacity: 0.6; }
+.quota-chart__bar .quota-seg { width: 100%; min-height: 1px; }
+.quota-chart__now { position: absolute; top: 0; bottom: 0; border-left: 2px solid var(--ink); }
+.quota-chart__now span { position: absolute; top: -2px; left: 3px; font-size: 0.6875rem; font-weight: 700; }
+.quota-chart__next { position: absolute; top: 22px; bottom: 0; border-left: 2px dashed var(--orange-text); }
+.quota-chart__next span { position: absolute; top: -2px; left: 4px; font-size: 0.6875rem; color: var(--orange-text); white-space: nowrap; font-weight: 600; }
+.quota-chart__x { grid-column: 2; position: relative; font-size: 0.6875rem; color: var(--ink-muted); }
+.quota-chart__x span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
+
+/* Tables. */
+.quota-table { font-variant-numeric: tabular-nums; }
+.quota-table th.num, .quota-table td.num { text-align: right; }
+.quota-group__head th { color: var(--ink); }
+
+/* Phone cards keep explicit table roles (§9.7 Accessibility, 1.3.1). */
+.quota-cards { display: flex; flex-direction: column; gap: 8px; font-variant-numeric: tabular-nums; }
+.quota-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; }
+.quota-card__head { font-weight: 700; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.quota-card__line { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.quota-card__figure { white-space: nowrap; }
+.quota-card--total { font-weight: 600; }
+.quota-bar--card { height: 6px; width: 100%; margin-top: 4px; }
+.quota-time { white-space: nowrap; }
+.quota-estimate td { color: var(--ink-muted); font-style: italic; }
+.quota-group__head th { text-align: left; font: 700 0.875rem var(--font-rounded); padding-top: 10px; }
+.quota-indent { padding-left: 22px !important; }
+.quota-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+.quota-code { font-family: var(--font-mono); color: var(--ink-muted); font-size: 0.75rem; }
+.quota-zero td { color: var(--ink-muted); }
+.quota-calls { margin: 0; padding-left: 16px; }
+.quota-lead { margin: 0 0 8px; }
+.quota-closing { margin: 12px 0; }
+
+@media (max-width: 1023px) {
+  .quota-two { display: block; }
+  /* Phones put the answer first: tiles and the whole fit answer fit the
+     first 360 × 740 screen (§9.7), so these panels are compact. */
+  .ui-panel.quota-today, .ui-panel.quota-fit, .ui-panel.quota-days { padding: 10px 11px; margin-bottom: 8px; }
+  .quota-today .ui-panel__title, .quota-fit .ui-panel__title { margin-bottom: 4px; font-size: 1rem; }
+  .quota-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+  .quota-tile { padding: 4px 8px; }
+  .quota-tile__value { font-size: 1rem; line-height: 1.2; }
+  .quota-tile__label, .quota-tile__sub { font-size: 0.6875rem; }
+  .quota-legend { font-size: 0.75rem; margin-top: 2px; }
+  .quota-fit p { font-size: 0.8125rem; line-height: 1.35; margin-bottom: 4px; }
+  .quota-fit .page-muted { font-size: 0.8125rem; }
+  .quota-days__row { flex-wrap: wrap; gap: 6px 4px; }
+  .quota-day { flex: 1 1 0; }
+  .quota-day__bar { height: 40px; }
+  .quota-chart { grid-template-columns: 28px 1fr; grid-template-rows: 110px 18px; }
+  .quota-indent { padding-left: 0 !important; }
+  .quota-bar--mix { margin-left: 0; }
+}
