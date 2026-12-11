@@ -13,7 +13,8 @@ import {
   layoutStage,
   moodExtraBox,
   outfitBoxes,
-  propBox,
+  propBoxes,
+  wrenchTurnBoxes,
   type StageLayout,
   setPiecesFor,
   STAGE_WIDTHS,
@@ -179,18 +180,21 @@ describe('holiday outfits stay clear of the face and the mood extras (§6.4 "Hol
 })
 
 describe("Yu's box: fixed prop sides (§7)", () => {
+  // Hauling's speed lines pass behind the workshop's toolbox: the prop layer
+  // is drawn after the mood extras (yu-stage.test.tsx checks the order).
+  const behindToolbox = (a: string, b: string) => [a, b].includes('prop workshop') && [a, b].includes('mood hauling')
   it('no prop, mood extra or outfit part overlaps another, for every prop × mood × outfit', () => {
     const failures: string[] = []
     for (const prop of props) {
       for (const mood of moods) {
         for (const outfit of [null, ...outfits]) {
           const items: Array<[string, Box]> = []
-          if (prop) items.push([`prop ${prop}`, propBox(prop)])
+          if (prop) for (const b of propBoxes(prop)) items.push([`prop ${prop}`, b])
           for (const b of moodExtraBox(mood)) items.push([`mood ${mood}`, b])
           for (const b of outfitBoxes(outfit)) items.push([`outfit ${outfit}`, b])
           for (let i = 0; i < items.length; i++)
             for (let j = i + 1; j < items.length; j++)
-              if (items[i][0] !== items[j][0] && intersects(items[i][1], items[j][1])) failures.push(`${items[i][0]} ${fmt(items[i][1])} × ${items[j][0]} ${fmt(items[j][1])}`)
+              if (items[i][0] !== items[j][0] && intersects(items[i][1], items[j][1]) && !behindToolbox(items[i][0], items[j][0])) failures.push(`${items[i][0]} ${fmt(items[i][1])} × ${items[j][0]} ${fmt(items[j][1])}`)
         }
       }
     }
@@ -199,10 +203,32 @@ describe("Yu's box: fixed prop sides (§7)", () => {
 
   it('left-hand props stay in x 0–24, right-hand props in x 117–140', () => {
     for (const prop of yuProps) {
-      const b = propBox(prop)
-      const left = b.x + b.w <= 24
-      const right = b.x >= 115 && b.x + b.w <= 140
-      expect(left || right, prop).toBe(true)
+      for (const b of propBoxes(prop)) {
+        // The wrench's head reaches x 26.5 beside the body's rounded corner,
+        // below every hat brim (§7 workshop props).
+        const left = b.x >= 0 && b.x + b.w <= (prop === 'workshop' ? 26.5 : 24)
+        const right = b.x >= 115 && b.x + b.w <= 140
+        expect(left || right, `${prop} ${fmt(b)}`).toBe(true)
+      }
+    }
+  })
+
+  it('the workshop: wrench and toolbox inside the left-hand zone, the toolbox on the ground, the head below Proud\'s sparkle', () => {
+    const [head, handle, toolbox] = propBoxes('workshop')
+    expect(toolbox.y + toolbox.h).toBeGreaterThanOrEqual(101)
+    expect(toolbox.y + toolbox.h).toBeLessThanOrEqual(110)
+    const sparkle = moodExtraBox('proud')[0]
+    for (const b of [head, handle]) expect(intersects(b, sparkle), fmt(b)).toBe(false)
+    // Never over the eyes or mouth, never past the face window.
+    const FACE: Box = { x: 38, y: 40, w: 64, h: 28 }
+    for (const b of propBoxes('workshop')) expect(intersects(b, FACE)).toBe(false)
+  })
+
+  it('the wrench turn (Ready, Lively) stays inside Yu\'s box and clear of every outfit part', () => {
+    for (const b of wrenchTurnBoxes()) {
+      expect(b.x >= 0 && b.y >= 0 && b.x + b.w <= 140 && b.y + b.h <= 110, fmt(b)).toBe(true)
+      for (const outfit of outfits) for (const o of outfitBoxes(outfit)) expect(intersects(b, o), `${outfit} ${fmt(o)} × ${fmt(b)}`).toBe(false)
+      for (const m of moodExtraBox('ready')) expect(intersects(b, m)).toBe(false)
     }
   })
 })

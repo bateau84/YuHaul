@@ -560,7 +560,7 @@ export function SettingsView() {
         <div className="page-header">
           <h1 className="page-title">Settings</h1>
         </div>
-        <YuStage prop="mirror" offline onRetry={retry} />
+        <YuStage prop="workshop" offline onRetry={retry} />
         <div className="card" role="alert">
           <h2 className="section-title">Error loading settings</h2>
           <p>{error}</p>
@@ -584,8 +584,10 @@ export function SettingsView() {
       <div className="page-header">
         <h1 className="page-title">Settings</h1>
       </div>
+      {/* Yu's workshop (§7, owner decision 2026-12-11); the mirror only while a
+          wardrobe preview is shown. */}
       <YuStage
-        prop="mirror"
+        prop={isPreviewing(wardrobe) ? 'mirror' : 'workshop'}
         mood={need ? 'needs-you' : undefined}
         {...previewStageProps(wardrobe)}
         moodLead={need ? [accountBubble(need)] : undefined}

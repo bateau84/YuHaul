@@ -127,23 +127,40 @@ export function setPiecesFor(outfit: Outfit | null, sky: SkyState, solstice: boo
 
 // ---- Yu's box (drawing coordinates, 140 × 110) ----------------------------
 
-// One page prop per page (§7): left hand clipboard … map, right hand
-// magnifier and binoculars.
-export const yuProps = ['clipboard', 'clipboard-pencil', 'parcels', 'magnifier', 'binoculars', 'mirror', 'map'] as const
+// One page prop per page (§7): left hand clipboard … map and the workshop's
+// wrench and toolbox, right hand magnifier and binoculars.
+export const yuProps = ['clipboard', 'clipboard-pencil', 'parcels', 'magnifier', 'binoculars', 'mirror', 'map', 'workshop'] as const
 export type YuProp = (typeof yuProps)[number]
 
-const propBoxes: Record<YuProp, Box> = {
-  clipboard: { x: 2, y: 41, w: 20, h: 31 },
-  'clipboard-pencil': { x: 2, y: 41, w: 22, h: 37 },
-  parcels: { x: 2, y: 46, w: 22, h: 38 },
-  mirror: { x: 1.5, y: 41.5, w: 21, h: 44 },
-  map: { x: 0, y: 44, w: 24, h: 31 },
-  magnifier: { x: 115.5, y: 37.5, w: 24.5, h: 28.5 },
-  binoculars: { x: 118, y: 40, w: 20, h: 16 },
+const propBoxTable: Record<YuProp, Box[]> = {
+  clipboard: [{ x: 2, y: 41, w: 20, h: 31 }],
+  'clipboard-pencil': [{ x: 2, y: 41, w: 22, h: 37 }],
+  parcels: [{ x: 2, y: 46, w: 22, h: 38 }],
+  mirror: [{ x: 1.5, y: 41.5, w: 21, h: 44 }],
+  map: [{ x: 0, y: 44, w: 24, h: 31 }],
+  // Wrench head (with its ink outline), handle and ring, then the toolbox
+  // with its open lid standing on the ground. The lid's top corner tucks
+  // under the bumper (x 24), which is drawn after it.
+  workshop: [
+    { x: 8, y: 40.1, w: 18.5, h: 17.8 },
+    { x: 2.6, y: 48.9, w: 18.5, h: 31.2 },
+    { x: 0, y: 76.5, w: 24, h: 26 },
+  ],
+  magnifier: [{ x: 115.5, y: 37.5, w: 24.5, h: 28.5 }],
+  binoculars: [{ x: 118, y: 40, w: 20, h: 16 }],
 }
 
-export function propBox(prop: YuProp): Box {
-  return propBoxes[prop]
+export function propBoxes(prop: YuProp): Box[] {
+  return propBoxTable[prop]
+}
+
+// The wrench's head and handle through Lively's wrench turn (to −15° about
+// the ring at 8.7, 74): the head moves up and left.
+export function wrenchTurnBoxes(): Box[] {
+  return [
+    { x: 1.1, y: 39.6, w: 25.4, h: 18.3 },
+    { x: 2.6, y: 47.2, w: 18.5, h: 32.9 },
+  ]
 }
 
 // Including the room each part moves through when animated.

@@ -162,7 +162,8 @@ function MoodExtras({ mood }: { mood: Mood }) {
       )
     case 'hauling':
       return (
-        // Low behind Yu, under any left-hand prop (§7 Yu's box).
+        // Low behind Yu; the prop layer (the workshop's toolbox) is drawn in
+        // front of it (§7 workshop props).
         <g className="yu-speed" stroke="#c9b79a" strokeWidth={3} strokeLinecap="round">
           <path d="M6 88 h12 M2 94 h16 M6 100 h12" />
         </g>
@@ -380,6 +381,28 @@ const propLayers: Record<YuProp, ReactNode> = {
       <path d="M12 69 v14 M6 84 h12" stroke="#a0703a" strokeWidth={3} />
     </g>
   ),
+  // Settings (§7 workshop props, owner decision 2026-12-11): a wrench held
+  // upright and an open toolbox on the ground. The wrench is the design's
+  // drawing moved 3 units down, so its head clears Proud's left sparkle.
+  // .yu-wrench turns about the ring in Lively's wrench-turn flourish.
+  workshop: (
+    <g data-prop="workshop">
+      <g className="yu-wrench">
+        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke={INK} strokeWidth={6.2} fill="none" strokeLinecap="round" />
+        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke={INK} strokeWidth={5} />
+        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke="#d7dde6" strokeWidth={3.6} fill="none" strokeLinecap="round" />
+        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke="#d7dde6" strokeWidth={2.4} />
+      </g>
+      <g data-toolbox>
+        <path d="M1.5 86 L22.5 86 L24 78 L0 78 Z" fill="#7f1d1d" stroke={INK} strokeWidth={1} />
+        <rect x={6} y={77} width={3} height={10} rx={1} fill="#f5c518" stroke={INK} strokeWidth={0.8} />
+        <path d="M15 87 l2 -10 M18 87 l-1 -9" stroke="#9ca3af" strokeWidth={2} strokeLinecap="round" />
+        <rect x={0.5} y={86} width={23} height={16} rx={2} fill="#c1121f" stroke={INK} strokeWidth={1} />
+        <rect x={0.5} y={91} width={23} height={2.5} fill="#8f0d18" />
+        <rect x={10} y={89.5} width={4} height={4} rx={1} fill="#d1d5db" stroke={INK} strokeWidth={0.6} />
+      </g>
+    </g>
+  ),
   map: (
     <g data-prop="map">
       <path d="M0 48 l8 -3 8 3 8 -3 v26 l-8 3 -8 -3 -8 3z" fill="#fff4d6" stroke="#a0703a" strokeWidth={1.5} />
@@ -418,8 +441,9 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
       data-motion={motion}
       data-flourish={animated && flourish ? flourish : undefined}
     >
-      {prop && propLayers[prop]}
       <MoodExtras mood={mood} />
+      {/* In front of the mood extras: Hauling's speed lines pass behind the toolbox (§7). */}
+      {prop && propLayers[prop]}
       <g className="yu-actor">
       <g className={bodyMotion[mood]}>
         {night && mood !== 'offline' && (

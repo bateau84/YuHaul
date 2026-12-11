@@ -113,6 +113,48 @@ describe('SettingsView', () => {
     expect(screen.getByLabelText('Preview outfit')).toHaveFocus()
   })
 
+  // Owner decision 2026-12-11 (§7, §9.5): Yu works in the workshop on
+  // Settings; the mirror appears only while a wardrobe preview is active.
+  it('shows the wrench and toolbox, swaps to the mirror during a preview and back on Back to today', async () => {
+    localStorage.clear()
+    renderWithToast(<SettingsView />)
+    await screen.findByLabelText('Preview outfit')
+    const svg = () => screen.getByRole('region', { name: "Yu's summary" }).querySelector('svg.yu')!
+    expect(svg()).toHaveAttribute('data-prop', 'workshop')
+    expect(svg().querySelector('g[data-prop="workshop"]')).not.toBeNull()
+
+    fireEvent.change(screen.getByLabelText('Preview sky'), { target: { value: 'night' } })
+    expect(svg()).toHaveAttribute('data-prop', 'mirror')
+    fireEvent.change(screen.getByLabelText('Preview sky'), { target: { value: 'today' } })
+    expect(svg()).toHaveAttribute('data-prop', 'workshop')
+
+    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'none' } })
+    expect(svg()).toHaveAttribute('data-prop', 'mirror')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to today' }))
+    expect(svg()).toHaveAttribute('data-prop', 'workshop')
+  })
+
+  it('leaving Settings drops the preview: coming back shows the toolbox', async () => {
+    localStorage.clear()
+    const first = renderWithToast(<SettingsView />)
+    await screen.findByLabelText('Preview outfit')
+    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'midsummer' } })
+    expect(document.querySelector('svg.yu')).toHaveAttribute('data-prop', 'mirror')
+    first.unmount()
+    renderWithToast(<SettingsView />)
+    await screen.findByLabelText('Preview outfit')
+    expect(document.querySelector('svg.yu')).toHaveAttribute('data-prop', 'workshop')
+  })
+
+  it('offline Settings shows the toolbox', async () => {
+    vi.spyOn(mock, 'getSettings').mockRejectedValueOnce(new Error('down'))
+    renderWithToast(<SettingsView />)
+    await screen.findByText('Error loading settings')
+    const svg = screen.getByRole('region', { name: "Yu's summary" }).querySelector('svg.yu')!
+    expect(svg).toHaveAttribute('data-mood', 'offline')
+    expect(svg).toHaveAttribute('data-prop', 'workshop')
+  })
+
   it('explains historical-corpus duplicate matching without implying video ID self-matches', async () => {
     renderWithToast(<SettingsView />)
 

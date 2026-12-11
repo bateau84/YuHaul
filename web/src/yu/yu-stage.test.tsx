@@ -846,3 +846,78 @@ describe('Lucia day, the witch hat and night-readable extras (design §6.3, §6.
     expect(stage().querySelector('[data-extra="bats"]')).toBeNull()
   })
 })
+
+describe("Yu's workshop on Settings (design §7 workshop props, §8)", () => {
+  const svg = () => stage().querySelector('svg.yu')!
+  const flourish = () => svg().getAttribute('data-flourish')
+  const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+  function at(date: Date) {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(date)
+  }
+  const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+  function watch(ms: number, step = 100): Set<string> {
+    const seen = new Set<string>()
+    for (let t = 0; t < ms; t += step) {
+      advance(step)
+      const f = flourish()
+      if (f) seen.add(f)
+    }
+    return seen
+  }
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('draws a wrench and an open toolbox in front of the mood extras, with every mood', () => {
+    for (const mood of moods) {
+      const { container, unmount } = render(<Yu mood={mood} prop="workshop" outfit="christmas" />)
+      const ws = container.querySelector('g[data-prop="workshop"]')!
+      expect(ws, mood).not.toBeNull()
+      expect(ws.querySelector('.yu-wrench')).not.toBeNull()
+      expect(ws.querySelector('[data-toolbox]')).not.toBeNull()
+      // Drawn after the mood extras: Hauling's speed lines pass behind the toolbox.
+      const extras = container.querySelector('[data-extra-mood], .yu-speed, .yu-twinkle')
+      if (extras) expect(extras.compareDocumentPosition(ws) & Node.DOCUMENT_POSITION_FOLLOWING, mood).toBeTruthy()
+      unmount()
+    }
+  })
+
+  it('Lively adds a wrench turn to Ready on Settings only', () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 3, 14, 12, 0))
+    // Math.random 0.99 picks the last flourish of the set: the wrench turn.
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const ws = renderStage(<YuStage mood="ready" prop="workshop" greet={false} />)
+    expect(watch(14_100)).toEqual(new Set(['wrench-turn']))
+    ws.unmount()
+    renderStage(<YuStage mood="ready" prop="mirror" greet={false} />)
+    expect(watch(14_100)).not.toContain('wrench-turn')
+  })
+
+  it('the wrench turn lasts 0.8 s, rotates to −15° about the ring and back, and plays only when animated', () => {
+    expect(css).toMatch(/@keyframes yu-flourish-wrench \{ 0%, 100% \{ transform: rotate\(0\); \} 50% \{ transform: rotate\(-15deg\); \} \}/)
+    expect(css).toMatch(/\.yu--animated\[data-flourish='wrench-turn'\] \.yu-wrench \{ animation: yu-flourish-wrench 0\.8s ease-in-out 1; transform-box: view-box; transform-origin: 8\.7px 74px; \}/)
+  })
+
+  it('no wrench turn under Cozy, Still, reduced motion or Pause', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    at(new Date(2026, 3, 14, 12, 0))
+    for (const motion of ['cozy', 'still'] as const) {
+      setYuPrefs({ motion })
+      const r = renderStage(<YuStage mood="ready" prop="workshop" greet={false} />)
+      expect(watch(30_000, 500).size, motion).toBe(0)
+      r.unmount()
+    }
+    setYuPrefs({ motion: 'lively' })
+    mockReducedMotion(true)
+    const reduced = renderStage(<YuStage mood="ready" prop="workshop" greet={false} />)
+    expect(watch(30_000, 500).size).toBe(0)
+    expect(svg()).not.toHaveClass('yu--animated')
+    reduced.unmount()
+    mockReducedMotion(false)
+    renderStage(<YuStage mood="ready" prop="workshop" greet={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Pause animation' }))
+    expect(watch(30_000, 500).size).toBe(0)
+  })
+})
