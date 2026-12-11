@@ -8,6 +8,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Implementation-driven corrections to §7 workshop props** ([Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §7; PR #34 review). The wrench coordinates now match the built drawing (3 units lower than the mock-up); the claim that Proud's left sparkle ends at y ≤ 31 is corrected (it reaches y 40); the wrench turn joins Ready's set only, as §8 says, instead of "the calm moods' set"; the 21 Dec screenshot check expects the wrench and toolbox, not the mirror. Backtest's prop is the clipboard (decided in review; it had inherited the mirror).
 - **Implemented: Yu's workshop on Settings, outlined mood extras and witch rim, phone sky corner part 2** ([Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §6.4, §7, §8, §9.5; `web/src/yu/`, `SettingsView`, `HistoryView`). Built as designed, with these implementation notes:
   - The wrench is the mock-up's drawing moved **3 units down** (head from y 40.1, ring at 8.7, 74). As drawn, the ink outline of its head overlapped the lower tip of Proud's left sparkle by about 1.3 units; the moved wrench clears it, and its ring now sits partly behind the toolbox lid. The toolbox lid's top corner (x 24) tucks under the bumper, which is drawn after it.
   - The wrench turn joins **Ready's** flourishes only (hop, look, wrench turn), following §8; §7's "the calm moods' set" is read as Ready. It plays on whichever stage holds the wrench (Settings), under the same Lively-only gates as every flourish.
