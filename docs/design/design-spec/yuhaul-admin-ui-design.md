@@ -4,7 +4,7 @@ title: YuHaul Admin Interface Design Specification
 description: "Human-centered design specification for the YuHaul web administration interface — a responsive, device-aware operational dashboard for managing YouTube subscription routing, inspecting processing decisions, and analyzing content discovery performance."
 tags: [design-spec, web-ui, admin-dashboard, youtube]
 status: accepted
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 ## Design Spec: YuHaul Admin Interface
@@ -1492,7 +1492,7 @@ The shipped list does not break any written copy. It does miss the intent of tha
 | `stopped_by_user` | `Stopped by you before it finished.` |
 | `ended_by_user` | `Marked as ended by you.` |
 | `panic` | `YuHaul hit an unexpected internal fault.` |
-| `unknown_error` | `The cause of this failure is not available.` |
+| `unknown_error` | `YuHaul didn't identify the cause of this failure.` *(2026-12-11; was "The cause of this failure is not available.", which read as if a known cause were being withheld. `unknown_error` means YuHaul's classifier found no specific cause; ARS-019 keeps its phase and operation as useful facts. See “Run Detail — Why a Haul Failed”.)* |
 | `retry_claim_unverifiable` | `YuHaul could not verify which queue items this run had claimed, so it stopped instead of continuing that work.` Context additions are under “Added codes”. |
 | `retry_work_removed` | `This retry stopped because the item it was working on was removed by you.` Context additions are under “Added codes”. |
 | `stop_settlement_blocked` | `YuHaul could not safely finish stopping this run, so the stop is not settled. This run will not be resumed. Nothing on this page settles it; check YuHaul's logs.` |
@@ -1511,6 +1511,62 @@ The shipped list does not break any written copy. It does miss the intent of tha
 **Acceptance observations.** With a real server and one entry per row family of the table: each Reason cell reads its sentence and no `diag:v1` text is visible until `Technical details` is opened; opened, it shows the stored string exactly; two rows with the same title show `Video ID: {id}` and have different names for Retry, Remove or Dismiss and `Technical details` (the same-title rule under “Errors-row Retry name”), each beginning with its visible label; an unknown code reads `Reason unavailable.`; the closed row and the section 5 row are unchanged; keyboard, screen-reader and 320 px passes.
 
 **Limits.** The sentences claim only what each code's name and ARS-019 establish. The architect owns what each code means; if a code's meaning differs, the sentence changes, not the structure. Which entries offer Retry is unchanged and is not decided here.
+
+#### Run Detail — Why a Haul Failed
+
+**Status and scope (accepted design, 2026-12-11; implemented on branch `feat/yu-ill-mood`, not merged).** The run-level failure region on Run Detail ("Haul failed" / "Haul interrupted" with its time and reason). Haul 109 (scheduled, failed during discovery) showed *"A reason was recorded for this haul, but it cannot be displayed safely."* Nothing had been withheld. Its stored reason was `diag:v1 phase=discovery operation=discover code=unknown_error`. The server sends that admitted reason **and** sets `failure_reason_unavailable`, because `unknown_error` carries no cause detail ([ARS-019](/docs/architecture/spec/ars-019-safe-diagnostic-contract.md): "Caller phase/operation remain useful; cause detail is unavailable"). The client checked the flag first, so it showed the "withheld" sentence for what is really "cause not identified" and dropped the phase and operation it had received. This section separates the two. It also defines the "where" words that Yu's Ill bubbles use ([Depot Board redesign §6.3](/docs/design/design-spec/depot-board-redesign.md)). Copy is shown after the Depot Board §4 substitutions ("haul"). No API change is needed: the four cases below can all be told apart from `interrupt_reason` and `failure_reason_unavailable` as they are sent today.
+
+**Cases, decided in this order** (the browser reads the closed `diag:v1` fields, never prose):
+
+| Case | Data | Reason text |
+|---|---|---|
+| 1. Specific cause | `interrupt_reason` present, its `code` is not `unknown_error` | The code's sentence from the Errors reason table (“Errors — Category and Reason Presentation”), then "It failed while {where}." when {where} is known. `Technical details` with the support code, as today. |
+| 2. Cause not identified | `interrupt_reason` present with `code=unknown_error` (the server also sets `failure_reason_unavailable`; the flag does **not** make this case 3) | "YuHaul didn't identify the cause of this failure." then "It failed while {where}." when {where} is known. `Technical details` with the support code. |
+| 3. Withheld | `failure_reason_unavailable` set and no `interrupt_reason` | "A reason was recorded for this haul, but it can't be shown safely." (the existing sentence, kept only for this case) |
+| 4. None | neither | "No failure reason was recorded for this haul." (for an interrupted haul: "No interruption reason was recorded for this haul.") |
+
+For an **interrupted** haul, cases 1 and 2 read "It stopped while {where}." and case 2 reads "YuHaul didn't identify why this haul stopped." A haul **discarded** or **marked as ended** by the person keeps its accepted status line and copy ("Haul failed — discarded by user." / "…marked as ended by user (legacy haul)."). No cause sentence is added, because the person ended it.
+
+**{where}**: the reason's `operation` in plain words when this table lists it, else its `phase` in the existing phase labels (lower case), else nothing (the sentence is left out). `unknown` is never shown.
+
+| `operation` | {where} |
+|---|---|
+| `start_run` | starting the haul |
+| `load_run` | loading the haul's saved record |
+| `load_token` | loading YouTube access |
+| `select_inputs` | choosing which videos to process |
+| `capture_selection` | saving which videos to process |
+| `discover` | discovering new videos |
+| `subscriptions_list` | reading your subscriptions from YouTube |
+| `channels_list` | reading channel details from YouTube |
+| `playlist_items_list` | reading a channel's uploads from YouTube |
+| `videos_list` | reading video details from YouTube |
+| `load_metadata` | loading video details |
+| `apply_exclusions` | checking no-entry lists |
+| `detect_duplicates` | checking for duplicates |
+| `evaluate_video` | evaluating routes |
+| `record_decision` | saving a route decision |
+| `execute_action` | adding videos to playlists |
+| `playlist_items_insert` | adding a video to a playlist on YouTube |
+| `record_action` | saving a playlist action |
+| `retry` | retrying earlier work |
+| `refresh_token` | renewing YouTube access |
+| `dispatch_request` | sending a request to YouTube |
+| `record_phase` | saving the haul's progress |
+| `finalize_run` | finishing the haul |
+| any other | — (fall back to the phase) |
+
+**What the person can do**, after the reason, for a failed haul that the person did not end (each part only when true):
+- "YuHaul won't resume this haul. The next scheduled haul or Haul Now starts a new one." (A failed haul is final; this promises nothing about which videos the next haul finds, because a channel whose scan did not finish saves no scan point and the next scan counts back with the lookback then saved; see “Initial Upload Lookback — Settings”.)
+- When the haul's `videos_failed` is above 0: "{n} of its videos failed. Any still waiting are in Errors." with the link **Open errors**.
+- In cases 1 and 2: "If this keeps happening, the support code under Technical details helps when reporting it."
+- Nothing says the problem is fixed, temporary, or will or will not happen again.
+
+**Haul 109 now reads:** "Haul failed · 12/11/2026, 12:41:43 AM. YuHaul didn't identify the cause of this failure. It failed while discovering new videos. YuHaul won't resume this haul. The next scheduled haul or Haul Now starts a new one. If this keeps happening, the support code under Technical details helps when reporting it." Then `Technical details`. Yu: "Yu · ill", "Haul 109 failed while discovering new videos." and "I couldn't tell what went wrong." [Read why].
+
+**Visual and accessibility.** The cause sentence keeps today's failure styling (`bad-text`). The "What the person can do" sentences are ordinary `ink` text, so only the failure itself is in the failure colour. The region keeps its heading, which is the target of Yu's [Read why] (focus moves to it; SC 2.4.3). Meaning is in the words, not the colour (SC 1.4.1); `Technical details` behaves as in the Errors section.
+
+**Checks.** (1) `unknown_error` with phase and operation → case 2 with "It failed while discovering new videos.", never the withheld sentence. (2) The flag with no `interrupt_reason` → case 3 only. (3) A `provider_error`/`quotaExceeded` reason → "YouTube's API quota was used up. It failed while …". (4) An operation not in the table with phase `routing` → "…while evaluating routes."; `phase=unknown operation=unknown` → no where sentence. (5) A discarded haul shows its accepted line and no cause sentence. (6) `videos_failed` 0 → no Errors sentence.
 
 #### Run Video Recognition — Current Local Context
 

@@ -7,6 +7,8 @@ import { YuStage } from '../components/ui'
 import { Yu } from './Yu'
 import { YuLooksSettings } from './YuLooksSettings'
 import { todaysLook } from './wardrobe'
+import { moods } from './mood'
+import { outfits } from './calendar'
 import { setYuPrefs } from './prefs'
 import { DepotContext, type DepotState } from './depot'
 import type { Overview } from '../api/overview'
@@ -112,7 +114,6 @@ describe('outfit and sky layers (design §6.4, §6.5)', () => {
   })
 
   it('every mood renders with every outfit and prop', () => {
-    const moods = ['offline', 'needs-you', 'stuck', 'hauling', 'out-of-fuel', 'proud', 'ready'] as const
     for (const mood of moods) {
       const { container, unmount } = render(<Yu mood={mood} outfit="christmas" prop="clipboard" night roofLights />)
       expect(container.querySelector(`[data-face="${mood}"]`)).not.toBeNull()
@@ -350,5 +351,94 @@ describe('YuStage on phones: page bubble first, mood label links to the fix', ()
     expect(phone).toMatch(/\.yu-stage__bubbles--paged \.yu-stage__lead\s*\{\s*display:\s*none/)
     expect(phone).toMatch(/\.yu-stage__label--desktop\s*\{\s*display:\s*none/)
     expect(css).toMatch(/@media \(min-width: 1024px\)\s*\{[^}]*\.yu-stage__label--phone\s*\{\s*display:\s*none/)
+  })
+})
+
+// Ill (§6.2, §6.3, §8, §11.12; SC-104): only a page about a failed haul says so.
+describe('YuStage Ill', () => {
+  const depot = (over: Partial<Overview> = {}): Overview => ({
+    last_run: null, runs_today: 0, error_count: 0, deferred_count: 0,
+    quota: { daily_limit: 100, consumed_today: 10, remaining: 90 }, ...over,
+  })
+  const failedRun = { id: 109, status: 'failed', run_type: 'scheduled' } as Overview['last_run']
+  const withDepot = (state: DepotState, ui: React.ReactElement) =>
+    render(<MemoryRouter><DepotContext.Provider value={state}>{ui}</DepotContext.Provider></MemoryRouter>)
+  const bubbles = () => [...stage().querySelectorAll('.ui-bubble__text')].map((b) => b.textContent)
+  const illPage = [{ text: 'Haul 109 failed while discovering new videos.' }, { text: "I couldn't tell what went wrong." }]
+
+  it('a failed haul page: "Yu · ill", its bubbles, and no Chatty greeting', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 11, 0, 45)) // night: Chatty would say "Still up?"
+    withDepot({ overview: depot(), account: null }, <YuStage ownHaulPage haulFailed bubbles={illPage} />)
+    expect(within(stage()).getByText('Yu · ill')).toBeInTheDocument()
+    expect(bubbles()).toEqual(illPage.map((b) => b.text))
+    expect(stage().querySelector('svg.yu')).toHaveAttribute('data-mood', 'ill')
+  })
+
+  it('wins over out of fuel, and over a haul on the road elsewhere on its own pages', () => {
+    const running = { id: 110, status: 'running', run_type: 'scheduled' } as Overview['last_run']
+    withDepot({ overview: depot({ quota: { daily_limit: 100, consumed_today: 100, remaining: 0 }, last_run: running }), account: null },
+      <YuStage ownHaulPage haulFailed greet={false} bubbles={illPage} />)
+    expect(within(stage()).getByText('Yu · ill')).toBeInTheDocument()
+    expect(bubbles()).toEqual(illPage.map((b) => b.text))
+  })
+
+  it('needs you still wins and leads; the haul bubbles still describe the failure', () => {
+    withDepot({ overview: depot({ error_count: 1 }), account: null }, <YuStage ownHaulPage haulFailed greet={false} bubbles={illPage} />)
+    expect(within(stage()).getByText('Yu · needs you', { selector: 'p' })).toBeInTheDocument()
+    expect(bubbles()).toEqual(['1 thing went wrong and is waiting in Errors.', illPage[0].text])
+    expect(within(stage()).getAllByRole('link', { name: 'Open errors' })).toHaveLength(1)
+  })
+
+  it('the Journey lead leads on desktop and is the part phones drop', () => {
+    withDepot({ overview: depot(), account: null },
+      <YuStage ownHaulPage haulFailed greet={false} illLead={[{ text: 'This video is from haul 109, which failed.', actions: [{ label: 'Open haul 109', to: '/runs/109' }] }]} bubbles={[{ text: 'Clip was delivered.' }]} />)
+    expect(bubbles()).toEqual(['This video is from haul 109, which failed.', 'Clip was delivered.'])
+    expect(within(stage()).getByText('This video is from haul 109, which failed.').closest('.ui-bubble')).toHaveClass('yu-stage__lead')
+    expect(stage().querySelector('.yu-stage__bubbles')).toHaveClass('yu-stage__bubbles--paged')
+    expect(stage().querySelector('.yu-stage__label--phone')).toBeNull()
+  })
+
+  it('other pages are unaffected: a failed latest haul in the depot does not make Yu ill', () => {
+    withDepot({ overview: depot({ last_run: failedRun }), account: null }, <YuStage prop="clipboard" greet={false} bubbles={[{ text: 'You have 3 routes.' }]} />)
+    expect(within(stage()).getByText('Yu · ready')).toBeInTheDocument()
+  })
+
+  it('Read why is an in-page link that moves focus to the failure heading', () => {
+    withDepot({ overview: depot(), account: null }, <>
+      <YuStage ownHaulPage haulFailed greet={false} bubbles={[{ text: 'x', actions: [{ label: 'Read why', href: '#haul-failed' }] }]} />
+      <h2 id="haul-failed" tabIndex={-1}>Haul failed</h2>
+    </>)
+    const link = within(stage()).getByRole('link', { name: 'Read why' })
+    expect(link).toHaveAttribute('href', '#haul-failed')
+    fireEvent.click(link)
+    expect(document.activeElement).toHaveTextContent('Haul failed')
+  })
+
+  it('the Ill drawing: droopy face and a thermometer beside Yu, with every outfit, day and night', () => {
+    for (const outfit of [null, ...outfits]) {
+      for (const night of [false, true]) {
+        const { container, unmount } = render(<Yu mood="ill" outfit={outfit} night={night} roofLights={outfit === 'christmas' && night} />)
+        expect(container.querySelector('[data-face="ill"]')).not.toBeNull()
+        expect(container.querySelector('[data-extra-mood="thermometer"]')).not.toBeNull()
+        // Ill, not asleep: the headlights stay on at night.
+        expect(container.querySelector('[data-headlights]') !== null).toBe(night)
+        unmount()
+      }
+    }
+  })
+
+  it('sways slowly when animated; still under reduced motion and the Still setting', () => {
+    const animated = render(<Yu mood="ill" motion="cozy" />)
+    expect(animated.container.querySelector('.yu--animated .yu-sway')).not.toBeNull()
+    animated.unmount()
+    const still = render(<Yu mood="ill" motion="still" />)
+    expect(still.container.querySelector('.yu--animated')).toBeNull()
+    still.unmount()
+    mockReducedMotion(true)
+    withDepot({ overview: depot(), account: null }, <YuStage ownHaulPage haulFailed greet={false} />)
+    expect(stage().querySelector('.yu--animated')).toBeNull()
+    const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+    expect(css).toMatch(/\.yu--animated \.yu-sway \{ animation: yu-sway 4s/)
   })
 })

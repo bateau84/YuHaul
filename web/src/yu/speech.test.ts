@@ -63,6 +63,16 @@ describe('boardBubbles (design §6.3)', () => {
     expect(boardBubbles('ready', { quietRoute: { ...quietRoute, days: 14 } })).toHaveLength(1)
     expect(boardBubbles('needs-you', { errorCount: 1, quietRoute })).toHaveLength(1)
   })
+
+  it('Ill: one bubble about the failed Board haul with Open haul, no second bubble', () => {
+    const failedRun = { id: 109, started_at: '', run_type: 'scheduled', status: 'failed', videos_discovered: 0, videos_accepted: 0, videos_rejected: 0,
+      videos_excluded: 0, videos_deferred: 0, videos_failed: 0, videos_not_yet_evaluated: 0, quota_cost: 0,
+      interrupt_reason: 'diag:v1 phase=discovery operation=discover code=unknown_error', failure_reason_unavailable: true } as const
+    expect(boardBubbles('ill', { failedRun, quietRoute: { number: '02', name: 'Ambient', days: 30 } })).toEqual([
+      { text: 'Haul 109 failed while discovering new videos.', actions: [{ label: 'Open haul 109', to: '/runs/109' }] },
+    ])
+    expect(boardBubbles('ill', {})).toEqual([])
+  })
 })
 
 describe('greeting and chattiness', () => {

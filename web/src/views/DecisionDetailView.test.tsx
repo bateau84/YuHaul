@@ -106,6 +106,18 @@ describe('DecisionDetailView', () => {
     expect(within(stage).queryByText(/Haul 108/)).toBeNull()
   })
 
+  it('a journey of a failed haul: Yu is ill, the lead names the haul, the video sentence stays (§6.3)', async () => {
+    mockGetRun.mockResolvedValue({ id: 109, run_type: 'scheduled', status: 'failed' })
+    mockGetDecisionDetail.mockResolvedValue(baseDetail)
+    renderView('109', 'dQw4w9WgXcQ', otherHaulOnTheRoad())
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText('Yu · ill')).toBeInTheDocument()
+    const texts = [...stage.querySelectorAll('.ui-bubble__text')].map((b) => b.textContent)
+    expect(texts[0]).toBe('This video is from haul 109, which failed.')
+    expect(texts[1]).toMatch(/Late Night Jazz Mix/)
+    expect(within(stage).getByRole('link', { name: 'Open haul 109' })).toHaveAttribute('href', '/runs/109')
+  })
+
   it('needs you still applies on a journey', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderView('1', 'dQw4w9WgXcQ', otherHaulOnTheRoad({ error_count: 2 }))

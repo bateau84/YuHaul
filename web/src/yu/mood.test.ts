@@ -26,6 +26,28 @@ describe('selectMood (design §6.2 priority)', () => {
     expect(selectMood({})).toBe('ready')
   })
 
+  describe('Ill (2026-12-11): the failed haul a page is about', () => {
+    const ill = { haulFailed: true }
+    it.each([
+      ['offline', { offline: true }],
+      ['needs-you', { accountNeedsYou: true }],
+      ['needs-you', { errorCount: 3 }],
+      ['stuck', { latestRunEndable: true }],
+      ['stuck', { resumeUnavailable: true }],
+      ['hauling', { productionRunExecuting: true }],
+    ] as const)('%s wins over Ill', (mood, over) => {
+      expect(selectMood({ ...ill, ...over })).toBe(mood)
+    })
+    it.each([
+      ['out of fuel', { quotaRemaining: 0 }],
+      ['proud', { proudEligible: true }],
+      ['ready', {}],
+    ] as const)('Ill wins over %s', (_name, over) => {
+      expect(selectMood({ ...ill, ...over })).toBe('ill')
+    })
+    it('has the label "ill"', () => expect(moodLabels.ill).toBe('ill'))
+  })
+
   it('needs you only for a usable-account problem or errors > 0', () => {
     expect(selectMood({ errorCount: 0 })).toBe('ready')
     expect(selectMood({ errorCount: 1 })).toBe('needs-you')

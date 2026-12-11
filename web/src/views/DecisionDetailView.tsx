@@ -13,6 +13,7 @@ import { FailureReason } from '../components/FailureReason'
 import type { Run, DecisionDetail, RouteDecision, ConditionAudit, ActionOutcome, ContinuedAction } from '../types'
 import { Journey, JourneyStop, Panel, YuStage } from '../components/ui'
 import { Yu } from '../yu/Yu'
+import { illJourneyLead } from '../yu/hauls'
 import { useEffectiveMotion } from '../yu/prefs'
 import { continuedHeading, deriveJourney, evidenceRow, journeyBubbles } from '../lib/journey'
 import './journey.css'
@@ -355,7 +356,12 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
           Back to haul
         </Link>
       </div>
-      <YuStage ownHaulPage bubbles={journeyBubbles(detail, { simulation: !!mode, title })} />
+      <YuStage
+        ownHaulPage
+        haulFailed={run.status === 'failed'}
+        illLead={run.status === 'failed' ? [illJourneyLead(run)] : undefined}
+        bubbles={journeyBubbles(detail, { simulation: !!mode, title })}
+      />
       {mode && <><p>Haul {id}</p><p role="status">{simulationExplanation}</p></>}
 
       <Panel as="div" className="journey-header">

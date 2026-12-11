@@ -57,9 +57,16 @@ export interface YuStageProps {
   // Yu "hauling" nor adds its bubble here. Needs you, stuck and offline (and
   // out of fuel, which is system state) still apply.
   ownHaulPage?: boolean
+  // The haul this page is about is saved as failed (§6.2 "Where Ill applies"):
+  // a failed haul's detail and Journeys, and the Hauls list while its latest
+  // haul failed. Other pages never set it.
+  haulFailed?: boolean
+  // While Yu is Ill: a bubble that leads like a depot mood's sentence (the
+  // Journey's "This video is from haul {id}, which failed."). Phones drop it.
+  illLead?: BubbleData[]
 }
 
-export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false, ownHaulPage = false }: YuStageProps) {
+export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet = true, previewOutfit, previewSky, label = "Yu's summary", offline = false, onRetry, speaksForErrors = false, ownHaulPage = false, haulFailed = false, illLead }: YuStageProps) {
   const prefs = useYuPrefs()
   const reduced = usePrefersReducedMotion()
   const paused = useAnimationPaused()
@@ -74,12 +81,13 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
         ...moodInputFromOverview(depot),
         accountNeedsYou: account !== null,
         ...(ownHaulPage ? { productionRunExecuting: false } : {}),
+        haulFailed,
       })
-    : account ? 'needs-you' : null
+    : account ? 'needs-you' : haulFailed ? 'ill' : null
   const resolvedMood: Mood | null = offline ? 'offline' : mood ?? depotMood
   // A depot mood that is not calm leads with its Board sentence (§6.3), so the
   // first bubble always says why Yu looks the way it does.
-  const lead: BubbleData[] = offline ? [] : mood !== undefined ? moodLead ?? [] : depotLead(depotMood, depot, account, speaksForErrors)
+  const lead: BubbleData[] = offline ? [] : mood !== undefined ? moodLead ?? [] : depotMood === 'ill' ? illLead ?? [] : depotLead(depotMood, depot, account, speaksForErrors)
   const allBubbles = offline ? [offlineBubble(onRetry)] : [...lead, ...bubbles]
   // On phones the stage shows one bubble and the page's own bubble wins
   // (§7). Needs you, stuck and offline then make the mood label a link (or
@@ -94,8 +102,9 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
   const night = sky.sky === 'night'
   const dark = night || sky.sky === 'dusk'
 
+  // No greeting in front of a failure: "Still up?" before it reads wrong (§6.3).
   const shown =
-    greet && prefs.chattiness === 'chatty'
+    greet && prefs.chattiness === 'chatty' && resolvedMood !== 'ill'
       ? withGreeting(allBubbles, 'chatty', greeting({ date: now, sky: sky.sky, outfit, solstice }))
       : allBubbles
   // Nothing to pause when the setting is Still or the system asks for reduced motion.
