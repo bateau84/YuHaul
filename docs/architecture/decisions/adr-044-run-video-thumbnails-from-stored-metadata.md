@@ -1,7 +1,7 @@
 ---
 type: decision
 title: ADR-044 — Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility
-description: Parked: not adopted (owner decision 2026-12-11, no YouTube thumbnails; Yu cover art instead). Original proposal: the run-video metadata object gains thumbnail_url and thumbnail_url_availability, read from the thumbnail URL Store A already keeps under the 30-day lifecycle; no extra YouTube call, no new storage, no URL built from the video ID; the browser loads the image from YouTube's image host without a referrer and falls back to the parcel placeholder.
+description: "Parked: not adopted (owner decision 2026-12-11, no YouTube thumbnails; Yu cover art instead). Original proposal: the run-video metadata object gains thumbnail_url and thumbnail_url_availability, read from the thumbnail URL Store A already keeps under the 30-day lifecycle; no extra YouTube call, no new storage, no URL built from the video ID; the browser loads the image from YouTube's image host without a referrer and falls back to the parcel placeholder."
 tags: [architecture, decision, metadata, thumbnails, youtube-compliance, privacy, api, web]
 timestamp: 2026-12-11T00:00:00Z
 ---
