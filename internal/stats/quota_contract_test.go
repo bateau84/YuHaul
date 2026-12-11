@@ -27,7 +27,9 @@ const quotaGoldenPath = "../../web/src/api/contracts/analytics-quota.golden.json
 // GET /api/analytics/quota, and compares the decoded body with the golden.
 // The bucket date and reset time come from the wall clock, so those two
 // values are checked for form and then aligned with the golden; every key
-// and every other value must match exactly.
+// and every other value of budget and breakdown must match exactly. The
+// quota insights parts (day, days, forecast; ARS-026) are covered by
+// quota_insights_test.go and only checked for presence here.
 func TestHandler_QuotaWireContract(t *testing.T) {
 	ctx := context.Background()
 	db, statsStore, _, cleanup := setupStatsTest(t)
@@ -67,7 +69,10 @@ func TestHandler_QuotaWireContract(t *testing.T) {
 		}
 	}
 
-	assert.Equal(t, golden, got)
+	for _, part := range []string{"day", "days", "forecast"} {
+		assert.Contains(t, got, part)
+	}
+	assert.Equal(t, golden, map[string]any{"budget": got["budget"], "breakdown": got["breakdown"]})
 }
 
 func readQuotaGolden(t *testing.T) map[string]any {
