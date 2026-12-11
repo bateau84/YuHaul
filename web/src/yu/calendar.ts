@@ -12,6 +12,7 @@ export const outfits = [
   'autumn',
   'halloween',
   'christmas',
+  'lucia',
 ] as const
 export type Outfit = (typeof outfits)[number]
 
@@ -26,6 +27,7 @@ export const outfitLabels: Record<Outfit, string> = {
   autumn: 'Autumn',
   halloween: 'Halloween',
   christmas: 'Christmas',
+  lucia: 'Lucia day',
 }
 
 // Western (Gregorian) Easter Sunday, anonymous Gregorian algorithm.
@@ -64,6 +66,8 @@ export function outfitForDate(date: Date): Outfit {
   const m = date.getMonth() + 1
   const d = date.getDate()
   if ((m === 12 && d >= 29) || (m === 1 && d <= 2)) return 'new-year'
+  // Lucia day replaces the Christmas outfit for the day (§6.4, 2026-12-11).
+  if (m === 12 && d === 13) return 'lucia'
   if (m === 12) return 'christmas'
   if (isEaster(date)) return 'easter'
   if (m === 5 && d === 17) return 'may17'
@@ -73,6 +77,12 @@ export function outfitForDate(date: Date): Outfit {
   if (m <= 5) return 'spring'
   if (m <= 8) return 'summer'
   return 'autumn'
+}
+
+// Lucia day keeps the Christmas scene: snow, the tree, the board's lights and
+// the countdown. Only the outfit (and the roof lights) differ.
+export function isChristmasScene(outfit: Outfit | null): boolean {
+  return outfit === 'christmas' || outfit === 'lucia'
 }
 
 export function isWinterSolstice(date: Date): boolean {

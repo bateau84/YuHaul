@@ -9,6 +9,7 @@
 // shooting stars.
 import type { CSSProperties, ReactNode } from 'react'
 import type { Outfit } from './calendar'
+import { BAT_COLOUR } from './palette'
 import type { MotionLevel } from './prefs'
 import { skies, type SkyState } from './sky'
 import { setPieceSizes, setPiecesFor, type SetPiece } from './stageLayout'
@@ -23,7 +24,7 @@ export interface YuSceneProps {
   month: number
 }
 
-const SNOWY: ReadonlySet<Outfit> = new Set(['christmas', 'new-year', 'deep-winter'])
+const SNOWY: ReadonlySet<Outfit> = new Set(['christmas', 'lucia', 'new-year', 'deep-winter'])
 // Lively draws at most this many of one kind on phones (yu.css hides the rest).
 const PHONE_MAX = 8
 
@@ -85,6 +86,17 @@ const pieceDrawings: Record<SetPiece['id'], (lit: boolean) => ReactNode> = {
       <rect className="yu-flame" x={6} y={8} width={8} height={12} rx={3} fill="#ffd166" />
     </svg>
   ),
+  // Lucia day (§6.4): one candle on a small holder. Only the flame flickers;
+  // the halo stays put.
+  candle: () => (
+    <svg viewBox="0 0 12 30" data-extra="candle">
+      <rect x={1} y={26} width={10} height={3} rx={1.5} fill="#b8c2cf" />
+      <rect x={3.5} y={10} width={5} height={16} rx={1.5} fill="#fffdf5" stroke="#d9cfae" strokeWidth={0.8} />
+      <circle className="yu-halo" cx={6} cy={5} r={5} fill="#ffd166" opacity={0.25} />
+      <path className="yu-flame" d="M6 1 q4 5 0 8 q-4 -3 0 -8z" fill="#ffb703" />
+      <path className="yu-flame" d="M6 4 q2 3 0 4.5 q-2 -1.5 0 -4.5z" fill="#fff3b0" />
+    </svg>
+  ),
   bonfire: () => (
     <svg viewBox="0 0 30 30" data-extra="bonfire">
       <path d="M3 28 l24 -6 M3 22 l24 6" stroke="#6b3d1a" strokeWidth={3} />
@@ -133,7 +145,7 @@ function Textures({ sky, outfit, lively }: { sky: SkyState; outfit: Outfit; live
       // Beside the moon, never across it (§7 sky corner).
       return night ? (
         <svg className={`yu-scene-svg yu-bats${lively ? ' yu-bats--flap' : ''}`} viewBox="0 0 40 16" width={40} height={16} data-extra="bats">
-          <path d="M2 8 q4 -6 8 0 q4 -6 8 0 M22 6 q4 -6 8 0 q4 -6 8 0" stroke="#1b1a17" strokeWidth={2} fill="none" />
+          <path d="M2 8 q4 -6 8 0 q4 -6 8 0 M22 6 q4 -6 8 0 q4 -6 8 0" stroke={BAT_COLOUR} strokeWidth={2} fill="none" />
         </svg>
       ) : null
     default:
@@ -145,6 +157,7 @@ function Textures({ sky, outfit, lively }: { sky: SkyState; outfit: Outfit; live
 function seasonParticles(outfit: Outfit, lively: boolean) {
   switch (outfit) {
     case 'christmas':
+    case 'lucia':
       return particles('snow', lively ? 15 : 5, lively)
     case 'autumn':
       return particles('leaf', lively ? 12 : 4, lively)

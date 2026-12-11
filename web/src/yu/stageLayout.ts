@@ -78,12 +78,13 @@ const BATS = skyCorner.bats
 
 // ---- Set pieces (§6.4 scene extras, §7 scenery slot) ----------------------
 
-export type SetPieceId = 'lantern' | 'tree' | 'bonfire' | 'pumpkin'
+export type SetPieceId = 'lantern' | 'tree' | 'candle' | 'bonfire' | 'pumpkin'
 
 // Desktop size in CSS px; phones draw the same at the slot's scale.
 export const setPieceSizes: Record<SetPieceId, { w: number; h: number }> = {
   lantern: { w: 14, h: 22 },
   tree: { w: 30, h: 48 },
+  candle: { w: 10, h: 26 },
   bonfire: { w: 26, h: 26 },
   pumpkin: { w: 24, h: 22 },
 }
@@ -101,6 +102,9 @@ export function setPiecesFor(outfit: Outfit | null, sky: SkyState, solstice: boo
   switch (outfit) {
     case 'christmas':
       return solstice ? [{ id: 'lantern', lit: true }, { id: 'tree', lit: dark }] : [{ id: 'tree', lit: dark }]
+    case 'lucia':
+      // One candle to the right of the tree, burning at every hour.
+      return [{ id: 'tree', lit: dark }, { id: 'candle', lit: true }]
     case 'midsummer':
       return dark ? [{ id: 'bonfire', lit: true }] : []
     case 'halloween':
@@ -167,6 +171,19 @@ export function outfitBoxes(outfit: Outfit | null): Box[] {
       ]
     case 'autumn':
       return [{ x: 104, y: 76, w: 12, h: 21 }]
+    case 'lucia':
+      return [
+        // Wreath and five candles, flames, halos and round caps included.
+        // The wreath ends at x 105 so its cap stays left of the mood extras.
+        { x: 30.5, y: 1, w: 77, h: 32.5 },
+        // Gown band and sash on the bumper.
+        { x: 24, y: 71.5, w: 92, h: 10 },
+        // Bow and its swinging tails, right of the right wheel's hub.
+        { x: 96, y: 72, w: 19.5, h: 21 },
+      ]
+    case 'halloween':
+      // Witch hat: brim, cone and the bent tip with its Lively swing.
+      return [{ x: 34, y: 0, w: 68.5, h: 36 }]
     default:
       return []
   }

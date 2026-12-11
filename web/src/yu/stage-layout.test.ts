@@ -95,6 +95,37 @@ describe('stage zones never overlap (§7)', () => {
   })
 })
 
+describe('holiday outfits stay clear of the face and the mood extras (§6.4 "Holiday outfits")', () => {
+  // The face window (eyes and mouth) and the upper-right mood-extras corner.
+  const FACE: Box = { x: 38, y: 40, w: 64, h: 28 }
+  const EXTRAS_CORNER: Box = { x: 108, y: 0, w: 32, h: 36 }
+
+  it.each(['lucia', 'halloween'] as const)('%s: every part, with its Lively swing, misses the face and the corner', (outfit) => {
+    const boxes = outfitBoxes(outfit)
+    expect(boxes.length).toBeGreaterThan(0)
+    for (const b of boxes) {
+      expect(intersects(b, FACE), `${fmt(b)} over the face`).toBe(false)
+      expect(intersects(b, EXTRAS_CORNER), `${fmt(b)} in the mood-extras corner`).toBe(false)
+      // Inside Yu's box, and never beyond the body's sides where props are held.
+      expect(b.x >= 24 && b.x + b.w <= 116 && b.y >= 0 && b.y + b.h <= 110, fmt(b)).toBe(true)
+    }
+  })
+
+  it('Lucia day: the tree and one candle stand side by side in the slot, at desktop and phone sizes', () => {
+    for (const sky of allSkies) {
+      expect(setPiecesFor('lucia', sky, false).map((p) => p.id)).toEqual(['tree', 'candle'])
+      // The candle burns at every hour; the tree lights up at dusk and night.
+      expect(setPiecesFor('lucia', sky, false)[1].lit).toBe(true)
+    }
+    const sky: SkyState = { sky: 'night', lightNight: false }
+    for (const width of [1280, 360]) {
+      const s = layoutStage(width, setPiecesFor('lucia', sky, false), sky, 'lucia')
+      expect(intersects(s.pieces[0].box, s.pieces[1].box)).toBe(false)
+      for (const p of s.pieces) expect(p.box.x >= s.slot.x && p.box.x + p.box.w <= s.slot.x + s.slot.w).toBe(true)
+    }
+  })
+})
+
 describe("Yu's box: fixed prop sides (§7)", () => {
   it('no prop, mood extra or outfit part overlaps another, for every prop × mood × outfit', () => {
     const failures: string[] = []
