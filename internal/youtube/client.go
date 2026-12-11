@@ -169,6 +169,59 @@ type Client struct {
 	quotaReads        bool
 	transportErr      error
 	singleAttempt     http.RoundTripper
+	attemptDeadline   time.Duration
+}
+
+// ReadAttemptDeadline bounds one read attempt from dispatch to the end of the
+// body read (ARS-024 §1). It is a package constant; tests inject a shorter
+// value with WithReadAttemptDeadline.
+const ReadAttemptDeadline = 30 * time.Second
+
+var errReadAttemptDeadline = errors.New("youtube read attempt deadline exceeded")
+
+// WithReadAttemptDeadline overrides ReadAttemptDeadline. Intended for tests.
+func WithReadAttemptDeadline(d time.Duration) Option {
+	return func(c *Client) { c.attemptDeadline = d }
+}
+
+// IsTransientRead reports whether err is a read fault that may succeed when
+// asked again: an admitted transport failure that was not the caller's
+// cancellation, a 429 or 5xx, or a complete 403 whose every reason is a rate
+// limit (ARS-024 §2). Quota, authorization, other 4xx, invalid responses and
+// any ReadError (accounting, renewal or interruption) are never transient.
+func IsTransientRead(err error) bool {
+	if err == nil {
+		return false
+	}
+	var re *ReadError
+	if errors.As(err, &re) {
+		return false
+	}
+	var te *ReadTransportError
+	if errors.As(err, &te) {
+		return !te.Canceled
+	}
+	var api *APIError
+	if !errors.As(err, &api) {
+		return false
+	}
+	for _, r := range api.Reasons {
+		if r == "quotaExceeded" || r == "dailyLimitExceeded" || r == "authError" {
+			return false
+		}
+	}
+	switch {
+	case api.Status == http.StatusTooManyRequests, api.Status >= 500 && api.Status <= 599:
+		return true
+	case api.Status == http.StatusForbidden && api.Complete && len(api.Reasons) > 0:
+		for _, r := range api.Reasons {
+			if r != "rateLimitExceeded" && r != "userRateLimitExceeded" {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // RequestAdmission identifies the authorization revision used by one read request.
@@ -1149,7 +1202,17 @@ func (c *Client) getByID(ctx context.Context, path string, q url.Values, op Oper
 	}
 	u.RawQuery = q.Encode()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	// The attempt deadline bounds dispatch (renewal, admission, round trip)
+	// and the body read. The caller's ctx alone decides interruption and is
+	// used for finalization (ARS-024 §2.1–§2.3).
+	deadline := c.attemptDeadline
+	if deadline <= 0 {
+		deadline = ReadAttemptDeadline
+	}
+	attemptCtx, cancel := context.WithTimeoutCause(ctx, deadline, errReadAttemptDeadline)
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(attemptCtx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", boundedTransportError(err))
 	}
@@ -1157,7 +1220,7 @@ func (c *Client) getByID(ctx context.Context, path string, q url.Values, op Oper
 
 	c.logger.DebugContext(ctx, "youtube api request", "method", "GET", "op", op)
 	if c.readPreflight != nil {
-		if err := c.readPreflight(ctx, op); err != nil {
+		if err := c.readPreflight(attemptCtx, op); err != nil {
 			return nil, err
 		}
 	}
@@ -1217,11 +1280,11 @@ func (c *Client) finishRead(ctx context.Context, resp *http.Response, transportE
 		status = resp.StatusCode
 		var err error
 		body, err = io.ReadAll(resp.Body)
-		switch {
-		case errors.Is(err, context.Canceled), err != nil && errors.Is(ctx.Err(), context.Canceled):
-			interruption = context.Canceled
-		case errors.Is(err, context.DeadlineExceeded), err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded):
-			interruption = context.DeadlineExceeded
+		// Only the caller's context ends a read as an interruption; an
+		// expired attempt deadline is a transport fault (ARS-024 §2.2).
+		callerErr := ctx.Err()
+		if err != nil && callerErr != nil {
+			interruption = callerErr
 		}
 		if status >= 300 {
 			if err != nil {
@@ -1231,9 +1294,9 @@ func (c *Client) finishRead(ctx context.Context, resp *http.Response, transportE
 		} else if err != nil {
 			if strict {
 				switch {
-				case errors.Is(err, context.Canceled), errors.Is(ctx.Err(), context.Canceled):
+				case errors.Is(callerErr, context.Canceled):
 					primary = context.Canceled
-				case errors.Is(err, context.DeadlineExceeded), errors.Is(ctx.Err(), context.DeadlineExceeded):
+				case errors.Is(callerErr, context.DeadlineExceeded):
 					primary = context.DeadlineExceeded
 				default:
 					primary = invalidResponseError(nil, op)
