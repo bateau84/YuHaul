@@ -47,7 +47,7 @@ YuHaul uses a few moving-company words for places and counts. Precise wording (e
 
 On a phone the bottom bar holds Board, Routes, Hauls, Videos and **More**; More opens Insights and Settings. The fuel gauge moves into the page header.
 
-**What comes from YouTube** *(unreleased; branch `feat/youtube-attribution-impl`)*. Every list or page that shows video titles, channel names or playlist names says so with a small muted label beside its heading: **from YouTube ⓘ**, or **names from YouTube ⓘ** on Insights and next to playlist names, where the figures are YuHaul's own. Hover, focus, click or tap the **ⓘ** to read exactly which parts come from YouTube; Escape or a tap elsewhere closes it. Each video also has **Watch on YouTube ↗**, which opens the video on YouTube in a new tab. The title still opens the video's journey.
+**What comes from YouTube.** Every list or page that shows video titles, channel names or playlist names says so with a small muted label beside its heading: **from YouTube ⓘ**, or **names from YouTube ⓘ** on Insights and next to playlist names, where the figures are YuHaul's own. Hover, focus, click or tap the **ⓘ** to read exactly which parts come from YouTube; Escape or a tap elsewhere closes it. Each video also has **Watch on YouTube ↗**, which opens the video on YouTube in a new tab. The title still opens the video's journey.
 
 **Errors** has no menu item. Open it from the board's **Holding bay**, **Errors** or **Returned** rows, or from Yu's **Open errors** button. Its tabs are "Errors" and "Holding bay (deferred)".
 
