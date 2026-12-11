@@ -60,7 +60,9 @@ func TestReadTransportCanceledOnBodyAndNoResponsePaths(t *testing.T) {
 	}{
 		{"body read fails, caller live", failingBody, false, false},
 		{"body read fails, caller canceled", failingBody, true, true},
-		{"no response and no error", func() *http.Response { return nil }, false, false},
+		// Defensive branch: net/http never returns (nil, nil), so it is unreachable
+		// in production; only a custom dispatcher can produce it.
+		{"dispatcher returns neither response nor error", func() *http.Response { return nil }, false, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())

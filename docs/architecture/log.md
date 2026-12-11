@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**PR #24 review items implemented (`a857200`, `e245b20`; status only).** `stageInterrupted` applies ADR-037 §3's exit rule at open, prepare and classification (V7); `failRun` logs `accounting_diagnostic` for a read failure with both a primary and an accounting error (ARS-019). Status lines in [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) and [ARS-019](spec/ars-019-safe-diagnostic-contract.md) updated. ADR-037 §3 now states a known exception: a SIGTERM just before a startup transaction commits yields `sql.ErrTxDone`, which logs ERROR and exits 1 after the WARN `startup interrupted` line; no data is affected. **Open follow-up for the architect:** treat `sql.ErrTxDone` after a signal as an interruption?
+
 **ARS-019 amended: YouTube read faults classify (haul 109 diagnosis; branch `fix/release-metadata-and-startup-logs`).** Production run 109 failed with `code=unknown_error` in discovery because `ReadError` unwrapped only `Primary` and the adapter's text-free transport, body-read and no-response failures had no registered type. [ARS-019](spec/ars-019-safe-diagnostic-contract.md) now registers `*youtube.ReadTransportError` (`Canceled=false`) as `transport_error`, states that `ReadError` unwraps to `Accounting` only when it has no primary cause (so an accounting-only ledger fault is `sqlite_error` and a primary cause still wins), and adds the `cause_shape` fingerprint on unclassified run failures. `Canceled` follows the caller's context, as ARS-024 §2 requires. Read timeouts and retries are unchanged (ARS-024).
 
 **PR #24 review dispositions (architect).** Three findings from the independent review of `21f00c6`:
