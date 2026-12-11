@@ -127,7 +127,7 @@ Implementation: `.github/workflows/release.yml`, root `package.json` / lockfile,
 `release.config.mjs`, `scripts/release.mjs`, `scripts/check-pr-title.mjs`, and
 `scripts/release.test.mjs`, and `scripts/smoke-image.sh`. Dockerfile copies only Go source directories; the
 allowlisted `.dockerignore` excludes release dependencies and local material.
-README documents operation and failed-image-job-only recovery. Existing-package
+README documents operation and failed-image-job-only recovery (2026-12-11: this operator documentation moved from the README to [Deploying YuHaul](../../user-docs/deployment.md).). Existing-package
 privacy/write-access verification remains an administrator prerequisite before
 activation, not an automated REST preflight: GitHub's Packages REST API reference
 documents classic-PAT authentication. Requiring that endpoint could block the
