@@ -41,6 +41,18 @@ type env struct {
 
 func newEnv(t *testing.T, maxUploadBytes int64, opts ...Option) *env {
 	t.Helper()
+	// The importer is a paced write loop (ADR-048) whose size is learned per
+	// process. These tests count rows per chunk, so they pin every chunk to the
+	// configured chunk size: an hour-long target makes every hold short, and
+	// sizes learned by earlier tests are forgotten. Pacing is tested in
+	// internal/store and internal/migration.
+	oldTarget := store.TargetWriteHold
+	store.TargetWriteHold = time.Hour
+	store.ResetWritePacerSizes()
+	t.Cleanup(func() {
+		store.TargetWriteHold = oldTarget
+		store.ResetWritePacerSizes()
+	})
 	dir := t.TempDir()
 	dest, err := store.Open(context.Background(), filepath.Join(dir, "yuhaul.db"))
 	require.NoError(t, err)

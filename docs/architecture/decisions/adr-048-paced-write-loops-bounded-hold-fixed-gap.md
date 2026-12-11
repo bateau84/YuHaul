@@ -6,7 +6,7 @@ tags: [architecture, decision, sqlite, concurrency, write-lock, starvation, sear
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-11. It was revised twice the same day: after critic review of `e3801f8` (SOUND WITH CHANGES), and after the hold spike (`3a6d254`, figures in [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.10). See [Revisions](#revision-after-critic-review-2026-12-11). Not implemented. The rule, the helper's shape and **the constants are settled**. It replaces the mechanism of [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.10 *Yield between write transactions*, which PR #43 merged as `951e8bd`, and it settles the shared helper that [ARS-002](../spec/ars-002-web-corpus-import-api.md) Open questions item 3 needs.
+**Status:** accepted technical decision, 2026-12-11. It was revised twice the same day: after critic review of `e3801f8` (SOUND WITH CHANGES), and after the hold spike (`3a6d254`, figures in [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.10). See [Revisions](#revision-after-critic-review-2026-12-11). Partly implemented (2026-12-12): the `internal/store` helper (`writepacer.go`, tests R4a and R4b) and the corpus importer (`internal/migration`, `RunChunked`) are built; the search-index loops (reconcile, optimize, `ExpireStale`) and tests R4c–R4f are not yet. The rule, the helper's shape and **the constants are settled**. It replaces the mechanism of [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.10 *Yield between write transactions*, which PR #43 merged as `951e8bd`, and it settles the shared helper that [ARS-002](../spec/ars-002-web-corpus-import-api.md) Open questions item 3 needs.
 
 ## Decision
 
@@ -124,6 +124,8 @@ The result is clamped to `[minSize, maxSize]`.
 **Startup.** `metadata.PrepareSearchIndex` runs in `cmd/server` before the scheduler, the recovery worker, the corpus importer and the HTTP handlers that write. No other writer exists yet, so it runs its loops unpaced: no turn, no gaps, at `maxSize`. If startup ever becomes concurrent with other writers, this exception ends.
 
 `metadata.batchYield`, `yieldWriteLock`, `minBatchYield` and `maxBatchYield` are removed; their callers use the pacer.
+
+**Built with the helper (2026-12-12).** `store.ResetWritePacerSizes()` forgets every learned size; tests use it so that one test's sizes do not carry into the next. The median of two estimates, at the start of a run, is their mean. A paced loop runs any caller-supplied callback (the importer's progress report) after the gap and outside `PacingTurn`, because the turn is process-wide and a callback may block.
 
 ### Loops and their sizes (set from the hold spike)
 

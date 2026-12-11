@@ -3,12 +3,14 @@ type: Log
 title: Architecture Change Log
 description: Chronological record of changes to the docs/architecture/ bundle.
 tags: [changelog, log, okf, architecture]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 # Architecture Update Log
 
 ## 2026-12-12
+
+**ADR-048 pacer built; the corpus importer is a paced write loop (branch `fix/importer-yields-write-lock`).** [ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) status, [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 (its "not built" marker and the importer exception), [ARS-002](spec/ars-002-web-corpus-import-api.md) Open questions item 3 (struck) and implementation status, and the [index](index.md) now say current truth. `internal/store/writepacer.go` holds the constants, `PacingTurn` and `WritePacer` to ADR-048's final contract (`Committed(work, commit)`, sizing on work plus the shortest of the last 8 commits as the median of 3 estimates, no floor rule, `AtMinOverTarget`), plus `ResetWritePacerSizes` for tests; R4a and R4b are in `internal/store/writepacer_test.go`. `RunChunked` uses `NewWritePacer("import", 100, 1, chunkSize)`, holds the turn across each chunk and its gap, and reports progress after the gap and outside the turn, because a progress consumer that blocks must not hold the process-wide turn. The search-index loops and R4c–R4f remain for another task; `metadata.yieldWriteLock` still serves them until then.
 
 **ADR-048 constants set from the hold spike; checkpoint-free sizing replaces the floor rule ([ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) *Revision after the hold spike*, [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10, R4b, R4f).**
 

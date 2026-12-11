@@ -6,13 +6,31 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/bateau84/YuHaul/internal/fingerprint"
 	"github.com/bateau84/YuHaul/internal/migration"
+	"github.com/bateau84/YuHaul/internal/store"
 	"github.com/stretchr/testify/require"
 
 	_ "modernc.org/sqlite"
 )
+
+// pinPacing sets the importer's pacing target for one test and forgets the
+// sizes earlier tests left (ADR-048 pacers learn their size per process). With
+// the default of an hour every hold is short, so a chunk is always the
+// configured chunk size and the chunk-accounting tests see exact boundaries;
+// the pacing tests force a different target.
+func pinPacing(t *testing.T, target time.Duration) {
+	t.Helper()
+	old := store.TargetWriteHold
+	store.TargetWriteHold = target
+	store.ResetWritePacerSizes()
+	t.Cleanup(func() {
+		store.TargetWriteHold = old
+		store.ResetWritePacerSizes()
+	})
+}
 
 func openDestDB(t *testing.T) *sql.DB {
 	t.Helper()
@@ -24,6 +42,7 @@ func openDestDB(t *testing.T) *sql.DB {
 // destination and reopen the same file to prove committed rows are durable.
 func openDestDBFile(t *testing.T) (*sql.DB, string) {
 	t.Helper()
+	pinPacing(t, time.Hour)
 	dir := t.TempDir()
 	path := filepath.Join(dir, "dest.db")
 	db, err := sql.Open("sqlite", path)
