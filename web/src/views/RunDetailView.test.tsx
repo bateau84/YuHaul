@@ -1222,12 +1222,42 @@ describe('Simplified video outcomes list', () => {
     expect(screen.getByText('Channel ID c1 · 0:00')).toBeInTheDocument()
   })
 
+  it('a stopped haul: a matched video left Not evaluated shows its route and "Playlist outcome unknown" (PR #36 review)', async () => {
+    const unresolved = [{ action_type: 'add_to_playlist' as const, target_playlist_id: 'PLjazz', application_state: 'unknown' as const }]
+    serveVideos([
+      { ...videoFixture(2, 'V2', 'evaluated', 'not_yet_evaluated'), continued_decision_run_ids: [], unresolved_mutations: unresolved, route_decisions: [decision(1)] },
+      { ...videoFixture(3, 'V3', 'failed', 'failed'), unresolved_mutations: unresolved },
+    ])
+    renderView()
+    await screen.findByRole('table')
+    const v2 = row('Title V2')
+    expect(v2).toHaveTextContent('Not evaluated')
+    expect(v2).toHaveTextContent('matched Route 1 (11111111), not finished in this haul')
+    expect(within(v2).getByText('Playlist outcome unknown')).toBeInTheDocument()
+    expect(v2).not.toHaveTextContent('not reached in this haul')
+    expect(within(row('Title V3')).getAllByText('Playlist outcome unknown')).toHaveLength(1)
+  })
+
+  it('says "+1 more route" in the singular', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'excluded'), route_decisions: [excluded(1, 'a'), excluded(2, 'b')] }])
+    renderView()
+    const r = await waitFor(() => row('Title v1'))
+    expect(r).toHaveTextContent('(+1 more route)')
+    expect(r).not.toHaveTextContent('more routes')
+  })
+
+  it('leaves the No entry sentence out when no No entry row shows a rule', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'excluded'), route_decisions: undefined }])
+    renderView()
+    expect(await screen.findByRole('table')).not.toHaveAccessibleDescription(/No entry/)
+  })
+
   it('keeps the required reasons for Holding bay, Returned and unavailable on YouTube', async () => {
     serveVideos([
       { ...videoFixture(1, 'v1', 'deferred', 'deferred'), deferred_reason: 'quota_exhausted' },
       { ...videoFixture(2, 'v2', 'failed', 'failed'), unresolved_mutations: [{ action_type: 'add_to_playlist' as const, target_playlist_id: 'PL', application_state: 'unknown' as const }] },
       videoFixture(3, 'v3', 'failed', 'failed'),
-      videoFixture(4, 'v4', 'not_yet_evaluated', 'not_yet_evaluated'),
+      { ...videoFixture(4, 'v4', 'not_yet_evaluated', 'not_yet_evaluated'), route_decisions: [] },
     ])
     renderView()
     await screen.findByRole('table')

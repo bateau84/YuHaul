@@ -5,7 +5,7 @@ import { Badge } from './Badge'
 import { formatDuration } from '../lib/outcome'
 import { currentLocalText, currentLocalUnavailableLabel, heldText } from '../lib/current-local-metadata'
 import { routeLabel, type Piece } from '../lib/route-line'
-import { rowReason, type RowReason } from '../lib/video-row'
+import { moreRoutes, outcomeUnknownLine, rowReason, type RowReason } from '../lib/video-row'
 
 // One compact row per video on a haul's "Video outcomes" list (admin design,
 // "Run Detail — Simplified Video Outcomes List"). The title is the row's only
@@ -43,6 +43,7 @@ function Reason({ reason, title }: { reason: RowReason; title: string }) {
         {reason.prefix}{' '}
         {reason.routes.map((d, i) => <span key={d.route_id}>{i > 0 && ', '}<RouteName decision={d} /></span>)}
         {reason.more > 0 && <span className="haul-row__sid"> +{reason.more} more</span>}
+        {reason.suffix}
       </span>
     case 'exclusion': {
       const first = reason.all[0]
@@ -50,7 +51,7 @@ function Reason({ reason, title }: { reason: RowReason; title: string }) {
       return <>
         <span className="haul-row__reason">
           <RouteName decision={first.decision} />: <Spoken piece={first.rule} />
-          {reason.more > 0 && <span className="haul-row__sid"> (+{reason.more} more routes)</span>}
+          {reason.more > 0 && <span className="haul-row__sid"> {moreRoutes(reason.more)}</span>}
         </span>
         {reason.more > 0 && <div className="haul-row__disclosure">
           <button
@@ -115,6 +116,7 @@ export function VideoOutcomeRow({ video, runId, runType, simulation, repeatedTit
       <td data-label="What happened" className="haul-row__out">
         <Badge state={video.processing_state} finalOutcome={video.final_outcome} mode={runType} />{' '}
         {reason && <Reason reason={reason} title={title} />}
+        {outcomeUnknownLine(video) && <div className="haul-row__unknown"><span aria-hidden="true">⚠ </span>Playlist outcome unknown</div>}
         <span className="haul-row__chevron" aria-hidden="true">›</span>
       </td>
     </tr>

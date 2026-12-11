@@ -3,7 +3,7 @@ import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import * as api from '../api/client'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
 import { VideoOutcomeRow } from '../components/VideoOutcomeRow'
-import { repeatedTitleIds } from '../lib/video-row'
+import { repeatedTitleIds, rowReason } from '../lib/video-row'
 import { StopRunControl, StopRunMessage, type StopOutcome } from '../components/StopRunControl'
 import { EndLegacyRunControl } from '../components/EndLegacyRunControl'
 import { runEnding } from '../lib/run-ending'
@@ -818,7 +818,7 @@ function RunDetailContent({ id }: { id?: string }) {
         ) : (
           <>
             <p id={listNoteId} className="haul-list-note">
-              {listNote(Boolean(mode), videos.some((v) => v.final_outcome === 'excluded'))}
+              {listNote(Boolean(mode), videos.some((v) => rowReason(v, { simulation: Boolean(mode) })?.kind === 'exclusion'))}
             </p>
             <table className="table haul-rows" aria-describedby={listNoteId}>
               <thead>

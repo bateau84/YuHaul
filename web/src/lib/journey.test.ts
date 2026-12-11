@@ -94,7 +94,7 @@ describe('journeyBubbles and the came-closest sentence', () => {
   const twoFails = route(1, { condition_audits: [audit(0, false, 'title', 'contains', 'music'), audit(1, false)] })
 
   it('adds the came-closest sentence when exactly one route with two or more conditions failed by exactly one', () => {
-    const d = detail({ route_decisions: [twoFails, nearMiss, route(3, { decision: 'skipped', skip_reason: 'disabled' })] })
+    const d = detail({ route_decisions: [twoFails, nearMiss] })
     expect(cameClosest(d)?.decision.route_name).toBe('Ambient')
     expect(journeyBubbles(d, { simulation: false, title: 'Lo-fi Drift' })).toEqual([{
       text: 'Lo-fi Drift was turned away: no route matched. It came closest on Ambient: duration longer than 10 min was not met.',
@@ -190,5 +190,31 @@ describe('end of the road for a delivered video (SC-101 step 4)', () => {
     expect(endSentence(pending, { simulation: false })).toBe('Delivered. Playlist results are shown at each matched stop.')
     const sim = detail({ final_outcome: 'accepted', route_decisions: [route(1, { decision: 'matched', actions: [added(1, 'PLnew')] })] })
     expect(endSentence(sim, { simulation: true })).toMatch(/^Would have been delivered/)
+  })
+})
+
+// OC-005 Guarantee 8 ruling (b) on the Journey (admin design, "Journey
+// headline follows the same rules", 2026-12-11).
+describe('journeyBubbles headline by recorded decisions', () => {
+  const text = (d: DecisionDetail, simulation = false) => journeyBubbles(d, { simulation, title: 'V' })[0].text
+  const excluded = route(2, { decision: 'skipped', skip_reason: 'exclusion' })
+
+  it('turned away says "no route matched" only when every decision is a condition non-match', () => {
+    expect(text(detail({ route_decisions: [route(1)] }))).toBe('V was turned away: no route matched.')
+    expect(text(detail({ route_decisions: [route(1), excluded] }))).toBe('V was turned away: no route took it.')
+    expect(text(detail({ route_decisions: [route(1), route(2, { decision: 'skipped', skip_reason: 'disabled' })] }))).toBe('V was turned away: no route took it.')
+    expect(text(detail({ route_decisions: [] }))).toBe('V was turned away: no route took it.')
+  })
+
+  it('a simulation uses its own wording', () => {
+    expect(text(detail({ route_decisions: [route(1)] }), true)).toBe('V would have been turned away in this simulation: no route matched.')
+    expect(text(detail({ route_decisions: [excluded] }), true)).toBe('V would have been turned away in this simulation: no route took it.')
+  })
+
+  it('not evaluated says "not finished" once decisions are recorded', () => {
+    const ne = (decisions: RouteDecision[]) => detail({ final_outcome: 'not_yet_evaluated', route_decisions: decisions }, { final_outcome: 'not_yet_evaluated' })
+    expect(text(ne([]))).toBe('V has not been evaluated yet.')
+    expect(text(ne([route(1, { decision: 'matched' })]))).toBe('V was not finished in this haul.')
+    expect(text(ne([route(1, { decision: 'matched' })]), true)).toBe('V was not finished in this simulation.')
   })
 })

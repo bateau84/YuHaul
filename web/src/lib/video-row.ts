@@ -16,19 +16,20 @@ export interface ExclusionLine {
 
 export type RowReason =
   | { kind: 'text'; text: string; muted?: boolean }
-  | { kind: 'routes'; prefix: 'to' | 'would go to'; routes: RouteDecisionSummary[]; more: number }
+  | { kind: 'routes'; prefix: 'to' | 'would go to' | 'matched'; routes: RouteDecisionSummary[]; more: number; suffix?: string }
   // `all` holds every excluded route in evaluation order; `more` = all - 1.
   | { kind: 'exclusion'; all: ExclusionLine[]; more: number }
 
 const DELIVERED_NAMED = 2
 
+// The haul-level run-video deferral reasons (ARS-019), not the Deferred
+// tab's queue reasons.
 const deferredReasons: Record<string, string> = {
   quota_exhausted: 'YouTube quota used up',
-  authorization_pending: 'Waiting for YouTube access',
   api_rate_limited: 'YouTube asked YuHaul to slow down',
-  discovery_processing_pending: 'picked up, not yet routed',
-  stopped_by_user: 'stopped by you',
-  discarded_by_user: 'haul discarded',
+  authorization_pending: 'Waiting for YouTube access',
+  metadata_unavailable: "video details weren't available",
+  temporary_unavailable: 'a temporary problem',
 }
 
 const text = (t: string, muted = false): RowReason => (muted ? { kind: 'text', text: t, muted } : { kind: 'text', text: t })
@@ -59,6 +60,16 @@ function delivered(v: VideoOutcome, simulation: boolean): RowReason {
   }
 }
 
+// A haul stopped after routing leaves matched videos Not evaluated, so "not
+// reached" is said only when no route decision is recorded.
+function notEvaluated(v: VideoOutcome): RowReason | null {
+  if (!v.route_decisions) return null
+  if (v.route_decisions.length === 0) return text('not reached in this haul')
+  const matched = byOrder(v.route_decisions).filter((d) => d.decision === 'matched')
+  if (matched.length === 0) return text('not finished in this haul')
+  return { kind: 'routes', prefix: 'matched', routes: matched.slice(0, 1), more: matched.length - 1, suffix: ', not finished in this haul' }
+}
+
 function turnedAway(v: VideoOutcome): RowReason {
   const decisions = v.route_decisions ?? []
   const allNonMatch = decisions.length > 0 && decisions.every((d) => d.decision === 'not_matched')
@@ -83,9 +94,17 @@ export function rowReason(v: VideoOutcome, { simulation }: { simulation: boolean
     case 'deferred': return text((v.deferred_reason && deferredReasons[v.deferred_reason]) || 'waiting for a later haul')
     case 'failed': return text(v.unresolved_mutations?.length ? 'Playlist outcome unknown' : "a playlist addition didn't succeed")
     case 'unavailable_on_youtube': return text('YouTube did not return this video.')
-    case 'not_yet_evaluated': return text('not reached in this haul')
+    case 'not_yet_evaluated': return notEvaluated(v)
     default: return null
   }
+}
+
+export const moreRoutes = (n: number) => `(+${n} more ${n === 1 ? 'route' : 'routes'})`
+
+// "Playlist outcome unknown" as a second line on any row with an unresolved
+// addition, except a Returned row whose reason already says it.
+export function outcomeUnknownLine(v: VideoOutcome): boolean {
+  return Boolean(v.unresolved_mutations?.length) && v.final_outcome !== 'failed'
 }
 
 // The reason as one visible line, for tests and accessible summaries.
@@ -93,10 +112,10 @@ export function reasonText(r: RowReason | null): string {
   if (!r) return ''
   switch (r.kind) {
     case 'text': return r.text
-    case 'routes': return `${r.prefix} ${r.routes.map(routeLabel).join(', ')}${r.more ? ` +${r.more} more` : ''}`
+    case 'routes': return `${r.prefix} ${r.routes.map(routeLabel).join(', ')}${r.more ? ` +${r.more} more` : ''}${r.suffix ?? ''}`
     case 'exclusion': {
       const first = r.all[0]
-      return `${first.label}: ${first.rule.visible}${r.more ? ` (+${r.more} more routes)` : ''}`
+      return `${first.label}: ${first.rule.visible}${r.more ? ` ${moreRoutes(r.more)}` : ''}`
     }
   }
 }

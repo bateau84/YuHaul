@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CausalExclusion, RouteDecisionSummary, VideoOutcome } from '../types'
-import { rowReason, reasonText } from './video-row'
+import { outcomeUnknownLine, rowReason, reasonText } from './video-row'
 
 // Admin design, "Run Detail — Simplified Video Outcomes List" (the short reason
 // by outcome and its special cases); ARS-008 consumer rule for Delivered;
@@ -135,12 +135,12 @@ describe('Turned away (OC-005 Guarantee 8, ruling b)', () => {
 describe('Holding bay, Returned, Unavailable, Not evaluated', () => {
   it.each([
     ['quota_exhausted', 'YouTube quota used up'],
-    ['authorization_pending', 'Waiting for YouTube access'],
     ['api_rate_limited', 'YouTube asked YuHaul to slow down'],
-    ['discovery_processing_pending', 'picked up, not yet routed'],
-    ['stopped_by_user', 'stopped by you'],
-    ['discarded_by_user', 'haul discarded'],
-    ['requeued_by_user', 'waiting for a later haul'],
+    ['authorization_pending', 'Waiting for YouTube access'],
+    ['metadata_unavailable', "video details weren't available"],
+    ['temporary_unavailable', 'a temporary problem'],
+    ['stopped_by_user', 'waiting for a later haul'],
+    ['discovery_processing_pending', 'waiting for a later haul'],
     [undefined, 'waiting for a later haul'],
   ])('Holding bay with %s reads "%s"', (reason, expected) => {
     expect(text(video('deferred', { deferred_reason: reason }))).toBe(expected)
@@ -158,9 +158,22 @@ describe('Holding bay, Returned, Unavailable, Not evaluated', () => {
     expect(text(video('unavailable_on_youtube'))).toBe('YouTube did not return this video.')
   })
 
-  it('Not evaluated', () => {
+  it('Not evaluated without route decisions was not reached', () => {
     expect(text(video('not_yet_evaluated'))).toBe('not reached in this haul')
     expect(text(video('not_yet_evaluated'), true)).toBe('not reached in this haul')
+  })
+
+  it('Not evaluated with a matched route names it and says it was not finished', () => {
+    expect(text(video('not_yet_evaluated', { route_decisions: [route(2), route(1, { decision: 'not_matched' })] }))).toBe('matched Route 2 (2222aaaa), not finished in this haul')
+    expect(text(video('not_yet_evaluated', { route_decisions: [route(3), route(2)] }))).toBe('matched Route 2 (2222aaaa) +1 more, not finished in this haul')
+  })
+
+  it('Not evaluated with decisions but no match is not finished', () => {
+    expect(text(video('not_yet_evaluated', { route_decisions: [route(1, { decision: 'not_matched' })] }))).toBe('not finished in this haul')
+  })
+
+  it('Not evaluated from an older server shows the chip alone', () => {
+    expect(rowReason(video('not_yet_evaluated', { route_decisions: undefined }), { simulation: false })).toBeNull()
   })
 
   it('an unknown or missing outcome gets no reason', () => {
@@ -175,10 +188,10 @@ describe('No entry (OC-005 Guarantee 8, ruling a)', () => {
     expect(r).toMatchObject({ kind: 'exclusion', more: 0 })
   })
 
-  it.each([[2, 1], [4, 3]])('%i excluded routes show the first and an exact "+%i more routes"', (n, more) => {
+  it.each([[2, 1], [4, 3]])('%i excluded routes show the first and an exact "+%i more"', (n, more) => {
     const decisions = Array.from({ length: n }, (_, i) => excluded(n - i)) // reverse order on the wire
     const r = rowReason(video('excluded', { route_decisions: [route(9, { decision: 'not_matched' }), ...decisions] }), { simulation: false })
-    expect(reasonText(r)).toBe(`Route 1 (1111aaaa): title contains “word1” (any case) (+${more} more routes)`)
+    expect(reasonText(r)).toBe(`Route 1 (1111aaaa): title contains “word1” (any case) (+${more} more ${more === 1 ? 'route' : 'routes'})`)
     if (r?.kind !== 'exclusion') throw new Error('expected an exclusion reason')
     expect(r.all.map((line) => line.label)).toEqual(Array.from({ length: n }, (_, i) => `Route ${i + 1} (${`${i + 1}`.repeat(4)}aaaa)`))
   })
@@ -216,5 +229,18 @@ describe('No entry (OC-005 Guarantee 8, ruling a)', () => {
     const r = rowReason(video('excluded', { route_decisions: [excluded(1, rule('75', { exclusion_type: 'duration_min', field: 'duration_seconds', comparison: 'strict_less_than' }))] }), { simulation: false })
     if (r?.kind !== 'exclusion') throw new Error('expected an exclusion reason')
     expect(r.all[0].rule).toEqual({ visible: 'duration < 75 s', spoken: 'duration less than 75 seconds' })
+  })
+})
+
+describe('Playlist outcome unknown on any row', () => {
+  const unresolved = [{ action_type: 'add_to_playlist' as const, target_playlist_id: 'PL', application_state: 'unknown' as const }]
+  it.each(['not_yet_evaluated', 'accepted', 'rejected', 'excluded', 'deferred'] as const)('shows the line on %s', (outcome) => {
+    expect(outcomeUnknownLine(video(outcome, { unresolved_mutations: unresolved }))).toBe(true)
+  })
+  it('does not repeat it on a Returned row whose reason already says it', () => {
+    expect(outcomeUnknownLine(video('failed', { unresolved_mutations: unresolved }))).toBe(false)
+  })
+  it('is absent without an unresolved addition', () => {
+    expect(outcomeUnknownLine(video('not_yet_evaluated'))).toBe(false)
   })
 })

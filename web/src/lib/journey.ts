@@ -105,9 +105,8 @@ export function continuedHeading(runIds: number[]): string {
   return runIds.length > 1 ? `Continues hauls ${joinIds(runIds)}'s decisions` : `Continues haul ${joinIds(runIds)}'s decision`
 }
 
-const outcomePhrases: Record<VideoFinalOutcome, string> = {
+const outcomePhrases: Partial<Record<VideoFinalOutcome, string>> = {
   accepted: 'was delivered',
-  rejected: 'was turned away: no route matched',
   excluded: 'had no entry',
   deferred: 'is waiting in the holding bay',
   failed: 'was stopped by a failure',
@@ -117,8 +116,23 @@ const outcomePhrases: Record<VideoFinalOutcome, string> = {
 
 const simulationPhrases: Partial<Record<VideoFinalOutcome, string>> = {
   accepted: 'would have been delivered in this simulation',
-  rejected: 'would have been turned away in this simulation: no route matched',
   excluded: 'would have had no entry in this simulation',
+}
+
+// Turned away and Not evaluated follow the recorded decisions, as on the list
+// (OC-005 Guarantee 8 ruling b; admin design, "Journey headline follows the
+// same rules"): "no route matched" only when every decision is a condition
+// non-match, and "not evaluated yet" only when no decision is recorded.
+function recordedPhrase(detail: DecisionDetail, outcome: VideoFinalOutcome, simulation: boolean): string | undefined {
+  const decisions = detail.route_decisions ?? []
+  if (outcome === 'rejected') {
+    const cause = decisions.length > 0 && decisions.every((d) => d.decision === 'not_matched') ? 'no route matched' : 'no route took it'
+    return simulation ? `would have been turned away in this simulation: ${cause}` : `was turned away: ${cause}`
+  }
+  if (outcome === 'not_yet_evaluated' && decisions.length > 0) {
+    return simulation ? 'was not finished in this simulation' : 'was not finished in this haul'
+  }
+  return undefined
 }
 
 // The near miss (§7): only when exactly one route had two or more conditions
@@ -227,7 +241,7 @@ export function journeyBubbles(detail: DecisionDetail, opts: JourneyOptions & { 
     ? 'is still on the road'
     : !outcome
       ? 'has no recorded outcome'
-      : (opts.simulation ? simulationPhrases[outcome] : undefined) ?? outcomePhrases[outcome]
+      : recordedPhrase(detail, outcome, opts.simulation) ?? (opts.simulation ? simulationPhrases[outcome] : undefined) ?? outcomePhrases[outcome]
   let text = `${subject} ${phrase}.`
   const near = !inProgress && outcome === 'rejected' ? cameClosest(detail) : null
   if (!near) return [{ text }]
