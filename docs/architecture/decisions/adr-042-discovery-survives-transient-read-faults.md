@@ -6,7 +6,7 @@ tags: [architecture, decision, discovery, resilience, retry, timeout, quota, que
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision (architecture), 2026-12-11. Page-by-page saving follows the owner's direction of 2026-12-11 (below). Revised the same day after critic review of `41f0391` and `7f3338f` (SOUND WITH CHANGES, findings F1–F7 and advisories applied). Not implemented. The exact contract is [ARS-024](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md). It lands after `fix/release-metadata-and-startup-logs` (see Findings). On 2026-12-11 the owner also decided that a resumed run skips channels it already finished (see "Owner decisions"). Nothing waits for the owner.
+**Status:** accepted technical decision (architecture), 2026-12-11. Page-by-page saving follows the owner's direction of 2026-12-11 (below). Revised the same day after critic review of `41f0391` and `7f3338f` (SOUND WITH CHANGES, findings F1–F7 and advisories applied). **Implemented 2026-12-11** on branch `feat/discovery-transient-faults` (migration `035`); the deviations are listed in ARS-024's status. The exact contract is [ARS-024](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md). It lands after `fix/release-metadata-and-startup-logs` (see Findings). On 2026-12-11 the owner also decided that a resumed run skips channels it already finished (see "Owner decisions"). Nothing waits for the owner.
 
 ## Decision
 

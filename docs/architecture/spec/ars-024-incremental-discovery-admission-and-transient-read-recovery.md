@@ -15,7 +15,14 @@ timestamp: 2026-12-11T00:00:00Z
 - F7: §9.3.
 - Advisories: §5.2, §8, §2 landing order and the type alignment.
 
-Not implemented; no test below has run. It lands after `fix/release-metadata-and-startup-logs`. Its migration number is assigned at integration. §5.5 (a resumed run skips channels it already finished) is part of the contract by owner decision of 2026-12-11.
+**Implemented 2026-12-11** on branch `feat/discovery-transient-faults`, on top of `main` v1.7.1 (which carries the read-fault classification of `fix/release-metadata-and-startup-logs`). The migration is `035_discovery_processing_pending` (`034` is taken by the open insights PR #25, which must merge first or be renumbered: golang-migrate never applies a lower version after a higher one). §5.5 (a resumed run skips channels it already finished) is part of the contract by owner decision of 2026-12-11. T1–T5, T7–T17, T19–T26 have run (engine cases in `internal/discovery/resilience_test.go`, assembled cases in `internal/pipeline/discovery_resilience_test.go`), plus one run through the binary via `YUHAUL_YOUTUBE_BASE_URL`.
+
+**Implementation notes and deviations (2026-12-11):**
+- §5.5: the mark is an `UPDATE` of the scanned channel's row. A channel with no `channel` row (it never had a stored own video) is not marked, so a resumed execution lists it again: listing units, no correctness change. No row is inserted for it, because channel rows are the channel figures' population.
+- §5.1: every discovery writer transaction takes SQLite's write lock with a no-op `UPDATE` as its first statement, so the in-transaction existence read cannot turn into an immediate `SQLITE_BUSY` (ARS-020 §10.5, R9).
+- §8: the gate checks only members still `not_yet_evaluated`, and only when the metadata manager offers the readiness seam. `requireInputsKey` is not threaded through exclusion, duplicate detection and routing for the native pass; those read the row the gate just made current.
+- T10 is proven by a context shutdown and an in-process resume, not by killing the process. T18 has no new test: simulations do not call discovery, and nothing on their path changed.
+- Design conflict, not resolved here: the designer's copy lists transient entries in Errors → Channel scan errors, but T16 keeps them out of `GET /api/errors/sources`. The implementation follows T16; the Errors list's label code handles a transient entry if the API ever returns one.
 
 ## Purpose and scope
 
