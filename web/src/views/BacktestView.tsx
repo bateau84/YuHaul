@@ -1,3 +1,5 @@
+import { SourceLabel } from '../components/SourceAttribution'
+import { loadedPlaylists } from '../lib/playlist-list'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from '../api/client'
@@ -429,7 +431,10 @@ export function BacktestView() {
           </div>
         ) : (
           <div className="card u-mb-16">
-            <h2 className="section-title">Proposed configuration</h2>
+            <div className="source-row">
+              <h2 className="section-title">Proposed configuration</h2>
+              {inputMode === 'editor' && loadedPlaylists(playlistList).length > 0 && <SourceLabel text="names from YouTube" details="Playlist names come from YouTube." />}
+            </div>
             <p className="u-c-ink-faint u-small">
               Edit routes below or upload a configuration file. Changes are not saved until applied.
             </p>

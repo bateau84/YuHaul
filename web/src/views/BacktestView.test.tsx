@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { BacktestView } from './BacktestView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
-import { notLoaded } from '../test/playlists'
+import { loadedList, notLoaded } from '../test/playlists'
 import type { Route, Run } from '../types'
 
 function renderWithProviders(ui: React.ReactElement) {
@@ -67,6 +67,20 @@ describe('BacktestView', () => {
   })
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  // BR-048: the names-only label appears on Proposed configuration only once playlist names are shown.
+  it('credits YouTube for playlist names on Proposed configuration only when names are shown', async () => {
+    const { unmount } = renderWithProviders(<BacktestView />)
+    await screen.findByRole('heading', { name: 'Proposed configuration' })
+    await screen.findAllByText(/isn't loaded yet/)
+    expect(screen.queryByRole('button', { name: 'About the sources' })).toBeNull()
+    unmount()
+    vi.spyOn(mock, 'getSavedPlaylists').mockResolvedValue(loadedList([{ playlist_id: 'PLx', playlist_name: 'Ambient' }] as never))
+    renderWithProviders(<BacktestView />)
+    const heading = await screen.findByRole('heading', { name: 'Proposed configuration' })
+    await waitFor(() => expect(heading.nextElementSibling).toHaveTextContent('names from YouTube'))
+    expect(screen.getAllByRole('button', { name: 'About the sources' })[0]).toHaveAccessibleDescription('Playlist names come from YouTube.')
   })
 
   // §7 workshop props: Backtest no longer inherits Settings' mirror.
