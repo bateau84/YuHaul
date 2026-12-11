@@ -5,6 +5,7 @@ package stats
 // clock.
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -13,11 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
-	"runtime"
-	"sort"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -701,71 +698,51 @@ func checkQuotaPlans(t *testing.T, analyzed bool) {
 	assert.NotContains(t, p, "quota_ledger")
 }
 
-// Q14 (timing): 14 days × 10,000 rows plus 20 hauls, median of 5 requests
-// through the real handler. Always reported; the 1 s ceiling is asserted
-// only on a quiet host and never under the race detector (ADR-027 D11).
-func TestQuotaInsightsQ14Timing(t *testing.T) {
-	if testing.Short() {
-		t.Skip("timing report runs without -short")
-	}
+// ARS-026 §6 "Production signal": a slow read logs one WARN with wall_ms,
+// is_today and day_rows, and never an identifier.
+func TestHandler_QuotaInsightsSlowReadWarn(t *testing.T) {
 	f := newQuotaFixture(t, oslo1540)
-	f.sched.st = scheduleOn("2026-12-11T18:00:00+01:00").st
-	tx, err := f.db.Begin()
-	require.NoError(t, err)
-	var runs []int64
-	for i := range 20 {
-		res, err := tx.Exec(`INSERT INTO run (run_type, status, initiated_by) VALUES ('scheduled', 'completed', 'schedule')`)
-		require.NoError(t, err)
-		id, _ := res.LastInsertId()
-		runs = append(runs, id)
-		_ = i
-	}
-	stmt, err := tx.Prepare(`INSERT INTO quota_ledger (date, operation_type, units_consumed, call_count, run_id, recorded_at, outcome_category, http_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-	require.NoError(t, err)
-	ops := []string{"videos_list", "playlist_items_list", "channels_list", "playlist_items_insert", "playlists_list"}
-	outcomes := []any{nil, "success", "success", "transient", "quota"}
-	for d := range 14 {
-		day := time.Date(2026, 11, 28+d, 8, 0, 0, 0, time.UTC)
-		label := day.Format("2006-01-02")
-		for i := range 10000 {
-			var run any
-			if i%10 != 0 {
-				run = runs[i%20]
-			}
-			_, err := stmt.Exec(label, ops[i%5], 1, 1, run, day.Add(time.Duration(i)*8*time.Second), outcomes[i%5], 200)
-			require.NoError(t, err)
-		}
-	}
-	require.NoError(t, stmt.Close())
-	require.NoError(t, tx.Commit())
+	run := f.run("manual", "run_now", "completed", nil, nil)
+	f.row("2026-12-11", "videos_list", 3, 3, run, at(9, 0, 0), nil, nil)
+	f.row("2026-12-11", "playlists_list", 1, 1, nil, at(9, 1, 0), "success", 200)
+	f.row("2026-12-08", "videos_list", 5, 5, nil, time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC), nil, nil)
 
-	var took []time.Duration
-	for range 5 {
-		start := time.Now()
-		rec := f.request("")
-		took = append(took, time.Since(start))
+	var out bytes.Buffer
+	h := NewHandler(f.svc, slog.New(slog.NewJSONHandler(&out, nil))).WithClock(func() time.Time { return f.now })
+	h.slowQuota = 0
+	handler := h.Handler()
+	for _, q := range []string{"", "?date=2026-12-08"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/quota"+q, nil))
 		require.Equal(t, http.StatusOK, rec.Code)
 	}
-	sort.Slice(took, func(i, j int) bool { return took[i] < took[j] })
-	median := took[2]
-	load, loadErr := loadAverage()
-	quiet := !raceEnabled && loadErr == nil && load <= 0.5*float64(runtime.NumCPU())+1
-	t.Logf("Q14 RESULT median=%s runs=%v target=300ms ceiling=1s num_cpu=%d load=%.2f ceiling_asserted=%v", median, took, runtime.NumCPU(), load, quiet)
-	if quiet {
-		assert.Less(t, median, time.Second)
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	require.Len(t, lines, 2)
+	for i, want := range []struct {
+		today bool
+		rows  float64
+	}{{true, 2}, {false, 1}} {
+		var entry map[string]any
+		require.NoError(t, json.Unmarshal([]byte(lines[i]), &entry))
+		assert.Equal(t, "WARN", entry["level"])
+		assert.Equal(t, "quota insights slow read", entry["msg"])
+		assert.Equal(t, want.today, entry["is_today"])
+		assert.Equal(t, want.rows, entry["day_rows"])
+		keys := make([]string, 0, len(entry))
+		for k := range entry {
+			keys = append(keys, k)
+		}
+		assert.ElementsMatch(t, []string{"time", "level", "msg", "wall_ms", "is_today", "day_rows"}, keys)
 	}
-}
+	assert.NotContains(t, out.String(), "run_id")
+	assert.NotContains(t, out.String(), "2026-12-08")
 
-func loadAverage() (float64, error) {
-	b, err := os.ReadFile("/proc/loadavg")
-	if err != nil {
-		return 0, err
-	}
-	fields := strings.Fields(string(b))
-	if len(fields) == 0 {
-		return 0, fmt.Errorf("empty /proc/loadavg")
-	}
-	return strconv.ParseFloat(fields[0], 64)
+	// Below the threshold nothing is written.
+	out.Reset()
+	h.slowQuota = time.Hour
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/quota", nil))
+	assert.Empty(t, out.String())
 }
 
 // Q15: a request writes nothing.

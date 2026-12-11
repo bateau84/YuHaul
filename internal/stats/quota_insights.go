@@ -70,6 +70,8 @@ type QuotaDay struct {
 	Spenders          []QuotaSpender   `json:"spenders"`
 	Outcomes          []OutcomeGroup   `json:"outcomes"`
 	Hours             []HourBucket     `json:"hours"`
+
+	rows int // ledger rows of the day, for the slow-read WARN only
 }
 
 // QuotaRefusal is the day's first provider quota refusal.
@@ -351,7 +353,7 @@ FROM quota_ledger WHERE date = ? GROUP BY date, operation_type ORDER BY operatio
 
 const qDay = `SELECT run_id, operation_type, outcome_category, http_status,
   CASE WHEN e IS NULL OR e < ? OR e >= ? THEN -1 ELSE (e - ?) / 3600 END AS bucket,
-  SUM(units_consumed), SUM(call_count), MIN(ts), MAX(ts), MIN(e), MAX(e)
+  SUM(units_consumed), SUM(call_count), MIN(ts), MAX(ts), MIN(e), MAX(e), COUNT(*)
 FROM (SELECT run_id, operation_type, outcome_category, http_status, units_consumed, call_count, ` + placed + `
       FROM (SELECT run_id, operation_type, outcome_category, http_status, units_consumed, call_count, ` + rowTime + `
             FROM quota_ledger WHERE date = ?))
@@ -421,6 +423,7 @@ type dayGroup struct {
 	lastTS     sql.NullString
 	firstEpoch sql.NullInt64
 	lastEpoch  sql.NullInt64
+	rows       int
 }
 
 func readQuotaDay(ctx context.Context, tx *sql.Tx, d quota.Day, limit int) (QuotaDay, error) {
@@ -438,7 +441,7 @@ func readQuotaDay(ctx context.Context, tx *sql.Tx, d quota.Day, limit int) (Quot
 		var g dayGroup
 		var outcome sql.NullString
 		if err := rows.Scan(&g.runID, &g.op, &outcome, &g.status, &g.bucket, &g.units, &g.calls,
-			&g.firstTS, &g.lastTS, &g.firstEpoch, &g.lastEpoch); err != nil {
+			&g.firstTS, &g.lastTS, &g.firstEpoch, &g.lastEpoch, &g.rows); err != nil {
 			rows.Close()
 			return day, fmt.Errorf("stats: scan quota day row: %w", err)
 		}
@@ -475,6 +478,7 @@ func readQuotaDay(ctx context.Context, tx *sql.Tx, d quota.Day, limit int) (Quot
 		act := activityOf(g.op)
 		day.Units += g.units
 		day.Calls += g.calls
+		day.rows += g.rows
 		if g.bucket < 0 {
 			day.UnplacedUnits += g.units
 		}

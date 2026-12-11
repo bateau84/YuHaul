@@ -16,12 +16,18 @@ import (
 // slow-read WARN (ARS-022 §6.4). It is a diagnostic, not a latency promise.
 const slowFiguresRead = 2 * time.Second
 
+// slowQuotaRead is the wall time at which a quota insights read logs a WARN
+// (ARS-026 §6 "Production signal"). A diagnostic, not a latency promise.
+const slowQuotaRead = time.Second
+
 // Handler exposes analytics REST endpoints.
 type Handler struct {
 	service  *Service
 	logger   *slog.Logger
 	now      func() time.Time
 	slowRead time.Duration
+	// slowQuota is the quota insights slow-read threshold; tests lower it.
+	slowQuota time.Duration
 }
 
 // NewHandler returns an analytics HTTP handler.
@@ -29,7 +35,7 @@ func NewHandler(service *Service, logger *slog.Logger) *Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Handler{service: service, logger: logger, now: time.Now, slowRead: slowFiguresRead}
+	return &Handler{service: service, logger: logger, now: time.Now, slowRead: slowFiguresRead, slowQuota: slowQuotaRead}
 }
 
 // WithClock sets the clock the handler reads "now" from (the quota day and the
@@ -267,6 +273,7 @@ func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
 	if given {
 		day = date[0]
 	}
+	start := time.Now()
 	insights, err := h.service.QuotaInsights(r.Context(), day, h.now())
 	if err != nil {
 		if errors.Is(err, ErrInvalidDate) {
@@ -279,6 +286,12 @@ func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
 		h.logger.ErrorContext(r.Context(), "quota status failed", "diagnostic", diag.Encode(err, "unknown", "account_quota"))
 		writeError(w, http.StatusInternalServerError, "failed to load quota status")
 		return
+	}
+	if wall := time.Since(start); wall >= h.slowQuota {
+		h.logger.WarnContext(r.Context(), "quota insights slow read",
+			"wall_ms", wall.Milliseconds(),
+			"is_today", insights.Day.IsToday,
+			"day_rows", insights.Day.rows)
 	}
 	writeJSON(w, http.StatusOK, insights)
 }
