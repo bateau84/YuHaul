@@ -5,10 +5,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/bateau84/YuHaul/internal/diag"
 	"github.com/bateau84/YuHaul/internal/queue"
+	"github.com/bateau84/YuHaul/internal/store"
 )
 
 // The preview and the confirmation of "re-queue stranded videos" (ARS-017 §4,
@@ -122,24 +124,26 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 	// Phase A, outside the writer lock: the registered runs, then the scan.
 	var report StrandedReport
 	var plan []StrandedVideo
+	phaseAStart := time.Now()
 	tx, err := p.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return nil, p.requeueNotApplied(ctx, err)
+		return nil, p.requeueNotApplied(ctx, err, "phase_a_ms", time.Since(phaseAStart).Milliseconds())
 	}
 	active, err := productionRegistered(ctx, tx, p.registeredRunIDs())
 	if err == nil && !active {
 		report, plan, err = scanStrandedTx(ctx, tx)
 	}
 	tx.Rollback()
+	timings := []any{"phase_a_ms", time.Since(phaseAStart).Milliseconds()}
 	switch {
 	case err != nil:
-		return nil, p.requeueNotApplied(ctx, err)
+		return nil, p.requeueNotApplied(ctx, err, timings...)
 	case active:
 		return nil, ErrProductionRunActive
 	}
 	result := &RequeueResult{Report: report, Expected: expected}
 	if len(plan) == 0 {
-		p.logRequeued(ctx, result, 0)
+		p.logRequeued(ctx, result, 0, 0, timings)
 		return result, nil
 	}
 
@@ -154,35 +158,64 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 	if runTx == nil {
 		runTx = qs.WithRetryTx
 	}
+	// The body's first statement runs with the writer lock already held
+	// (WithRetryTx's no-op write takes it), so the time before it is the lock
+	// wait and the time from it until runTx returns, commit included, is the
+	// hold that every other writer waits behind (ADR-027 Decision 11).
 	var inserted int
+	var entered time.Time
+	called := time.Now()
 	err = runTx(ctx, func(tx *sql.Tx) error {
+		if entered.IsZero() {
+			entered = time.Now()
+		}
 		n, err := qs.InsertRequeuedTx(ctx, tx, items, time.Now())
 		inserted = n
 		return err
 	})
+	var held time.Duration
+	if !entered.IsZero() {
+		held = time.Since(entered)
+		timings = append(timings, "lock_wait_ms", entered.Sub(called).Milliseconds(), "writer_lock_held_ms", held.Milliseconds())
+	}
 	if err != nil {
 		if errors.Is(err, queue.ErrCommit) {
-			p.logger.ErrorContext(ctx, "stranded videos requeue commit failed", "planned", len(plan), "diagnostic", diag.Encode(err, "unknown", "requeue_stranded"))
+			p.logger.ErrorContext(ctx, "stranded videos requeue commit failed",
+				append([]any{"planned", len(plan), "diagnostic", diag.Encode(err, "unknown", "requeue_stranded")}, timings...)...)
 			return nil, ErrRequeueOutcomeUnknown
 		}
-		return nil, p.requeueNotApplied(ctx, err)
+		return nil, p.requeueNotApplied(ctx, err, timings...)
 	}
 	result.Requeued = inserted
 	result.SkippedConcurrently = len(plan) - inserted
-	p.logRequeued(ctx, result, len(plan))
+	p.logRequeued(ctx, result, len(plan), held, timings)
 	return result, nil
 }
 
-func (p *Pipeline) requeueNotApplied(ctx context.Context, err error) error {
-	p.logger.ErrorContext(ctx, "stranded videos requeue not applied", "diagnostic", diag.Encode(err, "unknown", "requeue_stranded"))
+// requeueNotApplied logs the failure with whatever timings were reached.
+func (p *Pipeline) requeueNotApplied(ctx context.Context, err error, timings ...any) error {
+	p.logger.ErrorContext(ctx, "stranded videos requeue not applied",
+		append([]any{"diagnostic", diag.Encode(err, "unknown", "requeue_stranded")}, timings...)...)
 	return ErrRequeueNotApplied
 }
 
-// logRequeued records the result with counts only, never video identifiers.
-func (p *Pipeline) logRequeued(ctx context.Context, r *RequeueResult, planned int) {
-	p.logger.InfoContext(ctx, "stranded videos requeued",
+// requeueLogLevel is WARN once phase B held the writer lock for the store's
+// busy_timeout: from then on a concurrent writer may have failed with
+// SQLITE_BUSY.
+func requeueLogLevel(held time.Duration) slog.Level {
+	if held >= store.BusyTimeout {
+		return slog.LevelWarn
+	}
+	return slog.LevelInfo
+}
+
+// logRequeued records the result with counts and timings only, never video
+// identifiers.
+func (p *Pipeline) logRequeued(ctx context.Context, r *RequeueResult, planned int, held time.Duration, timings []any) {
+	p.logger.Log(ctx, requeueLogLevel(held), "stranded videos requeued", append([]any{
 		"requeued", r.Requeued, "planned", planned, "skipped_concurrently", r.SkippedConcurrently,
 		"already_queued", r.Report.AlreadyQueued.Videos, "removed_by_user", r.Report.RemovedByUser,
 		"blocked", r.Report.Blocked.Videos, "not_ended", r.Report.NotEnded.Videos,
-		"no_origin_run", r.Report.NoOriginRun, "retained_without_queue_item", r.Report.RetainedWithoutQueueItem.Videos)
+		"no_origin_run", r.Report.NoOriginRun, "retained_without_queue_item", r.Report.RetainedWithoutQueueItem.Videos,
+	}, timings...)...)
 }
