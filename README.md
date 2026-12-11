@@ -3,7 +3,7 @@
 **YuHaul finds new videos from the YouTube channels you subscribe to and hauls the ones you want into your playlists.**
 
 <p align="center">
-  <img src="docs/assets/yu-hero.svg" width="480" alt="Yu, YuHaul's mascot: a small orange moving van with a friendly face, smiling and ready under a daytime sky.">
+  <img src="docs/assets/yu-hero.svg" width="480" alt="Yu, YuHaul's mascot: an orange old-school TV with a friendly face on its screen, standing on a rolling cart with a shelf of parcels, smiling and ready under a daytime sky.">
 </p>
 
 On a schedule, YuHaul picks up what your subscriptions have published, checks each video against your **routes** (ordered rules such as "title contains *live*, longer than 2 minutes"), turns away what doesn't fit, spots duplicates, and adds the rest to the right playlists. It was built for music discovery, but a route can target any kind of content.
@@ -37,9 +37,11 @@ The menu has **Board**, **Routes**, **Hauls**, **Videos**, **Insights** and **�
 
 ## Meet Yu
 
-![Yu's seven everyday moods, each captioned: ready, hauling, proud, out of fuel, needs you, stuck and ill.](docs/assets/yu-moods.svg)
+![Yu, the TV on a cart, in seven everyday moods, each captioned: ready, hauling, proud, out of fuel, needs you, stuck and ill.](docs/assets/yu-moods.svg)
 
 Yu's mood is never decoration: it is the system's state, and the label next to Yu always says it in words. **Hauling** means a haul is running, **out of fuel** means today's YouTube quota is used up (the only time Yu sleeps), **needs you** means the account needs reconnecting or something is waiting in Errors, **stuck** means a stopped haul can't be resumed safely, and **ill** means the haul you are looking at failed.
+
+Yu is an orange old-school TV on a rolling cart (Yu + TV, YouTube), with parcels on the cart's shelf. If you prefer the small orange van Yu started as, choose **Classic** under **Settings → Yu & looks → Yu's look**.
 
 Yu also dresses for the calendar (a Santa hat in December, a flag on 17 May), and the sky behind Yu follows the time of day. In **Settings → Yu & looks** you can turn outfits and the sky off, choose how much Yu moves (**Still**, **Cozy** or **Lively**; your device's reduced-motion setting always keeps Yu still), pause the animation, and make Yu **Chatty** or **Brief**.
 
