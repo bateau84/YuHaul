@@ -774,6 +774,7 @@ func (s *Store) ListRetentionPlaylists(ctx context.Context) ([]RetentionPlaylist
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, playlist_id, playlist_name, designated_at, un_designated_at, is_active, last_checked_at
 		 FROM retention_playlist
+		 WHERE is_active = 1
 		 ORDER BY designated_at DESC;`)
 	if err != nil {
 		return nil, fmt.Errorf("list retention playlists: %w", err)

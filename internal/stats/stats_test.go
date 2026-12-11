@@ -429,8 +429,7 @@ func TestService_RetentionPlaylist(t *testing.T) {
 
 	playlists, err = service.RetentionPlaylists(ctx)
 	require.NoError(t, err)
-	require.Len(t, playlists, 1)
-	assert.False(t, playlists[0].IsActive)
+	assert.Empty(t, playlists, "a removed designation must not be listed")
 }
 
 func TestService_ChannelDetail(t *testing.T) {

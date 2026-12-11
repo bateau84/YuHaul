@@ -367,6 +367,24 @@ func TestHandler_RetentionPlaylistCRUD(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 	assert.Equal(t, http.StatusOK, rec.Code)
 	assert.Contains(t, rec.Body.String(), "Rotation")
+
+	var list struct {
+		Playlists []RetentionPlaylist `json:"playlists"`
+	}
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &list))
+	require.Len(t, list.Playlists, 1)
+
+	req = httptest.NewRequest(http.MethodDelete,
+		"/api/settings/retention-playlists/"+strconv.FormatInt(list.Playlists[0].ID, 10), nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	assert.Equal(t, http.StatusNoContent, rec.Code)
+
+	req = httptest.NewRequest(http.MethodGet, "/api/settings/retention-playlists", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.NotContains(t, rec.Body.String(), "PL1", "a removed playlist must not come back on refresh")
 }
 
 func TestHandler_Trends(t *testing.T) {
