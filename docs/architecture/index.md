@@ -32,6 +32,7 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
 - [Release automation architecture](#release-automation-architecture): semantic releases and container images.
 - [Run 14 recovery assessment](#run-14-recovery-assessment): declined incident recommendation, kept as history.
 - [Schedule time zone](#schedule-time-zone): the schedule follows a stored browser time zone across clock changes, saving never causes or repeats a haul, and the next run time is exposed (ADR-043, ARS-025).
+- [SQLite writer waits](#sqlite-writer-waits): a cancelled request, Stop or shutdown ends a wait for SQLite's writer promptly instead of after the 5 s busy timeout (ADR-046).
 - [Run initiation](#run-initiation): Run Now resume, date ranges, Discard, Stop, Mark as ended, re-queue, final outcomes and retries of failed videos.
 - [Run outcome diagnostics](#run-outcome-diagnostics): truthful run results and safe diagnostics.
 - [Video search](#video-search): find a video by title, ID or link.
@@ -228,6 +229,12 @@ The assessment distinguishes existing no-discovery queue retry from missing arbi
 
 - [ADR-043 — Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) — storage, save mark, daylight-saving resolution, zone database, single next-run owner; alternatives and price.
 - [ARS-025 — Schedule Zone, Save Mark, Cron Slot Resolution and the Next-Run API](spec/ars-025-schedule-zone-settings-and-next-run-api.md) — store operations, zone-name validation, settings PUT/GET and overview fields, zone check endpoint, resolution rules with Europe/Oslo examples, server-zone description, logs and tests.
+
+## SQLite writer waits
+
+**Summary (accepted 2026-12-11; not implemented).** A cancelled context or a caller's bound did not end a wait for SQLite's writer until the 5 s `busy_timeout` expired, because SQLite's busy handler does not see the driver's interrupt (cancel at 300 ms returned at 5.01 s). Every write-lock-first transaction now takes the writer through one `internal/store` helper that polls with `busy_timeout = 0` on a dedicated connection, ends the wait within 25 ms of cancellation or the bound, keeps `store.BusyTimeout` as the total limit, and restores or discards the connection. Amends ARS-020 §10.5 and ARS-021 *Writer not acquired at final admission*.
+
+- [ADR-046 — Cancellable SQLite Writer Wait for Write-Lock-First Transactions](decisions/adr-046-cancellable-sqlite-writer-wait.md) — the polling helper (`BeginWriterTx`, `BeginImmediate`), its error and logging contract, the eight callers it replaces, and the conformance tests.
 
 ## Run initiation
 
@@ -456,6 +463,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-043 | [Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) | Decision | accepted | [Schedule time zone](#schedule-time-zone) |
 | ADR-044 | [Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) | Decision | not adopted (parked) | [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles) |
 | ADR-045 | [Admission Waits Briefly for a Haul That Has Already Ended](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) | Decision | accepted | [Run initiation](#run-initiation) |
+| ADR-046 | [Cancellable SQLite Writer Wait for Write-Lock-First Transactions](decisions/adr-046-cancellable-sqlite-writer-wait.md) | Decision | accepted | [SQLite writer waits](#sqlite-writer-waits) |
 | ADR-047 | [Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) | Decision | accepted | [Quota insights](#quota-insights) |
 | ADR-048 | [Paced Write Loops with a Bounded Hold and Fixed Gaps](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) | Decision | accepted | [Video search](#video-search) |
 | ADR-050 | [Same-Origin Rule for State-Changing Requests](decisions/adr-050-same-origin-rule-for-state-changing-requests.md) | Decision | implemented | [Cross-origin protection](#cross-origin-protection) |

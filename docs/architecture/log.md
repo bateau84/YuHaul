@@ -44,6 +44,16 @@ The spike commit `3a6d254` is part of this branch.
 
 ## 2026-12-11
 
+**SQLite writer waits honour cancellation and bounds ([ADR-046](decisions/adr-046-cancellable-sqlite-writer-wait.md); accepted, not implemented; branch `fix/write-lock-honours-cancel`).**
+
+*Why.* A debugger probe confirmed that `queue.WithAdmissionTx` honoured neither a cancelled request nor its `bound` while another connection held the writer: cancel at 300 ms returned at 5.01 s, and a 100 ms bound returned at 5.03 s. The modernc driver cancels by `sqlite3_interrupt`, which SQLite's busy-handler sleep does not check, so every write-lock-first wait ignored its context until `busy_timeout` (5 s) expired. Stop and shutdown could be delayed by up to 5 s per contended wait.
+
+*Decision.* One `internal/store` helper (`BeginWriterTx` for `*sql.Tx` callers, `BeginImmediate` for raw-connection callers) takes the writer by polling with `busy_timeout = 0` on a dedicated connection and pausing in Go between attempts (1, 2, 5, 10, 15, 20, then 25 ms) while watching the context. The total wait stays limited by `store.BusyTimeout` (ADR-027 Decision 11 unchanged). The connection's `busy_timeout` is restored and read back after acquisition and on every other exit, or the connection is discarded. New errors `ErrWriterWaitBound` and `ErrWriterBusy`; one log record per contended or ended wait. All eight write-lock-first sites move onto it; the two startup migration steps do not.
+
+*Amended.* [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.5 (take `BEGIN IMMEDIATE` through the helper) and [ARS-021](spec/ars-021-authorization-state-dispatch-and-send-guard.md) *Writer not acquired at final admission* (the admission wait uses the helper; which outcomes qualify). Index: new section *SQLite writer waits*.
+
+*Rejected.* Per-attempt short `busy_timeout` with SQLite sleeping, abandoning the wait in a goroutine, an in-process writer mutex, lowering `busy_timeout`, a custom busy handler, and a second writer pool. No requirement changes.
+
 **ADR-048 hold spike measured; one stop condition raised; constants stay provisional.** [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 now records:
 
 - the hold against size (p50, p95 and max) for `Expire`, reconcile adds, optimize steps and importer chunks;
