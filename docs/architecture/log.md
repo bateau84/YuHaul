@@ -8,6 +8,18 @@ timestamp: 2026-12-11T00:00:00Z
 
 # Architecture Update Log
 
+## 2026-12-12
+
+**ADR-048 constants set from the hold spike; checkpoint-free sizing replaces the floor rule ([ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) *Revision after the hold spike*, [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10, R4b, R4f).**
+
+- **Stop condition.** The stop condition is not met. F is defined as the median one-unit hold, measured at 8–12 ms. The 22–56 ms intercepts of line fits to `Expire` came from the curve's shape and from checkpoint-inflated holds. No owner decision is needed, and `synchronous` stays FULL.
+- **Sizing.** The pacer takes `Committed(work, commit)`. Gaps use the full measured hold. Sizing uses `work` plus the shortest `COMMIT` of the last 8 transactions, as a median of 3, so WAL checkpoints that `COMMIT` runs after releasing the lock no longer shrink batches.
+- **Floor rule.** The floor rule (which raised floors to 128–358 rows on noise) is removed; `AtMinOverTarget` is logged instead.
+- **Constants.** `TargetWriteHold` is 60 ms. Start/min/max: `Expire` 20/1/200, reconcile 200/1/800, optimize 100/16/500, importer 100/1/1,000. The startup backfill stays unpaced.
+- **`Expire`.** Its small-size cost (about 2 ms per row, in the statements, not `COMMIT`) is designed around. An FTS5 investigation is a non-blocking follow-up.
+
+The spike commit `3a6d254` is part of this branch.
+
 ## 2026-12-11
 
 **ADR-048 hold spike measured; one stop condition raised; constants stay provisional.** [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 now records:
