@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Schedule time zone designed ([ADR-043](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md), [ARS-025](spec/ars-025-schedule-zone-settings-and-next-run-api.md); accepted, not implemented).** For BR-016 as amended at `7307dda` (the schedule follows the browser's time zone). The zone is an optional `scheduler_settings.schedule_zone` key (absent: server zone, as today; no migration). A save that changes the schedule or zone writes `schedule_saved_at` in the same transaction; slots at or before it are handled. The cron parser resolves wall-clock slots (skipped hour: first instant after the gap; repeated hour: first occurrence). `Scheduler.Status` feeds `schedule_status` (`enabled`, `next_run_at`, `zone`) to `GET /api/settings` and `GET /api/overview`; `PUT /api/settings` accepts `schedule_zone`; `GET /api/settings/schedule-zone-check` tells the web whether to offer the browser's zone. [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery, its API table and its BR-016 row are amended; the [index](index.md) gains the *Schedule time zone* section and two ID rows.
+
 **ARS-008 list action facts implemented (PR #36).** The status line of [ARS-008](spec/ars-008-causal-exclusion-capture-and-inspection.md) and its index entry now say that `action_counts`, `continued_decision_run_ids` and the counted in-row disclosure are implemented; the rest of ARS-008 keeps its earlier status.
 
 - **Updated:** ADR-010, ADR-016, ARS-003 and ARD-001 now note that the operator documentation they cite moved from the README to [Deploying YuHaul](/docs/user-docs/deployment.md) on 2026-12-11. No decision or contract changed.

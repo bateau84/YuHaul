@@ -28,6 +28,7 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
 - [Quota stop](#quota-stop): a provider quota refusal stops the run's YouTube calls.
 - [Release automation architecture](#release-automation-architecture): semantic releases and container images.
 - [Run 14 recovery assessment](#run-14-recovery-assessment): declined incident recommendation, kept as history.
+- [Schedule time zone](#schedule-time-zone): the schedule follows a stored browser time zone across clock changes, saving never causes or repeats a haul, and the next run time is exposed (ADR-043, ARS-025).
 - [Run initiation](#run-initiation): Run Now resume, date ranges, Discard, Stop, Mark as ended, re-queue, final outcomes and retries of failed videos.
 - [Run outcome diagnostics](#run-outcome-diagnostics): truthful run results and safe diagnostics.
 - [Video search](#video-search): find a video by title, ID or link.
@@ -197,6 +198,13 @@ with fresh anonymous/named volumes and database restart before release creation.
 The assessment distinguishes existing no-discovery queue retry from missing arbitrary-pending admission and requires current status/activity/attempt/budget evidence before intervention. It corrects the dry-run API-cost assumption: inspected evaluation is local cached work, not metadata fetching. No live operation or code change.
 
 - [ADR-021 — Evidence-Gated Recovery of Run 14's Pending Videos](decisions/adr-021-run14-evidence-gated-recovery.md) — Read-only incident assessment. No existing public API directly processes arbitrary pending discoveries without discovery. Existing queue retry can process retained queue groups without discovery, but admitting run 14's unqueued leftovers requires a tested repair. No production intervention is authorized.
+
+## Schedule time zone
+
+**Summary (accepted 2026-12-11, not implemented).** For BR-016 AC7 and the AC4a/e/f and AC6 amendments. Cron times of day are interpreted in a stored IANA zone (`scheduler_settings.schedule_zone`), chosen only by the explicit "Use this browser's time zone" action; without one, the server's local zone applies as before. Each wall-clock slot becomes one instant (skipped hour: just after the gap; repeated hour: first occurrence). A save that changes the schedule or zone writes a durable save mark, and every slot at or before it is handled. One scheduler method supplies `next_run_at` and the zone to Settings and the Board.
+
+- [ADR-043 — Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) — storage, save mark, daylight-saving resolution, zone database, single next-run owner; alternatives and price.
+- [ARS-025 — Schedule Zone, Save Mark, Cron Slot Resolution and the Next-Run API](spec/ars-025-schedule-zone-settings-and-next-run-api.md) — store operations, zone-name validation, settings PUT/GET and overview fields, zone check endpoint, resolution rules with Europe/Oslo examples, server-zone description, logs and tests.
 
 ## Run initiation
 
@@ -421,6 +429,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-040 | [Keeper Check by Item-Count Gate and Selective Rescan](decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-041 | [Terms and Privacy Agreement Gate](decisions/adr-041-terms-and-privacy-agreement-gate.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-042 | [Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-042-discovery-survives-transient-read-faults.md) | Decision | accepted | [Discovery source isolation](#discovery-source-isolation) |
+| ADR-043 | [Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) | Decision | accepted | [Schedule time zone](#schedule-time-zone) |
 | ARS-001 | [Route, Playlist, and Run-Outcome API Contracts](spec/ars-001-route-and-playlist-api-contracts.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-002 | [Web Corpus Import API Contract](spec/ars-002-web-corpus-import-api.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-003 | [Traefik BasicAuth and TLS Kubernetes Contract](spec/ars-003-traefik-basic-auth-kubernetes-contract.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
@@ -445,3 +454,4 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ARS-022 | [Channel Figures and Keeper Playlists](spec/ars-022-channel-figures-and-keeper-playlists.md) | Specification | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ARS-023 | [Terms and Privacy Agreement](spec/ars-023-terms-and-privacy-agreement.md) | Specification | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ARS-024 | [Incremental Discovery Admission and Transient Read Recovery](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) | Specification | accepted | [Discovery source isolation](#discovery-source-isolation) |
+| ARS-025 | [Schedule Zone, Save Mark, Cron Slot Resolution and the Next-Run API](spec/ars-025-schedule-zone-settings-and-next-run-api.md) | Specification | accepted | [Schedule time zone](#schedule-time-zone) |

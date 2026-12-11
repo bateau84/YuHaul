@@ -1,0 +1,148 @@
+---
+type: decision
+title: ADR-043 — Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark
+description: The schedule's IANA zone is one optional key in scheduler_settings (absent means the server's local zone, as today); cron times are resolved from local wall-clock times with explicit gap and overlap rules; a save mark written with each real schedule or zone change makes earlier slots handled; one scheduler method supplies the next run time and zone to Settings and the Board.
+tags: [architecture, decision, scheduling, time-zone, dst, settings, api]
+timestamp: 2026-12-11T00:00:00Z
+---
+
+**Status:** accepted technical decision (architecture), 2026-12-11. Not implemented: at `7307dda` cron fields are still matched in the process's local zone (`internal/scheduler/cron.go:80-108`). The exact contract is [ARS-025](../spec/ars-025-schedule-zone-settings-and-next-run-api.md). An independent critic review is recommended before implementation relies on it. Nothing waits for the owner (see "For the owner").
+
+## Decision
+
+YuHaul will interpret the schedule in a stored IANA time zone chosen from the owner's browser (BR-016 AC7). Six parts work together:
+
+1. **Where the zone lives.** One optional key, `schedule_zone`, in the existing `scheduler_settings` key–value table holds the IANA name (for example `Europe/Oslo`). No row means *none saved yet*: the schedule keeps using the server process's local zone (`time.Local`), exactly as today. No migration is needed.
+2. **A durable save mark.** A second key, `schedule_saved_at`, holds the moment (UTC) of the most recent save that **changed** the schedule expression, its enabled flag or its zone. It is written in the same transaction as those values. The scheduler treats every scheduled time at or before this mark as handled: it starts nothing for it, now or after a restart, and never as a catch-up. `handled_slot` keeps its existing meaning (the newest real scheduled time acted on).
+3. **Cron times are resolved from local wall-clock times.** The in-house parser walks civil (wall-clock) minutes in the schedule zone and turns each matching wall time into exactly one instant: a time inside a skipped hour becomes the first instant after the gap; a time inside a repeated hour becomes its first occurrence. `@every` schedules ignore the zone.
+4. **Zone database.** Names are validated and loaded with Go's `time.LoadLocation`. The scheduler package imports `time/tzdata` itself, so a database is always present even without the image's `tzdata` package; the image keeps that package (Go prefers it, and it is refreshed at each image build).
+5. **One owner of slot logic.** A new `Scheduler.Status(ctx, now)` returns whether scheduling is on, the next run instant and the zone in use. `GET /api/settings` and `GET /api/overview` both call it, so the time shown is the time the scheduler will act on. The server's own zone is described as its IANA name when it can be known (from `TZ` or the `/etc/localtime` link), otherwise only by its current UTC offset.
+6. **Logs.** Each scheduled start or skip logs the slot as an RFC 3339 instant with the schedule zone's offset, plus `schedule_zone` and `schedule_zone_source`.
+
+**Main reason.** These are the smallest changes that make AC7's promises hold at the boundary that owns them: storage reuses a table that already holds the schedule; the save mark realizes AC4a's existing wording ("later than the most recent save of the schedule or its time zone") literally and keeps all slot arithmetic in the scheduler; and the wall-clock resolution is the only way the parser can express "once, at the first occurrence" and "once, just after the gap".
+
+**Price.** The cron parser's search loop is rewritten (with its existing syntax unchanged). `ParseSchedule` gains a zone argument. `NewScheduler` moves earlier in `cmd/server/main.go` so the HTTP handlers can ask it for the next run. The API gains three read fields, one write field and one small check endpoint. Servers whose *local* zone has daylight saving also get the new gap/overlap rules before any zone is saved (today they skip or double a run on those two nights).
+
+**Example.** The owner's container runs in UTC with schedule `0 */6 * * *` and no zone saved. Settings shows "Times are in the server's time zone (UTC)". At 06:30 Oslo time on 11 January 2027 (05:30 UTC) the owner chooses "Use this browser's time zone (Europe/Oslo)" and saves. The request writes `schedule_zone = Europe/Oslo` and `schedule_saved_at = 2027-01-11T05:30:00Z` in one transaction. The 06:00 Oslo slot (05:00 UTC) is at or before the mark, so it starts nothing, and a restart a minute later starts nothing either. The 06:00 UTC slot no longer exists. `next_run_at` reads `2027-01-11T12:00:00+01:00`; at 11:00 UTC the scheduler logs `cause=slot slot=2027-01-11T12:00:00+01:00 schedule_zone=Europe/Oslo schedule_zone_source=saved` and starts the haul.
+
+## Problem
+
+BR-016 was amended on 2026-12-11 after the owner's "06:00" haul started at 07:00 Oslo time: cron fields are matched in the container's zone (UTC), while the interface shows the browser's zone. Source read at `7307dda`:
+
+- `internal/scheduler/cron.go:80-108`: `cronSchedule.Next` steps through absolute minutes and compares `t.Minute()`, `t.Hour()` and so on in `t`'s location. In a zone with daylight saving, a wall time in the skipped hour is never seen (the run is lost), and a wall time in the repeated hour is seen twice (two slots). Both break AC7.4.
+- `internal/scheduler/scheduler.go:226-227`: the anchor is converted to `now.Location()`, which in production is `time.Local`; there is no stored zone.
+- `internal/scheduler/settings.go`: `scheduler_settings` is a key–value table (`schedule_expression`, `schedule_enabled`, `handled_slot`), owned by migration `005_scheduler`.
+- `internal/config/handlers.go:345-386`: `PUT /api/settings` writes the schedule when the body carries `schedule`; `settingsResponse` returns `schedule` as a string only. Neither the zone nor a next run time is exposed.
+- `web/src/views/SettingsView.tsx:468, 609`: the web sends the **whole** settings object on every save (`{ ...settings, ...patch }`), including on every blur of the cron field. Anything the GET returns comes back in the next PUT.
+- `cmd/server/main.go:561-626`: the overview provider has no schedule information; the Board cannot show "Next haul".
+- `internal/quota/quota.go:20` already imports `time/tzdata`; the runtime image installs Alpine's `tzdata` (`Dockerfile`, runtime stage) and sets no `TZ`; no Kubernetes manifest sets `TZ` (searched `k8s/`).
+- Go 1.26 (`time/zoneinfo_unix.go`, `initLocal`, read from the local 1.26.11 toolchain): `time.Local.String()` is `"Local"` when loaded from `/etc/localtime`, the `TZ` value when `TZ` names a zone, the path when `TZ` is a path, and `"UTC"` when `TZ=""`, `TZ=UTC`, or nothing could be loaded. `LoadLocation("")` and `LoadLocation("UTC")` return UTC and `LoadLocation("Local")` returns the local zone, so those strings need explicit rejection. `LoadLocation` searches `ZONEINFO`, then the system zoneinfo directories, then the embedded database.
+
+## Satisfies
+
+| Authority | How this decision meets it |
+|---|---|
+| [BR-016](../../requirements/requirements/br-016-configurable-scheduled-runs.md) AC7 | Cron times of day are evaluated in the stored IANA zone with its daylight-saving rules; `@every` ignores the zone (part 3). |
+| BR-016 AC7.1 | The zone changes only when a `PUT /api/settings` body carries `schedule_zone`. The GET never returns a field of that name, so the web's whole-object resend cannot change it; saving the expression alone leaves it untouched. Unknown names are refused before anything is written ([ARS-025 §3](../spec/ars-025-schedule-zone-settings-and-next-run-api.md#3-put-apisettings)). A check endpoint lets the web offer the action only for a zone the server recognises (ARS-025 §4). |
+| BR-016 AC7.2, AC7.3 | `schedule_status.zone` gives source, IANA name (or `null` when the server's name is unknown) and the current UTC offset; no saved zone means `time.Local`, so an upgrade moves no run (part 1, part 5). |
+| BR-016 AC7.4 | Wall-clock resolution: gap → first instant after the gap; overlap → first occurrence; one instant per wall slot (part 3, [ARS-025 §6](../spec/ars-025-schedule-zone-settings-and-next-run-api.md#6-cron-slot-resolution)). |
+| BR-016 AC7.5, AC6 | `next_run_at`, run start times and logged slots are RFC 3339 instants with an offset; the browser converts them to its zone. `next_run_at` is `null` when scheduling is off (ARS-025 §2, §5). |
+| BR-016 AC7.6, AC4a | `schedule_saved_at` bounds every slot computation, survives restarts and is written atomically with the change (part 2). Every slot acted on before a save is at or before the save moment, and every slot considered afterwards is after it, so none is acted on twice. |
+| BR-016 AC7.7, AC5 | Both keys live in SQLite; absence of `schedule_zone` is itself the durable "none saved yet". |
+| BR-016 AC4e | The start and skip log lines carry the slot with its offset and the zone (part 6). |
+| BR-016 AC4b–d | Unchanged; the save mark only removes candidate slots. |
+
+## Decision drivers
+
+1. **No silent zone change** (AC7.1, AC7.3): neither an upgrade, nor a save from another browser, nor a stale browser tab may move the hauls.
+2. **No unplanned or repeated run** across a save, a restart or a zone change (AC7.6, AC4).
+3. **Exact daylight-saving rules** (AC7.4), with real instants in the logs (AC4e).
+4. **One source of truth for "next run"**, so the Board never shows a time the scheduler will not use (AC6).
+5. **Least new machinery**: reuse `scheduler_settings`, the in-house parser and Go's zone database.
+
+## Options and comparison
+
+### Where the zone is stored
+
+| Option | Assessment |
+|---|---|
+| **A. Optional `schedule_zone` key in `scheduler_settings`** (chosen) | Same table and transaction as the expression; absence is a natural, durable "none saved"; no migration; an older binary ignores the key. |
+| B. New column or table via a migration | Adds a migration and rollback concern for one string with no relational need. |
+| C. Process configuration (`TZ`, a flag or an environment variable) | Cannot be chosen from the browser or saved through Settings (fails AC7.1, AC7.7); changes every other use of local time in the process. |
+
+### How "saving marks earlier slots handled" (AC7.6) is realized
+
+| Option | Assessment |
+|---|---|
+| **A. `schedule_saved_at` written with each real change; the scheduler skips slots at or before it** (chosen) | Realizes AC4a's wording directly. Slot logic stays in one place. Atomic with the change. Keeps `@every` phase anchored on the run start, which is how AC4a defines an interval miss. |
+| B. Handler computes the newest slot at or before the save and writes it to `handled_slot` | Duplicates slot logic in the config package; the `@every` anchor needs the scheduler's process start time, which the handler does not have; the handler and the minute check would both read-modify-write `handled_slot` and could race. |
+| C. Write the save instant into `handled_slot` | Shifts every `@every` schedule's phase to the save moment and stores a value that is not a scheduled time in a field defined as one. |
+| D. Move the mark on every PUT that carries `schedule`, changed or not | The web resends the schedule on every Settings save and on every blur of the cron field, so a quota change could drop a slot that fell due in the last minute before the scheduler's next check. Nothing in AC7.6 needs an unchanged save to do anything. |
+
+### How cron times follow daylight saving (AC7.4)
+
+| Option | Assessment |
+|---|---|
+| **A. Resolve wall-clock slots in the in-house parser** (chosen) | Walks civil minutes, matches fields on the wall clock, maps each match to one instant with explicit gap and overlap rules. Syntax and validation unchanged. |
+| B. Adopt `robfig/cron` v3 | Accepts wider syntax (lists, ranges, names) that Settings would then silently allow; its gap and overlap behavior was not verified against AC7.4 here [unverified]; a new dependency for ~60 lines of logic. |
+| C. Keep absolute-minute stepping and patch the two transitions | Absolute stepping never visits a skipped wall time and visits a repeated one twice; fixing that requires the same resolve step as A, scattered as special cases. |
+
+### Zone database
+
+| Option | Assessment |
+|---|---|
+| **A. `time.LoadLocation`, with `time/tzdata` imported by the scheduler package and the image's `tzdata` kept** (chosen) | Always works (the embedded copy is the floor); validation at save and evaluation at each check use the same lookup in the same process, so they agree. The scheduler does not depend on `internal/quota` happening to import `time/tzdata`. |
+| B. Embedded database only (drop the image package) | Loses the fresher Alpine data refreshed at each image build; no requirement gained. |
+| C. Image database only | Fails on a slimmer base image; the binary already embeds the data. |
+
+A browser's ICU database can know a zone name newer than YuHaul's; that name is then reported as unrecognised and the action is not offered, as AC7.1 requires.
+
+### How the web learns the next run and the zone
+
+| Option | Assessment |
+|---|---|
+| **A. `Scheduler.Status`, called by the settings and overview handlers** (chosen) | One computation from the same snapshot the minute check uses. Requires constructing the scheduler before the handlers (it starts no goroutine until `Start`). |
+| B. Each handler computes the next slot itself | Two copies of anchor, save-mark and zone logic that can drift; the `@every` anchor needs scheduler memory. |
+
+### How the web knows whether to offer "Use this browser's time zone"
+
+| Option | Assessment |
+|---|---|
+| **A. `GET /api/settings/schedule-zone-check?zone=…`** (chosen) | Stateless, read-only, one tiny handler; the server stays the authority on "recognised". |
+| B. A `browser_zone` query parameter on `GET /api/settings` | Mixes viewer-specific data into the settings resource; the `PUT` response (same shape) would lack it unless repeated. |
+| C. Offer the action and let the `PUT` refuse | Violates AC7.1 ("is not offered the action"). |
+
+## Consequences
+
+**Positive.**
+- The 06:00 haul starts at 06:00 in the owner's zone, across both clock changes.
+- Saving, re-enabling or switching zones never causes or repeats a haul; a schedule re-enabled after a week no longer fires a catch-up on the next check (AC7.6 now covers it).
+- The Board can show "Next haul" (AC6, US-101) from the same value the scheduler acts on.
+- No migration; rollback to an older binary ignores both new keys and returns to the server zone.
+
+**Negative.**
+- Cron search code is rewritten; it needs the transition tests in ARS-025 §9 to be trusted.
+- `NewScheduler` moves before the HTTP handler construction (still after `PrepareSearchIndex`, which `cmd/server/prepare_search_index_order_test.go` checks).
+- A save that changes the schedule drops a slot that fell due in the last minute but was not yet picked up by the scheduler's minute check. AC7.6 requires exactly that.
+- The `slot` log attribute changes from a Go `time.Time` (rendered in the process zone) to an explicit RFC 3339 string in the schedule zone.
+
+**Neutral.**
+- On a server whose own local zone has daylight saving, the gap/overlap rules apply before any zone is saved. AC7.3 keeps the server's zone, not its double or missing run.
+- The settings `PUT` keeps ignoring unknown fields; the new read-only fields come back harmlessly in the web's whole-object resend.
+
+**Side finding (outside this decision).** `PUT /api/settings` writes the schedule before it validates `quota_limit` (`internal/config/handlers.go:376-397`), so a negative quota limit in the same body is refused after the schedule was already saved. ARS-025 §3 requires the zone to be validated before any write so AC7.1's "nothing changes" holds; fixing the quota ordering the same way is cheap and belongs to the same coder change, but it is a pre-existing defect, not an AC7 obligation.
+
+## Confirmation
+
+The decision is confirmed when the ARS-025 §9 tests pass on the implementing branch, in particular: the Europe/Oslo spring-forward and fall-back cases (one run each, at 03:00 local and at the first 02:30), `0 */6 * * *` across both changes, the 06:30 Oslo zone switch with an immediate restart, the unchanged-resend round trip, and the composition test showing that the `next_run_at` served before a slot equals the slot the scheduler then logs. Production confirmation: after the owner saves Europe/Oslo, the next scheduled haul's log line shows `slot=…T06:00:00+01:00` (or `+02:00` in summer) and `schedule_zone=Europe/Oslo`.
+
+Reconsider if: the owner wants zones other than the browser's (a list picker would reuse the same storage and check endpoint); a requirement asks to clear the saved zone back to the server zone (needs an explicit clear operation, which ARS-025 deliberately does not offer); or cron syntax is extended (the resolve step must then be re-tested with lists and ranges).
+
+## For the owner
+
+Nothing blocks. One interpretation was made within BR-016's wording and can be changed cheaply: **only a save that changes the schedule or its zone counts as "saving" for AC7.6.** The web resends the unchanged schedule on every Settings save, so treating those as saves would only ever drop a slot that fell due in the minute before the scheduler noticed it. If the owner wants every save to count, ARS-025 §3 step 4 changes from "if anything changed" to "always".
+
+## Derived from
+
+- [BR-016 — Configurable Scheduled Runs](../../requirements/requirements/br-016-configurable-scheduled-runs.md) (AC4a, AC4e, AC4f, AC6, AC7–AC7.7, as amended 2026-12-11 at `7307dda`)
+- [ARD-001 — YuHaul System Architecture](../design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery (restart and missed times, `handled_slot`)
