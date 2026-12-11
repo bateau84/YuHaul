@@ -6,8 +6,11 @@
 //   3. The sky corner: Pause in the corner, moon or sun to its left, bats left
 //      of the moon.
 //   4. Sky and ground textures behind everything.
-// The stage and the scene read their sizes from here (as CSS variables), and
-// the zone test checks the same numbers, so the drawing and the check agree.
+// The stage passes the scenery slot and the talk margin to yu.css as CSS
+// variables, so the drawing and the zone test share those numbers. The sky
+// corner (Pause, moon/sun, bats), Yu's size, the stage padding and minimum
+// heights stay literal in yu.css (phoneLayout.test.tsx checks those rules as
+// written); stage-layout.test.ts checks that they match the constants here.
 import type { CSSProperties } from 'react'
 import type { Outfit } from './calendar'
 import type { Mood } from './mood'
@@ -59,12 +62,19 @@ export const phoneMetrics: Metrics = {
   talkMargin: 36,
 }
 
-// Sky corner (yu.css .yu-celestial, .yu-stage__pause).
-const PAUSE = 28
-const CELESTIAL = 28
-const CELESTIAL_RIGHT = 64
-const CELESTIAL_TOP = 0.12
-const BATS = { w: 40, h: 16, top: 8, clearance: 8 }
+// Sky corner (yu.css .yu-celestial, .yu-stage__pause, .yu-bats).
+export const skyCorner = {
+  pause: 28,
+  celestial: 28,
+  celestialRight: 64,
+  celestialTop: 0.12,
+  bats: { w: 40, h: 16, top: 8, clearance: 8 },
+} as const
+const PAUSE = skyCorner.pause
+const CELESTIAL = skyCorner.celestial
+const CELESTIAL_RIGHT = skyCorner.celestialRight
+const CELESTIAL_TOP = skyCorner.celestialTop
+const BATS = skyCorner.bats
 
 // ---- Set pieces (§6.4 scene extras, §7 scenery slot) ----------------------
 
@@ -164,9 +174,11 @@ export function outfitBoxes(outfit: Outfit | null): Box[] {
 
 // ---- The whole stage in CSS px --------------------------------------------
 
-// Page chrome around the stage, an upper bound so the check uses a stage at
-// least as narrow as the real one.
-const CHROME = { phone: 40, desktop: 96 }
+// Page chrome around the stage, an upper bound so the modelled stage is never
+// wider than the real one. Measured in Chromium with a page scrollbar
+// (PR #28 review): phones 313 px at 360 and 273 px at 320 (47 px), desktop
+// 1200 px at 1280 (80 px, plus up to 15 px of scrollbar).
+const CHROME = { phone: 48, desktop: 96 }
 
 export interface StageLayout {
   width: number
@@ -179,11 +191,13 @@ export interface StageLayout {
   pieces: Array<{ id: SetPieceId; box: Box }>
 }
 
-export function layoutStage(viewport: number, pieces: SetPiece[], sky: SkyState, outfit: Outfit | null): StageLayout {
+// extraHeight: how much taller than its minimum the stage is (a wrapped label
+// or bubble makes it grow; on phones it is often 150–170 px high).
+export function layoutStage(viewport: number, pieces: SetPiece[], sky: SkyState, outfit: Outfit | null, extraHeight = 0): StageLayout {
   const phone = viewport <= PHONE_MAX
   const m = phone ? phoneMetrics : desktopMetrics
   const W = viewport - (phone ? CHROME.phone : CHROME.desktop)
-  const H = m.minHeight
+  const H = m.minHeight + extraHeight
   const yuH = (m.yuWidth * 110) / 140
   const yu = { x: m.pad, y: H - m.pad - yuH, w: m.yuWidth, h: yuH }
   const talkX = m.pad + m.yuWidth + m.gap
