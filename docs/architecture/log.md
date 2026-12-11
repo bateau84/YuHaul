@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**ADR-045 finding closed.** The routed AC23 test-line finding is resolved by the specifier's `68b61ff` (presses made one at a time). [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) Findings is updated.
+
 **ADR-045 critic recheck: SOUND; the bounded wait was accepted by General.** [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1, §3.1 and §8.3:
 
 - **Bounded wait.** The wait for an ended holder is bounded at 30 s, about 2–3 times the legitimate worst case of roughly 10–15 s. At the bound, the admission returns `ErrProductionEndingStalled`, mapped to `503 production_ending_stalled` (“The previous haul is still finishing. Try again in a moment.”), with an ERROR log and never a `409`. The WARN at 2 s stays. Requeue keeps its 2-minute detached context with the bound inside.
