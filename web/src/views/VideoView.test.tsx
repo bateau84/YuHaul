@@ -89,6 +89,16 @@ describe('VideoView', () => {
     expect(within(runs).getByRole('link', { name: 'Open the journey for haul 61' })).toHaveAttribute('href', '/runs/61/video/dQw4w9WgXcQ')
   })
 
+  it('credits YouTube in the h1 row and offers the video on YouTube', async () => {
+    fetchMock.mockResolvedValue(json(base()))
+    renderAt('/videos/dQw4w9WgXcQ')
+    const h1 = await screen.findByRole('heading', { level: 1, name: 'Lofi Beats to Study To (Live Remix)' })
+    expect(h1.nextElementSibling).toBe(screen.getByRole('button', { name: 'About the sources' }).parentElement)
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAccessibleDescription('Titles and channel names come from YouTube.')
+    expect(screen.getByRole('link', { name: 'Watch on YouTube: Lofi Beats to Study To (Live Remix) (opens in a new tab)' }))
+      .toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+  })
+
   it('labels production hauls from initiated_by only and never guesses a null initiator', async () => {
     fetchMock.mockResolvedValue(
       json(
@@ -172,7 +182,12 @@ describe('VideoView', () => {
       json(base({ title: { text: null, availability: 'expired' }, channel: { name: null, name_availability: 'unavailable', channel_id: 'UC77' } }))
     )
     renderAt('/videos/dQw4w9WgXcQ')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Video dQw4w9WgXcQ' })).toBeInTheDocument()
+    // The loading state's h1 reads the same, so wait for the loaded page.
+    await screen.findByText('Channel ID: UC77')
+    expect(screen.getByRole('heading', { level: 1, name: 'Video dQw4w9WgXcQ' })).toBeInTheDocument()
+    // No title and no channel name: nothing from YouTube is shown, so no label.
+    expect(screen.queryByRole('button', { name: 'About the sources' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Watch on YouTube: video dQw4w9WgXcQ (opens in a new tab)' })).toBeInTheDocument()
     expect(screen.getByText('Video title unavailable — local metadata expired')).toBeInTheDocument()
     expect(screen.getByText('Channel ID: UC77')).toBeInTheDocument()
   })

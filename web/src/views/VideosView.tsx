@@ -1,3 +1,4 @@
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -51,7 +52,9 @@ function ResultItem({ video, from }: { video: VideoSummary; from: string }) {
         <span style={mutedStyle}>Current/local information</span>
       </div>
       <div style={mutedStyle}>Video ID: {video.video_id}</div>
-      <div>{channelLabel(video.channel)}</div>
+      <div>
+        <span>{channelLabel(video.channel)}</span> · <WatchOnYouTube videoId={video.video_id} title={video.title.text ?? null} />
+      </div>
       <div>
         {outcome.state === 'committed' ? (
           <>
@@ -330,9 +333,12 @@ export function VideosView() {
 
       {showList && page && (
         <section aria-labelledby={`${inputId}-results`}>
-          <h2 id={`${inputId}-results`} className="section-title" tabIndex={-1} ref={headingRef}>
-            Videos whose titles contain “{echo(trimmedQ)}”
-          </h2>
+          <div className="source-row">
+            <h2 id={`${inputId}-results`} className="section-title" tabIndex={-1} ref={headingRef}>
+              Videos whose titles contain “{echo(trimmedQ)}”
+            </h2>
+            {page.items.length > 0 && <SourceLabel text="from YouTube" details="Titles and channel names come from YouTube." />}
+          </div>
           <p className="u-m-0 u-mb-12">
             Showing {page.first_position}–{page.last_position} of {page.total}. Newest discovery first.
           </p>

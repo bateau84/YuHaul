@@ -147,6 +147,19 @@ describe('VideosView (design: Videos — Find a Video by Title or ID)', () => {
     expect(screen.queryByText(/0 videos on this page/)).toBeNull()
   })
 
+  // BR-048: the label follows the results heading; each result has Watch on YouTube.
+  it('credits YouTube on the results heading and offers each result on YouTube', async () => {
+    fetchMock.mockResolvedValue(json({ kind: 'results', results: pageOf() }))
+    renderAt('/videos?q=title')
+    const heading = await screen.findByRole('heading', { name: /Videos whose titles contain/ })
+    const info = screen.getByRole('button', { name: 'About the sources' })
+    expect(heading.nextElementSibling).toBe(info.parentElement)
+    expect(info).toHaveAccessibleDescription('Titles and channel names come from YouTube.')
+    const watch = screen.getAllByRole('link', { name: /^Watch on YouTube: / })[0]
+    expect(watch).toHaveAttribute('href', expect.stringMatching(/^https:\/\/www\.youtube\.com\/watch\?v=/))
+    expect(watch).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
   it('makes the Haul link in a result card at least 24 CSS px tall', async () => {
     fetchMock.mockResolvedValue(json({ kind: 'results', results: pageOf() }))
     renderAt('/videos?q=title')
