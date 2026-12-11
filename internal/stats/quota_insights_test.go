@@ -428,7 +428,7 @@ func TestQuotaInsightsQ9Days(t *testing.T) {
 }
 
 // Q10: the estimate's candidates, exclusions, median and left_out (ARS-026
-// §4.8 as amended in b499720: stopped hauls are left out).
+// §4.8 as amended in PR #44: stopped hauls are left out).
 func TestQuotaInsightsQ10Estimate(t *testing.T) {
 	t.Run("seven counted from a mixed history", func(t *testing.T) {
 		f := newQuotaFixture(t, oslo1540)

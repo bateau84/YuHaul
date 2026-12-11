@@ -233,8 +233,10 @@ All tests use a file-backed database at migration head and the real handler unle
 |---|---|
 | Q1–Q12, Q15 | `internal/stats/quota_insights_test.go`: a file-backed database at migration head, the real handler and an injected clock. Q11 includes a next haul exactly at the reset, which counts as after it. |
 | Q13 | `cmd/server/quota_insights_status_test.go`: the real scheduler and config handler wired as in `main.go`. |
-| Q14 plan | `TestQuotaInsightsQ14QueryPlans`: every ledger read is a `SEARCH` on `idx_quota_ledger_date` or `idx_quota_ledger_run_id`, the deferral probe a search on `run_video_outcome`'s primary key, and nothing is a `SCAN quota_ledger`. |
-| Q14 timing | `TestQuotaInsightsQ14Timing` (skipped with `-short`) reports the median of 5 requests on 14 days × 10,000 rows plus 20 hauls, and asserts the 1 s ceiling only on a quiet host and never under `-race`. |
+| Q14 plan | `TestQuotaInsightsQ14QueryPlans`, run twice: without planner statistics and on a seeded ledger after `ANALYZE`. Every ledger read is a `SEARCH` on `idx_quota_ledger_date` or `idx_quota_ledger_run_id`, the deferral probe a search on `run_video_outcome`'s primary key, and nothing is a `SCAN quota_ledger`. |
+| Q14 timing gate | `TestQuotaInsightsQ14TimingProductionShaped` (unix only, skipped with `-short`): 30 days of the §6 production shape, analyzed, 30 completed hauls; 9 requests each for today and a past day; CPU time per request from `getrusage(RUSAGE_SELF)` user plus system, after `runtime.GC()`, without `t.Parallel`; median at most 300 ms except under `-race`. Observed: today median 118 ms (max 144 ms), past day median 107 ms (max 118 ms), at load average about 6.5 on 8 CPUs. |
+| Q14 scale check | `TestQuotaInsightsQ14TimingScale` (unix only, skipped with `-short`): 14 days × 10,000 single-unit rows plus 20 hauls, 5 requests for today, median CPU at most 1.5 s except under `-race`. Observed: median 909 ms (max 922 ms). |
+| Slow-read WARN | `TestHandler_QuotaInsightsSlowReadWarn`: one `quota insights slow read` WARN per request at or above the threshold, with exactly `wall_ms`, `is_today` and `day_rows`, no identifiers, and nothing below the threshold. |
 
 The covering index of §6 "Revisit" is not built.
 
