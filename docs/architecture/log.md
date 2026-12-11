@@ -59,6 +59,17 @@ CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the
 - A signalled startup stage exits **0** without an ERROR line only when the error is the cancellation itself (`errors.Is(err, context.Canceled)`). Any other error after a signal keeps ERROR and exit 1. The rule also covers classification. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 records the rule, the Kubernetes effect (`lastState.terminated.reason` `Completed`, restarts unchanged), the rejected alternatives and test V7. It also notes that reconcile `held_ms + lock_wait_ms` excludes the between-batch pause. [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.4 now gives the new `PrepareSearchIndex`/`ReconcileSearchIndex` signature with options and the interrupted-stage exception in its Callers table.
 
 **ADR-037 §3 amended: startup interruption and reconcile progress lines (1.5.2 startup incident; branch `fix/release-metadata-and-startup-logs`).** A stage killed mid-way logged nothing and SIGTERM receipt was not logged. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 now adds `startup stage started`, an immediate `startup interrupted` (WARN, naming stage and signal) or `shutdown signal received` line, `signal` on `shutting down`, and a 10 s `title search reconcile progress` line separating lock wait from hold time. Same safe-field rules. Release images now also receive `VERSION`/`COMMIT`/`BUILT_AT` build-args, so they no longer report `unknown`.
+**Renumbered: ADR-040 → ADR-042 and ARS-022 → ARS-024 (no content change).** The unmerged branch `fix/channel-advisories` already uses ADR-040, ADR-041, ARS-022 and ARS-023. File names, titles and every reference (ADR-020, ADR-032, ADR-033, ARD-006, ARS-009, ARS-010, the index and the entry below) now use ADR-042 and ARS-024. Both numbers are free on `origin/main` and on that branch.
+
+**ADR-042 gains a "Collaboration" section.** That branch's ARD-012 counts a run's videos in channel figures only when the run's `discovery_scan_outcome` is `completed`. The new section states, for that branch to rely on:
+- the scan outcome remains a fact about the run's scan, and its values and writes are unchanged;
+- every saved video's discovery credit stays with its discovering run, whatever the scan outcome;
+- the handoff moves processing to a later run, never discovery;
+- `completed` can still include skipped channels;
+- no per-video completion flag exists.
+
+It notes that more delivered videos would fall outside ARD-012's counted runs, which is that branch's decision. [ARS-024](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) §14 points to the section.
+
 **Discovery survives transient read faults and saves its progress page by page (decision and contract; not implemented).**
 
 *Why.* Production run 109 (v1.5.2) failed in discovery after 6 min 13 s and 895 units with `unknown_error`. The debugger's evidence points to one transport fault on one admitted read. Source facts at `686d426`:
@@ -70,7 +81,7 @@ CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the
 *Owner direction, recorded as the source of the saving rule.* "Progress in discovery should probably be saved. It should just be put straight on the queue."
 
 *New documents.*
-- [ADR-040](decisions/adr-040-discovery-survives-transient-read-faults.md):
+- [ADR-042](decisions/adr-042-discovery-survives-transient-read-faults.md):
   - a 30 s per-attempt read deadline;
   - one explicit, separately charged retry of a transient discovery read (at most 20 per execution);
   - transient channel skip with a `transient` source row, and an outage stop after 3 consecutive such channels (run Failed, `cut_short`);
@@ -80,7 +91,7 @@ CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the
   - handoff of saved work to Deferred (`discovery_processing_pending`) when the run fails in discovery, and in BR-002 AC10's resumed case.
 
   Rejected: `http.Client.Timeout` (it reads as an interruption), a retry inside the adapter for all callers, several retries, failing the run on any transient error, per-channel commits, per-page metadata fetches (quota), enqueuing every found video as a Deferred item, and routing during discovery (needs ARD-005's coordinator).
-- [ARS-022](spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md): the exact contract, the write boundary and tests T1–T18 with a fault-injecting fake YouTube.
+- [ARS-024](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md): the exact contract, the write boundary and tests T1–T18 with a fault-injecting fake YouTube.
 
 *Dated notes added* (no other content changed): [ADR-020](decisions/adr-020-interim-channel-granular-uploads-isolation.md) (D1 widened, D2/D3 replaced, G2 closed), [ARS-009](spec/ars-009-durable-discovery-page-handoff.md) (partly realized; the rest stays proposed), [ARS-010](spec/ars-010-durable-source-failure-record.md) (first transient writer), [ARD-006](design/ard-006-isolate-uploads-source-failures.md), [ADR-032](decisions/adr-032-read-adapter-owns-actual-call-accounting.md) (attempt deadline) and [ADR-033](decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md) (the retry is explicit read recovery; ADR-033 is unchanged).
 

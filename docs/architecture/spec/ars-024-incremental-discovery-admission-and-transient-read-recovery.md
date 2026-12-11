@@ -1,12 +1,12 @@
 ---
 type: specification
-title: ARS-022 — Incremental Discovery Admission and Transient Read Recovery
-description: Exact contract for ADR-040. Read attempt deadline and typed transient facts; one explicit discovery retry; transient channel isolation and the outage stop; per-page commits into run ownership with the scan point only in a channel's last page; best-effort enrichment; readiness before evaluating the run's own discoveries; handoff of saved work to the Deferred queue; migration for discovery_processing_pending; Run Detail handoff count; tests.
+title: ARS-024 — Incremental Discovery Admission and Transient Read Recovery
+description: Exact contract for ADR-042. Read attempt deadline and typed transient facts; one explicit discovery retry; transient channel isolation and the outage stop; per-page commits into run ownership with the scan point only in a channel's last page; best-effort enrichment; readiness before evaluating the run's own discoveries; handoff of saved work to the Deferred queue; migration for discovery_processing_pending; Run Detail handoff count; tests.
 tags: [architecture, specification, discovery, resilience, retry, timeout, queue, readiness, migration]
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted contract for [ADR-040](../decisions/adr-040-discovery-survives-transient-read-faults.md), 2026-12-11. Not implemented; no test below has run. Its migration number is assigned at integration. Independent critique is recommended before implementation.
+**Status:** accepted contract for [ADR-042](../decisions/adr-042-discovery-survives-transient-read-faults.md), 2026-12-11. Not implemented; no test below has run. Its migration number is assigned at integration. Independent critique is recommended before implementation.
 
 ## Purpose and scope
 
@@ -27,7 +27,7 @@ Out of scope:
 
 ## Implements
 
-- [ADR-040](../decisions/adr-040-discovery-survives-transient-read-faults.md), including the owner's direction of 2026-12-11 that discovery progress is saved and queued as it is found.
+- [ADR-042](../decisions/adr-042-discovery-survives-transient-read-faults.md), including the owner's direction of 2026-12-11 that discovery progress is saved and queued as it is found.
 - [ARD-006](../design/ard-006-isolate-uploads-source-failures.md) §2–3 (page admission; the scan point only after completion) and the transient row of its read-disposition table.
 - [ARS-009](ars-009-durable-discovery-page-handoff.md) §1 (commit boundary), §2 (origin ownership and release, rows "Mixed/complete", "All-local failure" and "Global quota/auth or terminal local failure") and §3 (readiness before evaluation), in the narrower form stated here.
 
@@ -375,6 +375,7 @@ It counts the requests it received, independently of the ledger. Inject the cons
   - AC10 is realized by §7.
 
   Its sealed scope, assessment states, `has_committed_page`, `discovery_acquisition` and AC15–AC16 coverage remain proposed. When they land, they refine this contract without replacing it. ARS-009 §1's `deferred_item` reason and §3's origin pairing are the ones used here.
+- **Channel figures (ARD-012 on `fix/channel-advisories`):** this contract does not change what `discovery_scan_outcome` means or when it is written. What `cut_short` and the handoff mean for each saved video is stated in [ADR-042, "Collaboration"](../decisions/adr-042-discovery-survives-transient-read-faults.md#collaboration-what-cut_short-and-the-handoff-mean-for-each-video).
 - **[ADR-032](../decisions/adr-032-read-adapter-owns-actual-call-accounting.md) and [ADR-033](../decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md):** unchanged. A retry is a new admitted request with its own row. The deadline makes no attempt count twice.
 
 ## Write boundary

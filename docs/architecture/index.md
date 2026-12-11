@@ -21,7 +21,7 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
 - [Core decisions and specifications](#core-decisions-and-specifications): ADR-001–015, ADR-039 and ARS-001–004 (test seam, run status, routes, playlists, corpus import, duplicate references, ingress).
 - [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles): current/local run-video metadata and causal exclusion capture.
 - [Discovery, queued processing, and coordination](#discovery-queued-processing-and-coordination): proposed separate discovery and processing jobs.
-- [Discovery source isolation](#discovery-source-isolation): one channel's failed uploads list no longer fails the run, and a transient read fault no longer discards the scan (ADR-040, ARS-022).
+- [Discovery source isolation](#discovery-source-isolation): one channel's failed uploads list no longer fails the run, and a transient read fault no longer discards the scan (ADR-042, ARS-024).
 - [Duplicate continuation](#duplicate-continuation): duplicates continue through routes; runs act only on their own decisions.
 - [Live status](#live-status): live and upcoming videos wait until they have ended.
 - [Playlist capacity](#playlist-capacity): full playlists and bounded waiting work.
@@ -111,7 +111,7 @@ The overall design is **accepted for the amended scope** (2026-11-10), while the
 
 ## Discovery source isolation
 
-- [ADR-040 — Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-040-discovery-survives-transient-read-faults.md) — Accepted 2026-12-11 after production run 109 failed in discovery after 895 units because of one transport fault. Changes:
+- [ADR-042 — Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-042-discovery-survives-transient-read-faults.md) — Accepted 2026-12-11 after production run 109 failed in discovery after 895 units because of one transport fault. Changes:
   - a 30 s deadline on every authorized read attempt;
   - one explicit, separately charged retry of a transient discovery read (at most 20 per execution);
   - a channel that still fails is skipped with a `transient` source row, and three such channels in a row stop the scan and fail the run;
@@ -120,7 +120,7 @@ The overall design is **accepted for the amended scope** (2026-11-10), while the
   - saved work goes to the Deferred queue (`discovery_processing_pending`) when the run fails in discovery.
 
   Not implemented.
-- [ARS-022 — Incremental Discovery Admission and Transient Read Recovery](spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md) — Exact contract for ADR-040:
+- [ARS-024 — Incremental Discovery Admission and Transient Read Recovery](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) — Exact contract for ADR-042:
   - the attempt deadline and the `IsTransientRead` predicate;
   - the retry helper, transient channel isolation and the outage stop;
   - the page transaction and scan-point rule, and best-effort enrichment;
@@ -417,6 +417,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-040 | [Keeper Check by Item-Count Gate and Selective Rescan](decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-041 | [Terms and Privacy Agreement Gate](decisions/adr-041-terms-and-privacy-agreement-gate.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-040 | [Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-040-discovery-survives-transient-read-faults.md) | Decision | accepted | [Discovery source isolation](#discovery-source-isolation) |
+| ADR-042 | [Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-042-discovery-survives-transient-read-faults.md) | Decision | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ARS-001 | [Route, Playlist, and Run-Outcome API Contracts](spec/ars-001-route-and-playlist-api-contracts.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-002 | [Web Corpus Import API Contract](spec/ars-002-web-corpus-import-api.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-003 | [Traefik BasicAuth and TLS Kubernetes Contract](spec/ars-003-traefik-basic-auth-kubernetes-contract.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
@@ -441,3 +442,4 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ARS-022 | [Channel Figures and Keeper Playlists](spec/ars-022-channel-figures-and-keeper-playlists.md) | Specification | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ARS-023 | [Terms and Privacy Agreement](spec/ars-023-terms-and-privacy-agreement.md) | Specification | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ARS-022 | [Incremental Discovery Admission and Transient Read Recovery](spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md) | Specification | accepted | [Discovery source isolation](#discovery-source-isolation) |
+| ARS-024 | [Incremental Discovery Admission and Transient Read Recovery](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) | Specification | accepted | [Discovery source isolation](#discovery-source-isolation) |

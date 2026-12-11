@@ -1,12 +1,12 @@
 ---
 type: decision
-title: ADR-040 — Discovery Survives Transient Read Faults and Saves Its Progress Page by Page
+title: ADR-042 — Discovery Survives Transient Read Faults and Saves Its Progress Page by Page
 description: Every YouTube read gets a 30-second attempt deadline; discovery retries a transient read once, skips a channel that still fails, stops after three channels fail in a row, and commits each uploads page into the run's own work before the next request, so a later failure never throws away work or quota already spent.
 tags: [architecture, decision, discovery, resilience, retry, timeout, quota, queue, incident]
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision (architecture), 2026-12-11. Page-by-page saving follows the owner's direction of 2026-12-11 (below). Not implemented. The exact contract is [ARS-022](../spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md). Independent critique is recommended before implementation.
+**Status:** accepted technical decision (architecture), 2026-12-11. Page-by-page saving follows the owner's direction of 2026-12-11 (below). Not implemented. The exact contract is [ARS-024](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md). Independent critique is recommended before implementation.
 
 ## Decision
 
@@ -49,7 +49,7 @@ The owner's North Star for this work: minimize wasted quota and unexplained deci
 | Authority | How this decision meets it |
 |---|---|
 | [OC-001](../../requirements/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md) item 4 and "Transient error" | A transient read failure keeps the affected work (the channel is polled again; saved videos stay) and the other channels continue. Each admitted attempt, including a retry, has one ledger row with its category (item 6). Quota exhaustion is never retried (item 3). |
-| [BR-002](../../requirements/requirements/br-002-subscription-discovery-without-live-monitoring.md) AC3, AC4, AC6–AC10 | Saved per page, so videos survive interruption (AC3) and long pagination (AC4). A failed channel is skipped and polled next run (AC6–AC7). The scan point never passes unsaved videos (AC7). AC8 keeps its meaning. Earlier pages of a failed channel are routed in a mixed run (AC9; closes ADR-020 gap G2). AC10's resumed-run case hands saved work to the queue instead of routing it ([ARS-022 §7](../spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md#7-saved-work-whose-channel-is-no-longer-subscribed)). |
+| [BR-002](../../requirements/requirements/br-002-subscription-discovery-without-live-monitoring.md) AC3, AC4, AC6–AC10 | Saved per page, so videos survive interruption (AC3) and long pagination (AC4). A failed channel is skipped and polled next run (AC6–AC7). The scan point never passes unsaved videos (AC7). AC8 keeps its meaning. Earlier pages of a failed channel are routed in a mixed run (AC9; closes ADR-020 gap G2). AC10's resumed-run case hands saved work to the queue instead of routing it ([ARS-024 §7](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md#7-saved-work-whose-channel-is-no-longer-subscribed)). |
 | [BR-030](../../requirements/requirements/br-030-temporary-failure-work-preservation.md) AC1, AC2, AC5, AC7 | Nothing found is lost to a later failure or crash. A run-wide network failure is recorded as a categorized failure with a transport reason. |
 | [BR-013](../../requirements/requirements/br-013-quota-limited-work-deferral.md) AC1–AC2, AC6 | A refused retry is a quota stop, not a failure. A video whose inputs could not be loaded because of quota is deferred with `quota_exhausted`, not evaluated or rejected. |
 | [BR-019](../../requirements/requirements/br-019-quota-aware-processing.md) AC1, AC7 | Metadata fetched in the run is not fetched again: the readiness check reads saved rows first. Retries are capped at 20 per execution. |
@@ -134,7 +134,7 @@ The owner's North Star for this work: minimize wasted quota and unexplained deci
 
 ## Confirmation
 
-ARS-022 §13 lists the required tests. The decisive ones:
+ARS-024 §13 lists the required tests. The decisive ones:
 
 - A fake YouTube resets the connection mid-body on one page, then answers the retry. Expected: the run completes with two ledger rows for that page and no skipped channel.
 - The same fake stalls longer than the deadline twice on one channel. Expected: the channel is skipped with a `transient` row after about 63 seconds, and its earlier pages are routed.
@@ -147,9 +147,33 @@ ARS-022 §13 lists the required tests. The decisive ones:
 - Resumed discovery re-listing becomes costly; ARS-009's sealed scope would remember completed channels.
 - ARD-005's coordinator is accepted (option R2).
 
+## Collaboration: what `cut_short` and the handoff mean for each video
+
+**Who relies on this.** ARD-012 (channel figures and the keeper signal, on the unmerged branch `fix/channel-advisories`) uses its ARS-022 §6.1 "counted run" rule. A production run's videos are "picked up" only if the run is terminal and its `discovery_scan_outcome` is `completed` (or the value is NULL and the run is `completed`). Its critic found that a `cut_short` run's videos are therefore left out of every channel figure. That branch can rely on the facts below. Whether a `cut_short` run's videos should count is its decision (BR-044 AC2), not this one.
+
+**`discovery_scan_outcome` stays a fact about the run's scan, not about any video.** This decision keeps ARS-010 §4.5's values and writes unchanged:
+- `cut_short` means scanning stopped before every in-scope channel was visited. Causes: a quota or budget stop, the new outage stop, any other run-wide error during the scan, cancellation or a crash.
+- `completed` means every in-scope channel was visited. Some of those channels may have ended in a `permanent` or (new) `transient` skip.
+- The value is final only once the run is terminal. A resumed run that finishes its scan replaces `cut_short` with `completed`. Its whole video set, including videos saved by the interrupted execution, then belongs to a `completed` scan.
+
+**Facts about each saved video** (`video.discovered_in_run_id = R`), whatever R's scan outcome:
+
+1. **Discovery credit stays with R.** The video was really listed by R's scan and committed with its page. Nothing later in R or any other run changes its discovery facts: `discovered_in_run_id`, `discovered_at`, `channel_id`, fingerprint and channel count. A video already known from another run is never admitted again, so no video has two discovering runs.
+2. **A saved video is complete in itself.** `cut_short` never means "partly discovered". It means *other* videos may not have been found: channels not reached, or the unscanned pages of a skipped channel.
+3. **`completed` does not mean every channel was fully covered.** A channel with a `transient` or `permanent` row in `discovery_source_failure` for R was not fully scanned. Its earlier pages' videos are still R's discoveries and are routed by R in a mixed run (BR-002 AC9).
+4. **The handoff moves processing, not discovery.** A handed-off video:
+   - keeps `discovered_in_run_id = R` and R's `run_video_outcome` `not_yet_evaluated`;
+   - gets a `deferred_item` with `run_id = R`;
+   - is counted in R's `discovery_handoff_count`.
+
+   This happens after a failure in discovery (R is `failed`, usually `cut_short`, or `no_source_scanned`) and in BR-002 AC10's resumed case (R is `completed`, scan `completed`). A later receiving run evaluates the video and records its decisions and deliveries under its own run ID ([ARS-006](../spec/ars-006-run-attributed-production-outcomes.md)). It does not discover the video again.
+5. **No per-video or per-channel completion flag exists.** The only recorded facts are the run's `discovery_scan_outcome`, the source-failure rows and the channel scan point. ARS-009's proposed per-source rows would add one.
+
+**Consequence for ARD-012 (its owner decides).** Before this change, a run-wide error during discovery saved no videos, so leaving `cut_short` runs out lost little. Under this decision such a run keeps every video it saved, and a later run delivers them. So more delivered and kept videos would fall outside channel figures under the current counted-run rule, widening that branch's finding F-1. Counting by video rather than by run fixes this: any video with `discovered_in_run_id` = a terminal production run. It stays consistent with the facts above. That is that branch's call, not something this decision requires.
+
 ## Findings and open items
 
-- **Parallel classification work.** Another change is typing read faults as transport or SQLite and logging a type fingerprint for unclassified errors. ARS-022 §2 states only the typed facts this decision needs: an attempt timeout, and a 2xx body-read failure that is not a cancellation. If that change already provides them, use them. If not, the coder adds them there. No duplicate type should be created.
+- **Parallel classification work.** Another change is typing read faults as transport or SQLite and logging a type fingerprint for unclassified errors. ARS-024 §2 states only the typed facts this decision needs: an attempt timeout, and a 2xx body-read failure that is not a cancellation. If that change already provides them, use them. If not, the coder adds them there. No duplicate type should be created.
 - **Designer copy (non-blocking):** the new Deferred reason's label; the Run Detail sentence for saved-and-queued videos; the label of a `transient` source row.
 - **No owner question blocks this decision.** Retry counts, the deadline and the stop threshold are technical choices.
   - "Failed" for a run-wide network stop follows [ADR-002](adr-002-run-status-failed-terminal-state.md) (an unrecoverable phase failure is terminal `failed`).
