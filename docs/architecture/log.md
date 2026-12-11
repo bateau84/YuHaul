@@ -34,6 +34,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the hold and raising `busy_timeout` were considered. The last one is a product trade-off and is left open, to be raised only if production logs show the hold approaching the limit. No requirement changes. The code is not built.
 
+**ARS-022 WP1, second review follow-up (PR #25).** §10: `figurestiming` exit status (0 PASS, 3 FAIL, 1 error); unknown words muted inside longer cell texts.
+
 **ARS-022 WP1 review follow-ups (PR #25).** §10 records: the own-figures statement under the `h1` (General), the NULL-final-outcome fix of the channel detail (it returned `500`, which would have made `figurestiming` exit 1 on a production copy), the empty-period trend and muted unknowns, `figurestiming`'s PASS/FAIL verdict, and the added tests. Status lines in ARS-022, ARD-012 and ARD-001 now say: not merged and not released; release gate not yet met until the owner's production-copy timing.
 
 **Scheduler clock-skew and write-failure wording (PR #22 follow-up review).** [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery also states that a WARN is logged when the saved `handled_slot` is after now, and that a failed `handled_slot` write starts nothing on that check.
