@@ -155,6 +155,25 @@ describe('ChannelsView', () => {
     expect(within(rowOf('Proximity')).getByText('2,269')).not.toHaveClass('figure-unknown')
   })
 
+  // Unknown words are muted wherever they appear, also inside a longer cell
+  // text (follow-up review of PR #25).
+  it('mutes the unknown token inside the card duplicates line and the keep trend', async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([quiet]))
+    renderView('/analytics/channels?trend=keep')
+    await screen.findByRole('table')
+    const row = rowOf('quiet')
+    const dupCard = row.querySelector('[data-label="Duplicates"] .figures-card-only') as HTMLElement
+    expect(dupCard).toHaveTextContent('0 · no data')
+    expect(within(dupCard).getByText('no data')).toHaveClass('figure-unknown')
+    expect(within(dupCard).getByText(/^0 ·/)).not.toHaveClass('figure-unknown')
+    const keep = row.querySelector('[data-label="Keep trend"]') as HTMLElement
+    expect(keep).toHaveTextContent('not measured → not measured')
+    const tokens = within(keep).getAllByText('not measured')
+    expect(tokens).toHaveLength(2)
+    for (const t of tokens) expect(t).toHaveClass('figure-unknown')
+    expect(within(row.querySelector('[data-label="Channel"]') as HTMLElement).getByText('not measured')).toHaveClass('figure-unknown')
+  })
+
   it('renders a trend with an empty period as no data with the period named', async () => {
     const halfEmpty = figures('half', {
       picked_up: 10,
@@ -387,7 +406,7 @@ describe('ChannelsView', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Insights · Channel Proximity')
       expect(screen.getByText(/Proximity, From 1 Sep to 30 Nov: 2,269 picked up, 2 delivered\. I don't know yet which you kept\.$/)).toBeInTheDocument()
       expect(screen.getByText('Delivered 2 · 0.1% of picked up')).toBeInTheDocument()
-      expect(screen.getByText('Kept not measured')).toBeInTheDocument()
+      expect(document.querySelector('.funnel')?.textContent).toContain('Kept not measured')
       expect(screen.getByText('Duplicates').nextElementSibling).toHaveTextContent('1,904 (83.9% of picked up)')
       expect(screen.getByText('Kept of picked up').nextElementSibling).toHaveTextContent('not measured')
       expect(screen.getByText('Down from 0.3% to 0.0%.')).toBeInTheDocument()
@@ -398,6 +417,17 @@ describe('ChannelsView', () => {
       expect(statement.compareDocumentPosition(document.querySelector('.yu-stage') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(screen.getByText("YuHaul's own figures, not from YouTube.")).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Change trend periods in Settings' })).toHaveAttribute('href', '/settings#channel-trend')
+    })
+
+    it('mutes not measured in the funnel, the rates list and the trend table', async () => {
+      vi.spyOn(api, 'getChannel').mockResolvedValue(detail())
+      renderView('/analytics/channels/UCProximity?trend=keep')
+      await screen.findByText('Picked up 2,269')
+      const muted = (root: HTMLElement) => within(root).getAllByText('not measured')
+      for (const t of muted(document.querySelector('.funnel') as HTMLElement)) expect(t).toHaveClass('figure-unknown')
+      for (const t of muted(document.querySelector('.figures-dl') as HTMLElement)) expect(t).toHaveClass('figure-unknown')
+      const trendTable = screen.getByRole('table', { name: /Keep trend by period/ })
+      for (const t of muted(trendTable)) expect(t).toHaveClass('figure-unknown')
     })
 
     it('keeps same-named matched routes distinct and shows duplicate credit and recent videos', async () => {

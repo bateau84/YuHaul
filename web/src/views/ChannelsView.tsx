@@ -59,11 +59,29 @@ function parseTrendMode(params: URLSearchParams): TrendMode {
 
 // --- Shared pieces -------------------------------------------------------------
 
+/** Text in which the unknown words ("not measured", "no data") are shown in
+ *  the muted ink wherever they appear (design: Unknown values). */
+function Muted({ text }: { text: string }) {
+  const parts = text.split(/(not measured|no data)/)
+  if (parts.length === 1) return <>{text}</>
+  return (
+    <>
+      {parts.map((p, i) =>
+        isUnknownText(p) ? (
+          <span key={i} className="figure-unknown">{p}</span>
+        ) : (
+          p
+        ),
+      )}
+    </>
+  )
+}
+
 /** One value with an optional muted second (and third) line. */
 function Stacked({ main, sub, extra }: { main: string; sub?: string | null; extra?: string | null }) {
   return (
     <>
-      <span className={isUnknownText(main) ? 'figure-main figure-unknown' : 'figure-main'}>{main}</span>
+      <span className="figure-main"><Muted text={main} /></span>
       {sub && <span className="figure-sub">{sub}</span>}
       {extra && <span className="figure-sub">{extra}</span>}
     </>
@@ -302,7 +320,7 @@ function FunnelBars({ c }: { c: ChannelFigures }) {
     <ul className="funnel">
       {rows.map(([kind, text, w]) => (
         <li key={kind} className="funnel__row">
-          <span>{text}</span>
+          <span><Muted text={text} /></span>
           <span className="funnel__track" aria-hidden="true">
             {w && <span className={`funnel__bar funnel__bar--${kind}`} style={{ width: w }} />}
           </span>
@@ -352,7 +370,7 @@ function TrendTable({ c, mode, w }: { c: ChannelFigures; mode: TrendMode; w: Tre
             <td data-label="Dates">{shortDate.format(new Date(win.from))} – {shortDate.format(new Date(win.to))}</td>
             <td data-label="Picked up">{countOf(r, 'd')}</td>
             <td data-label={mode === 'keep' ? 'Kept in the period' : 'Delivered'}>{countOf(r, 'n')}</td>
-            <td data-label="Rate">{rateText(r)}</td>
+            <td data-label="Rate"><Muted text={rateText(r)} /></td>
           </tr>
         ))}
       </tbody>
@@ -440,11 +458,11 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
         <h2 className="section-title" id="rates-title">Keep rates and duplicates</h2>
         <dl className="figures-dl">
           <dt>Kept of picked up</dt>
-          <dd>{rateLine(f.kept_of_picked_up)}</dd>
+          <dd><Muted text={rateLine(f.kept_of_picked_up)} /></dd>
           <dt>Kept of delivered</dt>
-          <dd>{rateLine(f.kept_of_delivered)}</dd>
+          <dd><Muted text={rateLine(f.kept_of_delivered)} /></dd>
           <dt>Duplicates</dt>
-          <dd>{formatCount(f.duplicates)} ({f.duplicate_share.status === 'measured' ? `${formatPercent(f.duplicate_share.value)} of picked up` : rateText(f.duplicate_share)})</dd>
+          <dd><Muted text={`${formatCount(f.duplicates)} (${f.duplicate_share.status === 'measured' ? `${formatPercent(f.duplicate_share.value)} of picked up` : rateText(f.duplicate_share)})`} /></dd>
         </dl>
       </section>
 
@@ -570,7 +588,7 @@ function ChannelsTable({ report, sort, setSort, trend, search, firstRowRef }: {
                 <Link to={{ pathname: `/analytics/channels/${encodeURIComponent(c.channel_id)}`, search }}>{channelLabel(c)}</Link>
                 <FlowBar c={c} />
                 <span className="figures-card-only figure-funnel-line">
-                  {formatCount(c.picked_up)} picked up → {formatCount(c.delivered)} delivered → {c.kept.status === 'measured' ? `${formatCount(c.kept.value)} kept` : 'kept not measured'}
+                  <Muted text={`${formatCount(c.picked_up)} picked up → ${formatCount(c.delivered)} delivered → ${c.kept.status === 'measured' ? `${formatCount(c.kept.value)} kept` : 'kept not measured'}`} />
                 </span>
               </td>
               <td role="cell" className="num figures-wide-only" data-label="Picked up">{formatCount(c.picked_up)}</td>
@@ -580,7 +598,7 @@ function ChannelsTable({ report, sort, setSort, trend, search, firstRowRef }: {
               <td role="cell" className="num" data-label="Kept of delivered"><RateCell rate={c.kept_of_delivered} noun="delivered" /></td>
               <td role="cell" className="num" data-label="Duplicates">
                 <span className="figures-wide-only">{formatCount(c.duplicates)}</span>
-                <span className="figures-card-only">{formatCount(c.duplicates)} · {rateText(c.duplicate_share)}</span>
+                <span className="figures-card-only"><Muted text={`${formatCount(c.duplicates)} · ${rateText(c.duplicate_share)}`} /></span>
               </td>
               <td role="cell" className="num figures-wide-only" data-label="Duplicate share"><RateCell rate={c.duplicate_share} noun="picked up" /></td>
               <td role="cell" data-label={trendHeader(trend)}>
