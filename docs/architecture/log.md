@@ -8,6 +8,10 @@ timestamp: 2026-12-11T00:00:00Z
 
 # Architecture Update Log
 
+## 2026-12-12
+
+**Cross-origin protection for state-changing requests ([ADR-050](decisions/adr-050-same-origin-rule-for-state-changing-requests.md); accepted, not implemented).** It fixes an existing defect: no endpoint checked `Origin` or `Sec-Fetch-Site`, so any page the owner visited could cause Run Now, Stop, Discard or a disconnect, with cached BasicAuth credentials or with no authentication on local access. The root handler is wrapped in the standard library's `net/http.CrossOriginProtection` (Go 1.25 or later): `Sec-Fetch-Site` first, then `Origin` against `Host`, and requests without either header are allowed. A refusal is `403 cross_origin_request`. No exempt paths; the OAuth callback is a `GET`. Optional `YUHAUL_TRUSTED_ORIGINS`. A rate-limited WARN. No state-changing `GET` is allowed except the OAuth callback. Rejected: a hand-written middleware, CSRF tokens, SameSite cookies, and a `Content-Type` rule alone.
+
 ## 2026-12-11
 
 **ARS-020 §10.10 scope narrowed; corpus importer recorded as an exception (PR #43 review, CHANGES REQUIRED).** The yield rule covered "every multi-transaction writer", but the corpus importer commits chunks of up to 1,000 rows back to back inside the server (`internal/migration/migration.go` `RunChunked` → `commitChunk`). [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 now governs only writers of `transient_metadata` and the search index, and states that a network request between commits satisfies the rule. It names the importer as a known exception. The follow-up is in [ARS-002](spec/ars-002-web-corpus-import-api.md) Open questions, item 3. Writers that other specs own were not audited. R7 now names `Store.expire`, the body of `Expire`, which the census keys since the SQL moved there. The two entries below and the index are corrected to match.
