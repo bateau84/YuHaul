@@ -343,6 +343,7 @@ Same content and behavior as today, restyled with shared components, with the Yu
 - *(figures)* *Not measured* and *no data* are the unknown group and sort last in both directions.
 - *(figures)* URL keys: `?sort={channel|picked_up|delivered|kept|kept_of_picked_up|kept_of_delivered|duplicates|duplicate_share|trend}`; the old keys are invalid and show the default. The query also carries `period`, `from`, `to` and `trend`, which are kept on the way to a channel and back.
 - *(figures)* The table becomes cards below **1024 px** (not 768 px): nine columns don't fit a tablet. The phone sort row has nine chips and wraps.
+- *(figures, General 2026-12-11)* On Insights · Channels and the channel detail, the own-figures statement (BR-045 AC11) sits directly under the page `h1`, **before the Yu stage**, so it precedes every figure in reading order, Yu's bubble included. Yu's page bubble keeps its place after it. Details: the admin interface design, “Channel Figures”, item 1a.
 
 - *(owner)* The column headers (now the nine *figures* columns above; originally Channel, Discovered, Routed, Retained and Usefulness) are sort controls: a native `<button>` inside each `<th>`. Activating a header sorts by that column; activating the active column again reverses the direction.
 - *(review)* A newly chosen column starts A → Z for Channel and highest first for the numbers.

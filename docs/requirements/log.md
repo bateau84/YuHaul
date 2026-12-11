@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**BR-044 and BR-045 status lines made explicit (no criterion changed).** They now say WP1 is not merged or released and that the release gate (the owner's channel-figures timing on a production copy) is not yet met. BR-045 AC11's statement placement was decided by General as directly under the page title, before Yu (recorded in the design).
+
 **BR-016 layout and test line (review follow-up; no criterion changed).** The Implementation status section now follows the Verified-by list instead of splitting it, and the AC4 test line adds that a catch-up dropped for quota stays dropped after a restart.
 
 **BR-016 AC4 decided: catch up once only after a missed scheduled time (owner decision, option B).** [BR-016](requirements/br-016-configurable-scheduled-runs.md) AC4 no longer offers a user preference. Starting YuHaul never starts a run by itself; it runs once on start only if a scheduled time was missed while it was down, judged from the saved run history (newest run started by the schedule or Run Now), and otherwise waits for the next scheduled time. No catch-up without a prior run, while a run is active or with quota used up; at most one catch-up; every scheduled start is logged as `slot` or `catch_up`. The earlier AC4 wording and its test line are kept as superseded. Prompted by the restart incident of 2026-12-11 (every start ran a haul, run 109). An Implementation status section records the change.

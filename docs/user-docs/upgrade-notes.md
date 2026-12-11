@@ -267,7 +267,7 @@ Written on 2026-12-10 for the change on branch `fix/playlist-list-quota` ([ADR-0
 
 ## Database version 34: channel advisories retired (unreleased)
 
-Written on 2026-12-11 for branch `feat/insights-figures-wp1` (ARS-022 work package 1, [§2.1](../architecture/spec/ars-022-channel-figures-and-keeper-playlists.md#21-migration-retire-channel-advisories-wp1)). It is not merged, tagged or deployed. Start from a version 33 database.
+Written on 2026-12-11 for branch `feat/insights-figures-wp1` (PR #25; ARS-022 work package 1, [§2.1](../architecture/spec/ars-022-channel-figures-and-keeper-playlists.md#21-migration-retire-channel-advisories-wp1)). It is not merged, tagged or deployed, and must not be until the release gate below has passed on a copy of the production database. Start from a version 33 database.
 
 **What changes.** Insights no longer flags channels. Migration `034` deletes the channel advisories ("Low usefulness", "Declining yield", "High duplicate rate"), **including any "action taken" note you wrote on one**, the never-written retention signals, the three advisory threshold settings and the channel's "retained" count (which was a copy of the routed count). Insights · Channels now shows, per channel, the videos picked up, delivered and kept, both keep rates, duplicates and a trend, computed from YuHaul's own records. Kept and the keep rates read *not measured* until keeper checks exist. Your retention playlists are not touched; a later release turns them into keeper playlists.
 
@@ -303,4 +303,4 @@ Written on 2026-12-11 for branch `feat/insights-figures-wp1` (ARS-022 work packa
 go run ./cmd/figurestiming --db=/path/to/copy/yuhaul.db --runs=10
 ```
 
-It prints the median and the slowest of 10 requests for the channels table (all time, saved trend periods) and for the detail of the channel with the most videos, for example `table (all time): 10 requests, median 1.28s, slowest 1.333s`. The slowest table request must be under 2 s. A request of 2 s or more also logs `channel figures slow` to stderr. Add `--immutable` for a copy whose `-wal` file was checkpointed into the main file; without it SQLite may create empty `-wal`/`-shm` files beside the copy.
+It prints the median and the slowest of 10 requests for the channels table (all time, saved trend periods) and for the detail of the channel with the most videos, for example `table (all time): 10 requests, median 1.28s, slowest 1.333s`, and ends with a verdict line: `release gate (ARS-022 §6.4): PASS: the slowest table request, 1.333s, is under 2s`, or `FAIL: … is not under 2s; do not release`. The slowest table request must be under 2 s. **Status: not yet run on a production copy, so the gate is not yet met.** A request of 2 s or more also logs `channel figures slow` to stderr. Add `--immutable` for a copy whose `-wal` file was checkpointed into the main file; without it SQLite may create empty `-wal`/`-shm` files beside the copy.

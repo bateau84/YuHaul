@@ -8,7 +8,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 # BR-044 — Truthful Channel Figures and Advice
 
-**Status:** proposed 2026-12-10, revised 2026-12-11 after the owner's decisions D-1 to D-4, and again the same day after decision Q-5 retired the last advisory type (see Derived from). Ready for realization. *Realization (2026-12-11):* AC1–AC6 and AC8 are implemented by ARS-022 WP1 on branch `feat/insights-figures-wp1` (not merged), with kept always *not measured* until keeper checks (WP4).
+**Status:** proposed 2026-12-10, revised 2026-12-11 after the owner's decisions D-1 to D-4, and again the same day after decision Q-5 retired the last advisory type (see Derived from). Ready for realization. *Realization (2026-12-11):* AC1–AC6 and AC8 are implemented by ARS-022 WP1 on branch `feat/insights-figures-wp1` (not merged and not released; release gate not yet met: the owner's channel-figures timing on a copy of the production database is owed before merge), with kept always *not measured* until keeper checks (WP4).
 **Priority:** MUST
 
 **In plain words.** The Insights channel table shows numbers, and the owner judges. Every number says which period it covers and is true for that period. A number YuHaul does not measure reads *not measured* with the reason, never 0 and never a copy of another number. Every channel is listed, however few videos it has, with the counts visible so the owner can see how much each rate rests on. YuHaul no longer raises any channel advisory ("Low usefulness", "Declining yield" or "High duplicate rate"); the funnel, duplicates figure and trend of [BR-045](br-045-channel-keep-funnel-and-trend.md) replace them. For example, *Proximity: 2,269 picked up → 2 delivered → 0 kept* is shown as it is, with no badge.

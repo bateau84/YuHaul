@@ -6,7 +6,7 @@ tags: [architecture, design, yuhaul, statistics, channels, retention, keeper-pla
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** proposed 2026-12-11. Critic review of `a28adab`: sound with changes. Findings 1 and 3–10 are applied, and finding 2 was decided by the owner the same day and applied (see the [architecture log](../log.md), 2026-12-11). The owner accepted the daily keeper check with a weekly full read and the wait of interrupted runs for agreement as defaults. Architecture is ready for downstream work. *Implementation (2026-12-11):* WP1 is implemented on branch `feat/insights-figures-wp1` (not merged; see [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §10); WP2–WP4 are not implemented. Implemented conformance needs the checks in [Verification](#verification-and-remaining-uncertainty).
+**Status:** proposed 2026-12-11. Critic review of `a28adab`: sound with changes. Findings 1 and 3–10 are applied, and finding 2 was decided by the owner the same day and applied (see the [architecture log](../log.md), 2026-12-11). The owner accepted the daily keeper check with a weekly full read and the wait of interrupted runs for agreement as defaults. Architecture is ready for downstream work. *Implementation (2026-12-11):* WP1 is implemented on branch `feat/insights-figures-wp1` (not merged and not released; release gate not yet met: the owner's channel-figures timing on a copy of the production database is owed before merge; see [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §10); WP2–WP4 are not implemented. Implemented conformance needs the checks in [Verification](#verification-and-remaining-uncertainty).
 
 ## Problem and proposed solution
 
