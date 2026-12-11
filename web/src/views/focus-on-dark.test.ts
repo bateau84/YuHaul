@@ -5,49 +5,54 @@ import { describe, expect, it } from 'vitest'
 // The board is dark in both themes, so the ink focus ring (#2b1a05 in light)
 // is about 1.2:1 there. Depot Board design §10.2 `focus-on-dark`, §9.1 fold
 // rule 1, §11 item 7. jsdom does not apply stylesheets, so read index.css; the
-// headless browser check covers the rendered ring.
+// headless browser check covers the rendered ring. Token contrast is checked
+// in contrast.test.ts.
 const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+// One level of nesting: an at-rule block holding plain rules.
+const atRule = /@[^{}]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g
+const base = css.replace(atRule, '')
+const hasBlock = css.match(atRule)?.find((b) => b.startsWith('@supports selector(:has(*))')) ?? ''
 const light = css.split('@media (prefers-color-scheme: dark)')[0]
 const dark = css.split('@media (prefers-color-scheme: dark)')[1].split('\n}\n')[0]
 
-const lin = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
-const lum = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16)
-  return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255)
-}
-const ratio = (a: string, b: string) => {
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x)
-  return (hi + 0.05) / (lo + 0.05)
-}
 const token = (block: string, name: string) => block.match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1]
-const rule = (selector: string) =>
-  [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].split(',').map((s) => s.trim()).includes(selector))?.[2] ?? ''
+// The declarations of the rule whose selector list contains `selector`, in
+// `block` only (base: outside every at-rule).
+const rule = (block: string, selector: string) =>
+  [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].split(',').map((s) => s.trim()).includes(selector))?.[2] ?? ''
+const outside = /outline:\s*2px solid var\(--focus-on-dark\);[\s\S]*outline-offset:\s*2px/
 
 describe('focus-on-dark ring on the board surfaces (§10.2)', () => {
-  it('is cream #fff3e0 in both themes and ≥ 3:1 on board and board-cell', () => {
+  it('is cream #fff3e0 in both themes', () => {
     expect(token(light, 'focus-on-dark')).toBe('#fff3e0')
     // The board stays dark in dark mode, so the token is not themed.
     expect(token(dark, 'focus-on-dark')).toBeUndefined()
-    for (const surface of ['board', 'board-cell']) {
-      expect(ratio('#fff3e0', token(light, surface)!)).toBeGreaterThanOrEqual(3)
-    }
   })
 
-  it.each(['.ui-board__row', '.ui-count-strip__item'])('%s draws the ring inside its own edge when it holds focus', (block) => {
-    const r = rule(`${block}:has(:focus-visible)`)
+  it.each(['.ui-board', '.ui-count-strip'])('every control on %s draws its own ring outside, 2 px offset, without :has()', (surface) => {
+    expect(rule(base, `${surface} :focus-visible`)).toMatch(outside)
+  })
+
+  it.each([
+    ['.ui-board__row:has(th :focus-visible)', '.ui-board__row th :focus-visible'],
+    ['.ui-count-strip__item:has(:focus-visible)', '.ui-count-strip__item :focus-visible'],
+  ])('where :has() works, %s draws the ring inside its edge and the control none', (block, control) => {
+    const r = rule(hasBlock, block)
     expect(r).toMatch(/outline:\s*2px solid var\(--focus-on-dark\)/)
     expect(r).toMatch(/outline-offset:\s*-2px/)
-    // The control inside draws no second ring of its own.
-    expect(rule(`${block} :focus-visible`)).toMatch(/outline:\s*none/)
+    expect(rule(hasBlock, control)).toMatch(/outline:\s*none/)
+    // Not in the base rules: without :has() the control keeps its own ring.
+    expect(rule(base, control)).toBe('')
   })
 
-  it.each(['.ui-board', '.ui-count-strip'])('inline links on %s use the same colour outside, 2 px offset', (surface) => {
-    const r = rule(`${surface} :focus-visible`)
-    expect(r).toMatch(/outline:\s*2px solid var\(--focus-on-dark\)/)
-    expect(r).toMatch(/outline-offset:\s*2px/)
+  it('a second link in a row (see why →) keeps its own outside ring, so Tab between the two links moves the ring', () => {
+    // Only the row-header cell's control is folded into the row ring.
+    expect(hasBlock).not.toMatch(/\.ui-board__row :focus-visible/)
+    expect(hasBlock).not.toMatch(/\.ui-board__row td :focus-visible/)
+    expect(rule(base, '.ui-board :focus-visible')).toMatch(outside)
   })
 
   it('light surfaces keep the ink ring', () => {
-    expect(rule(':focus-visible')).toMatch(/outline:\s*2px solid var\(--ink\)/)
+    expect(rule(base, ':focus-visible')).toMatch(/outline:\s*2px solid var\(--ink\)/)
   })
 })

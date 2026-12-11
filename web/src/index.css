@@ -1341,22 +1341,27 @@ button.bottom-nav-link:focus-visible {
 }
 
 /* Focus on the board surfaces (§10.2 focus-on-dark): ink is about 1.2:1 here.
-   Rows and count-strip items draw the ring inside their own edge, so it takes
-   no space and the phone fold does not move (§9.1 fold rule 1); the control
-   inside draws none. Inline links keep it outside. The underline stays. */
+   Every control draws the ring outside itself, 2 px off. Where :has() works,
+   the row-header link (a row's own link) and a count-strip item's control hand
+   the ring to their row or item instead, drawn inside its edge, so it takes no
+   space and the phone fold does not move (§9.1 fold rule 1). A second link in
+   a row (see why →) keeps its own ring, so Tab visibly moves between the two.
+   The underline stays. */
 .ui-board :focus-visible,
 .ui-count-strip :focus-visible {
   outline: 2px solid var(--focus-on-dark);
   outline-offset: 2px;
 }
-.ui-board__row:has(:focus-visible),
-.ui-count-strip__item:has(:focus-visible) {
-  outline: 2px solid var(--focus-on-dark);
-  outline-offset: -2px;
-}
-.ui-board__row :focus-visible,
-.ui-count-strip__item :focus-visible {
-  outline: none;
+@supports selector(:has(*)) {
+  .ui-board__row:has(th :focus-visible),
+  .ui-count-strip__item:has(:focus-visible) {
+    outline: 2px solid var(--focus-on-dark);
+    outline-offset: -2px;
+  }
+  .ui-board__row th :focus-visible,
+  .ui-count-strip__item :focus-visible {
+    outline: none;
+  }
 }
 
 .ui-board__row--dimmed th,
