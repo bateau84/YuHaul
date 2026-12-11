@@ -341,10 +341,10 @@ func TestDiscardRefusedWhileRecovering(t *testing.T) {
 	e := newRunNowEnv(t)
 	runID := e.unusableRun(t)
 	e.pipeline.producerGate.Store(producersGated)
-	e.pipeline.productionMu.Lock() // a lock attempt would report ErrProductionRunActive instead
+	e.pipeline.gate.Lock(0) // a lock attempt would report ErrProductionRunActive instead
 	snap := e.tableDump(t, everything...)
 	_, err := e.pipeline.DiscardRun(e.ctx, runID)
-	e.pipeline.productionMu.Unlock()
+	e.pipeline.gate.Unlock()
 	require.ErrorIs(t, err, ErrStartupRecoveryActive)
 	require.Equal(t, snap, e.tableDump(t, everything...))
 }
@@ -354,14 +354,14 @@ func TestDiscardRefusedWhileRecovering(t *testing.T) {
 func TestDiscardBusyAndConcurrent(t *testing.T) {
 	e := newRunNowEnv(t)
 	runID := e.unusableRun(t)
-	e.pipeline.productionMu.Lock()
+	e.pipeline.gate.Lock(0)
 	snap := e.tableDump(t, everything...)
 	start := time.Now()
 	_, err := e.pipeline.DiscardRun(e.ctx, runID)
 	require.ErrorIs(t, err, ErrProductionRunActive)
 	require.Less(t, time.Since(start), 2*time.Second)
 	require.Equal(t, snap, e.tableDump(t, everything...))
-	e.pipeline.productionMu.Unlock()
+	e.pipeline.gate.Unlock()
 
 	var wg sync.WaitGroup
 	results := make(chan error, 2)

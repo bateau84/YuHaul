@@ -324,18 +324,18 @@ func TestS2_NoProviderCallsAfterAccept(t *testing.T) {
 	}
 }
 
-// S4: a stop that arrives while the run waits for productionMu settles without
+// S4: a stop that arrives while the run waits for the production gate settles without
 // any provider call once the run gets the lock.
 func TestS4_PreAttachStopSettlesWithoutProviderCalls(t *testing.T) {
 	e := newRunNowEnv(t)
 	run, err := e.pipeline.StartRun(e.ctx, state.RunTypeScheduled)
 	require.NoError(t, err)
 	requests := e.server.Requests()
-	e.pipeline.productionMu.Lock()
+	e.pipeline.gate.Lock(0)
 	done := startExecution(func() { e.pipeline.Execute(e.ctx, run.ID) })
 	time.Sleep(50 * time.Millisecond)
 	e.stop(t, run.ID, StopAccepted)
-	e.pipeline.productionMu.Unlock()
+	e.pipeline.gate.Unlock()
 	waitDone(t, done)
 	e.assertStopped(t, run.ID)
 	require.Equal(t, requests, e.server.Requests(), "no provider call")
@@ -753,7 +753,7 @@ func raceStopAgainstEnding(t *testing.T, mode string, iteration int) endKind {
 	return endOwn
 }
 
-// R3: a stop settling under productionMu while Run Now and a scheduled start
+// R3: a stop settling under the production gate while Run Now and a scheduled start
 // arrive. Starts see the handed-over items only after the settle commits; a
 // discard during the settle is refused.
 func TestR3_StopSettleVersusStartsAndDiscard(t *testing.T) {
@@ -811,7 +811,7 @@ func TestR3_StopSettleVersusStartsAndDiscard(t *testing.T) {
 			}
 		}()
 		go func() {
-			// The scheduled start waits for productionMu, which the stopping
+			// The scheduled start waits for the production gate, which the stopping
 			// run holds until its settle commits.
 			defer attempts.Done()
 			run, err := e.pipeline.StartRun(e.ctx, state.RunTypeScheduled)

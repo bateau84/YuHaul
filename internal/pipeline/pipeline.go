@@ -52,10 +52,20 @@ type ConfigStore interface {
 
 // Pipeline orchestrates the five-phase run lifecycle.
 type Pipeline struct {
-	productionMu sync.Mutex
-	// initiationMu serializes the decision section of Run Now admission and
-	// Discard. Lock order: initiationMu, then productionMu (ARS-014 §2.3).
-	initiationMu sync.Mutex
+	// gate admits one production execution at a time and knows whether its
+	// holder's run has already ended (ADR-045, ARS-013 §2.2.1).
+	gate productionGate
+	// initiation is the one-slot semaphore that serializes the decision
+	// sections of Run Now, Discard, Mark as ended and Requeue; see
+	// acquireInitiation. Lock order: initiation, then gate (ARS-014 §2.3).
+	initiation     chan struct{}
+	initiationOnce sync.Once
+	// endingWarnAfter and endingBound override the ending wait's defaults in
+	// tests only.
+	endingWarnAfter, endingBound time.Duration
+	// afterRunEnded is a test hook called by markRunEnded after it marks a
+	// run, which is at the run's terminal commit. Nil in production.
+	afterRunEnded func(runID int64)
 	// runsMu guards runs, the per-run stop controls (ARS-015 §3.1).
 	runsMu sync.Mutex
 	runs   map[int64]*runControl
@@ -103,7 +113,7 @@ const (
 
 // refuseWhileRecovering reports ErrStartupRecoveryActive while the gate is
 // closed. It runs before any configuration capture, run creation, claim or
-// wait on productionMu.
+// wait on the production gate.
 func (p *Pipeline) refuseWhileRecovering() error {
 	if p.producerGate.Load() == producersGated {
 		return ErrStartupRecoveryActive
@@ -218,8 +228,8 @@ func (p *Pipeline) StartRun(ctx context.Context, runType state.RunType) (*state.
 		initiator = state.InitiatedBySchedule
 	}
 	run.InitiatedBy = &initiator
-	p.productionMu.Lock()
-	defer p.productionMu.Unlock()
+	p.gate.Lock(0)
+	defer p.gate.Unlock()
 	if err := p.createClaimedRunLocked(ctx, run); err != nil {
 		return nil, err
 	}
@@ -228,7 +238,7 @@ func (p *Pipeline) StartRun(ctx context.Context, runType state.RunType) (*state.
 
 // createClaimedRunLocked persists run and claims the deferred retry work it
 // receives in one transaction, then announces it. It sets run.ID and requires
-// productionMu to be held by the caller.
+// the production gate to be held by the caller.
 func (p *Pipeline) createClaimedRunLocked(ctx context.Context, run *state.Run) error {
 	qs, err := p.retryStore()
 	if err != nil {
@@ -266,18 +276,6 @@ func (p *Pipeline) createClaimedRunLocked(ctx context.Context, run *state.Run) e
 	ctl.mu.Unlock()
 	p.broadcastEvent(run.ID, EventRunStarted, nil)
 	return nil
-}
-
-// ProductionRunActive reports whether a production run is executing in this
-// process: productionMu is held for the whole of Execute, the same signal Run
-// Now refuses on (ErrProductionRunActive). A run row left 'running' by an
-// earlier process (a stranded legacy run) is not active.
-func (p *Pipeline) ProductionRunActive() bool {
-	if p.productionMu.TryLock() {
-		p.productionMu.Unlock()
-		return false
-	}
-	return true
 }
 
 // CanAffordMinimum reports whether one provider unit can be spent now. Without
@@ -324,22 +322,26 @@ func (p *Pipeline) prepareProductionRun(ctx context.Context, runType state.RunTy
 // recorded phase. For new production runs, pending deferred work is processed
 // before new discoveries.
 func (p *Pipeline) Execute(ctx context.Context, runID int64) {
-	p.productionMu.Lock()
-	defer p.productionMu.Unlock()
+	p.gate.Lock(runID)
+	defer p.gate.Unlock()
 	p.executeHeld(ctx, runID, false)
 }
 
-// executeHeld is the Execute body; the caller holds productionMu. resumeAdmitted
+// executeHeld is the Execute body; the caller holds the production gate with
+// runID as its holder run. resumeAdmitted
 // marks a run Run Now admission already moved from interrupted to running: it
 // is a resume (its start phase comes from the saved checkpoint) although its
 // status no longer says interrupted.
 func (p *Pipeline) executeHeld(ctx context.Context, runID int64, resumeAdmitted bool) {
+	// Every terminal write of this execution marks the run ended at its
+	// commit; finalization contexts keep the value (ADR-045).
+	ctx = p.withEndedMark(ctx)
 	logger := p.logger.With("run_id", runID)
 	logger.InfoContext(ctx, "pipeline execute started")
 
 	// The run control outlives this function's other defers: finishRun settles
 	// a stop only after every terminal path has returned, still under
-	// productionMu (ARS-015 §3.3).
+	// the production gate (ARS-015 §3.3).
 	ctl := p.registerRun(runID)
 	defer p.finishRun(ctx, runID)
 

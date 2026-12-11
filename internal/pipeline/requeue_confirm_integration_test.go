@@ -450,11 +450,10 @@ func TestRequeueRefusals(t *testing.T) {
 		e := newRunNowEnv(t)
 		e.seedPlanned(t, 3)
 		e.pipeline.producerGate.Store(producersGated)
-		e.pipeline.productionMu.Lock() // a lock attempt would report production_run_active instead
+		e.pipeline.gate.Lock(0) // a lock attempt would report production_run_active instead
 		refused(t, e, ErrStartupRecoveryActive)
-		e.pipeline.productionMu.Unlock()
-		require.True(t, e.pipeline.initiationMu.TryLock(), "initiationMu stays free")
-		e.pipeline.initiationMu.Unlock()
+		e.pipeline.gate.Unlock()
+		require.Zero(t, len(e.pipeline.initiationSem()), "the initiation section stays free")
 	})
 	t.Run("a running simulation does not refuse", func(t *testing.T) {
 		e := newRunNowEnv(t)
