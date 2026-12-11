@@ -69,6 +69,12 @@ describe('BacktestView', () => {
     vi.restoreAllMocks()
   })
 
+  // §7 workshop props: Backtest no longer inherits Settings' mirror.
+  it('Yu holds the clipboard, not the mirror', async () => {
+    renderWithProviders(<BacktestView />)
+    await waitFor(() => expect(document.querySelector('svg.yu')).toHaveAttribute('data-prop', 'clipboard'))
+  })
+
   it('shows the requested haul as active from persisted state, not as completed from the start', async () => {
     renderWithProviders(<BacktestView />)
 
