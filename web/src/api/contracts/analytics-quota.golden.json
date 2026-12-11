@@ -1,0 +1,12 @@
+{
+  "budget": {
+    "daily_limit": 1000,
+    "consumed_today": 151,
+    "remaining": 849,
+    "reset_at": "2026-12-12T08:00:00Z"
+  },
+  "breakdown": [
+    { "date": "2026-12-11", "operation_type": "playlist_items_insert", "units_consumed": 100, "call_count": 2 },
+    { "date": "2026-12-11", "operation_type": "videos_list", "units_consumed": 51, "call_count": 51 }
+  ]
+}
