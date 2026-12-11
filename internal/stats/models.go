@@ -167,15 +167,16 @@ type ChannelDetail struct {
 
 // VideoSummary is the subset of video state exposed on the channel detail view.
 type VideoSummary struct {
-	ID              int64      `json:"id"`
-	VideoID         string     `json:"video_id"`
-	ChannelID       string     `json:"channel_id"`
-	Title           string     `json:"title,omitempty"`
-	ProcessingState string     `json:"processing_state"`
-	FinalOutcome    string     `json:"final_outcome"`
-	PublishedAt     *time.Time `json:"published_at,omitempty"`
-	DiscoveredAt    time.Time  `json:"discovered_at"`
-	CompletedAt     *time.Time `json:"completed_at,omitempty"`
+	ID              int64  `json:"id"`
+	VideoID         string `json:"video_id"`
+	ChannelID       string `json:"channel_id"`
+	Title           string `json:"title,omitempty"`
+	ProcessingState string `json:"processing_state"`
+	// FinalOutcome is null while the video has no final outcome yet.
+	FinalOutcome *string    `json:"final_outcome"`
+	PublishedAt  *time.Time `json:"published_at,omitempty"`
+	DiscoveredAt time.Time  `json:"discovered_at"`
+	CompletedAt  *time.Time `json:"completed_at,omitempty"`
 }
 
 // VideoProvenance tags a recent video with duplicate provenance.

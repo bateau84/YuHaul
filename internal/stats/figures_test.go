@@ -3,6 +3,7 @@ package stats
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -219,6 +220,13 @@ func TestChannelFigures_F3_Period(t *testing.T) {
 	require.Len(t, r.Channels, 1)
 	assert.Equal(t, 6, r.Channels[0].PickedUp)
 
+	// A single day (from == to) is a valid period: the run at 23:59:59 counts.
+	day, err := ParsePeriod("2026-11-30", "2026-11-30")
+	require.NoError(t, err)
+	r = f.report(day)
+	assert.Equal(t, PeriodView{Kind: "range", From: "2026-11-30", To: "2026-11-30"}, r.Period)
+	assert.Equal(t, 4, r.Channels[0].PickedUp)
+
 	all := f.report(AllTime)
 	assert.Equal(t, PeriodView{Kind: "all_time"}, all.Period)
 	assert.Equal(t, 15, all.Channels[0].PickedUp)
@@ -431,3 +439,29 @@ func TestChannelFigures_P1_DetailFilterInsideCohort(t *testing.T) {
 type mapSettings map[string]string
 
 func (m mapSettings) GetSetting(_ context.Context, key string) (string, error) { return m[key], nil }
+
+// A recent video still on its way has no final outcome (NULL). The detail
+// must not fail on it: the review found a 500 that would also make
+// figurestiming exit 1 on the production copy.
+func TestChannelDetail_RecentVideoWithoutFinalOutcome(t *testing.T) {
+	f := newFiguresFixture(t)
+	r := f.prodRun(figuresNow.Add(-time.Hour))
+	f.videos("UCpending", r, 1)
+	f.exec(`INSERT INTO video (video_id, channel_id, discovered_at, discovered_in_run_id, processing_state, final_outcome)
+		VALUES ('pending1', 'UCpending', ?, ?, 'discovered', NULL)`, time.Now().UTC(), r)
+
+	detail, err := f.svc.ChannelDetail(f.ctx, "UCpending", AllTime, figuresNow)
+	require.NoError(t, err)
+	require.Len(t, detail.RecentVideos, 2)
+	var pending *VideoSummary
+	for i := range detail.RecentVideos {
+		if detail.RecentVideos[i].VideoID == "pending1" {
+			pending = &detail.RecentVideos[i]
+		}
+	}
+	require.NotNil(t, pending)
+	assert.Nil(t, pending.FinalOutcome)
+	body, err := json.Marshal(pending)
+	require.NoError(t, err)
+	assert.Contains(t, string(body), `"final_outcome":null`)
+}
