@@ -6,7 +6,7 @@ tags: [architecture, specification, yuhaul, statistics, channels, keeper-playlis
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** proposed 2026-12-11, revised the same day after critic review of `a28adab` (findings 1 and 4–10; finding 2 awaits an owner decision). Not implemented. Realizes [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) and [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md). The agreement gate that every endpoint here sits behind is [ARS-023](ars-023-terms-and-privacy-agreement.md).
+**Status:** proposed 2026-12-11, revised the same day after critic review of `a28adab` (findings 1 and 4–10) and again for the owner's decisions on finding 2 (cohort by ended run), the advisory-notes export and carried-over designations. Not implemented. Realizes [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) and [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md). The agreement gate that every endpoint here sits behind is [ARS-023](ars-023-terms-and-privacy-agreement.md).
 
 ## 1. Purpose and scope
 
@@ -41,7 +41,27 @@ DELETE FROM settings WHERE key IN (
 ALTER TABLE channel DROP COLUMN total_retained;
 ```
 
-Existing advisory rows, including the owner's logged action text, are deleted, and so are the never-written retention signals. `channel.total_discovered` and `channel.total_routed` stay, and the channel figures no longer read them. No down migration exists.
+Existing advisory rows, including the owner's logged action text, are deleted, and so are the never-written retention signals.
+
+**Export of the owner's advisory notes (owner decision 2026-12-11).** Before the deploy that applies this migration, the owner can save every "action taken" note to a file. The WP1 coder writes the following into the release's section of [docs/user-docs/upgrade-notes.md](../../user-docs/upgrade-notes.md), as a step between "take the backup" and "deploy". The command is exact:
+
+```sh
+sqlite3 -readonly -batch -header -csv /data/yuhaul.db \
+  "SELECT a.id AS advisory_id, c.channel_id, c.channel_name, a.advisory_type, a.status,
+          a.generated_at, a.acted_upon_at, a.action_taken
+     FROM advisory a LEFT JOIN channel c ON c.id = a.channel_id
+    WHERE a.action_taken IS NOT NULL AND trim(a.action_taken) <> ''
+    ORDER BY a.acted_upon_at, a.id;" > yuhaul-advisory-notes.csv
+```
+
+The note must also say:
+
+- Replace `/data/yuhaul.db` with your database path (`YUHAUL_DB_PATH`). Run the command with YuHaul stopped, or on the backup copy. `-readonly` makes it write nothing.
+- The output is one CSV file with a header line. A file with only the header means there were no notes to keep.
+- It contains the owner's own notes and channel names from YouTube. Keep it private; YuHaul does not read it back.
+- The command needs the `advisory` table, so it works only on a database from before this migration. The backup copy keeps working for this after the upgrade.
+
+*Checked 2026-12-11 by the architect* with the local `sqlite3` CLI on a disposable database built from migrations 001 and 007, holding one advisory with a note (containing a comma) and one without. The command exited 0 and wrote the header and exactly one row, with the note correctly quoted. After `DROP TABLE advisory` it exited 1 with `Error: in prepare, no such table: advisory`, and the shell redirect left an empty file. That is not a check on a copy of the production database; the WP1 coder repeats it on one (test M3). The note should say that an empty file after an error means the database was already migrated, so the notes must be read from the backup copy. `channel.total_discovered` and `channel.total_routed` stay, and the channel figures no longer read them. No down migration exists.
 
 ### 2.2 Migration "keeper playlists" (WP2)
 
@@ -90,6 +110,7 @@ INSERT INTO keeper_check (id) VALUES (1);
 
 - Dropping `retention_playlist` deletes every stored keeper title (the gap noted in [ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) Open risks). Undesignated rows are not carried over.
 - A carried designation that a current route targets is kept and counts for nothing (§5.3).
+- **Confirmed by the owner, 2026-12-11.** Existing active retention-playlist designations are carried over as keepers by this migration. A carried-over keeper that is also a route target is a BR-046 AC2.2 overlap: right after the upgrade, before any save, `GET /api/keepers` shows it with `counting: false`, `not_counting_reason: "route_target"` and the conflicting routes. It is excluded from every keeper check (§3.1, §3.4), and the route keeps delivering to it. It starts counting at the next check after the owner gives the route action another playlist, deletes the route or undesignates the keeper. Test G3 covers this; test M2 adds a carried row that a live route targets.
 - `last_attempt_reason` holds only the closed codes of §3.3, never provider text.
 - **Nothing outside this specification writes `kept_video`.** No code path deletes from it. A future data-deletion requirement may.
 
@@ -179,7 +200,7 @@ SELECT v.id, :counted_at, :initial
 FROM video v
 JOIN run r ON r.id = v.discovered_in_run_id
 WHERE v.video_id IN (<page video ids>)
-  AND <CountedRun r>
+  AND <EndedProductionRun r>
   AND NOT EXISTS (
         SELECT 1 FROM executed_action ea JOIN run er ON er.id = ea.run_id
         WHERE ea.video_id = v.id AND ea.target_playlist_id = :playlist_id
@@ -198,7 +219,7 @@ WHERE v.video_id IN (<page video ids>)
 ON CONFLICT (video_id) DO NOTHING;
 ```
 
-`<CountedRun r>` is the shared predicate of §6.1, and `<Counting k>` is the predicate of §3.1. The `EXISTS` re-checks, inside the page's write transaction, that the keeper is still designated and still counting (critic finding 6). If the owner undesignated it, or a route now targets it, while the check was reading, later pages mark nothing. The completion step 7 then updates no row, because the keeper row is gone or the keeper no longer counts; it is guarded by the same condition. The exclusion treats every addition YuHaul made or may have made to *this* playlist as YuHaul's own (BR-046 AC3(b), BR-022 AC8). An addition of the same video to another playlist does not exclude it. Known limit: a legacy version-0 run that crashed before writing any action row for a send is not detected. Keepers cannot be route targets, so this can only concern history from before the designation.
+`<EndedProductionRun r>` is the shared predicate of §6.1, and `<Counting k>` is the predicate of §3.1. The `EXISTS` re-checks, inside the page's write transaction, that the keeper is still designated and still counting (critic finding 6). If the owner undesignated it, or a route now targets it, while the check was reading, later pages mark nothing. The completion step 7 then updates no row, because the keeper row is gone or the keeper no longer counts; it is guarded by the same condition. The exclusion treats every addition YuHaul made or may have made to *this* playlist as YuHaul's own (BR-046 AC3(b), BR-022 AC8). An addition of the same video to another playlist does not exclude it. Known limit: a legacy version-0 run that crashed before writing any action row for a send is not detected. Keepers cannot be route targets, so this can only concern history from before the designation.
 
 ## 4. Quota ledger keeper class
 
@@ -320,19 +341,35 @@ These are unregistered and answer `404`: `GET /api/analytics/advisories`; `POST 
 
 ## 6. Read model queries
 
-### 6.1 Counted run predicate
+### 6.1 Run predicates (revised 2026-12-11, owner decision on critic finding 2)
 
-One exported SQL fragment, `stats.CountedRun(alias)`, used by `GetTemporalStats`, §3.4 and §6.2:
+**Owner decision 2026-12-11.** A video counts in the channel figures (picked up, and so delivered, kept and duplicates) when the scheduled or manual production run that discovered it has **ended**, whatever that run's `discovery_scan_outcome`. *Discovery finished* is kept only for per-run trend totals that need a complete scan: `videos_discovered` and the acceptance rate in Analytics trends (BR-023 AC13). The specifier is recording the decision in BR-044 AC2 and BR-045 AC1 in parallel.
+
+Two exported SQL fragments in `internal/stats`, each taking a run alias:
 
 ```sql
+-- stats.EndedProductionRun(a): used by §3.4 (mark eligibility), §6.2 (cohort)
+-- and by GetTemporalStats for its choice of runs.
 <a>.run_type IN ('manual','scheduled')
 AND <a>.status IN ('completed','failed','stopped')
-AND CASE WHEN <a>.discovery_scan_outcome IS NOT NULL
-         THEN <a>.discovery_scan_outcome = 'completed'
-         ELSE <a>.status = 'completed' END
+
+-- stats.DiscoveryFinished(a): used only by GetTemporalStats, for
+-- videos_discovered and the acceptance rate (BR-023 AC13), together with
+-- EndedProductionRun.
+CASE WHEN <a>.discovery_scan_outcome IS NOT NULL
+     THEN <a>.discovery_scan_outcome = 'completed'
+     ELSE <a>.status = 'completed' END
 ```
 
-This is exactly the "discovery finished" rule `GetTemporalStats` applies today (`internal/stats/store.go:391–401`). That query keeps its outcome counts over all counted-status runs and uses the fragment only for `videos_discovered`; its behavior must not change.
+Together the two fragments are exactly what `GetTemporalStats` does today (`internal/stats/store.go:391–401`): it selects ended production runs and counts `videos_discovered` only from those whose discovery finished. Its behavior must not change; it only switches to the shared fragments. The superseded single fragment `stats.CountedRun` (ended **and** discovery finished, `a28adab`/`a67541e`) is not used for the cohort.
+
+**What the cohort means per video**, relying on the facts that [ADR-042](https://github.com/bateau84/YuHaul/blob/59f288c03f92b052c597cd352df06ee0cb3b1214/docs/architecture/decisions/adr-042-discovery-survives-transient-read-faults.md#collaboration-what-cut_short-and-the-handoff-mean-for-each-video) (branch `fix/discovery-transient-faults`, `59f288c`, not merged; read-only here) records in its Collaboration section:
+
+- A saved video has exactly one discovering run, `video.discovered_in_run_id`, and nothing later changes it. Discovery credit stays with the run that found it, so its channel figures are attributed to that run's `started_at` period.
+- `cut_short` describes the run's scan, not the video: a saved video is complete in itself. A `cut_short` run's videos therefore count once the run has ended.
+- A **handed-off** video (a `deferred_item` from the discovering run R after a discovery failure, a time-limit interruption or BR-002 AC10's resumed case) keeps `discovered_in_run_id = R`. It is picked up when R has ended. Its later delivery, by whichever production run evaluates it, counts toward *delivered* (§6.2 looks for a succeeded production addition by any run), and its keep counts toward *kept*.
+- A video whose discovering run is still `running` or `interrupted` is not yet picked up. It counts once that run ends: it completes or stops, is discarded, or is marked as ended (all of these set an ended status). A time-limit-interrupted run that is never resumed or discarded keeps its videos out of the figures; that is the run's state, shown elsewhere, not a channel fact.
+- Old run 14 (failed, no saved scan outcome) is ended, so its 62,866 videos are picked up for their channels under this rule. This closes ARD-012 finding F-1.
 
 ### 6.2 Channel aggregates
 
@@ -352,7 +389,7 @@ WITH cohort AS (
   FROM video v
   JOIN run r ON r.id = v.discovered_in_run_id
   LEFT JOIN kept_video kv ON kv.video_id = v.id
-  WHERE <CountedRun r>
+  WHERE <EndedProductionRun r>
     [AND v.channel_id = :channel_id]
 )
 SELECT ch.channel_id, c.channel_name, c.last_discovered_at,
@@ -409,7 +446,7 @@ When measured: `as_of` = the minimum `last_completed_at` over counting keepers t
 
 ### 6.4 Read cost and slow-read log (critic finding 5)
 
-The critic's measurement on a synthetic database of production size gave about 1.27 s for the table and 1.05 s for one channel before the detail filter fix. This is below the revisit threshold of [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) (about 2 s), so computing figures when read stays the approach. The measurement is synthetic, so it does not settle the question for the owner's data:
+The critic's measurement on a synthetic database of production size gave about 1.27 s for the table and 1.05 s for one channel before the detail filter fix. *Re-checked 2026-12-11 after the cohort decision (§6.1):* that measurement used the earlier predicate. The new cohort is larger: every video of an ended production run, including `cut_short` runs and old failed runs such as run 14's 62,866 videos. Cohort cost grows roughly linearly with that count, because each cohort row runs the two `EXISTS` probes (delivered, duplicate) through the existing `video_id` indexes. The predicate itself is cheaper (no `CASE` over `discovery_scan_outcome`), and the run table is small. So the earlier figure is a lower bound, and the production-copy timing below is the decisive measurement. It must use the new predicate. This is below the revisit threshold of [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) (about 2 s), so computing figures when read stays the approach. The measurement is synthetic, so it does not settle the question for the owner's data:
 
 - **Before WP1 ships (release gate, coder):** time `GET /api/analytics/channels` (all time, default trend windows) and one channel's detail on a copy of the production database, 10 requests each, and record the median and the slowest in the implementation record. If the slowest table request is 2 s or more, apply in this order and measure again: (1) a partial index `CREATE INDEX idx_executed_action_delivered ON executed_action(video_id) WHERE outcome = 'succeeded' AND action_type = 'playlist_insert'`; (2) an index on `run` covering the counted-run predicate and `started_at`; (3) only then return to the architect, because materialized per-channel aggregates would be a design change (a second truth to keep in step, which ARD-012 rejected).
 - **Slow-read log:** like ADR-037's slow overview, each of the two endpoints writes one WARN `channel figures slow` when the handler took at least 2 s. The fields are `scope` (`table` or `detail`), `outcome` (`ok`, `error` or `client_aborted`), `total_ms`, `cohort_query_ms`, `keep_query_ms`, `channels` and `period_kind`. It never logs channel or video IDs. 2 s is an engineering diagnostic threshold, not a product latency promise.
@@ -454,7 +491,7 @@ Rules:
 ## 8. Compatibility, security and release
 
 - The API changes in §5 are breaking for the web client, which ships with them, and `web/src/api/mock.ts` changes in the same commit series ([ARS-001](ars-001-route-and-playlist-api-contracts.md) compatibility statement).
-- A pre-migration image fails on the migrated schema (missing `advisory` and `retention_playlist`). Rollback is the pre-migration backup. The coder adds an entry to the [upgrade notes](../../user-docs/upgrade-notes.md) for each migration.
+- A pre-migration image fails on the migrated schema (missing `advisory` and `retention_playlist`). Rollback is the pre-migration backup. The coder adds an entry to the [upgrade notes](../../user-docs/upgrade-notes.md) for each migration. The WP1 entry includes the advisory-notes export of §2.1. The WP2 entry says that active retention-playlist designations become keepers, and that any of them that a route delivers to shows as not counting until the overlap is resolved.
 - No new secret, token or external host. Keeper reads use the existing bound authorization. The keeper and settings endpoints are behind ingress BasicAuth and the agreement gate.
 - Logs never contain keeper video IDs or playlist item lists ([ARS-019](ars-019-safe-diagnostic-contract.md)).
 
@@ -465,15 +502,16 @@ The coder owns these tests. Use real migrated SQLite and, for YouTube, the count
 **Migrations**
 
 - M1. A database with advisory rows, `advisory_*` settings, retention signals and `total_retained` values → after §2.1, the tables, keys and column are gone and other channel columns are unchanged.
-- M2. Active and inactive `retention_playlist` rows with titles → after §2.2 only the active IDs are in `keeper_playlist`, and no table holds a title from them.
+- M2. Active and inactive `retention_playlist` rows with titles → after §2.2 only the active IDs are in `keeper_playlist`, and no table holds a title from them. One carried active row is also the target of a live (disabled) route's action: after the migration, `GET /api/keepers` reports it `counting: false` with that route, and a check makes no request for it.
+- M3. The advisory-notes export command of §2.1, run on a disposable pre-migration copy with one noted and one un-noted advisory, writes a header and exactly one data row; on a migrated database it exits 1 with `no such table: advisory` and the output file is empty. Repeat on a copy of the production database before writing the upgrade note.
 
 **Figures (§5.1, §6, §7)**
 
 - F1. BR-045's seed (10 picked up; 4 delivered, one to two playlists; 1 deferred-only; 1 dry-run-only addition; marks on 2 delivered and 1 undelivered) gives 10 / 4 / 3, 30 % (3 of 10) and 50 % (2 of 4).
-- F2. Videos discovered by a run with `discovery_scan_outcome = 'cut_short'`, by a running run, and by a failed run with no saved outcome are not picked up, and their later deliveries and marks change no figure. Videos of a `stopped` run whose scan completed count.
+- F2. *(Revised for the owner's cohort decision.)* Videos discovered by an ended manual or scheduled run count as picked up whatever its scan outcome: `completed`, `cut_short` and `no_source_scanned` runs, a `stopped` run, a failed run with no saved outcome (run-14 shape), and a run marked as ended or discarded. Videos of a `running` or `interrupted` run, a dry run, a replay or a backtest are not picked up until (for production runs) the run ends. A handed-off video is picked up for its discovering run's period, and its delivery by a later receiving run counts as delivered. Analytics trends' `videos_discovered` still excludes runs whose discovery did not finish (unchanged `GetTemporalStats` test). *Superseded wording:* "Videos discovered by a run with `discovery_scan_outcome = 'cut_short'`, by a running run, and by a failed run with no saved outcome are not picked up, and their later deliveries and marks change no figure. Videos of a `stopped` run whose scan completed count."
 - F3. Period: runs inside and outside `[from, to]` by `started_at` are counted correctly; `period` echoes the range; no parameters means all time; invalid combinations give `400 invalid_period`.
 - F4. Each `KeepReason` of §6.3 produces `not_measured` kept and keep rates, with no numeric value.
-- F5. A channel discovered only before the selected period, and a channel whose videos all came from runs that do not count, are listed with 0 picked up and `no_data` rates. A channel the account no longer subscribes to is listed. A channel known only from an imported corpus (fingerprint rows, no `video` row) is not listed.
+- F5. A channel discovered only before the selected period, and a channel whose videos all came from runs that have not ended (or from simulations, which create no `video` rows), are listed with 0 picked up and `no_data` rates. A channel the account no longer subscribes to is listed. A channel known only from an imported corpus (fingerprint rows, no `video` row) is not listed.
 - F6. Duplicates: 3 videos with matches, plus a legacy self-match row and a video excluded by every route → `duplicates 3`, share 0.3.
 - F7. Delivery trend with 30/90: earlier 9 of 75, recent 1 of 33 → `down`, exact. A window with 0 picked up → `no_data` and `direction null`. Changing the settings changes the windows and nothing else.
 - F8. Keep trend: 4 marks counted in the recent window and 2 picked up → value 2.0; `initial_backlog` marks are left out and counted in `left_out_initial_backlog`; the earlier window is `not_measured` when the first completion came after its end.
@@ -497,7 +535,7 @@ The coder owns these tests. Use real migrated SQLite and, for YouTube, the count
 - K2. The next check with an unchanged count makes exactly one gate call and advances `last_completed_at`.
 - K3. With a changed count, the keeper is read in full; a newly added eligible video gets `initial_backlog = 0` and `counted_at` = the check time.
 - K4. Not marked: a video YuHaul added to this keeper (succeeded), one with an uncertain row, one with a held guard, and one with a version-0 failed row. A video YuHaul added only to another playlist is marked.
-- K5. A video with no `video` row, or discovered by a non-counted run, is not marked. Once its run counts, the next full read marks it.
+- K5. A video with no `video` row, or discovered by a run that has not ended (`running`, `interrupted`), is not marked. Once its run ends, the next full read marks it. A video of a `cut_short` run that has ended is marked.
 - K6. A video in two keepers gets one mark.
 - K7. A marked video removed from the keeper keeps its mark after a full read.
 - K8. With an unchanged count and `last_full_scan_at` 7 days old, the keeper is read in full.

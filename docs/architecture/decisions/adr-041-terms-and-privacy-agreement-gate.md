@@ -46,7 +46,7 @@ BR-047 AC2: before the owner has agreed to the current privacy policy, no featur
 | D. Gate only at the YouTube dispatch boundary | Refuse every YouTube request without agreement. | The interface still shows data pages (AC2); runs already started would fail mid-way (driver 3). | Rejected as the main gate. It is not added as a second gate either: the work-starting gates make it unreachable, and it would add a new failure class to every caller. |
 | E. Per-data-use consents | Record agreement per use (keeper checks, routing…). | AC2 requires agreement to the whole current policy anyway; more state for no requirement. | Rejected. |
 
-**Startup resume (reading to confirm, not blocking).** AC2 names scheduled processing. Its specification choice says that it gates scheduled runs "because it is a feature acting for the user". Resuming an interrupted run at startup is the same kind of work, done without a new request by the owner, so it waits too. If the specifier reads AC2 otherwise, drop step 3 of the gate list. Nothing else changes.
+**Startup resume (accepted by the owner as the default, 2026-12-11; first written as a reading to confirm).** AC2 names scheduled processing. Its specification choice says that it gates scheduled runs "because it is a feature acting for the user". Resuming an interrupted run at startup is the same kind of work, done without a new request by the owner, so it waits too. The owner accepted this on 2026-12-11: interrupted runs wait until agreement.
 
 ## Consequences
 
