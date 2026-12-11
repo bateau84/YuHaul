@@ -788,11 +788,13 @@ Batched rows count in every total and never as a failure. The page never says a 
    | Tight | "Quota is getting low: {left} units left until {reset}. The {time} haul may not fit." |
    | Won't fit, with units left | "I'm nearly out of quota: {left} units left until {reset}." |
    | Left is 0 | The mood is Out of fuel, and its §6.3 sentence is the bubble |
+   | No daily limit | "{used} units used today. No daily limit is set, so I can't tell how much quota is left." |
 
    Chatty adds its greeting as usual. "Fuel" stays only in the gauge's name (§4); sentences say "quota".
 3. **Insights tabs.**
 4. **"Today's quota"** (`h2`; on a past day "Quota on {Fri 11 Dec}"):
    - **Tiles:** Daily limit, Used ({n} % of the limit) and Left ({n} %). Today also shows "Resets {clock}" with "today", "tomorrow" or a date, and "in {h} h {m} min".
+   - **No daily limit:** the Daily limit tile reads "No limit". The Left tile reads "—" with "no limit set" under it, and Used shows no percentage. The activity bar has no "Left" part and fills its width with what was used.
    - **Past day:** the tiles are Used and "Today's limit {limit}". The note "The limit on that day isn't recorded." follows. There is no Left or Resets tile.
    - **One bar** split by activity, with the unused part as "Left". It is `aria-hidden`; the legend after it is text: "Discovery 140 · Delivery 650 · Playlist list 2 · Left 9,208".
 5. **"Will the next haul fit?"** (`h2`; today only; on a past day the past-day line takes its place). See *The fit states* below.
@@ -806,7 +808,7 @@ Batched rows count in every total and never as a failure. The page never says a 
    - **Markers:** today, hours after now are a paler band and "now" is a solid line. The next scheduled haul is a dashed line labelled "next haul {clock} · ~{typical}", shortened to "next ~{typical}" below 480 px, and only when it falls within the quota day and an estimate exists.
    - **Hidden from assistive technology**, and replaced by the text summary below.
 8. **"Who spent it"** (`h3`), in time order:
-   - **Each row:** the time span (first to last recorded call, "10:12–10:15", or one time); what (a haul as a link to its haul page, or an activity); the activity mix ("Discovery 71 · Delivery 400"); units, with a small bar for the haul's mix; calls; and "Didn't succeed" ("◷ 5 calls · 54 units" or "none").
+   - **Each row:** the time span (first to last recorded call, "10:12–10:15", or one time); what (a haul as a link to its haul page, or an activity); the activity mix ("Discovery 71 · Delivery 400"); units, with a small bar for the haul's mix; calls; and "Didn't succeed": "◷ 5 calls · 54 units"; "none" when every call has a recorded result and none failed; "none known" when none of the calls with a recorded result failed but some have no recorded result (ARS-026 §4.4).
    - **Today's last row** is the estimate for the next haul: "Next haul (scheduled) · about {typical} · estimate", in italic muted text, only when an estimate exists and the haul is before the reset.
    - **Footer row:** "Total so far" on today, "Total" on a past day.
 9. **"Where it went"** (`h2`):
@@ -818,7 +820,8 @@ Batched rows count in every total and never as a failure. The page never says a 
     - **Lead sentence:**
       - "{u} units ({p} %) went on {c} calls that didn't succeed."
       - When one call type has at least half of those units, add: "Most of them ({x} units) were {n} call(s) of “{call name}”."
-      - With none: "✓ Every call {today | on Fri 11 Dec} succeeded."
+      - With none, and every call's result recorded: "✓ Every call {today | on Fri 11 Dec} succeeded."
+      - With none, but some results not recorded: "No call with a recorded result failed {today | on Fri 11 Dec}." Without the ✓, because the calls without a result are unknown. The batched-rows sentence below follows.
     - **Table:** one row per failure result, in the order transient, permanent, quota, auth. Rows with 0 calls stay, muted, so the person sees what was checked. Each row lists the calls it covers: "Reading channel uploads: 3 calls, 3 units".
     - **When batched rows exist:** "{u} units were counted without a recorded result. They're in the totals, not in this list."
     - **Closing note:** "YuHaul counts a failed call at its normal cost, except a call refused because the quota was used up, which it counts as 1 unit."
@@ -848,7 +851,10 @@ Inputs:
 | **Fits** | next haul before the reset and Left ≥ {max} | "✓ Yes. The {time} haul should fit." "A haul has needed about {typical} units, based on your last {n} hauls that weren't cut short by quota (they used {min} to {max}). {left} are left until the reset at {reset}." |
 | **Tight** | {min} ≤ Left < {max} | "◷ The {time} haul may not fit." "A haul has needed about {typical} units, but the biggest of your last {n} hauls that weren't cut short by quota needed {max}, and {left} are left until {reset}." "If it runs out, videos it has found but can't check or deliver wait in the holding bay. The first haul after the reset picks them up and scans the channels this one didn't reach." |
 | **Won't fit** | Left < {min} | "▲ The {time} haul probably won't fit." "{left} units are left until {reset}, and each of your last {n} hauls that weren't cut short by quota needed at least {min}." "If it runs out, videos it has found but can't check or deliver wait in the holding bay. The first haul after the reset picks them up and scans the channels this one didn't reach." **When Left is 0:** "▲ The {time} haul won't get any quota until {reset}." "It can't scan channels or check videos before then. The first haul after the reset picks up the videos in the holding bay and scans your channels." |
-| **After the reset** | next haul at or after the reset | "✓ The next haul is after the reset." "It starts at {day} {time}, after the reset at {reset}, with the full {limit} units." If {limit} < {max}, the Tight or Won't-fit wording applies, compared with {limit} instead of Left. Its last sentence then reads "If it runs out, videos it has found but can't check or deliver wait in the holding bay. A later haul picks them up and scans the channels this one didn't reach." |
+| **After the reset** | next haul at or after the reset, and {limit} ≥ {max} | "✓ The next haul is after the reset." "It starts at {time}, after the reset at {reset}, with the full {limit} units." |
+| **After the reset, may not fit** | next haul at or after the reset, {min} ≤ {limit} < {max} | "◷ The {time} haul may not fit." "It starts at {time}, after the reset at {reset}, with the full {limit} units. A haul has needed about {typical} units, but the biggest of your last {n} hauls that weren't cut short by quota needed {max}." "If it runs out, videos it has found but can't check or deliver wait in the holding bay. A later haul picks them up and scans the channels this one didn't reach." |
+| **After the reset, won't fit** | next haul at or after the reset, {limit} < {min} | "▲ The {time} haul probably won't fit." "It starts at {time}, after the reset at {reset}, with the full {limit} units, and each of your last {n} hauls that weren't cut short by quota needed at least {min}." Then the same holding-bay sentence as above. |
+| **No daily limit** | no daily limit is set (limit 0) | "No daily limit is set." "A haul has needed about {typical} units, based on your last {n} hauls that weren't cut short by quota (they used {min} to {max}). Without a limit, YuHaul can't tell how much of YouTube's quota is left." **Set a limit in Settings ›** (to Settings → Quota). Without an estimate, only the first line, the last sentence and the link. |
 | **No estimate yet** | fewer than 3 hauls counted | "Not enough hauls to estimate yet." "Fewer than 3 of your recent hauls ran without being cut short by quota. {left} units are left until {reset}." |
 | **Scheduling off** | scheduling is off, or `schedule_status.state` is not `on`, or the next start is unknown | "Scheduling is off." (or "Scheduled hauls are stopped." for a stopped state, or no first line when unknown) "A haul you start yourself has needed about {typical} units. {left} are left until {reset}." Without an estimate, only the second sentence's last part. |
 | **Past day** (replaces the panel) | a past day is chosen | Used up: "{Tue 8 Dec}: the quota was used up at {clock}." "YouTube refused the first call at {clock}, during haul {id}." (from the day's first `quota` row; "…, outside a haul." without a `run_id`). Not used up: "{Tue 8 Dec}: {used} units used." No forecast. |
@@ -882,7 +888,6 @@ Inputs:
 |---|---|
 | Loading the page | "Loading quota…" with Yu small (existing). |
 | Page read failed | Yu Offline; the existing fetch-error region "Failed to load quota. Check your connection and try again." with **Retry** (existing). |
-| Recent days failed, today loaded | The picker is replaced by "The last 14 days couldn't be loaded." with **Try again**; the rest of today shows. |
 | A chosen day failed | The picker stays; below it, "Failed to load {Tue 8 Dec}. Check your connection and try again." with **Retry**, which gets focus. |
 | Nothing used yet today | Tiles: Used 0, Left = limit. Chart: "Nothing has used quota today yet." instead of bars. Who spent it: only the next-haul estimate row, if any. Where it went: "Nothing has used quota today." Calls that didn't succeed: left out. The fit panel as usual. |
 | Nothing used on a past day | "Nothing used quota on {Tue 8 Dec}." under the picker; the other regions are left out. |

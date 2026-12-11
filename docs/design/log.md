@@ -148,6 +148,17 @@ timestamp: 2026-12-11T00:00:00Z
   - `img` with `alt=""`, `referrerpolicy="no-referrer"`, eager for the top card and lazy behind, `object-fit: cover`; parcel on `null` or `error` (once). The Journey header uses the same rules.
   - Phones: card left with text beside it, buttons and "All" on one line under them; US-101 fold check, with a smaller card as the fallback.
   - **Open for others:** YouTube attribution (§III.F.2.a) has no requirement yet; the place is reserved at the right of the "Just delivered" heading (and the Journey header); asset and wording wait for the specifier and the Branding Guidelines. The BR-047 privacy policy must disclose thumbnail loading from `i.ytimg.com` before thumbnails ship.
+- **Insights · Quota: the copy the build needed, settled** (PR #44; designer's decisions). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.7.
+  - **After the reset with the full limit below the largest haul:** the coder's wording is confirmed. It now has its own rows, "After the reset, may not fit" and "After the reset, won't fit", with "◷ / ▲ The {time} haul may not / probably won't fit." and "It starts at {time}, after the reset at {reset}, with the full {limit} units. …", then the "A later haul" holding-bay sentence.
+  - **Results not recorded:** the cell "none recorded" is replaced by **"none known"**. "None recorded" could be read as "no calls recorded". The lead "No call with a recorded result failed {today}." is confirmed, without ✓, followed by the existing batched-rows sentence.
+  - **No daily limit:** replaced.
+    - The Fits text with "There is no daily limit." claimed a fit YuHaul can't know. The fit panel now reads "No daily limit is set." with the estimate and "Without a limit, YuHaul can't tell how much of YouTube's quota is left." plus **Set a limit in Settings ›**.
+    - Tiles: "No limit", and Left "—" with "no limit set".
+    - Yu says "{used} units used today. No daily limit is set, so I can't tell how much quota is left."
+  - **Removed:** "Recent days failed, today loaded". It can't occur, because the 14 days come in the same response as today (ARS-026 §8.3), and the page read failure covers it.
+  - The locale-based day names and clocks ("Tue 8 Dec" / "Tue Dec 8") are accepted. They follow Settings' rule, so §9.7 needs no change.
+  - **For the coder (PR #44):** "none known", the No daily limit panel, tiles and bubble, and dropping the removed state.
+
 - **Insights · Quota implemented** (branch `feat/quota-insights-impl`, review pending). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.7 now says implemented. **For the designer to confirm**, wording the implementation needed where §9.7 gives none:
   - After the reset with the full limit below the largest haul (Tight / Won't fit compared with {limit}): "It starts after the reset at {reset}, with the full {limit} units. A haul has needed about {typical} units, but the biggest of your last {n} hauls that weren't cut short by quota needed {max}." (Won't fit: "…with the full {limit} units, and each of your last {n} hauls that weren't cut short by quota needed at least {min}."), then the "A later haul picks them up" sentence.
   - No failed call but some calls without a recorded result: the lead says "No call with a recorded result failed {today}." instead of "✓ Every call … succeeded.", and the Who spent it cell says "none recorded" instead of "none" (ARS-026 §4.4: "none" only when every call has a result).
