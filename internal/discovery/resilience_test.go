@@ -465,7 +465,15 @@ func TestT14CancellationDuringStallIsNotRetried(t *testing.T) {
 	h.engine.policy.AttemptDeadline = 10 * time.Second
 	h.script('B', 1, faultStallBeforeHeaders)
 	ctx, cancel := context.WithCancel(context.Background())
-	time.AfterFunc(100*time.Millisecond, cancel)
+	defer cancel()
+	// Cancel only once the stub holds the stalled request, so the cancel
+	// always lands during the stall rather than before the read starts.
+	go func() {
+		for h.requests('B') < 1 && ctx.Err() == nil {
+			time.Sleep(5 * time.Millisecond)
+		}
+		cancel()
+	}()
 	start := time.Now()
 	_, err := h.engine.RunBound(ctx, h.runID, h.binding)
 	require.Less(t, time.Since(start), 3*time.Second)

@@ -5,8 +5,6 @@ package pipeline
 import (
 	"context"
 	"database/sql"
-	"net/http"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -312,27 +310,21 @@ func TestK34i_StopDuringInFlightSendInNormalRun(t *testing.T) {
 			if guardOnly {
 				e.exec(t, `CREATE TRIGGER k34_fault BEFORE INSERT ON executed_action WHEN NEW.outcome='failed' AND NEW.outcome_reason='mutation_application_uncertain' BEGIN SELECT RAISE(ABORT,'injected'); END`)
 			}
-			entered, release := make(chan struct{}), make(chan struct{})
-			var once sync.Once
-			e.server.setGate(func(req *http.Request) {
-				if req.Method == http.MethodPost && strings.Contains(req.URL.Path, "playlistItems") {
-					once.Do(func() { close(entered) })
-					<-release
-				}
-			})
+			g := holdPlaylistInserts(e.server)
 			r, err := e.pipeline.StartRun(e.ctx, state.RunTypeScheduled)
 			require.NoError(t, err)
 			done := make(chan struct{})
 			go func() { e.pipeline.Execute(e.ctx, r.ID); close(done) }()
 			select {
-			case <-entered:
+			case <-g.entered:
 			case <-time.After(30 * time.Second):
 				t.Fatal("the send never reached the provider")
 			}
 			_, err = e.pipeline.StopRun(e.ctx, r.ID)
 			require.NoError(t, err)
-			close(release)
+			g.releaseAfterAbandon(t)
 			<-done
+			g.settle(t)
 			e.server.setGate(nil)
 			if guardOnly {
 				e.exec(t, `DROP TRIGGER k34_fault`)

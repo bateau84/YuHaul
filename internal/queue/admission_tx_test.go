@@ -4,19 +4,60 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/bateau84/YuHaul/internal/store"
 )
 
 // WithAdmissionTx is the bounded writer scope of the final POST admission.
 
+// newSharedStore opens a file-backed store. These tests need two connections
+// contending for one database's writer; storetest.Open's ":memory:" gives
+// every pooled connection its own private database, so nothing would contend.
+func newSharedStore(t *testing.T) *Store {
+	t.Helper()
+	db, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "q.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	s, err := NewStore(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// holdWriter runs a retry transaction that holds the writer until release is
+// closed, and returns once it holds it. An early holder error fails the test.
+func holdWriter(t *testing.T, s *Store) (release chan struct{}, holder <-chan error) {
+	t.Helper()
+	held, rel := make(chan struct{}), make(chan struct{})
+	h := make(chan error, 1)
+	go func() {
+		h <- s.WithRetryTx(context.Background(), func(*sql.Tx) error { close(held); <-rel; return nil })
+	}()
+	select {
+	case <-held:
+	case err := <-h:
+		t.Fatalf("holder ended before holding the writer: %v", err)
+	}
+	return rel, h
+}
+
 func TestWithAdmissionTxHoldsTheWriterOnlyForTheScope(t *testing.T) {
 	ctx := context.Background()
-	s := newTestStore(t)
+	s := newSharedStore(t)
 	entered, finish := make(chan struct{}), make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		done <- s.WithAdmissionTx(ctx, 5*time.Second, func(_ context.Context, tx *sql.Tx) error {
+		// The bound must outlast store.BusyTimeout: the competing writer below
+		// currently waits out the busy timeout before honouring its 150 ms
+		// context (the admission-wait cancellation defect), and the scope's
+		// transaction must still be live when it is released.
+		done <- s.WithAdmissionTx(ctx, 30*time.Second, func(_ context.Context, tx *sql.Tx) error {
 			close(entered)
 			<-finish
 			return nil
@@ -42,15 +83,10 @@ func TestWithAdmissionTxHoldsTheWriterOnlyForTheScope(t *testing.T) {
 
 func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 	ctx := context.Background()
-	s := newTestStore(t)
+	s := newSharedStore(t)
 
 	t.Run("cancel while waiting for the writer", func(t *testing.T) {
-		held, release := make(chan struct{}), make(chan struct{})
-		holder := make(chan error, 1)
-		go func() {
-			holder <- s.WithRetryTx(ctx, func(*sql.Tx) error { close(held); <-release; return nil })
-		}()
-		<-held
+		release, holder := holdWriter(t, s)
 		reqCtx, cancel := context.WithCancel(ctx)
 		ran := false
 		errc := make(chan error, 1)
@@ -83,12 +119,7 @@ func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 	})
 
 	t.Run("a bounded wait runs out", func(t *testing.T) {
-		held, release := make(chan struct{}), make(chan struct{})
-		holder := make(chan error, 1)
-		go func() {
-			holder <- s.WithRetryTx(ctx, func(*sql.Tx) error { close(held); <-release; return nil })
-		}()
-		<-held
+		release, holder := holdWriter(t, s)
 		err := s.WithAdmissionTx(ctx, 100*time.Millisecond, func(context.Context, *sql.Tx) error { return nil })
 		close(release)
 		<-holder
