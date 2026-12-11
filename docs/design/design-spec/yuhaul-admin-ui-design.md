@@ -11,7 +11,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 **Presentation amended 2026-12-09:** the [Depot Board redesign](depot-board-redesign.md) replaces this interface's navigation, layout and visual semantics, and applies a defined vocabulary substitution to its copy (for example "run" becomes "haul" and "Run Now" becomes "Haul Now"). Behavior, states, refusals, confirmations, recovery and all other copy in this document remain authoritative.
 
-**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-027; US-017 superseded on 2026-12-11) and Scenarios (SC-001 to SC-014) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-30), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep the date of that decision.
+**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-028; US-017 superseded on 2026-12-11) and Scenarios (SC-001 to SC-015) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-30), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep the date of that decision.
 
 ### Experience Context
 
@@ -129,6 +129,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - [US-025: Hauls start at the time I mean](../user-stories/us-025-hauls-start-at-the-time-i-mean.md) (2026-12-11)
 - [US-026: Know what comes from YouTube, and watch a video there](../user-stories/us-026-know-what-comes-from-youtube.md) (2026-12-11)
 - [US-027: Know where my quota went and whether the next haul will fit](../user-stories/us-027-know-where-my-quota-went.md) (2026-12-11; Depot Board redesign §9.7)
+- [US-028: Set up YuHaul with Yu's help](../user-stories/us-028-set-up-yuhaul-with-yu.md) (proposed 2026-12-12; [First-Run Setup Guide](first-run-setup-guide.md))
 
 #### Privacy and Terms
 
@@ -156,6 +157,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - [SC-012: The 06:00 haul that ran at 07:00 (Desktop, then a phone abroad)](../scenarios/sc-012-the-six-oclock-haul-that-ran-at-seven.md) (2026-12-11)
 - [SC-013: Where did this title come from? (Phone, then keyboard and screen reader)](../scenarios/sc-013-where-did-this-title-come-from.md) (2026-12-11)
 - [SC-014: Why did the quota run out on Tuesday? (Phone, then desktop)](../scenarios/sc-014-why-did-the-quota-run-out-on-tuesday.md) (2026-12-11; Depot Board redesign §9.7)
+- [SC-015: A friend installs YuHaul (desktop one evening, phone the next morning)](../scenarios/sc-015-a-friend-installs-yuhaul.md) (proposed 2026-12-12)
 
 ---
 
@@ -388,6 +390,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
   - Account region: usable access, renewal and recovery status; connect/reconnect when appropriate (see Account Access — Automatic Renewal and Safe Recovery)
   - Keeper playlists region (heading "Keeper playlists", formerly "Retention playlists"; 2026-12-11): designate the playlists that hold the videos the owner keeps, see whether each is counted and when it was last checked, and set the daily limit for keeper checks (see “Keeper Playlists — Settings, Delivery Sheet and Quota”). Its picker uses the saved playlist list and its load/refresh line (see “Playlist Pickers — Saved List and Explicit Refresh”, amended 2026-12-10)
   - Channel trend region (2026-12-11): the recent and earlier period lengths of the Insights trend
+  - Setup region (proposed 2026-12-12; first in Settings): each setup step's live state, links to the steps and **Open the setup guide** (see [First-Run Setup Guide](first-run-setup-guide.md) §7.1)
   - Terms and privacy region (2026-12-11): the agreed policy version and date, and links to the terms of use, privacy policy, YouTube Terms of Service and Google security settings (see “Terms of Use, Privacy Policy and Agreement”)
   - Duplicate detection region: fuzzy matching threshold configuration
   - Data region: historical corpus import, data management, and the last corpus import time (see “Historical Corpus Import and Recency — Settings”)
