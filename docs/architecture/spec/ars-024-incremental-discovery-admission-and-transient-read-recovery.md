@@ -22,7 +22,7 @@ timestamp: 2026-12-11T00:00:00Z
 - §5.1: every discovery writer transaction takes SQLite's write lock with a no-op `UPDATE` as its first statement, so the in-transaction existence read cannot turn into an immediate `SQLITE_BUSY` (ARS-020 §10.5, R9).
 - §8: the gate checks only members still `not_yet_evaluated`, and only when the metadata manager offers the readiness seam. `requireInputsKey` is not threaded through exclusion, duplicate detection and routing for the native pass; those read the row the gate just made current.
 - T10 is proven by a context shutdown and an in-process resume, not by killing the process. T18 has no new test: simulations do not call discovery, and nothing on their path changed.
-- Design conflict, not resolved here: the designer's copy lists transient entries in Errors → Channel scan errors, but T16 keeps them out of `GET /api/errors/sources`. The implementation follows T16; the Errors list's label code handles a transient entry if the API ever returns one.
+- **Decided 2026-12-11 (General, on PR #26 review):** temporary channel skips (`transient` rows) stay out of `GET /api/errors/sources`, as T16 requires. They are shown only in the haul's Run Detail channel-scan block. The Errors page lists permanent failures only. This resolves the earlier conflict with the designer's copy, which is updated to match.
 
 ## Purpose and scope
 

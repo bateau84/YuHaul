@@ -121,7 +121,7 @@ The overall design is **accepted for the amended scope** (2026-11-10), while the
   - found videos and their processing survive; listing quota is paid again by the next fresh run;
   - a resumed run skips channels it already finished (owner decision 2026-12-11; `channel.last_completed_scan_run_id`).
 
-  Revised after critic review (2026-12-11). Lands after `fix/release-metadata-and-startup-logs`. Not implemented.
+  Revised after critic review (2026-12-11). Implemented 2026-12-11 (PR #26, branch `feat/discovery-transient-faults`, migration `035`).
 - [ARS-024 — Incremental Discovery Admission and Transient Read Recovery](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) — Exact contract for ADR-042:
   - the attempt deadline and the `IsTransientRead` predicate;
   - the retry helper, transient channel isolation and the outage stop;
@@ -132,7 +132,7 @@ The overall design is **accepted for the amended scope** (2026-11-10), while the
   - the `HandOffDiscoveredTx` writer, and one migration (number at integration) for the `deferred_item` reason and `channel.last_completed_scan_run_id`;
   - `discovery_handoff_count` on `GET /api/runs/{id}`, and tests T1–T26 with a fault-injecting fake YouTube.
 
-  Realizes part of ARS-009. Not implemented.
+  Realizes part of ARS-009. Implemented 2026-12-11 (PR #26, branch `feat/discovery-transient-faults`, migration `035`). Deviations are listed in its status.
 - [ARD-006 — Isolate Uploads-Source Failures Within a Production Run](design/ard-006-isolate-uploads-source-failures.md) — Proposed correction for Run 52's failure mode. Commits observations before later requests can erase them, fences the retry watermark, and projects permanent source errors read-only in Errors. An all-local-failure scan ends Failed with explicit no-coverage evidence.
 - [ARS-009 — Durable Discovery Page Handoff](spec/ars-009-durable-discovery-page-handoff.md) — Exact page ownership, metadata readiness, deferred release and receiving-run contract, with restart proof and BR-037 dependencies.
 - [ARS-010 — Durable Uploads-Source Failure Record and Read-Only Errors Projection](spec/ars-010-durable-source-failure-record.md) — Migration `030` immutable `discovery_source_failure` table, written at the isolated failure before the next request; same-run resume skip; no clearing after later success; `GET /api/errors/sources` and `GET /api/runs/{id}/discovery-source-errors` with channel identity and vetted reason; read-only. Central migration allocation (`030` ahead of receipt; later numbers assigned at integration without gaps). Closes ADR-020 G1. §4.5 (2026-11-20) adds the run's `discovery_scan_outcome` for the scan-cut-short wording. §1–§4.4 are implemented in `b8934d6`/`04aee26`; §4.5 is pending.
