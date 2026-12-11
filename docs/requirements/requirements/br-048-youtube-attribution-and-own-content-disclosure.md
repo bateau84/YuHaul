@@ -34,6 +34,7 @@ The system SHALL make clear, in every page or view that displays data from YouTu
    - Neither part claims YouTube as the source of something YuHaul computed or created.
 3. **No YouTube logo.** YuHaul displays no YouTube logo, icon, play-button mark or other YouTube brand graphic anywhere, including in labels and links.
 4. **Watch on YouTube, per item.** Each video shown with YouTube data in a list, table, card or detail view has a link labelled "Watch on YouTube" that opens that video on YouTube. Its accessible name starts with the visible words (WCAG 2.2 SC 2.5.3) and names the item: "Watch on YouTube: {title} (opens in a new tab)", or "Watch on YouTube: video {id} (opens in a new tab)" when no title is held; "(opens in a new tab)" only when it does. Activating the video's title still opens its Journey (decision detail) in YuHaul; the YouTube link is separate and distinct. Where only a channel is shown, the channel may link to its YouTube page with the same naming rule; this is optional.
+   - **Stacks and carousels.** Where a component shows one video in focus at a time and previews the following ones (for example the Board's postcard stack, with cards fanned behind the top card and a list of the next titles), the video in focus has the link and the previews need none, provided every previewed video gets the link when it comes into focus, and each preview either brings its video into focus or does nothing. A preview that opens the Journey or YouTube directly is an item in its own right and has its own Watch on YouTube link. The source label (AC1) covers the whole component, previews included.
 5. **YuHaul's own cover art is disclosed.**
    - *Cover art* is YuHaul's generated, per-video Yu cover art. A placeholder icon that is the same for every video (such as the parcel icon in an empty thumbnail frame) is not cover art and needs no disclosure.
    - Wherever cover art is shown, the view's always-visible label also says it is YuHaul's own, for example "from YouTube · art by YuHaul ⓘ"; the full sentence ("Cover art is drawn by YuHaul.") may sit behind the ⓘ (AC2). Cover art is never presented as a YouTube thumbnail (§III.F.2.b).
@@ -46,7 +47,7 @@ The system SHALL make clear, in every page or view that displays data from YouTu
 - Inventory every view that shows YouTube data (at least: Board, haul list and haul detail, Journey/decision detail, Videos search, Insights channel table and channel detail, Errors and Deferred queues, route editor and Settings playlist pickers, keeper playlists). In each, the label is present, visible without interaction, next to and before the data (or directly after a page heading that is YouTube data), and its wording matches the data shown (AC1–AC2). A view showing only IDs and Watch on YouTube links has none (AC1).
 - In each view, the label names YouTube with no interaction, in plain text with readable contrast and no mark-like styling; the ⓘ reveals the full explanation by hover, focus, click and tap, is keyboard and screen-reader accessible, and stays until dismissed (AC2).
 - No YouTube logo or brand graphic appears in any view (AC3).
-- Each listed video has "Watch on YouTube" whose accessible name starts with the visible words and names the item; its title still opens the Journey (AC4).
+- Each listed video has "Watch on YouTube" whose accessible name starts with the visible words and names the item; its title still opens the Journey. In the postcard stack, only the top card has the link, it follows each flip, every card reaches the top, and no next-title entry opens the Journey or YouTube directly (AC4).
 - Where Yu cover art is shown the label says "art by YuHaul"; where only the generic placeholder icon is shown it does not need to (AC5).
 - In Insights the label names the YouTube data ("names from YouTube") and not the figures, and the own-figures statement is present (AC6).
 
@@ -61,7 +62,7 @@ The system SHALL make clear, in every page or view that displays data from YouTu
   - AC2's readable contrast and WCAG 1.4.13 behaviour keep the muted label and the on-demand text usable; AC4's name order follows WCAG 2.5.3.
   - AC5 limits cover art to YuHaul's generated per-video art; a generic placeholder icon cannot be mistaken for a video's YouTube thumbnail.
   - AC6 names only the YouTube data beside YuHaul's figures, so the label cannot be read as crediting them to YouTube.
-  - AC4 makes the channel link optional because the owner asked for a link per video.
+  - AC4 makes the channel link optional because the owner asked for a link per video. In a stack or carousel the link follows the video in focus, because the previews are a way to reach the next item, not a list of items; every video can still be watched from YuHaul once in focus.
 
 ## Depends on
 
