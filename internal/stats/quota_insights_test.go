@@ -143,29 +143,31 @@ func (f *quotaFixture) costedRun(status string, units int) int64 {
 func at(h, m, s int) time.Time { return time.Date(2026, 12, 11, h, m, s, 0, time.UTC) }
 
 // Q1: no date is today with a forecast; budget and breakdown are today's
-// values, the same as QuotaStatus reports.
+// values, as QuotaStatus reports them (same rows, same limit, same reset).
 func TestQuotaInsightsQ1TodayByDefault(t *testing.T) {
-	now := time.Now()
-	f := newQuotaFixture(t, now)
-	require.NoError(t, f.ledger.RecordCalls(f.ctx, sql.NullInt64{}, quota.OpVideosList, 3))
-	require.NoError(t, f.ledger.RecordCalls(f.ctx, sql.NullInt64{}, quota.OpPlaylistItemsInsert, 2))
+	f := newQuotaFixture(t, oslo1540)
+	f.row("2026-12-11", "videos_list", 3, 3, nil, at(9, 0, 0), nil, nil)
+	f.row("2026-12-11", "playlist_items_insert", 100, 2, nil, at(9, 5, 0), "success", 200)
+	f.row("2026-12-10", "videos_list", 7, 7, nil, time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC), nil, nil)
 
-	wantBudget, wantBreakdown, err := f.svc.QuotaStatus(f.ctx)
+	got, err := f.svc.QuotaInsights(f.ctx, "", f.now)
 	require.NoError(t, err)
-	got, err := f.svc.QuotaInsights(f.ctx, "", now)
-	require.NoError(t, err)
-	assert.Equal(t, wantBudget.Date, got.Day.Date)
+	assert.Equal(t, "2026-12-11", got.Day.Date)
 	assert.True(t, got.Day.IsToday)
 	assert.NotNil(t, got.Forecast)
-	assert.Equal(t, wantBudget.DailyLimit, got.Budget.DailyLimit)
-	assert.Equal(t, wantBudget.Consumed, got.Budget.Consumed)
-	assert.Equal(t, wantBudget.Remaining, got.Budget.Remaining)
-	assert.Equal(t, wantBudget.NextReset, got.Budget.NextReset)
-	assert.Equal(t, wantBreakdown, got.Breakdown)
+	assert.Equal(t, "2026-12-11", got.Budget.Date)
+	assert.Equal(t, 10000, got.Budget.DailyLimit)
+	assert.Equal(t, 103, got.Budget.Consumed)
+	assert.Equal(t, 9897, got.Budget.Remaining)
+	assert.Equal(t, time.Date(2026, 12, 12, 8, 0, 0, 0, time.UTC), got.Budget.NextReset.UTC())
+	assert.Equal(t, []QuotaBreakdown{
+		{Date: "2026-12-11", Operation: "playlist_items_insert", Units: 100, CallCount: 2},
+		{Date: "2026-12-11", Operation: "videos_list", Units: 3, CallCount: 3},
+	}, got.Breakdown)
 	assert.Equal(t, 103, got.Day.Units)
 
 	wire := f.get("")
-	assert.Equal(t, wantBudget.Date, wire.Day.Date)
+	assert.Equal(t, "2026-12-11", wire.Day.Date)
 	require.NotNil(t, wire.Forecast)
 }
 
@@ -223,14 +225,18 @@ func TestQuotaInsightsQ4HourPlacement(t *testing.T) {
 			f.row("2026-12-11", "videos_list", 1, 1, nil, format(at(8, 0, 0)), nil, nil)
 			f.row("2026-12-11", "videos_list", 2, 2, nil, format(at(8, 59, 59)), nil, nil)
 			f.row("2026-12-11", "videos_list", 4, 4, nil, format(at(9, 0, 0)), nil, nil)
+			// Labelled today but recorded half an hour before the day starts
+			// (possible after a reset-schedule change): counted, in no hour.
+			f.row("2026-12-11", "videos_list", 8, 8, nil, format(at(7, 30, 0)), nil, nil)
 			d := f.get("").Day
 			require.Len(t, d.Hours[0].Activities, 1)
 			assert.Equal(t, ActivityTotal{Activity: "discovery", Units: 3, Calls: 3}, d.Hours[0].Activities[0])
 			assert.Equal(t, []HourOperation{{OperationType: "videos_list", Units: 4, Calls: 4}}, d.Hours[1].Operations)
 			assert.Empty(t, d.Hours[2].Activities)
-			assert.Equal(t, 0, d.UnplacedUnits)
+			assert.Equal(t, 8, d.UnplacedUnits)
+			assert.Equal(t, 15, d.Units)
 			require.Len(t, d.Operations, 1)
-			assert.Equal(t, "2026-12-11T08:00:00Z", *d.Operations[0].FirstAt)
+			assert.Equal(t, "2026-12-11T07:30:00Z", *d.Operations[0].FirstAt, "placed, so it still has a time")
 			assert.Equal(t, "2026-12-11T09:00:00Z", *d.Operations[0].LastAt)
 		})
 	}
@@ -322,6 +328,35 @@ func TestQuotaInsightsQ6Spenders(t *testing.T) {
 	raw := f.request("").Body.String()
 	assert.Contains(t, raw, `"kind":"outside_haul","activity":"playlist_list"`, "no run fields on outside-haul sessions")
 	assert.NotContains(t, raw[:strings.Index(raw, `"kind":"haul"`)], `"run_id"`)
+}
+
+// Q6 edges: a row exactly 120 s after the session's latest row joins it, one
+// at 121 s starts a new one, and a row of another activity in between ends
+// the session.
+func TestQuotaInsightsQ6SessionEdges(t *testing.T) {
+	sessions := func(f *quotaFixture) []string {
+		var out []string
+		for _, s := range f.get("").Day.Spenders {
+			out = append(out, fmt.Sprintf("%s %s-%s %d", s.Activity, (*s.FirstAt)[11:19], (*s.LastAt)[11:19], s.Calls))
+		}
+		return out
+	}
+	t.Run("120 s joins, 121 s splits", func(t *testing.T) {
+		f := newQuotaFixture(t, oslo1540)
+		base := at(9, 0, 0)
+		for _, off := range []int{0, 120, 241} {
+			f.row("2026-12-11", "playlists_list", 1, 1, nil, base.Add(time.Duration(off)*time.Second), "success", 200)
+		}
+		assert.Equal(t, []string{"playlist_list 09:00:00-09:02:00 2", "playlist_list 09:04:01-09:04:01 1"}, sessions(f))
+	})
+	t.Run("another activity in between ends the session", func(t *testing.T) {
+		f := newQuotaFixture(t, oslo1540)
+		base := at(9, 0, 0)
+		f.row("2026-12-11", "playlists_list", 1, 1, nil, base, "success", 200)
+		f.row("2026-12-11", "mystery_call", 1, 1, nil, base.Add(10*time.Second), nil, nil)
+		f.row("2026-12-11", "playlists_list", 1, 1, nil, base.Add(20*time.Second), "success", 200)
+		assert.Equal(t, []string{"playlist_list 09:00:00-09:00:00 1", "other 09:00:10-09:00:10 1", "playlist_list 09:00:20-09:00:20 1"}, sessions(f))
+	})
 }
 
 // Q7: result groups in order, NULL as not_recorded, status split kept.
