@@ -16,6 +16,8 @@ import { skyForTime, type SkyState } from '../../yu/sky'
 import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, withGreeting, type BubbleData } from '../../yu/speech'
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
+import { useFlourish } from '../../yu/flourish'
+import { setPiecesFor, stageZoneVars } from '../../yu/stageLayout'
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
@@ -109,13 +111,28 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
       : allBubbles
   // Nothing to pause when the setting is Still or the system asks for reduced motion.
   const canPause = prefs.motion !== 'still' && !reduced
+  const drawnMood: Mood = offline ? 'offline' : face ?? resolvedMood ?? 'ready'
+  // No flourish while focus is inside the stage (§8 limits).
+  const [focusInside, setFocusInside] = useState(false)
+  const flourish = useFlourish(drawnMood, motion, focusInside)
+  const hasSetPiece = setPiecesFor(outfit, sky, solstice).length > 0
 
   return (
-    <section className="yu-stage" aria-label={label} data-motion={motion}>
+    <section
+      className={`yu-stage${hasSetPiece ? ' yu-stage--slot' : ''}`}
+      style={stageZoneVars}
+      aria-label={label}
+      data-motion={motion}
+      onFocus={() => setFocusInside(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setFocusInside(false)
+      }}
+    >
       <YuScene sky={sky} outfit={outfit} motion={motion} solstice={solstice} month={now.getMonth()} />
       <div className="yu-stage__yu">
         <Yu
-          mood={offline ? 'offline' : face ?? resolvedMood ?? 'ready'}
+          mood={drawnMood}
+          flourish={flourish}
           outfit={outfit}
           prop={prop}
           motion={motion}

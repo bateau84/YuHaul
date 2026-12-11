@@ -43,6 +43,19 @@
   z-index: 1;
 }
 
+/* Nothing moving in front of text or controls (§8 limits, decision by
+   General): particles and confetti fly over the board's and the panel's
+   backgrounds but under their content. The board itself makes no stacking
+   context, so the two layers interleave. */
+.board-wrap .ui-board > * {
+  position: relative;
+  z-index: 2;
+}
+.board-delivered > :not(.board-confetti) {
+  position: relative;
+  z-index: 2;
+}
+
 .board-particle {
   position: absolute;
   top: -8px;
