@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Scheduler handled-slot persistence (review follow-up to the entry below).** [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery now says the newest scheduled time acted on is saved durably (`scheduler_settings.handled_slot`), so a skipped catch-up is not retried after a restart, and that a future-dated newest run logs a WARN. "Keeps no firing time in memory" is reworded to "does not rely on a firing time held in memory".
+
 **Scheduler restart behavior described (BR-016 AC4).** [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery now says how the scheduler decides a run is due: from the newest schedule or Run Now run in the `run` table rather than an in-memory firing time, with one catch-up for a time missed while YuHaul was down, the skip conditions, the `slot`/`catch_up` log and the time-zone rule. It records the defect it replaces (every start fired for slot `0001-01-01T06:00:00Z`).
 
 **PR #24 review items implemented (`a857200`, `e245b20`; status only).** `stageInterrupted` applies ADR-037 §3's exit rule at open, prepare and classification (V7); `failRun` logs `accounting_diagnostic` for a read failure with both a primary and an accounting error (ARS-019). Status lines in [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) and [ARS-019](spec/ars-019-safe-diagnostic-contract.md) updated. ADR-037 §3 now states a known exception: a SIGTERM just before a startup transaction commits yields `sql.ErrTxDone`, which logs ERROR and exits 1 after the WARN `startup interrupted` line; no data is affected. **Open follow-up for the architect:** treat `sql.ErrTxDone` after a signal as an interruption?

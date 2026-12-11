@@ -45,12 +45,12 @@ The system SHALL allow the user to configure a schedule for processing runs, inc
 - Unit test: schedule configuration persists across restart.
 - Integration test: run executes at configured time.
 - Test: missed run handled per user preference. *Superseded 2026-12-11 by the AC4 tests below.*
-- Test (AC4): with a controlled clock, a restart after the scheduled time already ran starts nothing on the first check; downtime spanning one or several scheduled times starts exactly one catch-up run, logged as `catch_up` for the newest missed time; no catch-up without a prior run, while a run is active, or with quota used up, and the next scheduled time still runs; interval schedules behave the same way (`internal/scheduler/scheduler_test.go`, `internal/state/production_activity_test.go`).
+- Test (AC4): with a controlled clock, a restart after the scheduled time already ran starts nothing on the first check; downtime spanning one or several scheduled times starts exactly one catch-up run, logged as `catch_up` for the newest missed time; no catch-up without a prior run, while a run is active, or with quota used up, and the next scheduled time still runs; a catch-up dropped for quota stays dropped after a restart with quota restored; interval schedules behave the same way (`internal/scheduler/scheduler_test.go`, `internal/state/production_activity_test.go`).
+- Test (AC1–AC3): after configuring a schedule a run starts at the scheduled time; modifying the schedule changes when subsequent runs execute; disabling it prevents automatic runs. (From legacy Scheduled Runs.)
 
 ## Implementation status
 
 - 2026-12-11: AC4 implemented on branch `fix/scheduler-restart-catch-up`; see [ARD-001 §Scheduling and Recovery](../../architecture/design/ard-001-yuhaul-system-architecture.md). Before it, every process start ran a haul on the first scheduler check (incident 2026-12-11, run 109, logged `scheduled_for=0001-01-01T06:00:00Z`). AC6 (showing the next scheduled time) is unchanged by this work.
-- Test (AC1–AC3): after configuring a schedule a run starts at the scheduled time; modifying the schedule changes when subsequent runs execute; disabling it prevents automatic runs. (From legacy Scheduled Runs.)
 
 ## Depends on
 
