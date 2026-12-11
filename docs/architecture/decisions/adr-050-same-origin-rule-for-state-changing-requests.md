@@ -1,7 +1,7 @@
 ---
 type: decision
 title: ADR-050 — Same-Origin Rule for State-Changing Requests
-description: Every HTTP request with a state-changing method passes Go's net/http.CrossOriginProtection before any handler. A browser request that is cross-site (by Sec-Fetch-Site, or by Origin not matching Host) is refused with 403 cross_origin_request; requests without either header (curl, scripts, tests) are allowed. No endpoint is exempt. Optional exact trusted origins come from YUHAUL_TRUSTED_ORIGINS. Refusals are logged at WARN, at most once a minute with a count. This fixes an existing CSRF defect: any web page the owner visited could trigger Run Now, Stop or Discard, and ingress BasicAuth does not prevent it.
+description: "Every HTTP request with a state-changing method passes Go's net/http.CrossOriginProtection before any handler. A browser request that is cross-site (by Sec-Fetch-Site, or by Origin not matching Host) is refused with 403 cross_origin_request; requests without either header (curl, scripts, tests) are allowed. No endpoint is exempt. Optional exact trusted origins come from YUHAUL_TRUSTED_ORIGINS. Refusals are logged at WARN, at most once a minute with a count. This fixes an existing CSRF defect: any web page the owner visited could trigger Run Now, Stop or Discard, and ingress BasicAuth does not prevent it."
 tags: [architecture, decision, security, csrf, http, middleware]
 timestamp: 2026-12-12T00:00:00Z
 ---
