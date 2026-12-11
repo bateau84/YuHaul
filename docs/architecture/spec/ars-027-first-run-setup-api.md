@@ -1,161 +1,199 @@
 ---
 type: specification
 title: ARS-027 — First-Run Setup API, Google Client File Rules and Setup Script Scope
-description: Exact contract for ADR-049. GET /api/setup reports derived setup facts and the next step; POST /api/setup/client/check re-reads the Google client file and activates OAuth once; POST /api/setup/finish stores the finished mark. Includes file discovery and validation rules, redirect selection, precedence with environment variables, the same-origin rule, secret handling and logging, the setup script's scope, and tests.
+description: Exact contract for ADR-049. GET /api/setup reports BR-049's required and optional steps derived from real state, the next step, the attention step and the completion mark; POST /api/setup/client/check re-reads the Google client file and activates OAuth once; production run admission refuses setup_incomplete before the completion mark; the OAuth callback and playlist load report enumerated error codes for BR-049 AC9. Includes file discovery and validation, redirect selection, precedence with environment variables, secret handling and logging, the setup script's scope (BR-050) and tests.
 tags: [architecture, specification, setup, onboarding, oauth, api, security]
 timestamp: 2026-12-12T00:00:00Z
 ---
 
-**Status:** proposed specification, 2026-12-12. Not implemented. Realizes [ADR-049](../decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md). It does not cover a pasted or uploaded secret; that waits for the owner's decision in ADR-049.
+**Status:** accepted specification, 2026-12-12; reconciled the same day with BR-049 and BR-050, the owner's decision (file only) and the Personal-mode facts. See ADR-049 *Revision*. Not implemented. Realizes [ADR-049](../decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md) for [BR-049](../../requirements/requirements/br-049-guided-first-run-setup.md) and [BR-050](../../requirements/requirements/br-050-installation-guide-and-setup-script.md). Depends on [ARS-023](ars-023-terms-and-privacy-agreement.md) for step 1, and on ADR-050's same-origin rule (branch `docs/csrf-same-origin`) for its `POST`.
 
 ## 1. What the two sides agree on
 
-The server owns every setup fact; the web only shows them and asks for a re-check or a finish. Secrets never appear in a response.
+The server owns every setup fact and error code. The web shows them, asks for a re-check, and starts the existing actions (agree, connect, load playlists, save a route, lookback or schedule). Secrets never appear in a response.
 
-**Example.** `GET /api/setup` on a fresh Personal-mode install, after the user saved the JSON but before pressing Check:
+**Example.** A fresh Personal-mode install. The owner has agreed to the terms and saved the downloaded file, but not yet pressed Check. `GET /api/setup`:
 
 ```json
 {
-  "complete": false,
-  "next_step": "client",
-  "finished_at": null,
-  "steps": {
-    "encryption_key": {"state": "ok"},
-    "client": {"state": "not_loaded", "source": "file", "file": {"name": "client_secret_123-abc.apps.googleusercontent.com.json", "expected_dir": "/data"}, "client_id": null, "redirect_uri": null},
-    "connection": {"state": "not_configured"},
-    "playlists": {"state": "not_loaded", "count": 0},
-    "routes": {"state": "none", "count": 0},
-    "first_haul": {"state": "none"}
-  }
+  "completed_at": null,
+  "required_complete": false,
+  "next_step": "credentials",
+  "attention": null,
+  "steps": [
+    {"id": "terms", "required": true, "state": "ok"},
+    {"id": "google_client", "required": true, "state": "not_done",
+     "expected_redirect_uri": "http://localhost:8080/api/auth/callback",
+     "scopes": ["https://www.googleapis.com/auth/youtube.readonly", "https://www.googleapis.com/auth/youtube"]},
+    {"id": "credentials", "required": true, "state": "not_loaded", "source": "file", "active": false,
+     "file": {"name": "client_secret_123-abc.apps.googleusercontent.com.json", "expected_dir": "/data", "ignored": false},
+     "client_id": "123-abc.apps.googleusercontent.com",
+     "redirect_uris": ["http://localhost:8080/api/auth/callback"], "error": null},
+    {"id": "connection", "required": true, "state": "not_configured", "last_attempt": null, "attempt_pending": false},
+    {"id": "playlists", "required": true, "state": "not_loaded", "count": 0, "error": null},
+    {"id": "route", "required": false, "state": "none", "count": 0},
+    {"id": "lookback", "required": false, "state": "not_set"},
+    {"id": "schedule", "required": false, "state": "off"}
+  ]
 }
 ```
 
-`POST /api/setup/client/check` → `200` with the same object. Now `client.state` is `ok`, `client_id` is `"123-abc.apps.googleusercontent.com"`, `redirect_uri` is `"http://localhost:8080/api/auth/callback"`, `connection.state` is `"not_connected"`, and `next_step` is `"connection"`. The examples are illustrative; the rules below are normative.
+`POST /api/setup/client/check` → `200` with the same shape. `google_client` and `credentials` are now `ok`, `credentials.active` is `true`, and `next_step` is `connection`. The examples are illustrative; the rules below are normative.
 
 ## 2. Constraints
 
-- All endpoints sit behind the same access as the rest of `/api/` (ADR-010). With ARS-023's agreement gate, see ADR-049 *Consequences*.
-- Responses never contain `client_secret`, any part of it, any token, or file contents. Logs follow the same rule.
-- The two `POST` endpoints apply the **same-origin rule**:
-  - reject with `403 {"error":"cross_site_request"}` when `Sec-Fetch-Site` is present and is neither `same-origin` nor `none`;
-  - otherwise, when `Origin` is present and its host differs from the request's `Host`, reject with the same `403`.
+- All endpoints sit behind the same access as the rest of `/api/` (ADR-010) and behind ARS-023's agreement gate. Before agreement, `GET /api/setup` answers the gate's `403 agreement_required`, and the web treats that as step 1 incomplete. No exemption is added.
+- Responses and logs never contain `client_secret`, any part of it, tokens, or file contents. `client_id` and the listed redirect URIs may be shown (BR-049 AC5).
+- `POST /api/setup/client/check` takes no body (`400 {"error":"unexpected_body"}` otherwise) and is covered by ADR-050's same-origin rule.
 
-  Both accept no request body; a non-empty body gets `400 {"error":"unexpected_body"}`.
-
-## 3. Client credential resolution (server)
+## 3. Client credential resolution
 
 ### 3.1 Sources, in order
 
-1. **Environment.** If `YUHAUL_OAUTH_CLIENT_ID` is non-empty, use the three env vars exactly as today, at startup only. `source = "env"`. If a client file is also present, `file.ignored = true`.
+1. **Environment.** If `YUHAUL_OAUTH_CLIENT_ID` is non-empty, use the three env vars exactly as today, at startup. `source = "env"`. A client file, if present, has `file.ignored = true`.
 2. **File.** The path is the first match of:
-   1. `YUHAUL_OAUTH_CLIENT_FILE`, if set (any path; a missing file is `file_missing`);
+   1. `YUHAUL_OAUTH_CLIENT_FILE`, if set (missing gives `file_missing`);
    2. `<data dir>/google-client.json`, where `<data dir>` is the directory of `YUHAUL_DB_PATH`;
-   3. the single file in `<data dir>` whose name matches `client_secret_*.apps.googleusercontent.com.json`. More than one match is `ambiguous_files`.
+   3. the single `<data dir>/client_secret_*.apps.googleusercontent.com.json`. More than one gives `ambiguous_files`.
 
    `source = "file"`.
 3. **None.** `source = "none"`, and auth stays disabled.
 
-### 3.2 File validation (first failure wins; `client.state` value in brackets)
+### 3.2 File validation (first failure wins; the `credentials.error` code is in brackets)
 
 1. **Readable.** It is a regular file of at most 64 KiB (`file_unreadable`, `file_too_large`).
 2. **JSON.** It parses as a JSON object (`invalid_json`).
-3. **Web client.** It has a `web` object. If it has only `installed`, the state is `wrong_client_type` ("choose *Web application*"). Anything else is `no_web_client`.
-4. **Client ID.** `web.client_id` is non-empty and ends with `.apps.googleusercontent.com` (`bad_client_id`).
+3. **Google client.** It has a `web` object. If it has only `installed`, the code is `wrong_client_type`; any other object is `not_google_client`.
+4. **Client ID.** `web.client_id` is non-empty and ends with `.apps.googleusercontent.com` (`not_google_client`).
 5. **Secret.** `web.client_secret` is non-empty (`missing_secret`).
 6. **Redirect URI** (§3.3).
-7. **Endpoints.** `auth_uri`, `token_uri` and every other field are **ignored**. The OAuth endpoints are always `google.Endpoint`.
+7. **Endpoints.** `auth_uri`, `token_uri` and all other fields are ignored. The OAuth endpoints are always `google.Endpoint`.
 
-### 3.3 Redirect URI selection
+### 3.3 Expected and selected redirect URI
 
-- **Candidates.** The entries of `web.redirect_uris` that are absolute URLs with path exactly `/api/auth/callback`, scheme `https`, or scheme `http` with host `localhost` or `127.0.0.1`.
-- **`YUHAUL_OAUTH_REDIRECT_URL` set.** It must equal one of the candidates (`redirect_not_registered`), and it is used.
-- **Otherwise.** Exactly one candidate is used. With none, the state is `redirect_missing`; with several, `redirect_ambiguous` ("set `YUHAUL_OAUTH_REDIRECT_URL`").
-- **Never from the request.** The server never derives the redirect URI from the request's `Host`. The web may show `window.location.origin + "/api/auth/callback"` as a suggestion for `redirect_missing`.
+- **Expected redirect URI (this installation's):** `YUHAUL_OAUTH_REDIRECT_URL` if set. Otherwise it is built from the request being served: scheme and host from `X-Forwarded-Proto` and `X-Forwarded-Host` when present, else the request's own (`r.TLS` and `Host`), plus `/api/auth/callback`. It is shown in `google_client.expected_redirect_uri`.
+- **Selection.** The file's `web.redirect_uris` must contain the expected URI (`redirect_missing`; the web shows the expected URI to add), and that entry is used. It must also be an absolute URL with path exactly `/api/auth/callback`, scheme `https`, or `http` with host `localhost` or `127.0.0.1` (`redirect_invalid`).
+- **Trust.** A forged `Host` or forwarded header can only select among URIs the operator listed in the file. The redirect URI is never taken from anywhere else.
+- **At startup** (no request): use `YUHAUL_OAUTH_REDIRECT_URL` if set and listed. Otherwise use the single listed URI with path `/api/auth/callback`. If there are several, activation waits for the first Check, and the state is `not_loaded`.
 
 ### 3.4 Activation
 
-- **At startup:** resolve per §3.1. With a valid file and a valid encryption key, construct the configured `auth.Service` as today.
-- **On `POST /api/setup/client/check`:** re-run §3.1–§3.3.
-  - **Auth disabled and the result valid:** call `auth.Service.Activate(cfg, tokenStore)`. That moves the service from not configured to configured once, under its mutex; the same `*Service` pointer is kept, so every holder sees it. Then `client.state = "ok"`.
-  - **Auth already configured from this file, with the same client ID, secret and redirect:** `ok`.
-  - **Auth already configured, but the file now resolves to different values, or is invalid:** `restart_required` for different values, or the validation state with `active: true` for an invalid file. The running configuration is never replaced or disabled.
-  - **`source = "env"`:** Check re-reads nothing for credentials and reports `ok` or the env state.
-- **Encryption key:** `YUHAUL_ENCRYPTION_KEY` must decode as today (`decodeKey`). Missing gives `encryption_key.state = "missing"`; undecodable gives `"invalid"`. Either way `client.state = "waiting_for_encryption_key"`, and activation does not happen.
-- **Concurrency:** concurrent Checks are serialized by one mutex in the setup handler. `Activate` is idempotent for the same values and refuses different values once configured.
+- **At startup:** resolve per §3.1–§3.3. With a valid file and a valid encryption key, construct the configured `auth.Service` as today.
+- **On Check:** re-run §3.1–§3.3.
+  - **Auth disabled and the result valid:** `auth.Service.Activate(cfg, tokenStore)` moves the same `*Service` from not configured to configured once, under its mutex.
+  - **Same values as active:** `ok`, with no second activation.
+  - **Different values while active:** `restart_required`; the running configuration is unchanged.
+  - **Invalid file while active:** the validation code, with `active: true`; the running configuration is unchanged.
+  - **`source = "env"`:** nothing is re-read for credentials.
+- **Encryption key:** `YUHAUL_ENCRYPTION_KEY` must decode (`decodeKey`). Missing or invalid gives `credentials.error = encryption_key_missing` or `encryption_key_invalid`, and no activation.
+- **Concurrency:** Checks are serialized by one mutex. `Activate` is idempotent for the same values.
 
-## 4. Endpoints
+## 4. Endpoints and gates
 
 ### 4.1 `GET /api/setup`
 
-Returns the object in §1.
+`steps` is always these eight entries, in this order:
 
-| Field | Rule |
-|---|---|
-| `steps.encryption_key.state` | `ok`, `missing`, `invalid` |
-| `steps.client.state` | `ok`, `not_loaded` (a valid file exists but auth is not active yet: startup with no key, or before Check), `no_file`, `file_missing`, `ambiguous_files`, any §3.2/§3.3 state, `waiting_for_encryption_key`, `restart_required`, or `env_invalid` (only if the env path ever reports instead of exiting; today it exits) |
-| `steps.client.source` | `env`, `file`, `none` |
-| `steps.client.active` | `true` when auth is configured |
-| `steps.client.file` | `null`, or `{name, expected_dir, ignored}`. `name` is the base name only, `expected_dir` is the data dir. Neither is ever file contents. |
-| `steps.client.client_id` | The active or validated client ID (public), else `null` |
-| `steps.client.redirect_uri` | The selected redirect URI, else `null` |
-| `steps.connection.state` | From `auth.Service.Status`: `not_configured`, `not_connected`, or its existing `authorization_state` values |
-| `steps.playlists` | `loaded` when the `saved_playlist_list` row exists (ADR-039), else `not_loaded`. `count` is the length of its `playlists` array. |
-| `steps.routes` | `some` when at least one route has `deleted_at IS NULL`, else `none`. `count` is that number. |
-| `steps.first_haul` | `done` when any `run` row has `run_type IN ('scheduled','manual')`, else `none` |
-| `finished_at` | The `settings` row `setup_finished_at` (RFC 3339 UTC), or `null` |
-| `complete` | `finished_at != null`, or (`client.state = ok` and `connection.state` is connected and `routes.state = some`) |
-| `next_step` | The first of `encryption_key`, `client`, `connection`, `playlists`, `routes`, `first_haul` that is not done, or `null` |
+| `id` | `required` | `state` values and rule |
+|---|---|---|
+| `terms` | yes | `ok` when served (the gate guarantees agreement). `not_required` when no agreement gate exists in the build. |
+| `google_client` | yes | `ok` when `credentials.state = ok`, else `not_done`. Carries `expected_redirect_uri` and `scopes` (from `auth.DefaultScopes()`) for BR-049 AC2's instructions. |
+| `credentials` | yes | `ok` (active and valid); `not_loaded` (a valid file, not yet active); `no_file`; `file_missing`; `ambiguous_files`; `invalid` (with `error` from §3.2/§3.3/§3.4); `restart_required`. Fields: `source` (`env`, `file`, `none`), `active`, `file` (`null` or `{name, expected_dir, ignored}`; base name only), `client_id`, `redirect_uris` (every URI the file or env lists), `error` (`null` or code). |
+| `connection` | yes | From `auth.Service.Status`: `not_configured`, `not_connected`, `connected`, or `reconnect_required` (any existing authorization state that needs the owner to reconnect, such as renewal refused with `invalid_grant`). Fields: `last_attempt` (`null` or `{code, at}`, §4.5), `attempt_pending` (an issued OAuth state not yet consumed and not expired). |
+| `playlists` | yes | `loaded` when the `saved_playlist_list` row exists (ADR-039), else `not_loaded`. Fields: `count` (length of `playlists`), `error` (`null` or the last failed load's code, §4.5, cleared by a successful load). |
+| `route` | no | `some` (`count` > 0 routes with `deleted_at IS NULL`) or `none`. |
+| `lookback` | no | `set` when the `settings` key `initial_upload_lookback` exists, else `not_set`. |
+| `schedule` | no | `on` when `schedule_enabled` is true and `schedule_status.state = on`; `off` when disabled; `problem` for any other `schedule_status.state` (ARS-025). |
 
-"Done" means `encryption_key = ok`, `client = ok`, `connection` connected, `playlists = loaded`, `routes = some` and `first_haul = done`.
+Top-level fields:
+
+- `required_complete`: all five required steps are in their done state (`ok`, `ok`, `ok`, `connected`, `loaded`).
+- `completed_at`: the `settings` value `setup_completed_at`, or `null`. **Write rule:** whenever the server evaluates setup state (this endpoint or run admission, §4.3) with `required_complete` true and no mark, it inserts the mark (`now`, RFC 3339 UTC) idempotently (`INSERT … ON CONFLICT DO NOTHING`). The server also writes it at startup, before serving, when no mark exists and some `run` has `run_type IN ('scheduled','manual')`; the value is the earliest such `started_at`.
+- `next_step`: while `completed_at` is null, the first required step not done. After all five are done, the first optional step whose state is `none`, `not_set` or `off` (or `null` if none). The guide may offer it; it is not forced.
+- `attention`: when `completed_at` is set, the first required step not done, else `null` (BR-049 AC8).
+
+**Web rules.**
+
+- **While `completed_at` is null** (a fresh install), every page leads to the guide at `next_step` (AC7). The terms and privacy pages stay reachable.
+- **When `required_complete` first becomes true,** the guide offers the optional steps in the same session, then closes to the Board. After a reload with `completed_at` set, the Board opens (AC8).
+- **Re-entry:** Settings opens the guide with live status at any time. `attention` drives a notice that links to that step.
+- **Before Haul Now,** while `route.state = none`, the guide and the Board warn that a haul without routes would finally reject every video it finds (AC3).
 
 ### 4.2 `POST /api/setup/client/check`
 
 - **Effect:** §3.4.
-- **Responses:** `200` with §4.1's object. `403 cross_site_request`. `400 unexpected_body`. `500 {"error":"setup_check_failed"}` only for an internal failure; validation failures are `200` with a state.
-- **Logging:** one INFO line, `setup client check`, with `source` and `state` (and `activated: true` when this Check activated auth). It never logs a path beyond the base name, any field of the file, or the secret.
+- **Responses:** `200` with §4.1's object; `400 unexpected_body`; `403` per ADR-050. `500 {"error":"setup_check_failed"}` only for internal failures; validation outcomes are `200` with codes.
+- **Logging:** one INFO line, `setup client check`, with `source`, `state`, `error` and `activated`. It never logs the path beyond the base name, any file field, or the secret.
 
-### 4.3 `POST /api/setup/finish`
+### 4.3 Production run gate (BR-049 AC3)
 
-Writes `settings.setup_finished_at = now` (RFC 3339 UTC) if absent, then returns `200` with §4.1's object. It is idempotent: an existing value is kept. It is used for both finishing and skipping. The same-origin rule applies.
+While `completed_at` is null after evaluation, every production run admission refuses before it writes anything:
 
-### 4.4 Web rules (for the designer and the web coder)
+- Haul Now: `POST /api/runs`, including Run Now resume;
+- queue retries;
+- the scheduler's start.
 
-- **When to show the wizard:** show it on app load when `complete` is false. Resume at `next_step`.
-- **Re-entry:** Settings offers "Run setup again". It opens the wizard regardless of `complete`, and changes nothing on the server.
-- **Check:** the wizard calls Check, never anything that carries the file.
+The HTTP answer is `409 {"error":"setup_incomplete","next_step":"<id>"}`. The scheduler skips the slot and logs WARN `scheduled haul skipped: setup incomplete`, once per slot. Simulations (dry run, replay, backtest) are not production runs and are not gated. The gate sits in the run-initiation admission that already refuses `production_run_active` ([ARS-013](ars-013-run-initiation-schema-and-api.md)), and is checked before it.
 
-## 5. Setup script (`scripts/setup-google.sh`)
+### 4.4 OAuth callback redirect
 
-- **Inputs:** `--project <id>` (required), `--url <yuhaul base URL>` (default `http://localhost:8080`), `--no-open`.
-- **Steps:**
-  1. Check that `gcloud` exists and an account is logged in. If not, print the login command and exit 2.
-  2. If the project does not exist, run `gcloud projects create <id>`.
-  3. Run `gcloud services enable youtube.googleapis.com --project <id>`. It is idempotent.
-  4. Print the consent-screen page and the credentials page for the project, and the instruction to create a client of type *Web application*.
-  5. Print the redirect URI `<url>/api/auth/callback` to add.
-  6. Print the note on Google's "Testing" status: tokens expire after 7 days unless the app is published (ADR-049 *Consequences*).
-  7. Open `<url>` unless `--no-open`.
-- **Exit codes:** `0` done; `1` a `gcloud` step failed (its message shown); `2` prerequisites missing.
-- **Out of scope:** creating the OAuth client or consent screen, downloading or moving the JSON, writing env files or Kubernetes Secrets, starting YuHaul, generating the encryption key, and any secret handling.
-- **Re-running:** it is safe to re-run.
+`GET /api/auth/callback` for a browser (`wantsHTML`) redirects:
+
+- to `/setup?auth=<code>` while `completed_at` is null;
+- otherwise to `/settings?auth=<code>`, as today.
+
+`code` is `connected` or a §4.5 connection code. It also records `connection.last_attempt = {code, at}` in memory: process lifetime, cleared by the next successful connection. API (non-HTML) responses are unchanged.
+
+### 4.5 Error codes (BR-049 AC9)
+
+| BR-049 AC9 case | Code | Where it is detected | Notes |
+|---|---|---|---|
+| File not JSON, not a Google client, or wrong type | `invalid_json`, `not_google_client`, `wrong_client_type`, `missing_secret`, `file_too_large`, `file_unreadable` | Check (`credentials.error`) | |
+| Client does not list this installation's redirect URI | `redirect_missing` (also `redirect_invalid`) | Check | The web shows `expected_redirect_uri`. |
+| Google rejects the redirect URI at sign-in (`redirect_uri_mismatch`) | `sign_in_not_returned` | The web, when the guide reopens with `attempt_pending` true or no `auth` result after Connect | Google shows this error on its own page and does not return to YuHaul, so the server cannot see it. The help for this code lists `redirect_uri_mismatch` (with the expected URI) and an account not allowed. |
+| Account not allowed (not a test user; not the creating account in Personal mode) | `account_not_allowed` when Google returns `error=client_user_mismatch` or `error=access_denied` with an `error_subtype` or `error_description` naming a policy or test-user block; otherwise `sign_in_not_returned` | Callback | Fix text names the Personal-mode creating-account rule, **including a channel owned by a Brand Account**, and offers the External/Testing fallback, whose authorizations expire every 7 days. S12 determines which form Google uses. |
+| Required scope declined or unticked | `scope_declined` | Callback: token received, but the granted scopes lack one of `auth.DefaultScopes()` (the token is not stored) | |
+| Sign-in cancelled | `cancelled` | Callback: `error=access_denied` without a policy subtype | |
+| API not enabled | `api_not_enabled` | Playlist load: provider reason `accessNotConfigured`, or `SERVICE_DISABLED` in error details | `playlists.error`; the web links to enabling the API. |
+| Google unreachable or quota used up | `youtube_unreachable`, `quota_exhausted` | Playlist load (transport failure; existing `429 quota_exhausted`) | Retry later; nothing lost. |
+| Anything else | `other` | Callback or playlist load | Never a raw provider message, token or secret. |
+
+The existing playlist refresh endpoint (`POST /api/playlists/refresh`, ADR-039) records its last failure code for `playlists.error`, in memory, cleared on success. Its HTTP responses are unchanged, except that a body `{"error": <code>}` uses these codes where its current body is generic.
+
+## 5. Setup script `scripts/setup-google.sh` (BR-050 AC3–AC5)
+
+- **Inputs:** `--project <id>` (create, or use if it exists), `--url <YuHaul base URL>` (required; used for the redirect URI), `--no-open`.
+- **Steps**, each reporting `done` or `already in place`:
+  1. **Prerequisites:** `gcloud` present and an account logged in. If not, name the step and print the fix (exit 2).
+  2. **Project:** create it if absent. On refusal, name the step and the fix (exit 1).
+  3. **API:** `gcloud services enable youtube.googleapis.com --project <id>`. Billing or permission failures name the step and the fix (exit 1).
+  4. **Personal-mode page:** open `https://console.cloud.google.com/auth/overview/personal?project=<id>`, or print it when no browser can be opened or `--no-open` is given.
+  5. **Redirect URI:** print `<url>/api/auth/callback`, ready to paste.
+  6. **Manual step:** state that the OAuth client cannot be created from the command line (removed from `gcloud` in March 2026) and must be created on the opened page, then downloaded into YuHaul's data folder.
+- **Never:** prints or asks for a secret; writes files, env files or Kubernetes Secrets; starts YuHaul.
+- **Exit codes:** `0` success, `1` a named step failed, `2` prerequisites missing.
 
 ## 6. Conformance tests
 
 | # | Test |
 |---|---|
-| S1 | **Precedence:** env client ID set plus a valid file → `source env`, `file.ignored true`, auth uses the env values (existing startup tests unchanged). |
-| S2 | **Discovery:** `YUHAUL_OAUTH_CLIENT_FILE`, then `google-client.json`, then a single `client_secret_*…json`. Two matching files → `ambiguous_files`. None → `no_file`. |
-| S3 | **Validation:** one fixture per state of §3.2/§3.3, including an `installed` client, 64 KiB + 1 byte, a bad client ID, no secret, a redirect with the wrong path, an `http` non-localhost redirect, two candidates, `YUHAUL_OAUTH_REDIRECT_URL` not in the list, and a file whose `token_uri` points elsewhere (still `ok`, and the token endpoint is Google's). |
-| S4 | **Activation:** disabled at start, valid file, Check → `Configured()` is true on the **same** `*Service`, and `POST /api/auth/initiate` works. A second Check gives `ok` with no second activation. A changed file → `restart_required` and the running client is unchanged. A removed file → `file_missing`, `active: true`, and auth still configured. |
-| S5 | **Encryption key:** missing or undecodable → `waiting_for_encryption_key` and no activation. |
-| S6 | **No secret leaks:** for every fixture, no response body and no log line contains the secret or any 8-character substring of it. |
-| S7 | **Same-origin:** `Sec-Fetch-Site: cross-site` → `403`. `Origin: https://evil.example` → `403`. `Sec-Fetch-Site: same-origin` → `200`. No headers → `200`. A body → `400`. |
-| S8 | **Derived state:** each step's state changes with its fact (disconnect, delete the last route, remove the playlist list row). `complete` and `next_step` follow §4.1. An install with an env client, a connection and one route is `complete` with no `setup_finished_at` row (the owner's case). |
-| S9 | **Finish:** writes once; a second call keeps the first time; `complete` becomes true. |
-| S10 | **Concurrency:** 10 concurrent Checks on a valid file activate once (`-race`). |
-| S11 | **Script:** a `shellcheck`-clean run against a stub `gcloud` on `PATH` covers a new project, an existing project, a `gcloud` failure (exit 1), missing `gcloud` (exit 2), and that it writes no file and prints no secret. |
-| S12 | **Manual Personal-mode run (recorded):** from an empty data folder, through the script, file Check, connect, playlist load, a route and a first haul. |
+| S1 | **Precedence:** env client ID plus a valid file → `source env`, `ignored true`, `credentials ok`; existing startup tests are unchanged. |
+| S2 | **Discovery:** `YUHAUL_OAUTH_CLIENT_FILE`, then `google-client.json`, then a single `client_secret_*…json`; two matches give `ambiguous_files`; none gives `no_file`. A file saved exactly as Google downloads it is accepted unmodified. |
+| S3 | **Validation:** one fixture per §3.2/§3.3 code, including `installed`, 64 KiB + 1, a bad client ID, no secret, an expected URI not listed, a wrong path, `http` on a non-localhost host, and a `token_uri` pointing elsewhere (still `ok`, using Google's token endpoint). The expected URI is checked from `YUHAUL_OAUTH_REDIRECT_URL`, from `Host`, and from `X-Forwarded-Proto`/`X-Forwarded-Host`. |
+| S4 | **Activation:** disabled, then Check with a valid file → the same `*Service` is configured and `/api/auth/initiate` works. A second Check does not activate again. A changed file gives `restart_required`; a removed file gives `file_missing` with `active: true`. |
+| S5 | **Encryption key:** missing or invalid gives its code and no activation. |
+| S6 | **No secret leaks:** for every fixture, no response or log contains the secret or any 8-character substring of it. |
+| S7 | **Steps:** each step's state follows its fact, including a step done outside the guide (lookback saved in Settings; route saved in the editor; env credentials). `next_step` and `attention` follow §4.1. |
+| S8 | **Completion mark:** written once when the required steps first complete (by GET or by run admission); backfilled at startup for a database with a production run (the owner's case: `completed_at` set, nothing forced, Haul Now allowed); never removed. After the mark, disconnecting gives `attention = connection`, with no forced guide and no run refusal. |
+| S9 | **Run gate:** on a fresh database, Haul Now, a queue retry and a due scheduled slot are refused (`409 setup_incomplete`; a scheduler WARN once per slot) before any row is written. A dry run is not refused. After the mark, all start normally. A fresh database's `schedule_enabled` is absent, so off. |
+| S10 | **Callback codes:** fake OAuth callbacks with `error=access_denied`, `error=client_user_mismatch`, a granted-scope set missing `youtube`, and success → `cancelled`, `account_not_allowed`, `scope_declined` (no token stored), `connected`. Each redirects to `/setup?auth=…` before the mark and to `/settings?auth=…` after it. `last_attempt` is set. |
+| S11 | **Playlist codes:** a fake YouTube returning `accessNotConfigured`, `SERVICE_DISABLED`, a quota refusal and a transport failure → `api_not_enabled`, `api_not_enabled`, `quota_exhausted`, `youtube_unreachable`. Success clears the code. |
+| S12 | **Concurrency:** 10 concurrent Checks on a valid file activate once (`-race`). |
+| S13 | **Script:** `shellcheck`-clean, against a stub `gcloud` on `PATH`: a new project; a rerun reporting everything already in place; project creation refused (exit 1, step named); API enable refused (exit 1); no `gcloud` or no login (exit 2); `--no-open` prints the Personal-mode link. No file is written and no secret is printed. |
+| S14 | **Manual Personal-mode run (recorded):** from an empty data folder: script, terms, file Check, connect, playlist load, then skip the optional steps. Record whether Personal mode's downloaded file is a `web` client. **Brand-Account check:** consent while choosing a channel owned by a Brand Account; record whether Google answers `client_user_mismatch` (and whether it redirects back with it), and whether `channels.list?mine=true` returns that channel. |
 
 ## Derived from
 
 - [ADR-049 — First-Run Setup: Google Client File, In-Process Activation and Derived Wizard State](../decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md)
+- [BR-049 — Guided First-Run Setup](../../requirements/requirements/br-049-guided-first-run-setup.md)
+- [BR-050 — Installation Guide and Setup Script](../../requirements/requirements/br-050-installation-guide-and-setup-script.md)

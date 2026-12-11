@@ -1,129 +1,170 @@
 ---
 type: decision
 title: "ADR-049 — First-Run Setup: Google Client File, In-Process Activation and Derived Wizard State"
-description: YuHaul reads Google's downloaded web-client JSON from a file in its data folder (or a mounted path), checks it on demand, and activates OAuth in the running process the first time valid credentials appear. No secret is ever typed into or sent through the web app. Environment variables keep precedence, so existing installs are untouched. The wizard's state is derived from facts the server already has, plus one stored "setup finished" mark. Pasting the secret into the wizard is an owner decision with three options. The setup script only creates the Google project, enables the API and prints what to do next.
+description: YuHaul reads Google's downloaded web-client JSON from a file (its data folder, or YUHAUL_OAUTH_CLIENT_FILE), checks it on demand, and activates OAuth in the running process the first time valid credentials appear. The owner decided on 2026-12-12 that the wizard never accepts the secret through the web page. Environment variables keep precedence, so existing installs are untouched. Setup progress is derived from real state (BR-049's five required steps and three optional ones); one server-written completion mark separates a fresh install, where the guide is forced and production runs are refused, from an established one. The setup script does only the Google project, the API and the Personal-mode page.
 tags: [architecture, decision, setup, onboarding, oauth, security, personal-mode, configuration]
 timestamp: 2026-12-12T00:00:00Z
 ---
 
-**Status:** proposed technical decision, 2026-12-12. Not implemented. One part waits for an owner decision: whether the wizard may also accept a pasted or uploaded secret (see [For the owner](#for-the-owner-may-the-wizard-accept-the-secret)). Everything else is ready and does not depend on that answer. The specifier's requirement on `feat/first-run-setup` was not available when this was written; if it promises something different, it wins on product meaning and this decision is rechecked. The exact contract is [ARS-027](../spec/ars-027-first-run-setup-api.md). Independent critique is recommended before implementation.
+**Status:** accepted technical decision, 2026-12-12. Not implemented. **Owner decision 2026-12-12: file only** ("do as recommended"); see [Owner decision](#owner-decision-2026-12-12-file-only). Reconciled the same day with [BR-049](../../requirements/requirements/br-049-guided-first-run-setup.md) and [BR-050](../../requirements/requirements/br-050-installation-guide-and-setup-script.md) (`5c2a695`, `feat/first-run-setup`), which win on product meaning, and corrected for Google's Personal mode (critic, sources fetched 2026-12-12). See [Revision](#revision-2026-12-12-requirements-owner-decision-personal-mode). The exact contract is [ARS-027](../spec/ars-027-first-run-setup-api.md). It depends on BR-047's agreement gate ([ARS-023](../spec/ars-023-terms-and-privacy-agreement.md), proposed and not built), which provides required step 1.
 
 ## Decision
 
 1. **Credentials come from a file, read on demand.**
-   - YuHaul reads Google's downloaded **web-client JSON** from its data folder: the folder that holds the database (`/data` in the container). The file can be called `google-client.json`, or it can keep Google's own name `client_secret_<id>.apps.googleusercontent.com.json` if exactly one such file is there. `YUHAUL_OAUTH_CLIENT_FILE` names another path, for example a Kubernetes Secret mounted as a file.
-   - The wizard tells the user where to save the file and offers **Check**. Check makes the server read the file again.
-   - The first time valid credentials appear, the server **activates OAuth in the running process**, with no restart.
-   - The secret never passes through the browser and is never stored in SQLite by this path.
-2. **Environment variables keep precedence.** If `YUHAUL_OAUTH_CLIENT_ID` is set, the environment is used exactly as today and any file is ignored; the status reports the ignored file. The owner's install changes in nothing.
-3. **Changing credentials that are already active needs a restart.** The wizard shows `restart_required` when the file no longer matches the active client.
-4. **Wizard state is derived.** `GET /api/setup` reports each setup fact: encryption key, client credentials, YouTube connection, playlists loaded, first route, first haul. It also reports the next incomplete step and whether setup is complete. The only stored state is one mark, `setup_finished_at`, written when the user finishes or skips the wizard. An install that already has a working client, a connection and a route counts as complete without the mark. That is how the owner's install never sees the wizard.
-5. **Pasting or uploading the secret in the wizard is not built** unless the owner chooses it (options below). The recommendation is not to.
-6. **The setup script** creates or selects the Google Cloud project, enables `youtube.googleapis.com`, prints the Google Cloud console pages and the exact redirect URI, and opens YuHaul's own address. The wizard takes over from there. Google offers no command to create an ordinary OAuth web client `[unverified against current gcloud]`, so the console steps stay manual and the wizard guides them.
+   - YuHaul reads Google's OAuth client JSON **exactly as downloaded** (BR-049 AC5) from its data folder (`/data`). The file can be called `google-client.json`, or keep Google's own name `client_secret_<id>.apps.googleusercontent.com.json` if exactly one such file is there. `YUHAUL_OAUTH_CLIENT_FILE` names another path, for example a Kubernetes Secret mounted as a file.
+   - The guide tells the owner where to save it and offers **Check**. Check makes the server read the file again. The first time valid credentials appear, the server **activates OAuth in the running process**, with no restart.
+   - The secret never passes through the browser, and is never shown, logged or stored in SQLite.
+2. **Environment variables keep precedence.** If `YUHAUL_OAUTH_CLIENT_ID` is set, the environment is used exactly as today. Any file is ignored and reported as ignored. The guide shows the credentials step as complete (AC5).
+3. **Changing active credentials needs a restart.** The guide shows `restart_required` when the file no longer matches the active client. "Replace the client credentials" from AC8 means replacing the file, then restarting.
+4. **Setup progress is derived from real state (AC6).** `GET /api/setup` reports BR-049's steps in order:
+   - required: terms, Google client, credentials, YouTube connection, playlists loaded;
+   - optional: first route, initial lookback, schedule.
 
-**Example (Personal mode).**
+   Each step is complete exactly when its fact holds.
+5. **One completion mark: fresh install or established install.** The server writes `settings.setup_completed_at` the first time it observes all five required steps complete. At startup it also writes the mark for an existing install that has any production run, so the owner's install is never treated as fresh.
+   - **No mark (fresh install):** the guide is forced (every page leads to it, AC7), and production runs are refused (`409 setup_incomplete`, AC3).
+   - **Mark present (established install):** the guide is reachable from Settings with live status (AC8). A required step that later fails is reported as the `attention` step and linked to; nothing is forced or blocked by setup.
+6. **Scheduled hauls stay off on a fresh install.** Today `schedule_enabled` is off when absent, so nothing changes. The guide's optional schedule step, or Settings, turns it on.
+7. **Errors have codes.** Each failure in a step carries an enumerated code that the web turns into BR-049 AC9's messages. Google's own error pages cannot all be seen from YuHaul; ARS-027 §4.5 says which cases are told apart directly and which are explained when a sign-in does not come back.
+8. **The setup script** (BR-050) does three things:
+   - creates or uses the project and enables `youtube.googleapis.com`;
+   - opens Google's Personal-mode page for the project, or prints its link;
+   - prints this installation's redirect URI, and reports every part already in place.
 
-1. The user runs the setup script. It creates project `yuhaul-ana`, enables the YouTube Data API, and prints:
-   - "Create an OAuth client of type *Web application* at https://console.cloud.google.com/apis/credentials?project=yuhaul-ana";
-   - "Add this redirect URI: `http://localhost:8080/api/auth/callback`".
+   It handles no secret. Google removed the OAuth client commands from `gcloud` in March 2026 (BR-050, research relayed), so the client is created on the opened page.
 
-   Then it opens http://localhost:8080.
-2. Yu's wizard shows step 2, "Give YuHaul your Google client". The user downloads the JSON from Google and saves it into the YuHaul folder.
-3. They press **Check**. The server reads `client_secret_123-abc.apps.googleusercontent.com.json`, finds a `web` client whose redirect URIs include `http://localhost:8080/api/auth/callback`, and activates OAuth.
-4. The wizard moves to "Connect YouTube".
+**Example (Personal mode, Docker on the owner's laptop).**
+
+1. The owner runs `scripts/setup-google.sh --project yuhaul-ana --url http://localhost:8080`. It creates the project, enables the API, opens `https://console.cloud.google.com/auth/overview/personal?project=yuhaul-ana`, and prints `http://localhost:8080/api/auth/callback`.
+2. On that page the owner creates the client and downloads `client_secret_123-abc.apps.googleusercontent.com.json` into the YuHaul folder.
+3. In YuHaul, Yu shows the terms. The owner agrees.
+4. Steps 2–3 then show the client step. The owner presses **Check**: the file is a Web client that lists the redirect URI, so OAuth activates.
+5. **Connect YouTube** succeeds. **Load playlists** loads 42 playlists.
+6. The guide offers a first route, the lookback and the schedule. The owner skips them, and the Board opens.
+7. Because no route exists, the guide warned that a haul now would reject everything it finds. Haul Now stays available.
 
 ## Problem
 
-The server builds its OAuth configuration once at startup from `YUHAUL_OAUTH_CLIENT_ID`, `YUHAUL_OAUTH_CLIENT_SECRET` and `YUHAUL_OAUTH_REDIRECT_URL`. These come from the Kubernetes Secret `yuhaul-oauth` (`cmd/server/main.go:441–445`, `k8s/deployment.yaml:57–76`). When the client ID is empty, auth runs as `auth.NewDisabledService()` and the encryption key is never decoded (`main.go:121–148`). A first-time user therefore has to create a Google project and an OAuth client, copy three values into environment variables or a Secret, and restart. The owner wants a guided first run instead, with Yu leading the user through setup, and approved reading Google's downloaded JSON directly.
+The server builds its OAuth configuration once at startup from three environment variables (`cmd/server/main.go:441–445`, Secret `yuhaul-oauth`). When the client ID is empty, auth runs disabled (`main.go:121–148`). The owner wants a guided first run (BR-049) with an install guide and script (BR-050), and YuHaul reading Google's downloaded client JSON directly.
 
 **Facts checked.**
 
-- **The JSON shape.** Google's web-client JSON nests the values under `web`: `client_id`, `client_secret` and `redirect_uris` (a list), plus `auth_uri` and `token_uri`. `golang.org/x/oauth2/google.ConfigFromJSON` (v0.37.0, already a dependency) reads exactly these. It also accepts an `installed` (desktop) client, and silently uses `redirect_uris[0]` and the file's `auth_uri`/`token_uri` (`google/google.go:44–81`). ARS-027 therefore uses its own parser with stricter rules.
-- **Access protection.** YuHaul has no login. Access is protected by Traefik BasicAuth at the ingress, and local access (port-forward, `docker run`) is an explicit trusted bypass ([ADR-010](adr-010-traefik-basic-auth-ingress-boundary.md)). Personal mode is local access.
-- **Google's "Testing" status.** An External app left in "Testing" receives refresh tokens that **expire after 7 days** for any scope beyond basic profile, which includes the YouTube scope. Source: Google's [OAuth 2.0 overview](https://developers.google.com/identity/protocols/oauth2), "Refresh token expiration". See Findings.
+- **The JSON shape.** Google's web-client JSON nests `client_id`, `client_secret` and `redirect_uris` (a list) under `web`, as `golang.org/x/oauth2/google.ConfigFromJSON` v0.37.0 reads it. That function also accepts desktop (`installed`) clients, and silently uses `redirect_uris[0]` and the file's `auth_uri`/`token_uri` (`google/google.go:44–81`). ARS-027 therefore uses stricter rules.
+- **Access protection.** YuHaul has no login. Access is protected by Traefik BasicAuth at the ingress, and local access is an explicit trusted bypass ([ADR-010](adr-010-traefik-basic-auth-ingress-boundary.md)).
+- **Google's Personal mode** (critic, sources fetched 2026-12-12; Google Cloud help answers 15549945 and 15544987).
+  - It is its own user type, with no Testing or In-production status.
+  - Its apps are not subject to the OAuth user cap or the 7-day test-user token expiry, and show no unverified-app screen.
+  - Only the creating Google account can authorize; any other account gets `client_user_mismatch`.
+  - An existing External project cannot be converted; it needs a new project.
+  - **Unknown:** whether a channel owned by a **Brand Account** works. Many YouTube channels are Brand Accounts. Test S14 checks it.
+- **The fallback.** An External app in Testing status gets YouTube refresh tokens that expire after 7 days (Google's OAuth 2.0 overview). Any refresh token can also stop working: unused for six months, revoked, over the 100-tokens-per-client limit, or by Workspace admin policy. All of these show up as `invalid_grant` on renewal.
+- **Unknown:** whether Personal mode's downloaded file is a `web` client. ARS-027 accepts only `web` (AC5). S14 checks this; if Personal mode produces another type, this decision is reopened.
 
 ## Satisfies
 
-The owner-approved first-run wizard, Personal-mode install guide, setup script, and reading of the downloaded client JSON (relayed 2026-12-12). The formal requirement is being written on `feat/first-run-setup`. Existing: [BR-001 — Secure YouTube Account Connection](../../requirements/requirements/br-001-secure-youtube-account-connection.md), unchanged.
+| Requirement | How |
+|---|---|
+| [BR-049](../../requirements/requirements/br-049-guided-first-run-setup.md) AC1 | Auth disabled is a normal startup; the web opens the guide while there is no completion mark. |
+| BR-049 AC2 | `GET /api/setup` step list, in BR-049's order, with required and optional marked. |
+| BR-049 AC3 | Run admission refuses `setup_incomplete` before the completion mark. The schedule defaults to off. The route count drives the warning before Haul Now. |
+| BR-049 AC4 | Satisfied elsewhere: the guide's content (designer). The architecture supplies the redirect URI, the scopes and the `client_user_mismatch` code. |
+| BR-049 AC5 | File as downloaded; strict validation; client ID and listed redirect URIs shown; secret never shown or logged; env installs complete. |
+| BR-049 AC6–AC8 | Derived steps, `next_step`, the completion mark, the `attention` step, and re-entry from Settings. |
+| BR-049 AC9 | Error codes (ARS-027 §4.5). |
+| [BR-050](../../requirements/requirements/br-050-installation-guide-and-setup-script.md) AC3–AC5 | Script contract (ARS-027 §5). AC1–AC2 (the guide's text) are satisfied elsewhere. |
+| [BR-001](../../requirements/requirements/br-001-secure-youtube-account-connection.md) AC4, AC11 | The secret is never displayed or logged. |
 
 ## Decision drivers
 
-1. **No new way for a stranger to install their own Google client** before the owner does, in any deployment, including local ones without BasicAuth.
-2. Existing installs keep working with no change.
-3. No restart in the guided path, because a Personal-mode container may not restart itself.
-4. Secrets are never shown back, logged, or sent through the browser unless the owner explicitly accepts that.
-5. As little new state as possible: the wizard should be wrong only when the facts are.
+1. No way for a stranger to install their own Google client before the owner does, in any deployment, including local ones without BasicAuth.
+2. Existing installs keep working with no change: not forced into the guide, not blocked from hauling.
+3. No restart in the guided path.
+4. Secrets are never shown back, logged, or sent through the browser.
+5. Progress follows real state (AC6). Stored state is limited to what real state cannot express: "this install has been set up once".
 
 ## Options and comparison
 
-### 1. How client credentials get in
+### 1. How client credentials get in (owner decision, 2026-12-12)
 
-| Option | How | Security exposure | Verdict |
+| Option | How | Security exposure | Outcome |
 |---|---|---|---|
-| **(a) File only (chosen)** | Saved or mounted file. The wizard guides, and Check makes the server read it. | None new. Only someone who can write the data folder or the Secret can install credentials, and they already control the host. Check carries no secret, so a forged Check (CSRF) can at most cause a harmless re-read. Nothing to display or replace through HTTP. | Chosen. The friction is one "save the file into this folder" step. |
-| (b) Paste or upload into the wizard, stored encrypted in SQLite | `POST` with the JSON. Stored with `YUHAUL_ENCRYPTION_KEY`. Activated in process. | **First come, first served:** before setup, whoever reaches the URL first can install their own client. Behind BasicAuth that is only the owner; in Personal mode, anyone who can reach the port (the LAN, if Docker publishes on `0.0.0.0`). **CSRF:** any web page the owner visits can submit a form or `multipart` upload to `http://localhost:8080` without a CORS preflight; no endpoint checks `Origin` today. **Replacement after setup:** the same exposure lets someone swap the client, disconnecting the owner or putting their own Google project behind the owner's consent. **Redirect abuse:** if the redirect URI were taken from the submitted JSON, the owner's authorization code could be sent to the attacker's server, giving them a refresh token for the owner's YouTube account. **Display:** the secret must never come back in any response. These are mitigable (setup token, same-origin checks, redirect fixed to YuHaul's own callback, before-setup only, write-only secret), at the cost of a new secret-ingesting endpoint and a stored secret. | Owner decision (below). Not recommended. |
-| (c) Both | (a) and (b) | All of (b)'s exposure, plus a precedence rule between stored and file credentials. | Same owner decision. |
+| **1. File only** | The file is saved or mounted; Check makes the server read it. | None new. Only someone who can write the data folder or the Secret can install credentials, and they already control the host. Check carries no secret, so a forged Check can at most cause a harmless re-read. | **Chosen by the owner.** |
+| 2. Paste or upload, protected by a printed one-time setup code | A secret-accepting endpoint, usable only with the code from the startup log, only before setup, and only same-origin. Secret stored encrypted in SQLite. | Small, but real: a new endpoint that ingests secrets, a stored copy of the secret, and a code that can leak through shared logs. | **Rejected.** It adds a secret-handling surface and stored secret for one fewer file-manager step. The file route gives the same result with no new exposure. |
+| 3. Paste or upload, no code | Same endpoint, unprotected before setup. | **First come, first served:** in Personal mode, anyone who reaches the port, or a malicious page through CSRF, could install their own client before the owner. **Replacement:** the same path lets someone swap the client later. **Redirect abuse:** a redirect taken from submitted JSON could send the owner's authorization code to an attacker. | **Rejected.** Unacceptable without BasicAuth in front, and Personal mode has none. |
 
 ### 2. Activation
 
 | Option | Why it wins or loses |
 |---|---|
-| **One-time in-process activation (chosen)** | `auth.Service` moves from not configured to configured exactly once, under its mutex. The many components that hold `authSvc` see it with no rewiring. Replacing active credentials stays a restart, which avoids invalidating live renewals mid-flight. |
-| Self-restart (exit and rely on the supervisor) | Personal-mode `docker run` without `--restart` would just stop. Kubernetes would restart, but with a visible gap. Rejected. |
-| Full hot-swap of active credentials | Must coordinate with in-flight renewals, dispatch fences and stored tokens issued to the old client. Much complexity for a rare event. Rejected; restart instead. |
+| **One-time in-process activation (chosen)** | `auth.Service` moves from not configured to configured once, under its mutex. Every holder of `authSvc` sees it. Replacing active credentials stays a restart, which avoids racing live renewals. |
+| Self-restart | A Personal-mode `docker run` without `--restart` would just stop. Rejected. |
+| Full hot-swap | Must coordinate in-flight renewals, dispatch fences and tokens issued to the old client. Rejected; restart instead. |
 
-### 3. Wizard state
+### 3. Setup state
 
 | Option | Why it wins or loses |
 |---|---|
-| **Derived facts plus one "finished" mark (chosen)** | The wizard is never out of step with reality. Resuming is automatic (the next step is the first incomplete fact), and existing installs are complete by their facts. |
-| A stored step machine | It can drift from the facts (a user disconnects; a file is removed) and needs a migration for existing installs. Rejected. |
-| Web-only (localStorage) | Per browser, so a second device would show the wizard again. Rejected. |
+| **Derived steps plus a server-written completion mark (chosen)** | AC6: steps follow real state, including steps done in Settings or by the operator. The mark separates "never set up" (forced guide, refused runs: AC3, AC7) from "set up once, something broke" (attention, AC8), which real state alone cannot distinguish. An existing install gets the mark at startup, so it is untouched. |
+| Derived only, no mark | An established install whose playlist list was never loaded, or whose account is disconnected, would be forced back into the guide and blocked from hauling. That violates AC8 and the "untouched" goal. Rejected. |
+| A user-written "finished" mark (this ADR's first version) | Not in BR-049: the guide closes when the required steps are complete (AC8), not when the user clicks Finish. Rejected. |
+| A stored step machine, or browser-only state | Drifts from the facts (AC6), and is per browser (AC7). Rejected. |
 
 ### 4. Setup script
 
 | Option | Why it wins or loses |
 |---|---|
-| **Google-side only (chosen):** project, API, printed console links and redirect URI, open YuHaul | No secrets. Idempotent. It does not duplicate the wizard's checks. |
-| Also download or move the JSON, write env files, start the container | Handles the secret, varies by platform, and duplicates the wizard. Rejected. |
+| **Google side only (chosen):** project, API, Personal-mode page, redirect URI | No secrets, rerun-safe, and it does not duplicate the guide (BR-050 AC3–AC5). |
+| Also handle the JSON, env files or containers | Handles secrets, varies by platform, and duplicates the guide. Rejected. |
 
-## For the owner: may the wizard accept the secret?
+## Owner decision (2026-12-12): file only
 
-**What you are choosing.** Whether a new user may give YuHaul its Google client by pasting or uploading it in the web page, instead of saving a file into YuHaul's folder. The file route is built in either case.
-
-| Option | What it means for you | What it risks |
-|---|---|---|
-| **1. File only (recommended)** | The wizard says: "Save the file you downloaded into your YuHaul folder, then press Check." One extra step in a file manager. | Nothing new. |
-| 2. Paste or upload, protected by a setup code | When YuHaul starts for the first time, it prints a one-time setup link with a code in its log, for example `http://localhost:8080/setup#code=…`. The setup script shows it. Pasting works only with that code, only until setup is finished, and only from YuHaul's own page. Afterwards, credentials can only change through the file and a restart. | Little. Someone would need the printed code. The cost is a secret-accepting endpoint, a stored encrypted secret, and the need to find the code (easy with the script; one log command without it). |
-| 3. Paste or upload, no code | Simplest for the user. | In Personal mode, anyone on your network who reaches YuHaul first, or a malicious web page you visit while YuHaul runs, could install their own Google client before you do. Not acceptable without BasicAuth in front. |
-
-If you choose option 2, the architect adds its contract to ARS-027: setup token, same-origin rule, fixed redirect, write-only secret, `before setup` window, and precedence below the file. Nothing already built changes.
+The owner chose option 1: "do as recommended". The guide never accepts the client secret through the web page. The owner saves Google's downloaded file into YuHaul's data folder, or points `YUHAUL_OAUTH_CLIENT_FILE` at it, and presses Check. Options 2 and 3 are rejected for the reasons in the table above. This closes the open question in BR-049 AC5 about how credentials are given; how they are stored follows: as a file, managed by the operator, never in SQLite.
 
 ## Precedence, compatibility and migration
 
-1. **Environment.** `YUHAUL_OAUTH_CLIENT_ID` non-empty means the environment is used exactly as today: all three values, the same validation and the same startup failure on errors. Files are not read for credentials, but are reported as `ignored`.
-2. **File.** `YUHAUL_OAUTH_CLIENT_FILE` if set, else `google-client.json` in the data folder, else exactly one `client_secret_*.apps.googleusercontent.com.json` there. It is read at startup and on Check. `YUHAUL_OAUTH_REDIRECT_URL`, if set, picks the redirect URI and must be in the file's list.
-3. **Nothing.** Auth stays disabled, as today with an empty client ID, and the wizard guides the user.
+1. **Environment.** `YUHAUL_OAUTH_CLIENT_ID` non-empty means today's behavior: all three values and today's validation. A file is reported as `ignored`.
+2. **File.** `YUHAUL_OAUTH_CLIENT_FILE`, else `<data dir>/google-client.json`, else exactly one `client_secret_*.apps.googleusercontent.com.json` in the data dir. It is read at startup and on Check.
+3. **None.** Auth is disabled, as today with an empty client ID.
 
-**Encryption key.** `YUHAUL_ENCRYPTION_KEY` stays required for a configured client, because tokens are stored encrypted. If it is missing or invalid, the client step reports it and activation waits. The server does **not** generate one: a key file stored beside the database would protect nothing against a copy of that folder. The install guide and Personal-mode command supply it.
-
-**Migration.** None. No schema change: the finished mark is one row in the existing `settings` table. Existing Kubernetes installs keep `yuhaul-oauth` and their env vars. A Kubernetes user may instead mount the downloaded JSON as a Secret file and set `YUHAUL_OAUTH_CLIENT_FILE`.
+- **Encryption key.** `YUHAUL_ENCRYPTION_KEY` stays required to activate a client. The server never generates one, because a key file beside the database protects nothing against a copy of that folder.
+- **Migration.** No schema change; the mark is a row in `settings`. The startup backfill writes `setup_completed_at` for an install that has any `run` with `run_type IN ('scheduled','manual')`, using the earliest such run's `started_at`. The owner's install therefore never sees a forced guide or a `setup_incomplete` refusal.
 
 ## Consequences
 
-- **Positive.** A first run needs no env vars for the client and no restart. No secret crosses HTTP. The wizard reflects reality and resumes anywhere. The owner's install is untouched.
-- **Negative.** Changing the client needs a restart. Personal mode needs a file-manager step.
-- **Security finding, outside this decision (not blocking, needs an owner).** No state-changing endpoint checks `Origin` or `Sec-Fetch-Site`. In Personal mode, without BasicAuth, any web page the user visits can make the browser send simple cross-site `POST`s to `localhost:8080`. Endpoints that accept a body-less `POST` (Run Now, Stop, Discard and similar) could be triggered. BasicAuth does not stop this either, because browsers resend cached BasicAuth credentials cross-site. A small global middleware (reject unsafe methods whose `Sec-Fetch-Site` is `cross-site`, or whose `Origin` does not match the request host) would close it. Recommended as its own decision before Personal mode is promoted. ARS-027's endpoints apply that rule already.
-- **Product finding (for the specifier and owner).** Google's "Testing" status expires refresh tokens after 7 days, so a Personal-mode user who leaves the app in Testing must reconnect every week. Publishing to "In production" removes the limit, but publishing may require homepage and privacy-policy URLs and shows an "unverified app" warning. The install guide must say this, and the wizard should explain a weekly reconnect. Which route the guide recommends is a product decision.
-- **Exposure in Personal mode generally.** A `docker run -p 8080:8080` publishes on every interface. The guide should use `-p 127.0.0.1:8080:8080`, consistent with ADR-010's local-access bypass.
-- **Agreement gate.** If ARS-023's agreement gate is built, `GET /api/setup` and Check must be reachable before agreement, or the wizard must contain the agreement step. The specifier and designer decide which.
+- **Positive.** A first run with no env vars for the client and no restart. No secret crosses HTTP. Progress is real and resumable from any browser. Established installs are untouched.
+- **Negative.** Changing the client needs a restart. Personal mode has a file-manager step.
+- **Dependency.** Required step 1 needs BR-047's agreement gate (ARS-023, not built). The wizard cannot ship before it. With the gate, `GET /api/setup` answers `403 agreement_required` before agreement, and the web treats that answer as "step 1 incomplete"; no exemption is needed.
+- **Security, existing, decided separately.** No state-changing endpoint checks `Origin` or `Sec-Fetch-Site`. This is fixed by the global same-origin rule of ADR-050 (branch `docs/csrf-same-origin`, which ships ahead of the guide). ARS-027's endpoints rely on it.
+- **Personal mode and Brand Accounts.** If a Brand-Account channel cannot be authorized in Personal mode (`client_user_mismatch`), the guide's fix offers the External/Testing fallback, whose authorizations expire every 7 days (BR-049 AC4, AC9). S14 settles this.
+- **Ordinary token loss.** Revocation, six months unused, the 100-token limit or admin policy are surfaced as the `attention` step "connection" with `reconnect_required` (from the existing authorization state). They are not part of first-run setup.
+- **Exposure in Personal mode.** The guide should publish the port on `127.0.0.1` only, consistent with ADR-010's local-access bypass.
 
 ## Confirmation
 
-ARS-027 §6 lists the tests. Ready for implementation: everything except owner option 2 or 3. Implementation proof: the ARS-027 tests, plus one manual Personal-mode run from an empty folder to a first haul, recorded by the coder. **Reconsider** if the owner chooses option 2, if Google gains an API to create web clients (the script could then do more), or if credential rotation becomes frequent (a hot-swap).
+ARS-027 §6 lists the tests, including S14, the manual Personal-mode run with the Brand-Account check. Ready for implementation once ARS-023 is built or built with it. **Reconsider** if:
+
+- Personal mode's downloaded file is not a `web` client;
+- Brand Accounts fail in Personal mode and the owner wants a different main route;
+- Google again offers commands to create OAuth clients;
+- credential rotation becomes frequent.
+
+## Revision 2026-12-12: requirements, owner decision, Personal mode
+
+| Source | Change |
+|---|---|
+| BR-049 AC2 | Steps follow BR-049: terms first, then Google client, credentials, connection, playlists (required); route, lookback, schedule (optional). The first version listed route and first haul as setup steps. |
+| BR-049 AC3, AC7, AC8 | "Complete if client, connection and route" and the user-written `setup_finished_at` mark (with `POST /api/setup/finish`) are replaced by the five required steps and a server-written `setup_completed_at` mark. That mark is backfilled for installs with production runs, and gates the forced guide and run admission. Routes are optional. |
+| BR-049 AC5, AC9 | The status shows every redirect URI the file lists, and the expected one. Enumerated error codes (ARS-027 §4.5). |
+| BR-050 AC3–AC5 | The script opens the Personal-mode page (not YuHaul), states that the client cannot be created from the command line, reports parts already done, and names the failing step. |
+| Owner, 2026-12-12 | File only; options 2 and 3 rejected. |
+| Critic, Personal mode | The claim that Personal-mode users must reconnect weekly unless they publish is withdrawn: Personal mode has no publishing status and no 7-day expiry. `client_user_mismatch` maps to "account not allowed", with the Brand-Account fix and the fallback. S14 (the manual run) adds the Brand-Account check. |
+| CSRF finding | Moved to ADR-050. |
 
 ## Derived from
 
+- [BR-049 — Guided First-Run Setup](../../requirements/requirements/br-049-guided-first-run-setup.md)
+- [BR-050 — Installation Guide and Setup Script](../../requirements/requirements/br-050-installation-guide-and-setup-script.md)
 - [ADR-010 — Protect YuHaul Ingress with Traefik BasicAuth](adr-010-traefik-basic-auth-ingress-boundary.md)
 - [ADR-039 — Saved Playlist List with Explicit Refresh](adr-039-saved-playlist-list-with-explicit-refresh.md)
+- [ADR-041 — Terms and Privacy Agreement Gate](adr-041-terms-and-privacy-agreement-gate.md)
 - [ADR-043 — Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](adr-043-schedule-zone-storage-and-wall-clock-slots.md)

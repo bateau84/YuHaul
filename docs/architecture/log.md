@@ -10,6 +10,20 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-12
 
+**First-run setup reconciled with BR-049/BR-050, owner decision recorded, Personal mode corrected ([ADR-049](decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md), [ARS-027](spec/ars-027-first-run-setup-api.md); now accepted).**
+
+- **Steps.** They follow BR-049 AC2: terms, Google client, credentials, connection and playlists are required; route, lookback and schedule are optional. The rule "complete if client, connection and route", the user-written `setup_finished_at` mark and `POST /api/setup/finish` are removed.
+- **Completion mark.** A server-written `setup_completed_at`, set when the required steps first complete and backfilled at startup for any install with a production run, gates the forced guide and refuses production runs with `409 setup_incomplete` on a fresh install (AC3, AC7). After it, a broken step is only an `attention` notice (AC8).
+- **Redirect URIs.** The status shows every listed redirect URI and this installation's expected one (AC5).
+- **Error codes.** Enumerated for AC9. `redirect_uri_mismatch` and some account blocks happen on Google's pages, so they are explained as `sign_in_not_returned`.
+- **Callback.** It redirects to `/setup?auth=<code>` on a fresh install.
+- **Script.** It opens the Personal-mode page.
+- **Owner decision 2026-12-12.** File only; paste with a setup code, and paste without a code, are both rejected.
+- **Personal mode (critic, sources fetched 2026-12-12).** It has no publishing status and no 7-day expiry, so the weekly-reconnect claim is withdrawn. `client_user_mismatch` maps to "account not allowed", with the Brand-Account fix and the External/Testing fallback. The manual run S14 adds the Brand-Account check.
+- **CSRF.** The finding is moved to ADR-050 (branch `docs/csrf-same-origin`).
+
+This branch now also contains the BR-049/BR-050 commit (`5c2a695`), so the links resolve.
+
 **First-run setup designed ([ADR-049](decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md), [ARS-027](spec/ars-027-first-run-setup-api.md); proposed, not implemented).** For the owner-approved guided first run.
 
 - **Credentials.** YuHaul reads Google's downloaded web-client JSON (`web.client_id`, `client_secret` and `redirect_uris`, verified against `golang.org/x/oauth2/google.ConfigFromJSON`) from its data folder or `YUHAUL_OAUTH_CLIENT_FILE`, on startup and on the wizard's Check. Its own stricter parser rejects desktop clients, ignores the file's endpoints and never takes the redirect from the request. It activates OAuth once in the running process; changing active credentials needs a restart.
