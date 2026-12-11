@@ -6,7 +6,7 @@ tags: [architecture, specification, scheduling, time-zone, dst, settings, api, o
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted specification, 2026-12-11. Not implemented. Realizes [ADR-043](../decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md). Conformance evidence (§9) is owed by the implementing coder change; none has run.
+**Status:** accepted specification, 2026-12-11; revised the same day after critic review of `4788005` (SOUND WITH CHANGES): `schedule_status.state` (§2, §5.3), write-locked saves and a conditional slot claim (§1.1, §5.2, §5.5), validation of every field before any write (§3), the empty-segment rule (§3.1) and zone equivalence in the check endpoint (§4). Not implemented. Realizes [ADR-043](../decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md). Conformance evidence (§9) is owed by the implementing coder change; none has run.
 
 ## Purpose and scope
 
@@ -27,8 +27,8 @@ In scope: `internal/scheduler` (store, parser, scheduler), `internal/config` set
 | [BR-016](../../requirements/requirements/br-016-configurable-scheduled-runs.md) AC7, AC7.4 | §5.2, §6 |
 | BR-016 AC7.1 | §3, §4, §8 |
 | BR-016 AC7.2, AC7.3 | §2, §7 |
-| BR-016 AC7.5, AC6 | §2, §5.3 |
-| BR-016 AC7.6, AC4a | §1, §3 step 4, §5.2 |
+| BR-016 AC7.5, AC6 | §2 (including `state`), §5.3 |
+| BR-016 AC7.6, AC4a | §1, §3 step 4, §5.2, §5.5 |
 | BR-016 AC7.7, AC5 | §1 |
 | BR-016 AC4e | §5.4 |
 
@@ -49,12 +49,15 @@ Invariants:
 1. `schedule_zone` is written only by `Store.SaveSchedule` (§1.1), only from a request field `schedule_zone`. Nothing deletes it; there is no "clear" operation.
 2. `schedule_saved_at` is written in the same transaction as the change it records, and only when that transaction changes at least one of the three schedule keys.
 3. A `schedule_saved_at` value that does not parse is a read error (as for `handled_slot`); the scheduler starts nothing on that check and logs ERROR.
+4. `SaveSchedule` and `ClaimSlot` are the only writers of the schedule keys, `schedule_saved_at` and `handled_slot` in production, and each takes SQLite's write lock **before it reads** (§1.1), so they are serialized and each sees the other's committed result.
 
 ### 1.1 Store operations
 
 - `Snapshot(ctx) (Snapshot, error)` reads `schedule_expression`, `schedule_enabled`, `schedule_zone`, `schedule_saved_at` and `handled_slot` with **one** `SELECT key, value FROM scheduler_settings WHERE key IN (…)`, so the values come from one database snapshot. `Snapshot` holds `Expression string`, `Enabled bool`, `Zone string`, `ZoneSaved bool`, `SavedAt time.Time` (zero when absent), `HandledSlot time.Time` (zero when absent).
-- `SaveSchedule(ctx, u ScheduleUpdate, at time.Time) (changed bool, err error)` where `ScheduleUpdate{Expression *string; Zone *string}`. In one transaction: read the current three keys; if `u.Expression != nil`, the new expression is `*u.Expression` and the new enabled flag is `*u.Expression != ""` (today's rule); if `u.Zone != nil`, the new zone is `*u.Zone`. `changed` is true when the expression string, the enabled flag or the zone (including absent → present) differs from the stored value. Write only the changed keys; if `changed`, write `schedule_saved_at = at.UTC()`. Commit.
-- `GetSchedule`, `HandledSlot`, `SetHandledSlot` keep their behavior. `SetSchedule` stays as a seeding helper for tests and writes no save mark; production code paths must use `SaveSchedule`.
+- **Write-lock-first transactions.** Both writers below take SQLite's write lock with the transaction's first statement, before any read: either a no-op write first (as `discovery.Engine.beginWriteTx` does, `internal/discovery/engine.go:122-141`) or `BEGIN IMMEDIATE` on a dedicated connection (as `metadata.inWriteTx` does, `internal/metadata/searchindex.go:525-575`). Reason: under WAL a deferred transaction that reads and then upgrades fails at once with `SQLITE_BUSY` when another writer committed in between, without waiting for `busy_timeout`, and it could act on a value it read before the other commit.
+- `SaveSchedule(ctx, u ScheduleUpdate, now func() time.Time) (changed bool, err error)` where `ScheduleUpdate{Expression *string; Zone *string}`. In one write-lock-first transaction: take the lock; **then** call `now()` once to get the save moment `at` (so `at` is later than every claim committed before this save, §5.5); read the current three keys; if `u.Expression != nil`, the new expression is `*u.Expression` and the new enabled flag is `*u.Expression != ""` (today's rule); if `u.Zone != nil`, the new zone is `*u.Zone`. `changed` is true when the expression string, the enabled flag or the zone (including absent → present) differs from the stored value. Write only the changed keys; if `changed`, write `schedule_saved_at = at.UTC()`. Commit.
+- `ClaimSlot(ctx, seen Snapshot, slot time.Time) (claimed bool, err error)` replaces the minute check's use of `SetHandledSlot`. In one write-lock-first transaction: re-read `schedule_expression`, `schedule_enabled`, `schedule_zone` (presence and value), `schedule_saved_at` and `handled_slot`. If any of the first four differs from `seen`, or the stored `handled_slot` is at or after `slot`, write nothing and return `claimed=false`. Otherwise write `handled_slot = slot.UTC()`, commit, and return `claimed=true`.
+- `GetSchedule` and `HandledSlot` keep their behavior. `SetHandledSlot` and `SetSchedule` stay as seeding helpers for tests only; production code paths must use `ClaimSlot` and `SaveSchedule`.
 
 ## 2. Read model: `schedule_status`
 
@@ -65,6 +68,7 @@ One JSON object, produced by `Scheduler.Status` (§5.3) and served identically b
 
 ```json
 {
+  "state": "on",
   "enabled": true,
   "next_run_at": "2027-01-11T12:00:00+01:00",
   "zone": {
@@ -77,13 +81,14 @@ One JSON object, produced by `Scheduler.Status` (§5.3) and served identically b
 
 | Field | Type | Rule |
 |---|---|---|
-| `enabled` | boolean | `schedule_enabled` is true and `schedule_expression` is non-empty. |
-| `next_run_at` | string or `null` | The next scheduled start the scheduler will consider (§5.3), as RFC 3339 with seconds, written with the **schedule zone's offset at that instant** (offset zero is written `Z`). So the text before the offset is the wall-clock time in the schedule zone, and the whole string is one unambiguous instant. `null` when `enabled` is false, when the saved zone cannot be loaded (§5.2 step 3), or when the expression has no slot within the parser's search horizon. It says when a start is due, not that it will start (AC4d). |
+| `state` | string | Whether the schedule can start hauls, decided in this order (first match wins): `off` — `enabled` is false; `zone_unavailable` — a saved zone cannot be loaded (§5.2 step 3); `expression_invalid` — the stored expression does not parse (only possible for a value written before validation existed or outside the API); `no_upcoming_time` — the expression has no slot within the parser's one-year search horizon (for example `0 0 31 2 *`); `on` — otherwise. Every state except `on` and `off` means **scheduled hauls are not starting** and the minute check is logging ERROR; the web must say so rather than look healthy. A client must treat an unknown value like `zone_unavailable` (not starting, reason unknown). |
+| `enabled` | boolean | `schedule_enabled` is true and `schedule_expression` is non-empty (the owner's setting, independent of `state`). |
+| `next_run_at` | string or `null` | Non-null **exactly when `state` is `on`**. The next scheduled start the scheduler will consider (§5.3), as RFC 3339 with seconds, written with the **schedule zone's offset at that instant** (offset zero is written `Z`). So the text before the offset is the wall-clock time in the schedule zone, and the whole string is one unambiguous instant. It says when a start is due, not that it will start (AC4d). |
 | `zone.source` | `"saved"` or `"server"` | `"saved"` when `schedule_zone` exists; otherwise `"server"`. |
 | `zone.name` | string or `null` | `"saved"`: the stored name. `"server"`: the server zone's IANA name from §7, or `null` when it cannot be known. |
 | `zone.utc_offset_seconds` | integer or `null` | The zone's UTC offset at response time (east positive). `null` only when a saved zone cannot be loaded. |
 
-The GET responses never contain a top-level key named `schedule_zone`. (The web resends the whole GET object on every save; a returned `schedule_zone` would come back and could restore a stale zone.)
+The GET responses never contain a top-level key named `schedule_zone`. (The current web resends the whole GET object on every save; a returned `schedule_zone` would come back and could restore a stale zone. This protects the **zone** only: a stale tab that resends an old `schedule` expression still overwrites the expression, a pre-existing last-writer-wins behavior that AC7 does not address.)
 
 ## 3. `PUT /api/settings`
 
@@ -92,10 +97,10 @@ New optional body field `"schedule_zone": string`. Absent or `null` means "do no
 Processing order (normative):
 
 1. Decode.
-2. Validate, **before any write**: the existing trend-day checks; `schedule` with `scheduler.ParseSchedule` when present and non-empty (zone argument irrelevant for syntax; pass `time.UTC`); `schedule_zone` with §3.1 when present. Any failure answers its error and writes nothing.
-3. If `schedule` or `schedule_zone` is present: `SaveSchedule(ctx, {Expression, Zone}, now)` with the handler's clock (`time.Now` in production, injectable in tests). A failure answers `500 {"error":"failed to update schedule"}` and the transaction leaves all three keys unchanged.
+2. Validate **every field before any write**: the existing trend-day checks; `schedule` with `scheduler.ParseSchedule` when present and non-empty (zone argument irrelevant for syntax; pass `time.UTC`); `schedule_zone` with §3.1 when present; `quota_limit ≥ 0` when present (existing response `400 {"error":"quota_limit must be non-negative"}`, moved here from after the schedule write). Any failure answers its error and writes nothing. `duplicate_threshold` has no refusal (the service clamps it to [0, 1]) and `duplicate_behavior` is ignored, so neither needs a check. A field added later must join this step.
+3. If `schedule` or `schedule_zone` is present: `SaveSchedule(ctx, {Expression, Zone}, clock)` with the handler's clock function (`time.Now` in production, injectable in tests). A failure answers `500 {"error":"failed to update schedule"}` and the transaction leaves all three keys unchanged.
 4. The save mark moves only when step 3 reports `changed` (ADR-043 "For the owner").
-5. The remaining settings are written as today.
+5. The remaining settings are written as today. A *write* failure after step 2 (a database error, answered 500) can still leave earlier writes in place; only the schedule keys are atomic among themselves. That is unchanged and outside AC7.
 6. Answer `200` with the settings response (§2).
 
 | Request | Response | Effect |
@@ -104,13 +109,14 @@ Processing order (normative):
 | `{"schedule":"0 6 * * *"}` from any browser | 200 | expression saved; zone untouched |
 | whole GET object resent unchanged | 200 | nothing changes; mark does not move |
 | `{"schedule_zone":"Mars/Olympus","quota_limit":5000}` | `400 {"error":"invalid_setting","field":"schedule_zone","reason":"unknown_time_zone"}` | nothing changes, quota included |
-| `{"schedule_zone":"Local"}`, `""`, `"posix/Europe/Oslo"`, `"/etc/localtime"` | same 400 | nothing changes |
+| `{"schedule_zone":"Local"}`, `""`, `"posix/Europe/Oslo"`, `"/etc/localtime"`, `"Europe//Oslo"` | same 400 | nothing changes |
+| `{"schedule":"0 7 * * *","quota_limit":-1}` | `400 {"error":"quota_limit must be non-negative"}` | nothing changes, schedule included |
 
 ### 3.1 Zone-name validation (`scheduler.ValidZoneName(name) (*time.Location, error)`)
 
 A name is recognised when all hold:
 
-1. 1–64 characters from `A–Z a–z 0–9 _ + - /`, not starting with `/`.
+1. 1–64 characters from `A–Z a–z 0–9 _ + - /`, made of non-empty segments separated by single `/` (so no leading, trailing or doubled `/`, e.g. `Europe//Oslo` is refused even though the file lookup would find it).
 2. Not `Local`, `localtime` or `posixrules`, and not starting with `posix/` or `right/` (system-directory variants that are not plain IANA zones; `right/` zones count leap seconds).
 3. `time.LoadLocation(name)` succeeds.
 
@@ -120,7 +126,10 @@ The scheduler package imports `_ "time/tzdata"` so step 3 never depends on the i
 
 Read-only; lets the web decide whether to offer "Use this browser's time zone". Mounted on the same settings mux.
 
-- `zone` present and non-empty: `200 {"zone": <name as given>, "recognised": <bool>, "utc_offset_seconds": <int or null>}`. `recognised` is the §3.1 result; the offset is the zone's current offset when recognised, else `null`.
+- `zone` present and non-empty: `200 {"zone": <name as given>, "recognised": <bool>, "utc_offset_seconds": <int or null>, "equivalent_to_schedule_zone": <bool or null>}`.
+  - `recognised` is the §3.1 result; the offset is the zone's current offset when recognised, else `null`.
+  - `equivalent_to_schedule_zone` is `true` when the given zone and the schedule zone in use (saved, or the server location when none is saved) have the same UTC offset at every instant from the response time through ten years later, so switching would change no scheduled instant; `false` otherwise; `null` when the given zone is not recognised or a saved zone cannot be loaded. Compare by walking both zones' periods with `ZoneBounds()` from now, not by name. Link aliases are therefore equivalent (Chrome reports `Asia/Calcutta` where Firefox reports `Asia/Kolkata`), and so are distinct zones with the same future rules (`Europe/Oslo` and `Europe/Berlin`).
+  - The field is a fact for the web, not a rule: whether Settings hides "Use this browser's time zone" for an equivalent zone is a design and requirements decision (BR-016 AC7.1 says the action appears when the browser's IANA zone *differs*, which a name-level reading would still offer).
 - `zone` missing or empty: `400 {"error":"invalid_setting","field":"zone","reason":"missing"}`.
 
 ## 5. Scheduler
@@ -135,23 +144,36 @@ Read-only; lets the web decide whether to offer "Use this browser's time zone". 
 
 1. `snap := store.Snapshot(ctx)`; on error log ERROR and return.
 2. Disabled or empty expression: return.
-3. Zone: if `snap.ZoneSaved`, `ValidZoneName(snap.Zone)` (the location may be cached by name). Failure: log ERROR `scheduler: saved schedule zone cannot be loaded` with `schedule_zone`, start nothing, **never fall back** to the server zone. Otherwise the server location.
-4. `parser := ParseSchedule(snap.Expression, zone)`.
+3. Zone: if `snap.ZoneSaved`, `ValidZoneName(snap.Zone)` (the location may be cached by name). Failure: log ERROR `scheduler: saved schedule zone cannot be loaded` with `schedule_zone`, start nothing, **never fall back** to the server zone (`state = zone_unavailable`). Otherwise the server location.
+4. `parser := ParseSchedule(snap.Expression, zone)`; failure: log ERROR as today and start nothing (`state = expression_invalid`).
 5. `anchor`: unchanged (newest run started by the schedule or Run Now, else this process's start; then the later of that and `snap.HandledSlot`). The existing WARNs stay.
 6. `floor := later of anchor and snap.SavedAt`. If `snap.SavedAt` is after `now`, log WARN `scheduler: schedule save mark is in the future; check the system clock` with `schedule_saved_at` and `now`.
 7. The due slot is the newest slot in `(floor, now]`:
    - cron: iterate `parser.Next` starting from `floor`;
    - `@every`: `n := (now − anchor) / interval`, `slot := anchor + n·interval`; due when `n ≥ 1` and `slot > floor`. The phase stays on `anchor`; the mark only filters.
-8. Unchanged: record `handled_slot` (UTC), classify `slot`/`catch_up` by comparison with the process start, apply the catch-up gates, start the run.
+   - A parser search failure (no slot within the horizon) logs ERROR as today and starts nothing (`state = no_upcoming_time`).
+8. `claimed := store.ClaimSlot(ctx, snap, slot)` replaces today's `SetHandledSlot`. An error: log ERROR and start nothing (today's rule). `claimed == false`: log INFO `scheduler: schedule changed during this check; nothing started` with `slot` and start nothing; the next check recomputes from a fresh snapshot.
+9. Unchanged: classify `slot`/`catch_up` by comparison with the process start, apply the catch-up gates, start the run.
 
 ### 5.3 `Status(ctx, now) (Status, error)`
 
-Uses the same `Snapshot`, zone selection (step 3, but a load failure yields `next_run_at = null` and `utc_offset_seconds = null` instead of an error) and anchor as §5.2. Before `Start` has run, the process-start part of the anchor is `now`.
+Uses the same `Snapshot`, zone selection, parser and anchor as §5.2, and decides `state` in the §2 order. Before `Start` has run, the process-start part of the anchor is `now`.
 
+- Disabled or empty expression → `off`. Saved zone fails §3.1 → `zone_unavailable`, with `zone.utc_offset_seconds = null`. Expression fails to parse → `expression_invalid`.
 - `lower := latest of anchor, snap.SavedAt and now`.
-- cron: `next := parser.Next(lower)` (strictly after `lower`); a search failure gives `null`.
-- `@every`: the smallest `anchor + k·interval` with `k ≥ 1` that is after `lower`.
-- `next_run_at` is formatted per §2. A store error returns an error; the endpoint answers 500 as for its other read failures.
+- cron: `next := parser.Next(lower)` (strictly after `lower`); a search failure → `no_upcoming_time`.
+- `@every`: the smallest `anchor + k·interval` with `k ≥ 1` that is after `lower` (always exists).
+- Otherwise `state = on` and `next_run_at` is formatted per §2. These four outcomes are values, not errors; only a store error returns an error, and the endpoint answers 500 as for its other read failures.
+
+### 5.5 Why a save and a minute check cannot produce an unplanned or repeated haul
+
+Let a save commit with save moment `at`, and let a minute check compute `slot` from snapshot `seen` at time `now` (`slot ≤ now`).
+
+- **The check's claim commits first.** The save takes the lock after that commit and only then reads `at`, so `slot ≤ now < at`. The slot was acted on before the change (AC7.6 "already acted on before the change"); the run may start just after the save commits, but its claim was durable before it. Every slot considered later is after `at` (§5.2 step 6), so the claimed slot is never acted on again.
+- **The save commits first.** If `seen` predates the save, `ClaimSlot` re-reads a different `schedule_saved_at` (or schedule field) and claims nothing, so no slot computed under the old schedule or zone starts. If `seen` already includes the save, `slot > at` by construction.
+- **Two checks** (for example across a fast restart) cannot both claim one slot: the second sees `handled_slot ≥ slot`.
+
+The argument assumes the save's clock and the scheduler's clock are the same non-decreasing wall clock (one process, `time.Now`); a clock stepped backwards is outside it and is covered only by the existing future-value WARNs.
 
 ### 5.4 Log attributes
 
@@ -209,6 +231,7 @@ The UTC offset reported for source `server` is always `L`'s offset at response t
 - **New web build:** sends `schedule_zone` only from the explicit "Use this browser's time zone" action. Its whole-object resend carries `schedule_status` (ignored) and never a `schedule_zone` (the GET does not emit one).
 - **Rollback** to an older binary: the new keys are ignored; the schedule returns to the server zone. Rolling forward again restores the saved zone and the mark.
 - `GET /api/settings` keeps `schedule` (string). `GET /api/overview` keeps all existing keys.
+- `schedule_status.state` and `equivalent_to_schedule_zone` are additive; a client written before a new `state` value exists must treat it as "not starting" (§2).
 
 ## Security
 
@@ -238,17 +261,27 @@ Owned by the implementing coder change. All clock-dependent tests use an injecte
 10. No repeat across a zone change: the 06:00 Oslo slot (05:00Z) runs; at 05:30Z the zone changes to `Europe/Paris` (same instants); 05:00Z is not acted on again.
 11. A schedule disabled for a week and re-enabled starts nothing until its next slot after the save.
 12. `schedule_saved_at` in the future logs the WARN and starts nothing until the clock passes it.
-13. A stored zone that cannot be loaded (write `Mars/Olympus` directly): ERROR, no run, `Status.next_run_at = null`; no fallback to the server zone.
+13. A stored zone that cannot be loaded (write `Mars/Olympus` directly): ERROR on each check, no run, no fallback to the server zone; `schedule_status` = `{state: "zone_unavailable", enabled: true, next_run_at: null, zone: {source: "saved", name: "Mars/Olympus", utc_offset_seconds: null}}` in both endpoints.
+13a. Expression `0 0 31 2 *` (no slot within a year): ERROR on each check, no run; `state = "no_upcoming_time"`, `next_run_at = null`, `enabled = true`.
+13b. A stored expression that does not parse (written directly): ERROR, no run, `state = "expression_invalid"`.
+13c. `state = "on"` if and only if `next_run_at` is non-null, over all the scheduler tests above (assert in a shared helper).
 14. Server-zone description (§7) as a table test over a pure function taking `L.String()`, a symlink resolver and the offset check: `UTC`; `Europe/Oslo` from `TZ`; `/etc/localtime → /usr/share/zoneinfo/Europe/Oslo`; a regular-file `/etc/localtime` (null name); a link whose zone's offsets disagree with `L` (null name).
 
 **HTTP**
 
-15. §3 table rows, each asserting the stored keys afterwards (including quota unchanged on the refused row).
+15. §3 table rows, each asserting the stored keys afterwards (quota unchanged on the refused zone row; schedule expression, `schedule_saved_at` and quota unchanged on the `quota_limit: -1` row).
 16. Round trip: `GET /api/settings` body sent back unchanged as the `PUT` body → 200; `schedule_zone` and `schedule_saved_at` unchanged; the GET body has no top-level `schedule_zone` key.
-17. §4: `Europe/Oslo` → recognised with offset; `Etc/Unknown` → not recognised; missing `zone` → 400.
+17. §4: `Europe/Oslo` → recognised with offset; `Etc/Unknown` and `Europe//Oslo` → not recognised; missing `zone` → 400. With `Asia/Kolkata` saved, `Asia/Calcutta` → `equivalent_to_schedule_zone: true` (both names are in Go 1.26's embedded database); with `Europe/Oslo` saved, `Europe/London` → `false` and `Europe/Berlin` → `true`; with an unrecognised zone → `null`.
 18. `schedule_status` equal in `GET /api/settings` and `GET /api/overview`; `next_run_at = null` when disabled.
 19. **Composition:** with the real scheduler wired into both handlers, read `next_run_at`, advance the clock past it, run the minute check, and assert the logged `slot` string equals the earlier `next_run_at`.
 
 **Logs (AC4e)**
 
 20. The three §5.4 lines carry `slot` with an offset, `schedule_zone` and `schedule_zone_source`, for both sources.
+
+**Interleaving (§5.5)** — deterministic, using a test hook between the minute check's snapshot and its claim, and a held write transaction:
+
+21. *Save between snapshot and claim.* Zone none (server UTC), `0 */6 * * *`, last run 00:00Z, clock `06:00:30Z` so the 06:00Z slot is due. The hook saves `schedule_zone = Europe/Oslo` before the claim. The claim returns false: no run, `handled_slot` unchanged, the INFO line logged. Later checks start nothing until 11:00Z (12:00 Oslo).
+22. *Claim before save.* The check claims 06:00Z and commits; the save then runs. `schedule_saved_at` is after 06:00Z, the run for 06:00Z exists once, and no later check acts on 06:00Z again.
+23. *Save moment read after the lock.* A test holds the write lock in its own transaction; `SaveSchedule` is called in a goroutine with a clock the test advances while the lock is held; after release, the stored `schedule_saved_at` equals the clock value after the advance, not before.
+24. *Two claims for one slot.* Two `ClaimSlot` calls with the same snapshot and slot: exactly one returns true.
