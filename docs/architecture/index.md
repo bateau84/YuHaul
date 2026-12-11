@@ -118,18 +118,19 @@ The overall design is **accepted for the amended scope** (2026-11-10), while the
   - each uploads page is committed into the run's own work before the next request (owner direction 2026-12-11), with the scan point only in a channel's last page;
   - processing stays phase-ordered, with a readiness check before evaluating the run's own discoveries;
   - saved work goes to the Deferred queue (`discovery_processing_pending`) when the run fails, panics or reaches its time limit in discovery, and never also into Errors;
-  - found videos and their processing survive; listing quota is paid again by the next run or resume.
+  - found videos and their processing survive; listing quota is paid again by the next fresh run;
+  - a resumed run skips channels it already finished (owner decision 2026-12-11; `channel.last_completed_scan_run_id`).
 
-  Revised after critic review (2026-12-11). Lands after `fix/release-metadata-and-startup-logs`. One option, "a resumed run skips channels it already finished", is **pending the owner**. Not implemented.
+  Revised after critic review (2026-12-11). Lands after `fix/release-metadata-and-startup-logs`. Not implemented.
 - [ARS-024 — Incremental Discovery Admission and Transient Read Recovery](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) — Exact contract for ADR-042:
   - the attempt deadline and the `IsTransientRead` predicate;
   - the retry helper, transient channel isolation and the outage stop;
   - the page transaction and scan-point rule, and best-effort enrichment;
   - the AC10 handoff, the origin readiness check and the discovery-failure retention;
   - the exclusion of already-queued videos from every sweep, the panic path and the time-limit handoff;
-  - the `HandOffDiscoveredTx` writer and the `deferred_item` migration (number at integration);
-  - `discovery_handoff_count` on `GET /api/runs/{id}`, and tests T1–T26 with a fault-injecting fake YouTube;
-  - the pending option §5.5.
+  - the resume skip of already-finished channels (§5.5);
+  - the `HandOffDiscoveredTx` writer, and one migration (number at integration) for the `deferred_item` reason and `channel.last_completed_scan_run_id`;
+  - `discovery_handoff_count` on `GET /api/runs/{id}`, and tests T1–T26 with a fault-injecting fake YouTube.
 
   Realizes part of ARS-009. Not implemented.
 - [ARD-006 — Isolate Uploads-Source Failures Within a Production Run](design/ard-006-isolate-uploads-source-failures.md) — Proposed correction for Run 52's failure mode. Commits observations before later requests can erase them, fences the retry watermark, and projects permanent source errors read-only in Errors. An all-local-failure scan ends Failed with explicit no-coverage evidence.

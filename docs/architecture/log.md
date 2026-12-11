@@ -59,6 +59,18 @@ CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the
 - A signalled startup stage exits **0** without an ERROR line only when the error is the cancellation itself (`errors.Is(err, context.Canceled)`). Any other error after a signal keeps ERROR and exit 1. The rule also covers classification. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 records the rule, the Kubernetes effect (`lastState.terminated.reason` `Completed`, restarts unchanged), the rejected alternatives and test V7. It also notes that reconcile `held_ms + lock_wait_ms` excludes the between-batch pause. [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.4 now gives the new `PrepareSearchIndex`/`ReconcileSearchIndex` signature with options and the interrupted-stage exception in its Callers table.
 
 **ADR-037 §3 amended: startup interruption and reconcile progress lines (1.5.2 startup incident; branch `fix/release-metadata-and-startup-logs`).** A stage killed mid-way logged nothing and SIGTERM receipt was not logged. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 now adds `startup stage started`, an immediate `startup interrupted` (WARN, naming stage and signal) or `shutdown signal received` line, `signal` on `shutting down`, and a 10 s `title search reconcile progress` line separating lock wait from hold time. Same safe-field rules. Release images now also receive `VERSION`/`COMMIT`/`BUILT_AT` build-args, so they no longer report `unknown`.
+**Owner decisions recorded in ADR-042 / ARS-024 (not implemented).**
+- **A resumed run skips channels it already finished.** The owner said "yes" on 2026-12-11, so [ARS-024](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) §5.5 is now required, no longer an option:
+  - each completed channel's last-page transaction writes `channel.last_completed_scan_run_id`;
+  - a resumed execution does not list a channel carrying its own run;
+  - the §10 migration also adds that column (additive, nullable, `ON DELETE SET NULL`, no backfill);
+  - T19 is mandatory, and T17 and T25 are adjusted.
+
+  [ADR-042](decisions/adr-042-discovery-survives-transient-read-faults.md) gains an "Owner decisions" section as the source. Its quota text, "Price", consequences and "Reconsider when" now say that a resume lists only the channels it had not finished.
+- **Channel figures count by the discovering run.** The owner decided on `fix/channel-advisories` (relayed 2026-12-11) that a video counts in channel figures once its discovering run has ended, regardless of `discovery_scan_outcome`. ADR-042's "Collaboration" section records it and notes that that branch's ARS-022 §6.1 and test F2 (as read at `a67541e`) still need the change. It also states that the new column holds only the latest completing run and is not a coverage history.
+
+The [index](index.md) entries are updated.
+
 **ADR-042 / ARS-024 revised after critic review of `41f0391` + `7f3338f` (SOUND WITH CHANGES; not implemented).**
 - **F1:**
   - a video this run already handed to the queue is excluded from `unfinishedRunMembersTx`, so no sweep or handoff gives it a second owner and it never gets an Errors entry (ARS-024 §9.0);

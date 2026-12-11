@@ -6,7 +6,7 @@ tags: [architecture, decision, discovery, resilience, retry, timeout, quota, que
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision (architecture), 2026-12-11. Page-by-page saving follows the owner's direction of 2026-12-11 (below). Revised the same day after critic review of `41f0391` and `7f3338f` (SOUND WITH CHANGES, findings F1–F7 and advisories applied). Not implemented. The exact contract is [ARS-024](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md). It lands after `fix/release-metadata-and-startup-logs` (see Findings). One option, "a resumed run skips channels it already finished", is specified but **pending an owner decision**; nothing else waits for the owner.
+**Status:** accepted technical decision (architecture), 2026-12-11. Page-by-page saving follows the owner's direction of 2026-12-11 (below). Revised the same day after critic review of `41f0391` and `7f3338f` (SOUND WITH CHANGES, findings F1–F7 and advisories applied). Not implemented. The exact contract is [ARS-024](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md). It lands after `fix/release-metadata-and-startup-logs` (see Findings). On 2026-12-11 the owner also decided that a resumed run skips channels it already finished (see "Owner decisions"). Nothing waits for the owner.
 
 ## Decision
 
@@ -20,9 +20,13 @@ YuHaul's discovery stops losing a whole run to one network blip. Five changes wo
 
 **Main reason.** The incident's cost came from two facts: nothing bounded a stalled read, and one fault ended the whole run. These changes bound the first and confine the second to one channel. They also make sure the **videos found, and the processing they are owed, survive** a later failure. They use mechanisms the code already has: the guarded read path, the source-failure table, the run's own work rows, the Deferred queue and the receiving readiness check.
 
-**What this does not save.** Page-by-page saving does **not** save listing quota. Every run reads every uploads page of every channel: the scan point filters items, it does not stop pagination (`internal/discovery/engine.go:556–633`, [ARD-001](../design/ard-001-yuhaul-system-architecture.md) discovery flow, step 2: 1 unit per page). The next run, or a resume of an interrupted one, therefore pays the listing again. The saving is that the videos found, and their metadata and processing, are not lost. A resumed run could skip channels it already finished; that option is specified in ARS-024 §5.5 and is **pending the owner** (Findings).
+**What this does not save.** Page-by-page saving does **not** save listing quota. Every run reads every uploads page of every channel: the scan point filters items, it does not stop pagination (`internal/discovery/engine.go:556–633`, [ARD-001](../design/ard-001-yuhaul-system-architecture.md) discovery flow, step 2: 1 unit per page). The next fresh run therefore pays the listing again. The saving is that the videos found, and their metadata and processing, are not lost. Within one run, a resumed execution does not list again the channels the run already finished (owner decision, ARS-024 §5.5). It lists only the channels it had not finished.
 
-**Price.** One migration widens the Deferred reason list with `discovery_processing_pending`. Discovery makes up to 20 more requests per execution (20 units at most). Each uploads page that has a new video, and each last page that moves a scan point, gets one short SQLite transaction. A run that is interrupted during discovery and resumed lists every channel again, as it does today.
+**Price.**
+- One migration widens the Deferred reason list with `discovery_processing_pending` and adds the nullable column `channel.last_completed_scan_run_id`.
+- Discovery makes up to 20 more requests per execution (20 units at most).
+- Each uploads page that has a new video, and each completed channel's last page, gets one short SQLite transaction.
+- Uploads posted between an interruption and the resume of an already-finished channel are found by the next run instead of the resume.
 
 **Example.** A run has 300 subscribed channels. Channel 120's second uploads page resets the connection. Discovery waits 3 seconds and asks for that page again; it succeeds, and the run carries on. Later, channel 207 stalls twice in a row. After two 30-second deadlines it is skipped with a `transient` source row, and its first page's videos, already saved, stay with the run. Channels 208–300 succeed. The run routes every saved video, including channel 207's first page, and ends **Completed**, with channel 207 listed as not fully scanned. If instead channels 207, 208 and 209 had all failed that way, the run would end **Failed** with a transport reason. Run Detail would show how many videos it had saved and put on the queue, and the next run would process them.
 
@@ -44,6 +48,14 @@ Production run 109 (v1.5.2) failed in discovery after 6 min 13 s and 895 quota u
 
 The owner's North Star for this work: minimize wasted quota and unexplained decisions.
 
+## Owner decisions
+
+- **2026-12-11, saving progress:** the direction quoted above.
+- **2026-12-11, resumed runs:** "yes — a resumed run skips channels it already finished" (relayed by the dispatcher).
+  - **Effect:** [ARS-024](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) §5.5 is part of the contract. The last-page transaction of each completed channel records `channel.last_completed_scan_run_id`, and a resumed execution does not list a channel that carries its own run.
+  - **Implementation:** the column is in the same migration, and test T19 is mandatory.
+  - **Recommendation and costs:** the architect recommended it; the costs accepted with it are under "Price".
+
 "Put straight on the queue" is realized as follows. A found video is committed at once into the run's own work, the durable backlog the run processes. It goes on the Deferred queue only when the run cannot process it itself. Making every new video a Deferred item immediately was considered and rejected (option Q below).
 
 ## Satisfies
@@ -60,7 +72,7 @@ The owner's North Star for this work: minimize wasted quota and unexplained deci
 
 ## Decision drivers
 
-- Videos found, and the processing they are owed, must survive any later failure. (Listing quota is paid again by the next run or resume either way; see "What this does not save".)
+- Videos found, and the processing they are owed, must survive any later failure. Listing quota is paid again by the next fresh run either way; a resume pays only for the channels it had not finished (see "What this does not save").
 - Bound the time one stalled request can cost.
 - Do not let retries spend quota without limit or hide requests from accounting (ADR-032, ADR-033).
 - Explain every outcome: a skipped channel, a stopped scan and handed-off work must each be visible after restart.
@@ -113,14 +125,15 @@ The owner's North Star for this work: minimize wasted quota and unexplained deci
 
 **Positive.**
 - A transient fault costs at most one channel for one run.
-- A failure late in a scan keeps every saved video and every completed scan point. Those videos are processed by this run or the next. Their listing quota is still paid again by the next run's normal full listing, or by a resume (see "What this does not save").
+- A failure late in a scan keeps every saved video and every completed scan point. Those videos are processed by this run or the next. Their listing quota is still paid again by the next fresh run's normal full listing. A resume lists only the channels the run had not finished (see "What this does not save").
 - The scan point can no longer move past unsaved videos.
 - Earlier pages of a failed channel are routed (ADR-020 G2 closed).
 - Origin videos are no longer evaluated on missing inputs after a refused or failed metadata fetch.
 
 **Negative.**
 - One migration and a new Deferred reason with its own label.
-- More SQLite transactions per run: one per uploads page with a new video, plus one per last page that moves a scan point.
+- More SQLite transactions per run: one per uploads page with a new video, plus one per completed channel's last page.
+- Uploads posted between an interruption and the resume of an already-finished channel are found by the next run, not the resume (accepted with the owner's decision).
 - Up to 20 extra units per execution.
 - A time limit that interrupts a run during discovery hands its saved videos to the queue (ARS-024 §9.3). The next **new** run processes them. The resumed Run Now does not process them, because a resumed execution does not claim queue items (ARS-017 F7). Without the handoff they would stay held by the interrupted run until the next Run Now press or Discard; scheduled runs would never reach them.
 - Saved videos are evaluated from listing data plus a separate metadata step. A crash between the two is covered by the readiness check, which may fetch again for the inputs the routes need.
@@ -153,12 +166,16 @@ ARS-024 §13 lists the required tests. The decisive ones:
 **Reconsider when:**
 - Production ledger rows show deadline expiries on healthy calls (raise the deadline).
 - Outages trip the stop too late or too early (tune the threshold of 3).
-- Resumed discovery re-listing becomes costly; ARS-009's sealed scope would remember completed channels.
+- Resumes miss uploads that matter, because they skip channels already finished (ARS-024 §5.5); or ARS-009's sealed scope lands and should take over the completion mark.
 - ARD-005's coordinator is accepted (option R2).
 
 ## Collaboration: what `cut_short` and the handoff mean for each video
 
-**Who relies on this.** ARD-012 (channel figures and the keeper signal, on the unmerged branch `fix/channel-advisories`) uses its ARS-022 §6.1 "counted run" rule. A production run's videos are "picked up" only if the run is terminal and its `discovery_scan_outcome` is `completed` (or the value is NULL and the run is `completed`). Its critic found that a `cut_short` run's videos are therefore left out of every channel figure. That branch can rely on the facts below. Whether a `cut_short` run's videos should count is its decision (BR-044 AC2), not this one.
+**Who relies on this.** ARD-012 (channel figures and the keeper signal, on the unmerged branch `fix/channel-advisories`) uses its ARS-022 §6.1 "counted run" rule. A production run's videos are "picked up" only if the run is terminal and its `discovery_scan_outcome` is `completed` (or the value is NULL and the run is `completed`). Its critic found that a `cut_short` run's videos are therefore left out of every channel figure. That branch can rely on the facts below.
+
+**Owner decision on that branch (2026-12-11, relayed by the dispatcher).** A video counts in channel figures once the run that discovered it has ended, regardless of `discovery_scan_outcome`. A `cut_short` run's videos are therefore no longer excluded there.
+- That branch must change its counted-run rule. As read on its worktree at `a67541e`, ARS-022 §6.1 and test F2 still state the old rule.
+- The decision matches the facts below: discovery credit belongs to each video's discovering run, and nothing about a single saved video depends on the scan outcome.
 
 **`discovery_scan_outcome` stays a fact about the run's scan, not about any video.** This decision keeps ARS-010 §4.5's values and writes unchanged:
 - `cut_short` means scanning stopped before every in-scope channel was visited. Causes: a quota or budget stop, the new outage stop, any other run-wide error during the scan, cancellation or a crash.
@@ -179,9 +196,12 @@ ARS-024 §13 lists the required tests. The decisive ones:
    - after a failure in discovery (R is `failed`, usually `cut_short`, or `no_source_scanned`);
    - on a time-limit interruption during discovery (R is `interrupted` and `cut_short` until a resume finishes the scan);
    - in BR-002 AC10's resumed case (R is `completed`, scan `completed`). A later receiving run evaluates the video and records its decisions and deliveries under its own run ID ([ARS-006](../spec/ars-006-run-attributed-production-outcomes.md)). It does not discover the video again.
-5. **No per-video or per-channel completion flag exists.** The only recorded facts are the run's `discovery_scan_outcome`, the source-failure rows and the channel scan point. ARS-009's proposed per-source rows would add one.
+5. **No per-video completion flag exists, and no per-run history of channel completion either.**
+   - `channel.last_completed_scan_run_id` (ARS-024 §5.5) records only the **latest** run that finished scanning that channel. Each later run overwrites it.
+   - It serves resumes only. Do not use it to decide whether an older run covered a channel.
+   - The durable facts are the run's `discovery_scan_outcome`, the source-failure rows and the channel scan point. ARS-009's proposed per-source rows would add a per-run record.
 
-**Consequence for ARD-012 (its owner decides).** Before this change, a run-wide error during discovery saved no videos, so leaving `cut_short` runs out lost little. Under this decision such a run keeps every video it saved, and a later run delivers them. So more delivered and kept videos would fall outside channel figures under the current counted-run rule, widening that branch's finding F-1. Counting by video rather than by run fixes this: any video with `discovered_in_run_id` = a terminal production run. It stays consistent with the facts above. That is that branch's call, not something this decision requires.
+**Consequence for ARD-012.** Under this decision, a run that fails or is cut off in discovery keeps every video it saved, and a later run delivers them. Under the old counted-run rule those videos would have fallen outside channel figures, which would have widened that branch's finding F-1. The owner's decision above (count by the discovering run having ended) removes that gap and needs nothing more from this decision.
 
 ## Findings and open items
 
@@ -191,13 +211,11 @@ ARS-024 §13 lists the required tests. The decisive ones:
   - `diag.Fingerprint` describes unclassified errors.
 
   ARS-024 reuses that type with no new flags. It makes one change to its meaning: `Canceled` is true only when the **caller's** context ended. An expired attempt deadline is therefore `Canceled=false`, a transport fault (ARS-024 §2).
-- **Pending owner decision (non-blocking): should a resumed run skip channels it already finished?** ARS-024 §5.5 specifies it, ready to switch on.
+- **Decided 2026-12-11: a resumed run skips channels it already finished.** The owner said yes (see "Owner decisions"); ARS-024 §5.5 is required.
   - **Mechanism:** one nullable column, `channel.last_completed_scan_run_id`, written in each completed channel's last-page transaction. A resumed execution does not list a channel whose value equals its own run.
   - **Gain:** a resume does not pay the listing again for channels already finished (up to one full listing).
-  - **Cost:** the column, and one transaction on every completed channel's last page. Uploads posted between the interruption and the resume of an already-finished channel wait for the next run instead of being found by the resume.
-  - **Architect's recommendation:** switch it on. Resumes are rare, so the gain is occasional, and the cost is small.
-  - **If not switched on**, nothing else changes.
+  - **Cost:** the column, and one transaction on every completed channel's last page. Uploads posted between the interruption and the resume of an already-finished channel wait for the next run.
 - **Designer copy (non-blocking):** the new Deferred reason's label; the Run Detail sentence for saved-and-queued videos; the label of a `transient` source row.
-- **No other owner question.** Retry counts, the deadline and the stop threshold are technical choices.
+- **No open owner question.** Retry counts, the deadline and the stop threshold are technical choices.
   - "Failed" for a run-wide network stop follows [ADR-002](adr-002-run-status-failed-terminal-state.md) (an unrecoverable phase failure is terminal `failed`).
   - Deferring instead of evaluating on missing inputs follows OC-002.

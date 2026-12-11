@@ -8,14 +8,14 @@ timestamp: 2026-12-11T00:00:00Z
 
 **Status:** accepted contract for [ADR-042](../decisions/adr-042-discovery-survives-transient-read-faults.md), 2026-12-11. Revised the same day after critic review (SOUND WITH CHANGES):
 - F1: §9.0, and the panic path in §9.1.
-- F2: the listing-quota statement in §5.4 and the pending option §5.5.
+- F2: the listing-quota statement in §5.4 and §5.5. §5.5 was switched on by the owner on 2026-12-11.
 - F3: §2.4–§2.5 and T2.
 - F4: §4.3.
 - F5 and F6: §5.1.
 - F7: §9.3.
 - Advisories: §5.2, §8, §2 landing order and the type alignment.
 
-Not implemented; no test below has run. It lands after `fix/release-metadata-and-startup-logs`. Its migration number is assigned at integration. §5.5 is specified but **pending the owner** and is not enabled.
+Not implemented; no test below has run. It lands after `fix/release-metadata-and-startup-logs`. Its migration number is assigned at integration. §5.5 (a resumed run skips channels it already finished) is part of the contract by owner decision of 2026-12-11.
 
 ## Purpose and scope
 
@@ -179,7 +179,7 @@ After a page decodes successfully, each item is classified **in this order**. Th
 3. **Undated first use.** For a channel without a scan point, an item that is not known and has no usable publication date increments `unresolved`. It is not admitted.
 4. Otherwise the item is a **candidate**.
 
-**When a transaction is opened (F6).** Discovery opens the page transaction only when the page has at least one candidate, or when it is the channel's last page and §5.2 moves the scan point (or §5.5, if switched on, records completion). A page with nothing to write opens no transaction. The transaction is **one writer transaction with no network I/O**, committed before the next provider request. For each candidate:
+**When a transaction is opened (F6).** Discovery opens the page transaction only when the page has at least one candidate, or when it is the last page of a channel that completed. That last page writes the §5.5 completion mark and, where §5.2 allows, the scan point. A page with nothing to write opens no transaction. The transaction is **one writer transaction with no network I/O**, committed before the next provider request. For each candidate:
 
 1. **Authoritative existence check inside the transaction.** The read in step 2 above is advisory. If the ID now exists, treat the item as known and write nothing for it. A uniqueness violation that still occurs is an integrity error and fails the run.
 2. Otherwise, `Machine.DiscoverVideoTx(ctx, tx, runID, videoID, channelID)` creates the video and its `not_yet_evaluated` run membership.
@@ -215,14 +215,14 @@ A page transaction that fails returns the classified SQLite error, and the run f
 - The in-memory `listed` map may stay as an optimization. SQLite uniqueness is the authority.
 - ADR-020 D2's "discard the buffer on a source-local failure" no longer applies: earlier pages are already committed. D3's per-video scan-point write is replaced by §5.2.
 
-**Listing quota is not saved.** Every run reads every uploads page of every channel: the scan point filters items, it does not stop pagination. A resumed execution also lists every channel again. §5 keeps the videos found; it does not avoid paying for the listing again.
+**Listing quota is not saved across runs.** Every fresh run reads every uploads page of every channel: the scan point filters items, it does not stop pagination. §5 keeps the videos found; it does not avoid the next fresh run paying for the listing again. Within one run, §5.5 keeps a resumed execution from listing again the channels this run already finished.
 
-### 5.5 Option, pending the owner: a resumed run skips channels it already finished
+### 5.5 A resumed run skips channels it already finished
 
-**Status: specified, not enabled.** Implement it only after the owner switches it on (ADR-042, Findings). Without it, §5.1–§5.4 are complete.
+**Decided by the owner on 2026-12-11** (ADR-042, "Owner decisions"). Required.
 
-- **Migration:** the same migration as §10 adds `channel.last_completed_scan_run_id INTEGER NULL REFERENCES run(id) ON DELETE SET NULL`. No backfill.
-- **Write:** in the last-page transaction of every channel whose pagination completed, with `unresolved == 0`, set `last_completed_scan_run_id = :run`. This applies whether or not §5.2 moves the scan point, so that last page always opens a transaction. A failed or skipped channel is not marked.
+- **Migration:** the §10 migration adds `channel.last_completed_scan_run_id INTEGER NULL REFERENCES run(id) ON DELETE SET NULL`. No backfill: existing rows read NULL, which no run matches.
+- **Write:** in the last-page transaction of every channel whose pagination completed with `unresolved == 0`, set `last_completed_scan_run_id = :run`. This applies whether or not §5.2 moves the scan point, so a completed channel's last page always opens a transaction. A failed or skipped channel is not marked. A channel that completed with `unresolved > 0` is not marked, so a resume lists it again. The value holds only the latest run that completed the channel. A later run overwrites it, so it is not a history.
 - **Read:** when a resumed execution builds its channel list, it reads `last_completed_scan_run_id` for each channel. A channel whose value equals this run:
   - is not listed again;
   - counts as attempted and completed in `Result`, and resets the outage counter like a completed channel;
@@ -230,7 +230,7 @@ A page transaction that fails returns the classified SQLite error, and the run f
   - keeps its saved videos, which the run processes as usual.
 - **Not affected:** a fresh run ignores the column, because no channel carries its run ID. Simulations do not read it.
 - **Cost:** uploads posted between the interruption and the resume of an already-finished channel are found by the next run instead of the resume.
-- **Tests (only when enabled):** T19 below.
+- **Tests:** T19 below (mandatory).
 
 ## 6. Enrichment (best effort)
 
@@ -380,7 +380,7 @@ A **shutdown** interruption keeps today's rule: ownership stays with the run. St
 
 ## 10. Migration and the new Deferred reason
 
-**Migration `0NN_discovery_processing_pending`.** The number is assigned at integration: the next free number after the highest applied (currently `033`), coordinated with `feat/playlist-capacity` under ARS-010 §6.
+**Migration `0NN_discovery_processing_pending`** (one migration with two changes: the `deferred_item` reason and the `channel` column below). The number is assigned at integration: the next free number after the highest applied (currently `033`), coordinated with `feat/playlist-capacity` under ARS-010 §6.
 
 It rebuilds `deferred_item` from the **current integrated DDL** with `'discovery_processing_pending'` added to the `deferral_reason` CHECK. The rebuild preserves:
 
@@ -389,7 +389,7 @@ It rebuilds `deferred_item` from the **current integrated DDL** with `'discovery
 
 There is no down migration. The release notes require a backup taken before the first deploy, as for `030`.
 
-If the owner switches on §5.5, the same migration also adds `channel.last_completed_scan_run_id` (an additive `ALTER TABLE`; no rebuild of `channel`).
+**The same migration also adds `channel.last_completed_scan_run_id`** (§5.5): `ALTER TABLE channel ADD COLUMN last_completed_scan_run_id INTEGER NULL REFERENCES run(id) ON DELETE SET NULL`. It is additive, with no rebuild of `channel` and no backfill. T17 checks it on upgrade.
 
 **Registration:**
 - `queue.DeferredReasonDiscoveryProcessingPending`;
@@ -462,15 +462,15 @@ It counts the requests it received, independently of the ledger. Inject the cons
 | T14 | Stop while a read is stalled | The run stops promptly (cancellation, not a timeout); Stop handoff unchanged. |
 | T15 | Mixed run, ADR-020 G2 closed | B fails permanently on page 3 after two pages; B's pages 1–2 are routed in this run. |
 | T16 | Logs and API | No URL, token, playlist ID, title or error text in any log, diagnostic, SSE or API field. A `transient` row appears in the run's source list and not in `GET /api/errors/sources`. |
-| T17 | Migration | Upgrade an integrated pre-change database: rows, IDs, sequence and columns preserved; the new reason round-trips through the Deferred API. |
+| T17 | Migration | Upgrade an integrated pre-change database: rows, IDs, sequence and columns preserved; the new reason round-trips through the Deferred API; `channel.last_completed_scan_run_id` exists and is NULL on every existing row; deleting a run sets it to NULL. |
 | T18 | Simulations | Dry-run, Replay and Backtest make no new reads, handoffs or readiness fetches. |
-| T19 | **Only if §5.5 is switched on.** A run completes A and B, is interrupted while scanning C, and resumes | No uploads request for A or B on resume; C is listed again; A's and B's saved videos are routed; their scan points are unchanged by the resume. A fresh run lists A and B as usual. |
+| T19 | §5.5 (mandatory). A run completes A and B, is interrupted (shutdown) while scanning C, and resumes | After the interruption, A and B carry `last_completed_scan_run_id` = run, and C carries no value. On resume: no uploads request for A or B; C is listed again from page 1; A's and B's saved videos are routed; their scan points are unchanged by the resume; `Result` counts A and B as attempted and completed. A fresh run lists A and B as usual. A channel that completed with an undated item (`unresolved > 0`) is not marked and is listed again on resume. |
 | T20 | F1: on resume, §7 hands off V (unsubscribed channel); the run then fails in action execution for another video | Exactly one queue item for V (`discovery_processing_pending`, `run_id` = run); no `error_entry` for V; V still `not_yet_evaluated` in the run. Repeat with a panic injected during routing: same result. |
 | T21 | F1 panic path: a panic injected during discovery after two page commits | Run `failed` (`code=panic`); the saved videos have pending `discovery_processing_pending` items and no `error_entry`. Repeat with the stored `current_phase` NULL: same result. |
 | T22 | F7: Run Now with a short time limit expiring during discovery after page commits | Run `interrupted`, cause `time_limit`; saved videos handed off (`discovery_handoff_count` = their number). The next scheduled run claims and routes them. A Run Now press resumes the run, skips them as known, and does not route them again. With the handoff transaction made to fail: the run is still `interrupted`, the videos stay owned by it, and the ERROR line is present. A shutdown interruption makes no handoff. |
 | T23 | F4: channels X, Y, Z failed transiently in the previous production run and fail again | No outage stop. All three are skipped with transient rows, and later channels are scanned. Three *new* channels failing in a row still stop the run, and a chronic channel between them neither resets nor advances the count. |
 | T24 | F5: first-use channel; page lists an undated video that already exists and an undated new one | `unresolved` is 1, not 2; the existing video is untouched. |
-| T25 | F6: a channel whose pages contain only known or out-of-window items, and a last page that moves no scan point | No writer transaction is opened for those pages (count `BeginTx` on the engine's store). |
+| T25 | F6: a completed channel whose pages contain only known or out-of-window items | No writer transaction is opened for any page before the last (count `BeginTx` on the engine's store). Exactly one is opened for the last page, writing the §5.5 mark and no scan point. A skipped channel with nothing to write opens none. |
 | T26 | §8 interruption: Stop during the readiness fetch | No deferral or `run_video_outcome` change is written by the gate; the Stop handoff applies. |
 
 ## 14. Compatibility and relation to other contracts
@@ -488,13 +488,13 @@ It counts the requests it received, independently of the ledger. Inject the cons
   - AC10 is realized by §7.
 
   Its sealed scope, assessment states, `has_committed_page`, `discovery_acquisition` and AC15–AC16 coverage remain proposed. When they land, they refine this contract without replacing it. ARS-009 §1's `deferred_item` reason and §3's origin pairing are the ones used here.
-- **Channel figures (ARD-012 on `fix/channel-advisories`):** this contract does not change what `discovery_scan_outcome` means or when it is written. What `cut_short` and the handoff mean for each saved video is stated in [ADR-042, "Collaboration"](../decisions/adr-042-discovery-survives-transient-read-faults.md#collaboration-what-cut_short-and-the-handoff-mean-for-each-video).
+- **Channel figures (ARD-012 on `fix/channel-advisories`):** this contract does not change what `discovery_scan_outcome` means or when it is written. By owner decision of 2026-12-11, channel figures count a video once its discovering run has ended, whatever the scan outcome. What `cut_short` and the handoff mean for each saved video is stated in [ADR-042, "Collaboration"](../decisions/adr-042-discovery-survives-transient-read-faults.md#collaboration-what-cut_short-and-the-handoff-mean-for-each-video).
 - **[ADR-032](../decisions/adr-032-read-adapter-owns-actual-call-accounting.md) and [ADR-033](../decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md):** unchanged. A retry is a new admitted request with its own row. The deadline makes no attempt count twice.
 
 ## Write boundary
 
 - `internal/youtube/client.go`: §2, on top of `fix/release-metadata-and-startup-logs` (landing order, §2).
-- `internal/discovery/engine.go` (and new tests): §3–§7 and §12; §5.5 only if switched on.
+- `internal/discovery/engine.go` (and new tests): §3–§7, including §5.5, and §12.
 - `internal/pipeline/pipeline.go`, `retry_readiness.go`, `run_now.go` and `authority.go`:
   - §8;
   - §9.0, the `unfinishedRunMembersTx` exclusion;
