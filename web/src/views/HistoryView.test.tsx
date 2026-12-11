@@ -24,6 +24,18 @@ describe('HistoryView', () => {
     vi.restoreAllMocks()
   })
 
+  // §7 workshop props: History no longer inherits Settings' mirror; it shows
+  // the clipboard (records), on the list, a version and while offline.
+  it('Yu holds the clipboard, not the mirror', async () => {
+    const view = renderWithProviders(<HistoryView />)
+    await waitFor(() => expect(document.querySelector('svg.yu')).toHaveAttribute('data-prop', 'clipboard'))
+    view.unmount()
+    vi.spyOn(mock, 'listConfigVersions').mockRejectedValueOnce(new Error('down'))
+    renderWithProviders(<HistoryView />)
+    await waitFor(() => expect(document.querySelector('svg.yu')).toHaveAttribute('data-mood', 'offline'))
+    expect(document.querySelector('svg.yu')).toHaveAttribute('data-prop', 'clipboard')
+  })
+
   const recordedExplanation = 'This is a recorded configuration value, not a current handling choice. Current evaluation continues after duplicate matches regardless of this value, including replay and backtest. It does not establish what actions occurred in earlier hauls; inspect their recorded outcomes and actions.'
 
   it.each(['skip', 'flag', 'continue', '  <legacy> & custom  ', 'x'.repeat(300), '', undefined])(

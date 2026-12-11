@@ -193,7 +193,7 @@ function VersionDetail({ version }: { version: ConfigVersion }) {
           </Link>
         </div>
       </div>
-      <YuStage prop="mirror" />
+      <YuStage prop="clipboard" />
       <div className="card u-mb-16">
         <h2 className="section-title">Summary</h2>
         <p className="u-c-ink-faint">{version.change_description ?? 'No description'}</p>
@@ -297,7 +297,7 @@ export function HistoryView() {
         <div className="page-header">
           <h1 className="page-title">Configuration History</h1>
         </div>
-        <YuStage prop="mirror" offline onRetry={handleRetry} />
+        <YuStage prop="clipboard" offline onRetry={handleRetry} />
         <FetchErrorRegion
           ref={retryButtonRef}
           message="Failed to load configuration history. Check your connection and try again."
@@ -319,7 +319,7 @@ export function HistoryView() {
       <div className="page-header">
         <h1 className="page-title">Configuration History</h1>
       </div>
-      <YuStage prop="mirror" />
+      <YuStage prop="clipboard" />
       {versions.length === 0 ? (
         <div className="card empty-state">No configuration changes yet.</div>
       ) : (
