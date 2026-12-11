@@ -968,6 +968,12 @@ Warm, rounded and toy-like around the edges (Yu, the logo, buttons, chips), with
   - In a 28 px phone row it leaves 3 px between the ring and the text.
   - It takes no space, so the layout and the fold don't move.
 - **Inline links on the board** (the Next haul line) use the same colour, outside: 2 px with a 2 px offset.
+- **A row with more than one control:** the ring always marks the control that has focus.
+  - **Example:** on desktop, Turned away / No entry holds two links, the row link and `see why →`.
+  - **The row link focused:** the row draws its inside ring, as above.
+  - **A secondary link focused** (`see why →`): that link draws its own outside `focus-on-dark` ring (2 px, 2 px offset, within the 8 px desktop cell padding), and the row draws none.
+  - **How to build it:** the row's ring follows focus on the row's own link only, never `:focus-within`.
+  - **At 480 px and narrower:** "see why →" isn't shown (§9.1 fold rule 1), so these rows have one control.
 - The text underline on focus stays as a second cue.
 
 **What this meets:**

@@ -8,6 +8,10 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Focus ring in a row with two links** (PR #45 review; designer's decision). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §10.2, "Focus on the board surfaces".
+  - The ring always marks the focused control. With `see why →` focused, that link draws its own outside `focus-on-dark` ring (2 px, 2 px offset, inside the 8 px desktop padding) and the row draws none. With the row link focused, the row's inside ring shows. The row's ring follows its own link's focus, not `:focus-within`.
+  - **Rejected:** an inside ring on the focused cell. It would look like a different kind of focus for the same row link, and it would depend on table cells that the phone layout doesn't use.
+
 - **Focus ring on the board surfaces implemented** (branch `fix/board-focus-ring-impl`). `--focus-on-dark` in `web/src/index.css` draws the ring on `.ui-board` and `.ui-count-strip`: inside a row or count-strip item that holds focus, outside an inline link (the Next haul line). Light surfaces keep `focus`.
   - Checked in headless Chrome at 360 and 1280 px, light and dark: Tab to a row shows the cream ring inside it, the link keeps its underline, no horizontal scroll.
   - Fold at 360 × 740, named zone (Next haul line on two lines): the first postcard title line ends 45 px above the bottom bar, the same as v1.15.0.
