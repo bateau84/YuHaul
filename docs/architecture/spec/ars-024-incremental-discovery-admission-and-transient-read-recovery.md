@@ -6,7 +6,16 @@ tags: [architecture, specification, discovery, resilience, retry, timeout, queue
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted contract for [ADR-042](../decisions/adr-042-discovery-survives-transient-read-faults.md), 2026-12-11. Not implemented; no test below has run. Its migration number is assigned at integration. Independent critique is recommended before implementation.
+**Status:** accepted contract for [ADR-042](../decisions/adr-042-discovery-survives-transient-read-faults.md), 2026-12-11. Revised the same day after critic review (SOUND WITH CHANGES):
+- F1: §9.0, and the panic path in §9.1.
+- F2: the listing-quota statement in §5.4 and the pending option §5.5.
+- F3: §2.4–§2.5 and T2.
+- F4: §4.3.
+- F5 and F6: §5.1.
+- F7: §9.3.
+- Advisories: §5.2, §8, §2 landing order and the type alignment.
+
+Not implemented; no test below has run. It lands after `fix/release-metadata-and-startup-logs`. Its migration number is assigned at integration. §5.5 is specified but **pending the owner** and is not enabled.
 
 ## Purpose and scope
 
@@ -63,11 +72,17 @@ This applies to every read sent through `getByID` on a client built by `youtube.
 1. **Attempt context.** `getByID` derives `attemptCtx` from the caller's context with `context.WithTimeoutCause(ctx, readAttemptDeadline, errReadAttemptDeadline)`. The request is created with `attemptCtx`, so the deadline also bounds dispatch: renewal, admission and the round trip. `cancel` runs only after the body has been read and closed.
 2. **The caller's context decides interruption.** `finishRead` sets `ReadError.Interruption` and `ReadTransportError.Canceled` only when the **caller's** context has ended, never because `attemptCtx` expired.
 3. **Finalization uses the caller's context.** `Finalize` (the ledger write), the read recorder and `ObserveAccessRejection` run with the caller's context. An expired attempt must not turn into an accounting failure.
-4. **Typed facts after admission.** When the attempt ended because `context.Cause(attemptCtx) == errReadAttemptDeadline` while the caller's context is live:
-   - The primary error is `*ReadTransportError` with `Canceled=false` and a new field `Timeout=true`.
-   - The ledger row is category `transient`. Its status is 0, or the status already received if headers arrived before the body stalled.
-   - The read is not a `*ReadError` unless accounting, renewal or a real interruption also failed.
-5. **2xx body failure.** On the non-strict path (`strict=false`), a 2xx whose body read fails while the caller's context is live returns `*ReadTransportError{Body: true}` instead of today's untyped error. The ledger category stays `success` with the real status, as ADR-032 rule 4 requires. The strict by-ID path keeps its `InvalidResponseError`.
+4. **Result of an admitted attempt that failed without a cancellation.** This covers an expired attempt deadline, a reset or another transport error, while the caller's context is live. The ledger category is decided by what had arrived, **exactly as ADR-032 rule 4 already says**:
+
+   | What arrived | Read result returned | Ledger row |
+   |---|---|---|
+   | No response headers (deadline before headers, reset, dial failure after admission) | `*ReadTransportError{Canceled: false}` | `transient`, status 0 |
+   | 2xx headers, then the body failed or stalled past the deadline (non-strict path) | `*ReadTransportError{Canceled: false}` | **`success`**, the real 2xx status (ADR-032 rule 4: a 2xx is a successful HTTP response even if the read failed) |
+   | 2xx headers, then the body failed, on the strict by-ID path | `InvalidResponseError` (unchanged) | `success`, the real status |
+   | Non-2xx headers, then the body failed or stalled | `*APIError` for that status with an incomplete reason list (unchanged) | category from the status (e.g. 503 → `transient`, 404 → `permanent`) |
+
+   The read is not a `*ReadError` unless accounting, renewal or a real interruption of the caller's context also failed.
+5. **Type.** The type is the existing `ReadTransportError{Canceled bool}`, as typed by the classification change on `fix/release-metadata-and-startup-logs`. That change already replaces the untyped 2xx body error and gives `Canceled=false` the diagnostic code `transport_error`. ARS-024 adds **no field**. It fixes one meaning: `Canceled` is true only when the caller's context has ended. Today's rule, true when the transport error *is* `context.Canceled` or `context.DeadlineExceeded`, would mark an expired attempt deadline as canceled. It must instead read the caller's context.
 6. **Before admission.** A deadline that expires before admission, for example during a stalled renewal, gives no ledger row. Its error keeps the existing authorization classification. It is not a transient read and is not retried.
 7. **The adapter never retries.** The single-attempt transport of [ADR-033](../decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md) is unchanged.
 
@@ -81,7 +96,7 @@ This applies to every read sent through `getByID` on a client built by `youtube.
 
 It never classifies by error text. Quota reasons, `authError`, 401, other 4xx and `InvalidResponseError` are never transient.
 
-**Coordination.** A parallel change types read faults as transport or SQLite. If that change already provides the `Timeout` and `Body` facts, reuse them. Do not create a second type. The run's stored diagnostic for an outage stop (§4.3) must be a registered transport code, never `unknown_error`.
+**Landing order.** ARS-024 lands after `fix/release-metadata-and-startup-logs`. That branch carries the read-fault classification: `ReadTransportError` for 2xx body failures, `diag` code `transport_error` and `diag.Fingerprint`. It was observed uncommitted in that branch's worktree on 2026-12-11. Do not create a second transport type. The run's stored diagnostic for an outage stop (§4.3) must be `transport_error` (or another registered provider code), never `unknown_error`.
 
 ## 3. Discovery retry
 
@@ -128,6 +143,18 @@ Pages committed before the skip stay as they are (§5). The scan point does not 
 - `consecutiveTransient` counts channels ending in a transient skip, in scan order.
 - It resets to 0 when a channel completes, or ends in a permanent skip (a complete provider answer proves the connection works).
 - Channels refused by budget do not change it.
+- **Chronic channels are neutral.** A channel in the `chronic` set neither increases nor resets the counter, however it ends. Otherwise three channels that always answer 5xx would stop every run at the same point. The set is read once at scan start, before the first uploads request:
+
+  ```sql
+  SELECT DISTINCT channel_id FROM discovery_source_failure
+  WHERE category = 'transient'
+    AND run_id = (SELECT MAX(id) FROM run
+                  WHERE id < :run
+                    AND run_type IN ('manual','scheduled')
+                    AND discovery_scan_outcome IS NOT NULL);
+  ```
+
+  It holds the channels that failed transiently in the most recent earlier production run that reached the uploads scan. A chronic channel is still attempted, retried once (§3) and skipped with a transient row. Only its effect on the counter changes. If every channel that fails is chronic, the run is not stopped. Each chronic channel costs at most 2 units, and the retry budget still applies.
 - When it reaches `outageThreshold`, discovery stops scanning and returns `fmt.Errorf("discovery: %w", ErrDiscoveryReadOutage)` joined with the last transient error. The stored diagnostic therefore carries the transport or provider code.
 - `discovery_scan_outcome` stays `cut_short`, written at scan start (ARS-010 §4.5 write 1).
 - AC8 is not evaluated.
@@ -142,9 +169,19 @@ The AC8 condition is unchanged: attempted ≥ 1, completed 0, every attempted ch
 
 ### 5.1 Page transaction
 
-After a page decodes successfully and its items pass today's filters (scan point, first-use bound, undated first-use items), discovery commits the page in **one writer transaction with no network I/O**, before the next provider request. For each eligible item:
+After a page decodes successfully, each item is classified **in this order**. The order matters for F5: an existing video is never counted as unresolved.
 
-1. **Existence check inside the transaction.** If `video.video_id` exists, do nothing for this item: no second origin, no count, no fingerprint or eligibility change, no run membership. This covers final and partly done videos ([ARS-018](ars-018-final-outcomes-are-never-reprocessed.md)) and videos admitted by an earlier page, channel or execution. A uniqueness violation that still occurs is an integrity error and fails the run.
+1. **Window.** Drop the item if it is outside the window: not after the scan point, or before the first-use bound when it has a usable publication date. This needs no database read.
+2. **Existence.** Read whether `video.video_id` exists, as today's `videoExists` does. If it exists, the item is *known*:
+   - nothing is written for it: no second origin, no count, no fingerprint or eligibility change, no run membership;
+   - this covers final and partly done videos ([ARS-018](ars-018-final-outcomes-are-never-reprocessed.md)) and videos admitted by an earlier page, channel or execution;
+   - if its `discovered_in_run_id` is this run and its snippet channel is the scanned channel, it counts as an **own item already in this run** for §5.2.
+3. **Undated first use.** For a channel without a scan point, an item that is not known and has no usable publication date increments `unresolved`. It is not admitted.
+4. Otherwise the item is a **candidate**.
+
+**When a transaction is opened (F6).** Discovery opens the page transaction only when the page has at least one candidate, or when it is the channel's last page and §5.2 moves the scan point (or §5.5, if switched on, records completion). A page with nothing to write opens no transaction. The transaction is **one writer transaction with no network I/O**, committed before the next provider request. For each candidate:
+
+1. **Authoritative existence check inside the transaction.** The read in step 2 above is advisory. If the ID now exists, treat the item as known and write nothing for it. A uniqueness violation that still occurs is an integrity error and fails the run.
 2. Otherwise, `Machine.DiscoverVideoTx(ctx, tx, runID, videoID, channelID)` creates the video and its `not_yet_evaluated` run membership.
 3. If the listing title is non-empty:
    - `duplicate.SaveFingerprint(ctx, tx, videoID, channelID, "api_discovery", title, false, nil)`;
@@ -159,7 +196,11 @@ If this page is the channel's last page (empty `nextPageToken`), the same transa
 
 - the channel's pagination completed;
 - `unresolved == 0`;
-- at least one in-window item whose snippet channel equals the scanned channel either was admitted by this execution's scan of the channel or is already a member of this run.
+- this execution's scan of the channel saw at least one **own in-window item**. That is an item that passed the window step and whose snippet channel equals the scanned channel, and that either:
+  - was admitted by this execution as a candidate, or
+  - is an *own item already in this run*: the video exists with `discovered_in_run_id` = this run, because an earlier page or an earlier, interrupted execution of the same run admitted it.
+
+  A video known from another run does not qualify. This keeps today's rule (the scan point moves only when one of the channel's own uploads was stored), applied to the whole run rather than to one execution.
 
 The value is this execution's `runStart`. The scan point **never moves backward**: keep the later of the stored and the new value. No other write sets `channel.last_discovered_at`. A channel that completes with nothing eligible keeps today's behavior: no scan point (BR-002 AC15 is still not implemented).
 
@@ -173,6 +214,23 @@ A page transaction that fails returns the classified SQLite error, and the run f
 - `Result.VideosDiscovered` counts videos admitted by this execution.
 - The in-memory `listed` map may stay as an optimization. SQLite uniqueness is the authority.
 - ADR-020 D2's "discard the buffer on a source-local failure" no longer applies: earlier pages are already committed. D3's per-video scan-point write is replaced by §5.2.
+
+**Listing quota is not saved.** Every run reads every uploads page of every channel: the scan point filters items, it does not stop pagination. A resumed execution also lists every channel again. §5 keeps the videos found; it does not avoid paying for the listing again.
+
+### 5.5 Option, pending the owner: a resumed run skips channels it already finished
+
+**Status: specified, not enabled.** Implement it only after the owner switches it on (ADR-042, Findings). Without it, §5.1–§5.4 are complete.
+
+- **Migration:** the same migration as §10 adds `channel.last_completed_scan_run_id INTEGER NULL REFERENCES run(id) ON DELETE SET NULL`. No backfill.
+- **Write:** in the last-page transaction of every channel whose pagination completed, with `unresolved == 0`, set `last_completed_scan_run_id = :run`. This applies whether or not §5.2 moves the scan point, so that last page always opens a transaction. A failed or skipped channel is not marked.
+- **Read:** when a resumed execution builds its channel list, it reads `last_completed_scan_run_id` for each channel. A channel whose value equals this run:
+  - is not listed again;
+  - counts as attempted and completed in `Result`, and resets the outage counter like a completed channel;
+  - keeps its scan point;
+  - keeps its saved videos, which the run processes as usual.
+- **Not affected:** a fresh run ignores the column, because no channel carries its run ID. Simulations do not read it.
+- **Cost:** uploads posted between the interruption and the resume of an already-finished channel are found by the next run instead of the resume.
+- **Tests (only when enabled):** T19 below.
 
 ## 6. Enrichment (best effort)
 
@@ -234,6 +292,8 @@ The run then continues normally. In AC10's own case (the only source became inel
 | `unusable`, `failed`, `absent` | Defer: outcome reason `metadata_unavailable`, queue reason `discovery_processing_pending`. The origin never finalizes a video as unavailable. A receiving run decides absence on its own path ([ARS-017](ars-017-requeue-stranded-videos.md) §6.2). |
 | returned error | The existing fail-closed path (`failClosed`); the run ends through W3. |
 
+**Interruption comes first.** Before writing any deferral, and again after `FetchForEvaluation` returns, the gate checks the run's context. If the context has ended (Stop, time limit, shutdown), or the outcome carries an interruption (`FetchOutcome.Read.Interruption`), the gate writes **nothing** and returns the context error. The existing ending then applies: the Stop handoff, or an interruption. A `failed` fetch status caused by the cancellation must never become a deferral.
+
 **Defer writer** (`retainNativeTx`): one transaction that
 - moves the run's `run_video_outcome` to `deferred` with the outcome reason;
 - creates one due pending `deferred_item` (`run_id` = this run, `retry_after` NULL, `retry_count` 0), unless a pending item for the video already exists, in which case that item is kept unchanged;
@@ -241,7 +301,28 @@ The run then continues normally. In AC10's own case (the only source became inel
 
 A resumed pass skips videos that already have an outcome.
 
-## 9. When a run fails during discovery
+## 9. When a run fails or is cut off during discovery
+
+### 9.0 A handed-off video is never also an unfinished member (F1)
+
+`unfinishedRunMembersTx` (`internal/pipeline/authority.go`) selects the videos every terminal sweep and handoff works on. It excludes a video that this run has **already handed to the queue**. Add to its `WHERE`:
+
+```sql
+AND NOT EXISTS (SELECT 1 FROM deferred_item h
+                WHERE h.video_id = v.id AND h.run_id = ?1
+                  AND h.status = 'pending' AND h.retry_run_id IS NULL
+                  AND h.deferral_reason IN ('discovery_processing_pending','quota_exhausted','authorization_pending'))
+```
+
+The video's work already has its owner, the pending queue item. As a result:
+- `sweepStrandedWork`, `sweepDiscoveryFailure` and the Stop and Discard handoffs never give it a second owner;
+- `RetainRunSinkTx` never creates an Errors entry for it.
+
+This covers both §7's resume handoff and §9.3's time-limit handoff when a later phase of the same run fails or panics.
+
+A claimed item (`retry_run_id` set) and a readiness deferral are not matched by this clause:
+- the claimed item is retry work with its own rules;
+- the readiness deferral is already excluded because its outcome is `deferred`.
 
 ### 9.1 Retention choice
 
@@ -249,10 +330,16 @@ When `phaseDiscovery` returns an error for a production run, `failRun` keeps its
 
 - Stop goes to the Stop path.
 - An `authorityError` keeps its path.
-- A canceled context interrupts the run and keeps ownership.
+- A canceled context interrupts the run (§9.3 for a time limit).
 - `retainThenFail` stays, including AC8's `no_source_scanned`.
 
-Inside `retainThenFail` the retention function is `sweepDiscoveryFailure` instead of `sweepStrandedWork`. For each unfinished member:
+Inside `retainThenFail` the retention function is `sweepDiscoveryFailure` instead of `sweepStrandedWork`. One function picks between them: `sweepForFailure(ctx, qs, tx, runID, reason)` reads the run's stored `current_phase` **inside the retention transaction**.
+- If the stored phase is `discovery`, or NULL because the phase write failed or never happened, it uses `sweepDiscoveryFailure`.
+- Otherwise it uses `sweepStrandedWork`.
+
+Both `failRun`'s generic branch and the **panic path** in `Execute` (the `recover` handler at `pipeline.go:351–358`, which today calls `sweepStrandedWork` directly) call `sweepForFailure`. A panic during discovery therefore hands saved work to the queue, not to Errors.
+
+For each unfinished member (after §9.0's exclusion):
 
 | Member | Retention |
 |---|---|
@@ -260,7 +347,7 @@ Inside `retainThenFail` the retention function is `sweepDiscoveryFailure` instea
 | Native member of this run (`discovered_in_run_id = run`), outcome `not_yet_evaluated`, no route-decision row in this run | Handoff (§9.2). The queue reason is `quota_exhausted` if the run's effective dispatch stop is `quota`, `authorization_pending` if it is `authorization`, and otherwise `discovery_processing_pending`. |
 | Anything else | Unchanged: `RetainRunSinkTx`. |
 
-A failure in any later phase keeps `sweepStrandedWork` unchanged.
+A failure or panic in any later phase keeps `sweepStrandedWork` unchanged, apart from §9.0's exclusion.
 
 ### 9.2 Handoff writer
 
@@ -274,6 +361,21 @@ A failure in any later phase keeps `sweepStrandedWork` unchanged.
 
 `HandOffUnfinishedTx` keeps its user-reason restriction.
 
+### 9.3 A time limit during discovery (F7)
+
+When a run's context ends with cause `ErrRunTimeLimit` (`interruptCauseFor` returns `time_limit`) while the run is in discovery, the saved videos are handed to the queue before the interruption is written:
+
+- `failRun`'s canceled-context branch runs one transaction under `runFinalizationContext` (the bounded, detached context already used for terminal bookkeeping).
+- That transaction calls `HandOffDiscoveredTx` with `discovery_processing_pending` for every native member of this run that is still `not_yet_evaluated` with no route-decision row in this run, after §9.0's exclusion.
+- `interruptRunWithCause` then writes the interruption, unchanged.
+- If the handoff transaction fails, the interruption is still written and ownership stays with the run. Nothing is lost: the next Run Now press resumes it, or Discard hands it off. Log at ERROR `discovery: time-limit handoff failed` with `run_id` and `diagnostic`.
+
+**Why.** A run stopped by its time limit is resumed only by the next Run Now press (ADR-022), and its resumed execution does not claim queue items (ARS-017 F7). Scheduled runs never touch it. Without the handoff, its saved videos would wait for a user action. With the handoff, the next new run, scheduled or manual, processes them.
+
+**On resume.** Discovery runs again. The handed-off videos are known, so they are skipped. They are queue-held, so `withoutUnroutableVideos` keeps them out of the resumed pass. The resumed run processes only what it newly finds.
+
+A **shutdown** interruption keeps today's rule: ownership stays with the run. Startup recovery resumes it (ADR-036) and routes the saved videos itself.
+
 **Receiving.** A receiving run claims these items like any deferred item: `ClaimDeferredGroupReceiptTx`, BR-039 classification, ARS-017 §6.2 readiness, evaluation under its own snapshot. `discovery_processing_pending` is not `requeued_by_user`, so BR-037's absence outcome does not apply.
 
 ## 10. Migration and the new Deferred reason
@@ -286,6 +388,8 @@ It rebuilds `deferred_item` from the **current integrated DDL** with `'discovery
 - `closed_reason` (027), claim provenance columns and every index, trigger and foreign key.
 
 There is no down migration. The release notes require a backup taken before the first deploy, as for `030`.
+
+If the owner switches on §5.5, the same migration also adds `channel.last_completed_scan_run_id` (an additive `ALTER TABLE`; no rebuild of `channel`).
 
 **Registration:**
 - `queue.DeferredReasonDiscoveryProcessingPending`;
@@ -312,6 +416,7 @@ Runs from before this change read 0, which is true: no such handoff existed.
 |---|---|
 | `failed` with count > 0 | "N videos found before the failure were saved and queued for the next run." |
 | `completed` with count > 0 | "Discovery coverage is incomplete: N saved videos were queued for a later run instead of being processed in this run." This is AC10's explicit incomplete coverage. |
+| `interrupted` with count > 0 (time limit during discovery, §9.3) | "N videos found before the time limit were saved and queued for the next run." |
 | A `transient` source row (ARS-010 §4.3 run list) | Needs its own label, for example "could not be read (temporary problem); polled again next run". |
 | `cut_short` | Keeps ARS-010 §4.5's rule. |
 
@@ -342,7 +447,7 @@ It counts the requests it received, independently of the ledger. Inject the cons
 | ID | Case | Required observation |
 |---|---|---|
 | T1 | Reset mid-body on page 2 of channel B, normal on retry | Run Completed; B completed; 2 requests and 2 ledger rows for that page (`success`/200 then `success`/200); no source row; B's videos routed. |
-| T2 | Stall past the deadline on B page 1, normal on retry | Two ledger rows: `transient` with status 0, then `success`. No source row. The attempt is **not** an interruption: run still running, no `ReadError`. Finalization committed after the deadline. |
+| T2 | (a) Stall before the headers past the deadline on B page 1, normal on retry. (b) 200 headers then a mid-body stall past the deadline, normal on retry | (a) Two ledger rows: `transient`/0, then `success`/200. (b) Two ledger rows: `success`/200 (ADR-032 rule 4), then `success`/200. In both, the first read returns `ReadTransportError{Canceled:false}` and is retried. No source row. Neither attempt is an interruption: the run is still running and there is no `ReadError`. Finalization is committed after the deadline. |
 | T3 | B page 2 fails twice (any transient form) | B skipped with one `transient` row; page 1 videos committed and routed; B's scan point unchanged; no further B request; later channels scanned; run Completed, `discovery_scan=completed`. Next run polls B; page-1 IDs are not admitted again. |
 | T4 | 503 then 503; 429 then 200 | Correct categories and reason. 403 `quotaExceeded`, 403 `forbidden` and 404 `notFound` are not retried (exactly 1 request each). |
 | T5 | Three consecutive channels fail twice | Run Failed, transport diagnostic (not `unknown_error`), `discovery_scan=cut_short`, no enrichment request. Every committed native video has one pending `discovery_processing_pending` item and keeps `not_yet_evaluated`; `discovery_handoff_count` equals that number; Selected is NULL. A permanent 404 between failures resets the count (no stop). |
@@ -359,6 +464,14 @@ It counts the requests it received, independently of the ledger. Inject the cons
 | T16 | Logs and API | No URL, token, playlist ID, title or error text in any log, diagnostic, SSE or API field. A `transient` row appears in the run's source list and not in `GET /api/errors/sources`. |
 | T17 | Migration | Upgrade an integrated pre-change database: rows, IDs, sequence and columns preserved; the new reason round-trips through the Deferred API. |
 | T18 | Simulations | Dry-run, Replay and Backtest make no new reads, handoffs or readiness fetches. |
+| T19 | **Only if §5.5 is switched on.** A run completes A and B, is interrupted while scanning C, and resumes | No uploads request for A or B on resume; C is listed again; A's and B's saved videos are routed; their scan points are unchanged by the resume. A fresh run lists A and B as usual. |
+| T20 | F1: on resume, §7 hands off V (unsubscribed channel); the run then fails in action execution for another video | Exactly one queue item for V (`discovery_processing_pending`, `run_id` = run); no `error_entry` for V; V still `not_yet_evaluated` in the run. Repeat with a panic injected during routing: same result. |
+| T21 | F1 panic path: a panic injected during discovery after two page commits | Run `failed` (`code=panic`); the saved videos have pending `discovery_processing_pending` items and no `error_entry`. Repeat with the stored `current_phase` NULL: same result. |
+| T22 | F7: Run Now with a short time limit expiring during discovery after page commits | Run `interrupted`, cause `time_limit`; saved videos handed off (`discovery_handoff_count` = their number). The next scheduled run claims and routes them. A Run Now press resumes the run, skips them as known, and does not route them again. With the handoff transaction made to fail: the run is still `interrupted`, the videos stay owned by it, and the ERROR line is present. A shutdown interruption makes no handoff. |
+| T23 | F4: channels X, Y, Z failed transiently in the previous production run and fail again | No outage stop. All three are skipped with transient rows, and later channels are scanned. Three *new* channels failing in a row still stop the run, and a chronic channel between them neither resets nor advances the count. |
+| T24 | F5: first-use channel; page lists an undated video that already exists and an undated new one | `unresolved` is 1, not 2; the existing video is untouched. |
+| T25 | F6: a channel whose pages contain only known or out-of-window items, and a last page that moves no scan point | No writer transaction is opened for those pages (count `BeginTx` on the engine's store). |
+| T26 | §8 interruption: Stop during the readiness fetch | No deferral or `run_video_outcome` change is written by the gate; the Stop handoff applies. |
 
 ## 14. Compatibility and relation to other contracts
 
@@ -380,9 +493,13 @@ It counts the requests it received, independently of the ledger. Inject the cons
 
 ## Write boundary
 
-- `internal/youtube/client.go`: §2.
-- `internal/discovery/engine.go` (and new tests): §3–§7 and §12.
-- `internal/pipeline/pipeline.go`, `retry_readiness.go` and `authority.go`: §8 and §9.1.
+- `internal/youtube/client.go`: §2, on top of `fix/release-metadata-and-startup-logs` (landing order, §2).
+- `internal/discovery/engine.go` (and new tests): §3–§7 and §12; §5.5 only if switched on.
+- `internal/pipeline/pipeline.go`, `retry_readiness.go`, `run_now.go` and `authority.go`:
+  - §8;
+  - §9.0, the `unfinishedRunMembersTx` exclusion;
+  - §9.1, `sweepForFailure`, used by `failRun` and the panic handler;
+  - §9.3, the time-limit handoff.
 - `internal/queue`: §9.2 and §10 registration.
 - `internal/state`: the transient source row writer, beside `RecordUploadsSourceFailureTx`.
 - The migration: §10.

@@ -59,6 +59,29 @@ CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the
 - A signalled startup stage exits **0** without an ERROR line only when the error is the cancellation itself (`errors.Is(err, context.Canceled)`). Any other error after a signal keeps ERROR and exit 1. The rule also covers classification. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 records the rule, the Kubernetes effect (`lastState.terminated.reason` `Completed`, restarts unchanged), the rejected alternatives and test V7. It also notes that reconcile `held_ms + lock_wait_ms` excludes the between-batch pause. [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.4 now gives the new `PrepareSearchIndex`/`ReconcileSearchIndex` signature with options and the interrupted-stage exception in its Callers table.
 
 **ADR-037 §3 amended: startup interruption and reconcile progress lines (1.5.2 startup incident; branch `fix/release-metadata-and-startup-logs`).** A stage killed mid-way logged nothing and SIGTERM receipt was not logged. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 now adds `startup stage started`, an immediate `startup interrupted` (WARN, naming stage and signal) or `shutdown signal received` line, `signal` on `shutting down`, and a 10 s `title search reconcile progress` line separating lock wait from hold time. Same safe-field rules. Release images now also receive `VERSION`/`COMMIT`/`BUILT_AT` build-args, so they no longer report `unknown`.
+**ADR-042 / ARS-024 revised after critic review of `41f0391` + `7f3338f` (SOUND WITH CHANGES; not implemented).**
+- **F1:**
+  - a video this run already handed to the queue is excluded from `unfinishedRunMembersTx`, so no sweep or handoff gives it a second owner and it never gets an Errors entry (ARS-024 §9.0);
+  - the panic handler and `failRun` share `sweepForFailure`, which reads the stored `current_phase`, so a panic in discovery hands off to the queue (§9.1);
+  - tests T20 and T21.
+- **F2:**
+  - ADR-042's main reason, drivers and positive consequences now say: found videos and their processing survive, while listing quota is paid again by the next run or resume, because every run reads every uploads page;
+  - the option "a resumed run skips channels it already finished" (`channel.last_completed_scan_run_id`) is specified in ARS-024 §5.5, ready to switch on, **pending the owner**;
+  - test T19.
+- **F3:** one table in ARS-024 §2.4 follows ADR-032 rule 4: 2xx headers followed by a stalled body is ledger `success`. T2 gains the mid-body stall. [ADR-032](decisions/adr-032-read-adapter-owns-actual-call-accounting.md)'s dated note is corrected to match.
+- **F4:** channels with a transient row in the previous production run neither advance nor reset the outage count (§4.3, T23).
+- **F5:** the existence check comes before the undated count (§5.1, T24).
+- **F6:** a page transaction is opened only when there is something to write (§5.1, T25). ADR-042's "Price" is corrected.
+- **F7:** a time limit during discovery hands saved videos to the queue before the interruption is written (§9.3, T22). A shutdown keeps ownership.
+- **Advisories:**
+  - the §8 readiness gate writes nothing when the run's context has ended (T26);
+  - §5.2 defines "own item already in this run";
+  - the proposed `Timeout`/`Body` flags are dropped, aligning with the classification on `fix/release-metadata-and-startup-logs` (`ReadTransportError{Canceled}`, `transport_error`), and `Canceled` now means "the caller's context ended";
+  - landing order: after that branch;
+  - the stalled `playlistItems.insert` is follow-up FU-1, and full pagination every run is FU-2.
+
+The [index](index.md) entries are updated.
+
 **Renumbered: ADR-040 → ADR-042 and ARS-022 → ARS-024 (no content change).** The unmerged branch `fix/channel-advisories` already uses ADR-040, ADR-041, ARS-022 and ARS-023. File names, titles and every reference (ADR-020, ADR-032, ADR-033, ARD-006, ARS-009, ARS-010, the index and the entry below) now use ADR-042 and ARS-024. Both numbers are free on `origin/main` and on that branch.
 
 **ADR-042 gains a "Collaboration" section.** That branch's ARD-012 counts a run's videos in channel figures only when the run's `discovery_scan_outcome` is `completed`. The new section states, for that branch to rely on:
