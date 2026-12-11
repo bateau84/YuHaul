@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Schedule uses the browser's time zone (owner decision 2026-12-11).** The owner's "06:00" haul started at 07:00 Oslo time (haul 111) because the cron was matched in the container's UTC. [BR-016](requirements/br-016-configurable-scheduled-runs.md): new AC7 (schedule zone: an IANA zone with DST rules, set explicitly from the saving browser, shown in Settings, server zone kept on existing installations until the first save, DST skipped/repeated hours, display in another zone, a save never triggers or repeats a run, durable); AC4a, AC4e, AC4f and AC6 amended (superseded wording kept); Derived from, verification, implementation status (not implemented) and Depends on updated; [index](index.md) row updated. Design (US-101 "Next haul") and architecture follow-ups are listed in BR-016's Derived from and the handback; no design or architecture file was changed.
+
 **BR-044 and BR-045 status: release gate met (no criterion changed).** The owner's production timing passed on 2026-12-11; WP1 ships with PR #25 as `v1.8.0`.
 
 **BR-044 and BR-045 status lines made explicit (no criterion changed).** They now say WP1 is not merged or released and that the release gate (the owner's channel-figures timing on a production copy) is not yet met. BR-045 AC11's statement placement was decided by General as directly under the page title, before Yu (recorded in the design).
