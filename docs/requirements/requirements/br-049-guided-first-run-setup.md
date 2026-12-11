@@ -13,7 +13,7 @@ timestamp: 2026-12-12T00:00:00Z
 
 **In plain words.** Someone installs YuHaul for the first time and opens it. Instead of an error about missing settings, Yu greets them and walks them through setup like an old installation wizard: agree to the terms, create a Google project and a YouTube client, give YuHaul the file Google downloads, connect YouTube, load playlists, and optionally make a first route, choose when hauls run and how far back the first scan looks. They can stop halfway and come back tomorrow; Yu picks up where they left off. If something goes wrong, for example Google refuses the sign-in because the redirect address is wrong, Yu says what happened and exactly what to change. No haul runs until setup is done and the owner has turned hauls on.
 
-**Open questions** (see the [index](../index.md#open-questions)): how the owner gives YuHaul the client credentials and where they are stored is for the architect (AC5); whether Google's Personal mode works with YouTube scopes is untested (AC4).
+**Open questions** (see the [index](../index.md#open-questions)): how the owner gives YuHaul the client credentials and where they are stored is for the architect (AC5); whether a YouTube channel owned by a Brand Account can be authorized through Personal mode is unknown (AC4).
 
 ## Statement
 
@@ -36,10 +36,11 @@ The system SHALL guide the owner, through Yu, from a fresh installation with no 
 
 ### Google client routes
 
-4. **Personal mode first, fallback available.** Step 2 presents Google's Personal mode (one page that creates the app and its client, usable only by the creating Google account, with no test users and no weekly expiry) as the main route, and the established route (an External app in Testing mode with the owner added as a test user and a Web OAuth client) as the fallback, reachable from the same step without leaving the guide.
-   - While Personal mode's support for YouTube scopes is unconfirmed, the step says so plainly ("not yet confirmed to work with YouTube") next to the main route.
-   - The fallback route states that Google expires YouTube authorizations of apps in Testing mode every 7 days, so the owner will have to reconnect weekly, and how to recognize and do that.
-   - In Personal mode, the YouTube account connected in step 4 must be the Google account that created the client; the step says so.
+4. **Personal mode first, fallback available.** Step 2 presents Google's Personal mode (one page that creates the app and its client in a new project, usable only by the Google account that created the project, with no test users, no weekly token expiry and no verification or unverified-app warning) as the main route, and the established route (an External app in Testing mode with the owner added as a test user and a Web OAuth client) as the fallback, reachable from the same step without leaving the guide.
+   - Personal mode needs a new Google project; an existing External project cannot be converted. The step says so.
+   - In Personal mode, the account that signs in at step 4 must be the Google account that created the project; the step says so. While it is unknown whether a YouTube channel owned by a Brand Account can be authorized this way, the step says that too, next to the main route ("not yet known whether channels owned by a Brand Account work; if yours is one and it fails, use the fallback").
+   - Weekly reconnection applies only to the fallback: the fallback route states that Google expires YouTube authorizations of apps in External/Testing mode every 7 days, so the owner will have to reconnect weekly, and how to recognize and do that. Personal mode has no such expiry, and the guide does not warn of one there.
+   - For a Google Workspace account, the step says that the Workspace administrator may have to allow the YouTube scopes.
    - If step 4 fails in a way that Personal mode explains (AC9), the guide offers the fallback route.
 
 ### Credentials
@@ -62,7 +63,7 @@ The system SHALL guide the owner, through Yu, from a fresh installation with no 
    - the client does not list this installation's redirect URI (show the exact URI to add);
    - Google rejects the redirect URI at sign-in (`redirect_uri_mismatch`);
    - the YouTube Data API v3 is not enabled for the project (link to enable it);
-   - Google refuses access because the signed-in account is not allowed: not a test user in Testing mode, or not the creating account in Personal mode;
+   - Google refuses access because the signed-in account is not allowed: in Testing mode the account is not a test user; in Personal mode the account is not the one that created the project (Google's `client_user_mismatch`). For the Personal-mode case the message says to sign in with the creating account, and, if the YouTube channel belongs to a Brand Account, that such channels may not work in Personal mode and the fallback route is the alternative;
    - the owner declined or unticked a required scope;
    - the owner cancelled the Google sign-in;
    - Google is unreachable or YouTube's quota is used up while loading playlists (the step can be retried later; nothing is lost);
@@ -76,12 +77,13 @@ The system SHALL guide the owner, through Yu, from a fresh installation with no 
 - Feed each AC9 case (wrong file type, missing redirect URI, disabled API, non-test-user account, declined scope, cancelled sign-in, quota exhausted): each shows its own message and fix, and progress is kept; no secret appears in the interface or logs (AC5, AC9).
 - An installation configured through the environment shows step 3 complete; its secret is never displayed (AC5).
 - After setup, reopen the guide from Settings: statuses match the real state and nothing changes; disconnect the account: the interface points to step 4 (AC8).
-- Step 2 shows Personal mode first with the "not yet confirmed" note, and the fallback with the weekly-expiry warning (AC4).
+- Step 2 shows Personal mode first, with the new-project, creating-account and Brand-Account notes and no expiry warning, and the fallback with the weekly-expiry warning (AC4). Signing in with another account in Personal mode gives the `client_user_mismatch` message with the Brand-Account hint (AC9).
 
 ## Derived from
 
 - **Owner decisions 2026-12-12:** a first run "kind of like the old installation wizards", with Yu guiding the owner through the first-run and installation steps; Google's Personal mode as the main route with today's route as a fallback carrying a weekly-expiry warning; YuHaul reads Google's downloaded client JSON directly. Prompted by a friend who found YuHaul hard to install.
-- Research of 2026-12-11 (relayed): the Google steps (project, YouTube Data API v3, consent screen with test users in External/Testing mode, whose YouTube authorizations expire after 7 days; Web OAuth client with redirect `https://<host>/api/auth/callback` and scopes `youtube.readonly` and `youtube`); `gcloud` can create the project and enable the API but no longer the consent screen or OAuth client; Personal mode at `console.cloud.google.com/auth/overview/personal`, its YouTube-scope support untested.
+- Research of 2026-12-11 (relayed): the Google steps (project, YouTube Data API v3, consent screen with test users in External/Testing mode, whose YouTube authorizations expire after 7 days; Web OAuth client with redirect `https://<host>/api/auth/callback` and scopes `youtube.readonly` and `youtube`); `gcloud` can create the project and enable the API but no longer the consent screen or OAuth client; Personal mode at `console.cloud.google.com/auth/overview/personal`.
+- Google's help pages, fetched 2026-12-12 (critic): Personal-mode apps "are not subject to the OAuth user cap or 7-day test user token expiration" (answers 15544987, 15549945) and need no verification and show no unverified-app warning, stated for all scopes, YouTube not named (answers 7454865, 15549049); Workspace accounts may need admin configuration for restricted scopes; only the account that created the project can authorize, others get `client_user_mismatch`; an existing External project cannot be converted; no source says whether a Brand-Account channel can be authorized (many channels are Brand Accounts, answer 7001996) — AC4, AC9.
 - [BR-047](br-047-terms-of-use-and-privacy-policy.md) AC2 — agreement first. [BR-001](br-001-secure-youtube-account-connection.md) — connection, secret handling. [BR-016](br-016-configurable-scheduled-runs.md) AC7 — schedule and its zone. [BR-002](br-002-subscription-discovery-without-live-monitoring.md) AC12 — lookback. [BR-039](br-039-final-outcomes-are-never-reprocessed.md) — why a haul before routes is harmful.
 - *Specification choices:*
   - AC2: steps 1–5 are required because each later feature depends on them; route, lookback and schedule are first-run settings the owner meets anyway, so they are offered but skippable; keeper playlists and corpus import are later refinements.

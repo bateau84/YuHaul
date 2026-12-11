@@ -10,6 +10,8 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+**First-run setup: Personal-mode facts from Google's pages (critic, fetched 2026-12-12).** [BR-049](requirements/br-049-guided-first-run-setup.md) AC4 and [BR-050](requirements/br-050-installation-guide-and-setup-script.md) AC2 no longer say Personal mode is "not yet confirmed to work with YouTube": they state that it needs a new project, allows only the creating account, has no weekly expiry or verification, may need a Workspace admin's approval, and that Brand-Account channels are unknown. Weekly reconnection is stated only for the External/Testing fallback. BR-049 AC9's "account not allowed" case now covers Google's `client_user_mismatch` with the creating-account and Brand-Account hints. The [index](index.md) open question is now Brand-Account channels only.
+
 **Guided first-run setup and installation aids (owner decisions 2026-12-12).** New [BR-049](requirements/br-049-guided-first-run-setup.md) *Guided First-Run Setup*: Yu guides a fresh install through terms (BR-047), the Google project and client (Personal mode first, fallback with 7-day expiry), Google's client JSON, connecting YouTube, loading playlists, and optional first route, lookback and schedule; no haul before setup, scheduled hauls off until turned on; progress read from real state; resume, re-entry and failure messages. New [BR-050](requirements/br-050-installation-guide-and-setup-script.md) *Installation Guide and Setup Script*. [Index](index.md): two rows and two open questions (credential entry and storage, architect; Personal mode with YouTube scopes, owner).
 
 ## 2026-12-11
