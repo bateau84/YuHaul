@@ -475,3 +475,47 @@ func TestContinuationAfterTakeoverD1(t *testing.T) {
 		require.True(t, strings.HasPrefix(e.text(t, `SELECT status FROM deferred_item WHERE id=?`, item), "completed"))
 	})
 }
+
+// ARS-008 "Run-video list: action facts", required test 2 (pipeline half):
+// after the real continuation path, the list's batched facts name run 40 for
+// run 41 and count only run 40's own actions for run 40, whatever the
+// continued action's outcome.
+func TestContinuationListActionFacts(t *testing.T) {
+	for _, mode := range []string{"", contModePermanent} {
+		name := "continued send succeeded"
+		if mode != "" {
+			name = "continued send failed"
+		}
+		t.Run(name, func(t *testing.T) {
+			e := newContEnv(t)
+			r40, video, studyDecision := e.partlyDone(t)
+			e.setMode(contStudy, mode)
+			r41 := e.scheduled(t)
+
+			facts41, err := e.stateStore.ListRunVideoActionFacts(e.ctx, r41, []int64{video})
+			require.NoError(t, err)
+			require.Equal(t, []int64{r40}, facts41.ContinuedRunIDs[video])
+			require.Empty(t, facts41.Counts, "continued actions are never counted under run 41")
+
+			decisions, err := e.stateStore.GetRouteDecisionsForVideoInRun(e.ctx, video, r40)
+			require.NoError(t, err)
+			ids := make([]int64, 0, len(decisions))
+			for _, d := range decisions {
+				ids = append(ids, d.ID)
+			}
+			facts40, err := e.stateStore.ListRunVideoActionFacts(e.ctx, r40, []int64{video})
+			require.NoError(t, err)
+			require.Empty(t, facts40.ContinuedRunIDs)
+			require.Equal(t, state.ActionCounts{Deferred: 1}, facts40.Counts[studyDecision], "run 40's own refused Study attempt")
+			var total state.ActionCounts
+			for _, id := range ids {
+				c := facts40.Counts[id]
+				total.Succeeded += c.Succeeded
+				total.Deferred += c.Deferred
+				total.Failed += c.Failed
+				total.NotAttempted += c.NotAttempted
+			}
+			require.Equal(t, state.ActionCounts{Succeeded: 1, Deferred: 1}, total, "run 40: Lofi sent, Study deferred")
+		})
+	}
+}

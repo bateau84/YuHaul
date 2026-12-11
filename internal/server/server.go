@@ -100,6 +100,9 @@ type RunVideoStore interface {
 	ListFailedConditionIndexes(ctx context.Context, decisionIDs []int64) (map[int64][]int, error)
 	GetExecutedActionsForVideoInRun(ctx context.Context, videoID, runID int64) ([]state.ExecutedAction, error)
 	ListUnresolvedMutations(ctx context.Context, runID int64, videoIDs []int64) (map[int64][]state.UnresolvedMutation, error)
+	// ListRunVideoActionFacts serves the list's action_counts and
+	// continued_decision_run_ids in one read per page (ARS-008).
+	ListRunVideoActionFacts(ctx context.Context, runID int64, videoIDs []int64) (state.RunVideoActionFacts, error)
 	ListContinuedActions(ctx context.Context, runID, videoID int64) ([]state.ContinuedAction, error)
 	// ListSourceFailures serves the read-only channel scan error projections.
 	ListSourceFailures(ctx context.Context, q state.SourceFailureQuery) (*state.SourceFailurePage, error)
@@ -512,6 +515,9 @@ func (noopRunVideoStore) ListContinuedActions(context.Context, int64, int64) ([]
 }
 func (noopRunVideoStore) ListSourceFailures(context.Context, state.SourceFailureQuery) (*state.SourceFailurePage, error) {
 	return nil, errors.New("run video store not configured")
+}
+func (noopRunVideoStore) ListRunVideoActionFacts(context.Context, int64, []int64) (state.RunVideoActionFacts, error) {
+	return state.RunVideoActionFacts{}, errors.New("run video store not configured")
 }
 func (noopRunVideoStore) ListUnresolvedMutations(context.Context, int64, []int64) (map[int64][]state.UnresolvedMutation, error) {
 	return nil, errors.New("run video store not configured")

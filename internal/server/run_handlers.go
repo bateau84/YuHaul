@@ -76,6 +76,9 @@ type videoListItem struct {
 	CurrentLocalMetadata    *metadata.LocalDisplay     `json:"current_local_metadata"`
 	MetadataContextStatus   string                     `json:"metadata_context_status"`
 	UnresolvedMutations     []unresolvedMutationDetail `json:"unresolved_mutations"`
+	// ContinuedDecisionRunIDs lists, ascending, the runs whose decisions this
+	// run's actions for the video continued; [] when none (ARS-008).
+	ContinuedDecisionRunIDs []int64 `json:"continued_decision_run_ids"`
 }
 
 type unresolvedMutationDetail struct {
@@ -100,6 +103,16 @@ type routeDecisionSummary struct {
 	// FailedCondition is list-only. It is nil unless the decision did not
 	// match and the run's snapshot can name the first failed condition.
 	FailedCondition *failedCondition `json:"failed_condition,omitempty"`
+	// ActionCounts counts this run's action rows under the decision by
+	// recorded outcome; all zero when it has none (ARS-008).
+	ActionCounts actionCounts `json:"action_counts"`
+}
+
+type actionCounts struct {
+	Succeeded    int `json:"succeeded"`
+	Failed       int `json:"failed"`
+	Deferred     int `json:"deferred"`
+	NotAttempted int `json:"not_attempted"`
 }
 
 // failedCondition summarizes why a route did not match, for the compact route
@@ -278,6 +291,15 @@ func (s *Server) handleListRunVideos(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to list run videos")
 		return
 	}
+	actionFacts, err := s.runVideoStore.ListRunVideoActionFacts(r.Context(), runID, internalIDs)
+	if err != nil {
+		if s.clientAborted(r.Context(), "list run video action facts failed", err) {
+			return
+		}
+		s.logger.ErrorContext(r.Context(), "list run video action facts failed", "run_id", runID, "diagnostic", diag.Encode(err, "unknown", "inspect_run"))
+		writeError(w, http.StatusInternalServerError, "failed to list run videos")
+		return
+	}
 
 	evidence, err := s.runRouteEvidence(r.Context(), run)
 	if err != nil {
@@ -338,6 +360,7 @@ func (s *Server) handleListRunVideos(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "failed to resolve route identity")
 			return
 		}
+		applyActionFacts(&item, decisions, actionFacts)
 		items = append(items, item)
 		items[len(items)-1].UnresolvedMutations = projectUnresolvedMutations(mutations[v.ID])
 	}
@@ -702,6 +725,16 @@ func projectUnresolvedMutations(items []state.UnresolvedMutation) []unresolvedMu
 		out = append(out, unresolvedMutationDetail{ActionType: router.ToPublicActionType(item.ActionType), TargetPlaylistID: item.TargetPlaylistID, PreparedAt: item.PreparedAt, ApplicationState: "unknown"})
 	}
 	return out
+}
+
+// applyActionFacts sets each route summary's counts from its own decision and
+// the video's continued runs. summaries and decisions share their order.
+func applyActionFacts(item *videoListItem, decisions []state.RouteDecision, facts state.RunVideoActionFacts) {
+	for i, d := range decisions {
+		c := facts.Counts[d.ID]
+		item.RouteDecisions[i].ActionCounts = actionCounts{Succeeded: c.Succeeded, Failed: c.Failed, Deferred: c.Deferred, NotAttempted: c.NotAttempted}
+	}
+	item.ContinuedDecisionRunIDs = append([]int64{}, facts.ContinuedRunIDs[item.ID]...)
 }
 
 func toVideoListItem(video state.Video, decisions []state.RouteDecision,
