@@ -1,4 +1,5 @@
-import { SourceLabel, WatchOnYouTube, sourceSentence } from '../components/SourceAttribution'
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
+import { sourceSentence } from '../lib/source-sentence'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { Check, X, AlertTriangle, Ban, Clock, Minus, PlayCircle } from 'lucide-react'

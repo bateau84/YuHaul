@@ -1,4 +1,5 @@
-import { SourceLabel, WatchOnYouTube, sourceSentence } from '../components/SourceAttribution'
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
+import { sourceSentence } from '../lib/source-sentence'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { Sparkles, Repeat } from 'lucide-react'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 
 // YouTube attribution (BR-048; admin design, "YouTube Attribution — Source
 // Label and Watch on YouTube", DD-30). Plain text only: no YouTube logo, and
@@ -108,32 +108,10 @@ export function SourceLabel({ text, details }: { text: string; details: string }
 }
 
 /**
- * The popover's first sentence for the kinds of YouTube data a section shows,
- * in the design's order, e.g. "Titles, channel names and durations come from
- * YouTube.". Null when the section shows none, so it gets no label.
- */
-export function sourceSentence(kinds: { titles?: boolean; channelNames?: boolean; durations?: boolean; playlistNames?: boolean }): string | null {
-  const words = [
-    kinds.titles && 'titles',
-    kinds.channelNames && 'channel names',
-    kinds.durations && 'durations',
-    kinds.playlistNames && 'playlist names',
-  ].filter((w): w is string => !!w)
-  if (words.length === 0) return null
-  const list = words.length === 1 ? words[0] : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`
-  return `${list[0].toUpperCase()}${list.slice(1)} come from YouTube.`
-}
-
-/** A section heading followed by its source label, in one wrapping row. */
-export function SourceRow({ children, label }: { children: ReactNode; label: ReactNode }) {
-  return <div className="source-row">{children}{label}</div>
-}
-
-/**
  * "Watch on YouTube ↗" for one video: a new tab, named after its visible words
  * and the title (SC 2.5.3), or the video ID when no title is held.
  */
-export function WatchOnYouTube({ videoId, title }: { videoId: string; title: string | null }) {
+export function WatchOnYouTube({ videoId, title }: { videoId: string; title?: string | null }) {
   return (
     <a
       className="watch-yt"

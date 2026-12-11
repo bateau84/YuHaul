@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { SourceLabel, WatchOnYouTube, sourceSentence } from './SourceAttribution'
+import { SourceLabel, WatchOnYouTube } from './SourceAttribution'
+import { sourceSentence } from '../lib/source-sentence'
 
 // BR-048; admin design, "YouTube Attribution — Source Label and Watch on YouTube".
 

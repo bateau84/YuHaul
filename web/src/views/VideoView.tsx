@@ -1,4 +1,5 @@
-import { SourceLabel, WatchOnYouTube, sourceSentence } from '../components/SourceAttribution'
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
+import { sourceSentence } from '../lib/source-sentence'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { getVideo } from '../api/client'
