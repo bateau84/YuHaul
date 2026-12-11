@@ -43,7 +43,7 @@ YuHaul uses a few moving-company words for places and counts. Precise wording (e
 | **Hauls** | Every haul, each haul's counts and videos, and each video's journey. |
 | **Videos** | Search by title, video ID or YouTube link. |
 | **Insights** | Tabs: **Channels** (default), **Trends** and **Quota**. |
-| **⚙ Settings** | Account, schedule, discovery, quota, duplicate detection, retention playlists, Yu & looks, and links to Test drives & backtest and Change history. |
+| **⚙ Settings** | Account, schedule, discovery, quota, duplicate detection, retention playlists, data (importing old titles), channel trend periods, Yu & looks, and links to Test drives & backtest and Change history. |
 
 On a phone the bottom bar holds Board, Routes, Hauls, Videos and **More**; More opens Insights and Settings. The fuel gauge moves into the page header.
 
@@ -102,7 +102,7 @@ In **Settings → Yu & looks**. These are saved in this browser only and apply a
 - **Motion**:
   - **Still**: Yu holds a still pose; nothing moves.
   - **Cozy** (default): Yu breathes, blinks and moves with its mood; small seasonal extras (snow, leaves) move inside Yu's scene.
-  - **Lively**: as Cozy, plus a few extras such as New Year confetti. More Lively effects are **coming**.
+  - **Lively**: as Cozy, plus seasonal particles (snow, leaves or confetti) drifting across the top of the departures board while seasonal outfits are on, and a burst of confetti once when new deliveries first appear in Just delivered; New Year adds confetti in Yu's scene.
   - If your device asks for **reduced motion**, Yu stays still whatever you choose here.
 - **Pause animation**: the small ⏸ button in the corner of Yu's scene pauses all motion for the current browser session. It is not shown when nothing moves.
 - **Yu's chattiness**: **Chatty** (default) adds a greeting such as "Morning!"; **Brief** gives only the facts.
@@ -120,7 +120,9 @@ A **journey** shows one video's path: one stop per route, in evaluation order, e
 
 ## Schedule and restarts
 
-Hauls run on the schedule set in **Settings → Schedule**. Since `v1.7.2`, restarting YuHaul does not start a haul by itself:
+Hauls run on the schedule set in **Settings → Schedule**. The schedule is either a 5-field cron expression (`minute hour day-of-month month day-of-week`, with exact values, `*` and `*/n`; for example `0 6 * * *`) or `@every <duration>` (for example `@every 6h`). Cron times are read in the **server's time zone**, which is UTC in the published image, so `0 6 * * *` means 06:00 UTC, not 06:00 where you are.
+
+Since `v1.7.2`, restarting YuHaul does not start a haul by itself:
 
 - If a scheduled time passed while YuHaul was down, it runs **one** catch-up haul after starting (several missed times still mean one haul). The catch-up is skipped when a production haul is already running or today's quota is used up; the next scheduled time still runs.
 - Otherwise it waits for the next scheduled time. A fresh installation also waits.
@@ -150,7 +152,8 @@ These are figures, not advice: since `v1.8.0` YuHaul no longer flags channels as
 Planned and designed, but not in `v1.8.1`:
 
 - **Keeper playlists** and measured *Kept* figures on Insights.
-- More visible **Lively** motion, and the props drawn clear of Yu's scenery.
+- Setting the schedule in **your browser's time zone** instead of the server's.
+- Yu's page props drawn clear of the scenery.
 - **Terms of use and privacy policy** pages with an agreement screen.
 - Seasonal details beyond the current outfits (for example a Lucia outfit).
 

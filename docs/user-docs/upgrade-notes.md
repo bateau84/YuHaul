@@ -19,7 +19,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.1.0` (`eed90f1`) | 30 | [Database version 30](#database-version-30-failed-channel-scans) |
 | `v1.2.0` (`d1eba51`) to `v1.2.3` (`487eb7e`) | 31 | [Database version 31](#database-version-31-exact-retry-claims) |
 | `v1.3.0` (`41a1423`) | 32 | [Database version 32](#database-version-32-run-dispatch-stop-and-re-queue-of-stranded-videos-v130) |
-| `v1.4.0` (`7fee2be`) and `v1.4.1` (`d69dfc5`) | 32 (no migration) | [Initial upload lookback](#initial-upload-lookback-no-database-change-v140) |
+| `v1.4.0` (`7fee2be`), `v1.4.1` (`d69dfc5`) and `v1.4.2` (`1837f84`) | 32 (no migration) | [Initial upload lookback](#initial-upload-lookback-no-database-change-v140) |
 | `v1.5.0` (`197c300`, Depot Board redesign) and `v1.5.1` (`308cee7`) | 32 (no migration) | none: these releases add no migration |
 | `v1.5.2` (`e8b84be`, saved playlist list) to `v1.7.2` (`736d934`) | 33 | [Database version 33](#database-version-33-saved-playlist-list-v152) |
 | `v1.8.0` (`ff9f049`, channel figures without advisories, PR #25) | 34 | [Database version 34](#database-version-34-channel-advisories-retired-v180) |

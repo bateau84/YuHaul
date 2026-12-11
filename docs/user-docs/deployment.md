@@ -20,6 +20,20 @@ Docker Compose file.
 
 ## Quick start with Kubernetes
 
+The manifests in `k8s/` carry the maintainer's own values. In your copies,
+change at least:
+
+| Value | Where |
+|---|---|
+| Ingress host (both Ingresses) | `k8s/ingress.yaml`, `spec.rules[].host` |
+| TLS host | `k8s/ingress.yaml`, `spec.tls[].hosts` |
+| OAuth redirect URL, `https://<your-host>/api/auth/callback` | `k8s/secret.yaml` (`redirect-url`) and Google Cloud Console |
+| Image | `k8s/deployment.yaml` |
+| Namespace, if not `default` | every manifest, and the `default-…@kubernetescrd` middleware references in `k8s/ingress.yaml` |
+
+`<your-host>` below means your hostname. Shell commands use
+`$YUHAUL_HOST`; set it first, for example `YUHAUL_HOST=yuhaul.example.com`.
+
 1. Build the container image and make it available to your cluster:
 
    ```bash
@@ -39,9 +53,11 @@ Docker Compose file.
      --build-arg BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ) .
    ```
 
-   Instead of building, you can use a published release image such as
-   `ghcr.io/bateau84/yuhaul:v1.8.1` (see [Releases and published
-   images](#releases-and-published-images)).
+   Release images are also published, for example
+   `ghcr.io/bateau84/yuhaul:v1.8.1`, but the package is **private**: an
+   anonymous pull is refused, so your cluster needs registry credentials
+   with access to it (see [Releases and published
+   images](#releases-and-published-images)). Building your own needs none.
 
    The running build is reported once in the startup log and by
    `GET /api/version` (`{"version","commit","built_at"}`; `unknown` when
@@ -53,7 +69,7 @@ Docker Compose file.
    `traefik`, and entrypoints `web` (`:80`) and `websecure` (`:443`) exposed.
    The HTTP→HTTPS redirect itself is owned by these manifests: a redirect
    Middleware plus a redirect-only HTTP Ingress whose backend is an
-   endpoint-free sink Service, never YuHaul. Point `yuhaul.bateau.cloud` DNS
+   endpoint-free sink Service, never YuHaul. Point `<your-host>` DNS
    at that controller. Prerequisites and checks: [Traefik BasicAuth and
    TLS](#traefik-basicauth-and-tls).
 
@@ -68,7 +84,7 @@ Docker Compose file.
    The redirect URL must be registered in Google Cloud Console exactly as:
 
    ```text
-   https://yuhaul.bateau.cloud/api/auth/callback
+   https://${YUHAUL_HOST}/api/auth/callback
    ```
 
 4. Provision the BasicAuth credential Secret `yuhaul-basic-auth` outside
@@ -94,7 +110,7 @@ Docker Compose file.
 
 5. TLS is issued automatically: the HTTPS Ingress carries
    `cert-manager.io/cluster-issuer: letsencrypt-prod`, so cert-manager's
-   ingress-shim creates a Certificate for `yuhaul.bateau.cloud` and writes,
+   ingress-shim creates a Certificate for `<your-host>` and writes,
    then renews, Secret `yuhaul-tls`. Before applying the Ingress:
 
    ```bash
@@ -117,8 +133,10 @@ Docker Compose file.
    Ingresses). `k8s/deployment.yaml` names the image `yuhaul:latest` and every
    manifest uses namespace `default`. If your deployment uses another image
    (for example a `ghcr.io` release tag) or another namespace, edit those
-   fields in your copy first, or re-applying the manifest switches the running
-   Deployment back to `yuhaul:latest`:
+   fields in your copies first. Otherwise re-applying switches the running
+   Deployment back to `yuhaul:latest`, and with another namespace it creates a
+   second, stray set of YuHaul resources in `default` instead of updating
+   yours:
 
    ```bash
    kubectl apply -f k8s/pvc.yaml
@@ -151,7 +169,7 @@ process may write the database concurrently.
 | `k8s/service.yaml` | ClusterIP service exposing port 80 to the HTTPS Ingress |
 | `k8s/sink.yaml` | Endpoint-free ClusterIP Service `yuhaul-http-sink`; the HTTP redirect Ingress targets it so plaintext can never route to YuHaul. Must never gain a matching workload |
 | `k8s/middleware.yaml` | Traefik `Middleware`s: `yuhaul-auth` (BasicAuth from Secret `yuhaul-basic-auth`, HTTPS route only) and `yuhaul-https-redirect` (HTTP→HTTPS `redirectScheme`, HTTP route only) |
-| `k8s/ingress.yaml` | Two Ingresses for `yuhaul.bateau.cloud`: HTTP-only (`web`) redirect to the sink with no app backend and router priority `1` (so a cert-manager HTTP-01 challenge outranks it), and HTTPS-only (`websecure`) BasicAuth + TLS via Secret `yuhaul-tls`, the only route to the `yuhaul` Service, annotated `cert-manager.io/cluster-issuer: letsencrypt-prod` and `acme.cert-manager.io/http01-ingress-ingressclassname: traefik` for automatic issuance |
+| `k8s/ingress.yaml` | Two Ingresses for `<your-host>`: HTTP-only (`web`) redirect to the sink with no app backend and router priority `1` (so a cert-manager HTTP-01 challenge outranks it), and HTTPS-only (`websecure`) BasicAuth + TLS via Secret `yuhaul-tls`, the only route to the `yuhaul` Service, annotated `cert-manager.io/cluster-issuer: letsencrypt-prod` and `acme.cert-manager.io/http01-ingress-ingressclassname: traefik` for automatic issuance |
 | `k8s/secret.example.yaml` | Template for the OAuth credentials Secret |
 
 ## Health probes
@@ -172,7 +190,7 @@ your copy rather than removing the probe.
 
 ## Traefik BasicAuth and TLS
 
-The `yuhaul.bateau.cloud` host is served by **two explicitly separated
+The `<your-host>` host is served by **two explicitly separated
 Ingresses** (ADR-010, ARS-003):
 
 - **HTTP, entrypoint `web`:** redirect-only. Attaches only the
@@ -384,14 +402,14 @@ kubectl get ingress yuhaul -n default \
 #    surface), OAuth callback (do not complete it), SSE
 for p in / /api/routes /api/corpus/import /api/auth/callback /api/runs/example-id/stream; do
   printf '%-40s ' "$p"
-  curl -sk -o /dev/null -w '%{http_code}\n' "https://yuhaul.bateau.cloud$p"
+  curl -sk -o /dev/null -w '%{http_code}\n' "https://${YUHAUL_HOST}$p"
 done
 printf '%-40s ' "POST /api/routes"
 curl -sk -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
-  -d '{}' https://yuhaul.bateau.cloud/api/routes
+  -d '{}' https://${YUHAUL_HOST}/api/routes
 printf '%-40s ' "POST /api/corpus/import/preview"
 curl -sk -o /dev/null -w '%{http_code}\n' -X POST -F 'file=@/dev/null' \
-  https://yuhaul.bateau.cloud/api/corpus/import/preview
+  https://${YUHAUL_HOST}/api/corpus/import/preview
 # expect 401 for each; 404 can mean missing TLS activation, a missing router,
 # or a Secret/Middleware failure (fail-closed, not ready); investigate logs.
 # 2xx/3xx without credentials is a failure
@@ -399,22 +417,22 @@ curl -sk -o /dev/null -w '%{http_code}\n' -X POST -F 'file=@/dev/null' \
 # 4. Valid credentials reach YuHaul, invalid ones do not
 #    (set YUHAUL_PASSWORD in this shell first — keep it out of files/history)
 curl -sk -o /dev/null -w '%{http_code}\n' -u "$YUHAUL_USER:$YUHAUL_PASSWORD" \
-  https://yuhaul.bateau.cloud/api/overview          # 200
+  https://${YUHAUL_HOST}/api/overview          # 200
 curl -sk -o /dev/null -w '%{http_code}\n' -u "$YUHAUL_USER:wrong" \
-  https://yuhaul.bateau.cloud/api/overview          # 401
+  https://${YUHAUL_HOST}/api/overview          # 401
 
 # 5. HTTP is redirect-only with no BasicAuth exchange, and TLS is client-trusted.
 #    Never send real credentials over HTTP in these tests.
 for p in / /api/routes /api/auth/callback /api/runs/example-id/stream; do
   printf '%-40s ' "$p"
-  curl -sI -o /dev/null -w '%{http_code}\n' "http://yuhaul.bateau.cloud$p"   # 301 to https://
+  curl -sI -o /dev/null -w '%{http_code}\n' "http://${YUHAUL_HOST}$p"   # 301 to https://
 done
-curl -sI http://yuhaul.bateau.cloud/ | head -1                       # 3xx to https://
-curl -sI http://yuhaul.bateau.cloud/ | grep -i www-authenticate      # no output (no challenge over HTTP)
-curl -sI https://yuhaul.bateau.cloud/ -o /dev/null -w '%{http_code}\n'   # no -k: chain must be trusted and match the host
-curl -svI https://yuhaul.bateau.cloud/ -o /dev/null 2>&1 | grep -E 'subject:|certificate'   # matches yuhaul.bateau.cloud
+curl -sI http://${YUHAUL_HOST}/ | head -1                       # 3xx to https://
+curl -sI http://${YUHAUL_HOST}/ | grep -i www-authenticate      # no output (no challenge over HTTP)
+curl -sI https://${YUHAUL_HOST}/ -o /dev/null -w '%{http_code}\n'   # no -k: chain must be trusted and match the host
+curl -svI https://${YUHAUL_HOST}/ -o /dev/null 2>&1 | grep -E 'subject:|certificate'   # matches ${YUHAUL_HOST}
 # Credential-free malformed transport: plaintext directly on the TLS port
-curl -sI http://yuhaul.bateau.cloud:443/                 # rejection/no app route
+curl -sI http://${YUHAUL_HOST}:443/                 # rejection/no app route
 # No BasicAuth challenge and zero backend hits; no particular status required.
 # NEVER send credentials in this plaintext probe.
 
@@ -510,7 +528,7 @@ and must not be reported as an ingress-auth failure.
   tight.
 - Repository manifests encode this contract but cannot prove deployment:
   they do not prove DNS, firewall, or internet reachability of
-  `yuhaul.bateau.cloud`, controller/CRD/`safeNaming` conformance, or that the
+  `<your-host>`, controller/CRD/`safeNaming` conformance, or that the
   assembled request path was verified on a cluster. They also do not decide
   whether BasicAuth-only is an acceptable risk for the intended threat model
   (that is the security owner's open question in ARS-003).
@@ -536,10 +554,10 @@ The YouTube OAuth2 flow requires a registered redirect URI. The value of
 configured in the Google Cloud Console exactly, including scheme, hostname, and
 path. The application exposes the callback handler at `/api/auth/callback`.
 
-For the Kubernetes ingress hostname `yuhaul.bateau.cloud`, set:
+For the Kubernetes ingress hostname `<your-host>`, set:
 
 ```text
-https://yuhaul.bateau.cloud/api/auth/callback
+https://${YUHAUL_HOST}/api/auth/callback
 ```
 
 Provision the client secret by editing `k8s/secret.example.yaml` (copied to
@@ -556,7 +574,7 @@ docker run -d \
   -v yuhaul-data:/data \
   -e YUHAUL_OAUTH_CLIENT_ID \
   -e YUHAUL_OAUTH_CLIENT_SECRET \
-  -e YUHAUL_OAUTH_REDIRECT_URL=https://yuhaul.bateau.cloud/api/auth/callback \
+  -e YUHAUL_OAUTH_REDIRECT_URL=https://${YUHAUL_HOST}/api/auth/callback \
   -e YUHAUL_ENCRYPTION_KEY \
   yuhaul:latest
 ```

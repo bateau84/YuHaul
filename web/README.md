@@ -26,4 +26,4 @@ npm run build   # type-check and build into dist/
 | `src/api/` | API client; `mock.ts` holds demo data for tests |
 | `src/index.css` | Design tokens (colours, radii, type) as CSS custom properties |
 
-The README images of Yu in `docs/assets/` were rendered from `src/yu/Yu.tsx`; re-render them if Yu's drawing changes.
+The Yu images in `docs/assets/` were rendered once from `src/yu/Yu.tsx` (v1.8.1); they do not update when Yu's drawing changes.
