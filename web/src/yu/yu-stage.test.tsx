@@ -661,6 +661,8 @@ describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
         const suppressed = new RegExp(`\\[data-flourish='${f}'\\][^{]*\\.${body}[^{]*\\{ animation: none`).test(css)
         const lift = maxLift(flourishAnim) + (suppressed ? 0 : maxLift(bodyAnim))
         expect(lift, `${mood} ${f}`).toBeLessThanOrEqual(6)
+        // Every lifting flourish replaces the body's own lift while it plays.
+        if (maxLift(flourishAnim) > 0) expect(suppressed, `${mood} ${f} suppresses ${body}`).toBe(true)
       }
     }
   })
