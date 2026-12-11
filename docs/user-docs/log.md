@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Postcard stack with YouTube attribution (PR #40):** [Using YuHaul](/docs/user-docs/user-guide.md) says Just delivered and the journey credit "from YouTube · art by YuHaul" and that Watch on YouTube is on the top postcard.
+
 - **YouTube attribution (branch `feat/youtube-attribution-impl`, unreleased).** [Using YuHaul](/docs/user-docs/user-guide.md), Finding your way: the "from YouTube ⓘ" / "names from YouTube ⓘ" label, its popover, and **Watch on YouTube ↗** (BR-048).
 - **Postcard stack review follow-ups (PR #40):** [Using YuHaul](/docs/user-docs/user-guide.md) names the **Up next** titles, which bring a postcard to the top, and says when a video's picture can change (title no longer held, a route renamed, a new version).
 
