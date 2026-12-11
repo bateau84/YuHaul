@@ -782,18 +782,34 @@ describe('Lucia day, the witch hat and night-readable extras (design §6.3, §6.
     expect(witch.container.querySelector('.yu-witch-tip')).not.toBeNull()
   })
 
-  it('the witch hat (25–31 Oct) has a light rim at dusk and night and a darker rim by day', () => {
-    const rim = (sky: Parameters<typeof Yu>[0]['sky']) => {
+  // Revised 2026-12-11 after the PR #29 review: one outlined treatment on
+  // every sky (contrast.test.ts checks the colours at the glyphs' real rows).
+  const everySky = [
+    { sky: 'morning', lightNight: false },
+    { sky: 'day', lightNight: false },
+    { sky: 'dusk', lightNight: false },
+    { sky: 'night', lightNight: false },
+    { sky: 'night', lightNight: true },
+  ] as const
+
+  it('the witch hat has a light rim over a dark edge on every sky, the edge drawn first', () => {
+    for (const sky of everySky) {
       const r = render(<Yu mood="ready" outfit="halloween" sky={sky} />)
-      const strokes = [...r.container.querySelectorAll('[data-outfit="halloween"] [data-rim]')].map((e) => e.getAttribute('stroke'))
+      const hat = r.container.querySelector('[data-outfit="halloween"]')!
+      const rims = [...hat.querySelectorAll('[data-rim]')]
+      const edges = [...hat.querySelectorAll('[data-rim-edge]')]
+      expect(rims).toHaveLength(3)
+      expect(edges).toHaveLength(3)
+      expect(new Set(rims.map((e) => e.getAttribute('stroke')))).toEqual(new Set(['#d9c8ff']))
+      expect(new Set(edges.map((e) => e.getAttribute('stroke')))).toEqual(new Set(['#2b1a05']))
+      // Brim and cone: 1.8 units over a 5.8-unit edge.
+      expect(rims.filter((e) => e.getAttribute('stroke-width') === '1.8')).toHaveLength(2)
+      expect(edges.filter((e) => e.getAttribute('stroke-width') === '5.8')).toHaveLength(2)
+      // Every edge comes before every rim in drawing order.
+      const all = [...hat.querySelectorAll('[data-rim], [data-rim-edge]')]
+      expect(all.slice(0, 3).every((e) => e.hasAttribute('data-rim-edge')), JSON.stringify(sky)).toBe(true)
       r.unmount()
-      return [...new Set(strokes)]
     }
-    expect(rim({ sky: 'night', lightNight: false })).toEqual(['#b69cff'])
-    expect(rim({ sky: 'night', lightNight: true })).toEqual(['#b69cff'])
-    expect(rim({ sky: 'dusk', lightNight: false })).toEqual(['#b69cff'])
-    expect(rim({ sky: 'day', lightNight: false })).toEqual(['#8b5cf6'])
-    expect(rim({ sky: 'morning', lightNight: false })).toEqual(['#8b5cf6'])
     // The pumpkin stays in the scenery slot; nothing is held.
     at(new Date(2026, 9, 31, 22, 0))
     renderStage(<YuStage mood="ready" prop="magnifier" />)
@@ -801,33 +817,32 @@ describe('Lucia day, the witch hat and night-readable extras (design §6.3, §6.
     expect(stage().querySelector('.yu-scene-slot [data-extra="pumpkin"]')).not.toBeNull()
   })
 
-  it('"z z" and "?" follow the sky actually shown: ink on light skies, light on dusk and night', () => {
-    const fill = (mood: 'out-of-fuel' | 'stuck', sky: Parameters<typeof Yu>[0]['sky']) => {
-      const r = render(<Yu mood={mood} sky={sky} />)
-      const f = r.container.querySelector('[data-extra-mood]')!.getAttribute('fill')
-      r.unmount()
-      return f
-    }
+  it('"z z" and "?" are a light fill over an ink outline painted under it, on every sky', () => {
     for (const mood of ['out-of-fuel', 'stuck'] as const) {
-      expect(fill(mood, { sky: 'morning', lightNight: false })).toBe('#2b1a05')
-      expect(fill(mood, { sky: 'day', lightNight: false })).toBe('#2b1a05')
-      expect(fill(mood, { sky: 'night', lightNight: true })).toBe('#2b1a05')
-      expect(fill(mood, { sky: 'dusk', lightNight: false })).toBe('#fff3e0')
-      expect(fill(mood, { sky: 'night', lightNight: false })).toBe('#fff3e0')
+      for (const sky of everySky) {
+        const r = render(<Yu mood={mood} sky={sky} />)
+        const g = r.container.querySelector('[data-extra-mood]')!
+        expect(g).toHaveAttribute('fill', '#fff3e0')
+        expect(g).toHaveAttribute('stroke', '#2b1a05')
+        expect(g).toHaveAttribute('stroke-width', '4')
+        expect(g).toHaveAttribute('paint-order', 'stroke')
+        expect(g).toHaveAttribute('stroke-linejoin', 'round')
+        r.unmount()
+      }
     }
   })
 
-  it('the Settings sky preview decides the colours, not the clock', () => {
+  it('a Settings sky preview needs nothing special: the same treatment on any previewed sky', () => {
     at(new Date(2026, 9, 28, 12, 0)) // a Halloween day
     const r = renderStage(<YuStage mood="out-of-fuel" previewSky={{ sky: 'night', lightNight: false }} />)
     expect(stage().querySelector('[data-extra-mood="zz"]')).toHaveAttribute('fill', '#fff3e0')
-    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#b69cff')
+    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#d9c8ff')
     expect(stage().querySelector('[data-extra="bats"] path')).toHaveAttribute('stroke', '#cbbfe6')
     r.unmount()
     at(new Date(2026, 9, 28, 23, 0)) // a Halloween night, previewing day
     renderStage(<YuStage mood="out-of-fuel" previewSky={{ sky: 'day', lightNight: false }} />)
-    expect(stage().querySelector('[data-extra-mood="zz"]')).toHaveAttribute('fill', '#2b1a05')
-    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#8b5cf6')
+    expect(stage().querySelector('[data-extra-mood="zz"]')).toHaveAttribute('stroke', '#2b1a05')
+    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#d9c8ff')
     expect(stage().querySelector('[data-extra="bats"]')).toBeNull()
   })
 })

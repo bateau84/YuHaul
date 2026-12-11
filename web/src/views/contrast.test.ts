@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { BAT_COLOUR, LIGHT_EXTRA, WITCH } from '../yu/palette'
+import { BAT_COLOUR, EXTRA, WITCH } from '../yu/palette'
 
 // jsdom does not apply index.css, so read the stylesheet and check the colours.
 const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8')
@@ -169,36 +169,115 @@ describe('status colour on page surfaces, light and dark', () => {
   })
 })
 
-// Yu's stage sky (design §6.4 "Holiday outfits", "Mood extras and bats on
-// every sky"). The skies are gradients in yu.css; the drawings sit in their
-// upper part, so the pairs use the top stops of each sky (dusk: the violet
-// band above the sunset glow, where the extras and the hat are drawn).
+// Yu's stage sky (design §6.4 "Mood extras and bats on every sky", revised
+// 2026-12-11 after the PR #29 review). "z z", "?" and the witch rim are a
+// light fill over a dark outline on every sky. The skies are vertical
+// gradients across the whole stage, so the check samples the gradient at every
+// CSS px row each glyph or rim actually covers: Yu bottom-aligned on the
+// stage's padding, at the minimum stage heights and on taller stages.
 describe("Yu's extras and the witch hat on every sky (§6.4)", () => {
   const yuCss = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
-  const stops = (sky: string) => [...yuCss.match(new RegExp(`\\.yu-sky--${sky} \\{ background: linear-gradient\\(([^;]*)\\);`))![1].matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0])
-  const top = (sky: string, n: number) => stops(sky).slice(0, n)
-  const INK = '#2b1a05'
-  const min = (fg: string, bgs: string[]) => Math.min(...bgs.map((bg) => ratio(fg, bg)))
+  const skyNames = ['morning', 'day', 'dusk', 'night', 'light-night']
+  // [colour, position 0–1] stops of a sky's gradient, as written in yu.css.
+  function stops(sky: string): Array<[string, number]> {
+    const body = yuCss.match(new RegExp(`\\.yu-sky--${sky} \\{ background: linear-gradient\\(([^;]*)\\);`))![1]
+    const parts = body.split(',').map((p) => p.trim())
+    const out = parts.map((p, i): [string, number | null] => {
+      const m = p.match(/^(#[0-9a-fA-F]{6})(?:\s+([\d.]+)%)?$/)!
+      return [m[1], m[2] !== undefined ? Number(m[2]) / 100 : i === 0 ? 0 : i === parts.length - 1 ? 1 : null]
+    })
+    // Stops without a position are spread evenly between their neighbours.
+    for (let i = 1; i < out.length - 1; i++) {
+      if (out[i][1] !== null) continue
+      let j = i
+      while (out[j][1] === null) j++
+      const a = out[i - 1][1]!
+      const b = out[j][1]!
+      for (let k = i; k < j; k++) out[k][1] = a + ((b - a) * (k - i + 1)) / (j - i + 1)
+    }
+    return out as Array<[string, number]>
+  }
+  const hex = (n: number[]) => '#' + n.map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+  // The sky's colour at fraction t of the stage height (sRGB interpolation).
+  function skyAt(sky: string, t: number): string {
+    const s = stops(sky)
+    if (t <= s[0][1]) return s[0][0]
+    for (let i = 1; i < s.length; i++) {
+      if (t <= s[i][1]) {
+        const f = (t - s[i - 1][1]) / (s[i][1] - s[i - 1][1])
+        const [a, b] = [rgb(s[i - 1][0]), rgb(s[i][0])]
+        return hex(a.map((c, k) => c + (b[k] - c) * f))
+      }
+    }
+    return s[s.length - 1][0]
+  }
 
-  it('"z z" and "?" in ink reach 5:1 on the morning, day and light-night skies', () => {
-    for (const sky of ['morning', 'day', 'light-night']) expect(min(INK, top(sky, 2)), sky).toBeGreaterThanOrEqual(5)
+  // Where the glyphs and the rim are, in drawing units of Yu's 140 × 110 box
+  // (top and bottom, the outline or dark edge included).
+  const parts = [
+    { name: 'big z', top: 17, bottom: 28.5, fill: EXTRA.fill, outline: EXTRA.outline },
+    { name: 'small z', top: 6.5, bottom: 16, fill: EXTRA.fill, outline: EXTRA.outline },
+    { name: '?', top: 10, bottom: 28.5, fill: EXTRA.fill, outline: EXTRA.outline },
+    { name: 'witch rim', top: 0, bottom: 38.5, fill: WITCH.rim, outline: WITCH.edge },
+  ]
+  // Stage heights: the minimum, and taller stages (a wrapped label, a
+  // three-line bubble). Yu stands on the stage's bottom padding (yu.css).
+  const stages = [
+    { name: 'desktop', yuWidth: 120, pad: 10, heights: [140, 170, 210, 260] },
+    { name: 'phone', yuWidth: 72, pad: 8, heights: [96, 126, 166, 216] },
+  ]
+
+  it('fill against outline is at least 4.5:1, and the better of the two against the sky at least 3:1, on every row', () => {
+    expect(yuCss).toMatch(/\.yu-stage \{[^}]*padding: 10px 12px;/)
+    expect(yuCss).toContain('.yu-stage { min-height: 96px; padding: 8px;')
+    const failures: string[] = []
+    let rows = 0
+    for (const part of parts) {
+      if (ratio(part.fill, part.outline) < 4.5) failures.push(`${part.name}: fill/outline ${ratio(part.fill, part.outline).toFixed(2)}`)
+      for (const st of stages) {
+        const scale = st.yuWidth / 140
+        for (const H of st.heights) {
+          const yuTop = H - st.pad - 110 * scale
+          for (let y = Math.floor(yuTop + part.top * scale); y < Math.ceil(yuTop + part.bottom * scale); y++) {
+            for (const sky of skyNames) {
+              rows++
+              const bg = skyAt(sky, (y + 0.5) / H)
+              const best = Math.max(ratio(part.fill, bg), ratio(part.outline, bg))
+              if (best < 3) failures.push(`${part.name} ${st.name} ${H}px row ${y} ${sky} ${bg}: ${best.toFixed(2)}`)
+            }
+          }
+        }
+      }
+    }
+    expect(rows).toBeGreaterThan(1000)
+    expect(failures).toEqual([])
   })
-  it('"z z" and "?" in light text reach 4.5:1 through the dusk band and 14:1 at night', () => {
-    expect(LIGHT_EXTRA).toBe('#fff3e0')
-    // The spec rounds this pair to 4.8:1; it measures 4.78:1, above AA's 4.5:1.
-    expect(min(LIGHT_EXTRA, top('dusk', 2))).toBeGreaterThanOrEqual(4.5)
-    expect(min(LIGHT_EXTRA, top('night', 2))).toBeGreaterThanOrEqual(14)
+
+  it('the sampling reaches the light part of the dusk gradient, where the fill alone is not enough', () => {
+    // On a tall phone stage Yu stands low, where dusk is already orange: the
+    // old light-only colour falls below 3:1 there and the outline carries it.
+    const H = 216
+    const yuTop = H - 8 - 110 * (72 / 140)
+    const bg = skyAt('dusk', (yuTop + 28 * (72 / 140)) / H)
+    expect(ratio(EXTRA.fill, bg)).toBeLessThan(3)
+    expect(ratio(EXTRA.outline, bg)).toBeGreaterThanOrEqual(3)
   })
+
+  it('the witch rim stands out from the hat fill (10:1)', () => {
+    expect(ratio(WITCH.rim, WITCH.fill)).toBeGreaterThanOrEqual(10)
+  })
+
   it('the bats reach 9:1 against the night sky', () => {
     expect(BAT_COLOUR).toBe('#cbbfe6')
-    expect(min(BAT_COLOUR, top('night', 2))).toBeGreaterThanOrEqual(9)
+    for (const t of [0, 0.35, 0.7]) expect(ratio(BAT_COLOUR, skyAt('night', t))).toBeGreaterThanOrEqual(9)
   })
+
   it('the witch hat fill carries the shape by day (10:1) and on the light night (4.5:1)', () => {
-    expect(min(WITCH.fill, top('morning', 2).concat(top('day', 2)))).toBeGreaterThanOrEqual(10)
-    expect(min(WITCH.fill, top('light-night', 2))).toBeGreaterThanOrEqual(4.5)
-  })
-  it('the light rim reaches 6.5:1 against the night sky and 3:1 in the dusk band (SC 1.4.11)', () => {
-    expect(min(WITCH.rimDark, top('night', 2))).toBeGreaterThanOrEqual(6.5)
-    expect(min(WITCH.rimDark, top('dusk', 1))).toBeGreaterThanOrEqual(3)
+    for (const t of [0, 0.5]) {
+      expect(ratio(WITCH.fill, skyAt('morning', t))).toBeGreaterThanOrEqual(10)
+      expect(ratio(WITCH.fill, skyAt('day', t))).toBeGreaterThanOrEqual(10)
+      expect(ratio(WITCH.fill, skyAt('light-night', t))).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })
