@@ -6,7 +6,7 @@ tags: [architecture, specification, yuhaul, statistics, channels, keeper-playlis
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** proposed 2026-12-11. Not implemented. Realizes [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) and [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md). The agreement gate that every endpoint here sits behind is [ARS-023](ars-023-terms-and-privacy-agreement.md).
+**Status:** proposed 2026-12-11, revised the same day after critic review of `a28adab` (findings 1 and 4–10; finding 2 awaits an owner decision). Not implemented. Realizes [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) and [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md). The agreement gate that every endpoint here sits behind is [ARS-023](ars-023-terms-and-privacy-agreement.md).
 
 ## 1. Purpose and scope
 
@@ -18,10 +18,10 @@ The server and the web client must agree on four things: which rows a channel fi
 
 | Package | Contents | Needs |
 |---|---|---|
-| WP1 | Stop retained increments; remove advisories and `retention_signal`; read model and new channels API with kept *not measured*; trend settings (§2.1, §5.1, §5.4, §6, §7) | — |
+| WP1 | Stop retained increments; remove advisories and `retention_signal`; read model and new channels API with kept *not measured*; trend settings; slow-read log; production-copy timing as a release gate (§2.1, §5.1, §5.4, §6, §7) | — |
 | WP2 | Keeper registry, route guard, `PATCH` enable/disable and the web toggle's switch to it, keeper endpoints without checks, migration of designations (§2.2, §5.2, §5.3) | WP1's migration if it is applied first; otherwise §2.2 drops `retention_signal` itself |
 | WP3 | Agreement gate ([ARS-023](ars-023-terms-and-privacy-agreement.md)) | The final policy text before release |
-| WP4 | Keeper check, keeper quota class, kept figures and keep trend (§3, §4, §5.2 `check`) | WP2. **May be released only in or after the release that ships WP3 with a policy text that covers keeper checking** (BR-047 AC5). |
+| WP4 | Keeper check with fit check, keeper loop (own ticker, shutdown drain), keeper quota class, kept figures and keep trend (§3, §4, §5.2 `check`) | WP2. **May be released only in or after the release that ships WP3 with a policy text that covers keeper checking** (BR-047 AC5). |
 
 Migration numbers are assigned at integration, in package order, as the next free numbers after the highest number on `main` (`033` on 2026-12-11).
 
@@ -58,7 +58,7 @@ CREATE TABLE keeper_playlist (
     last_full_scan_at     TEXT,
     last_attempt_at       TEXT,
     last_attempt_outcome  TEXT CHECK (last_attempt_outcome IS NULL OR last_attempt_outcome IN
-        ('completed','failed','not_accessible','quota_limit_reached','quota_exhausted','interrupted')),
+        ('completed','failed','not_accessible','quota_limit_reached','quota_exhausted','interrupted','limit_too_low')),
     last_attempt_reason   TEXT CHECK (last_attempt_reason IS NULL OR last_attempt_reason IN
         ('unreachable','auth','provider_error','invalid_response','local_fault')),
     CHECK ((item_count IS NULL) = (item_count_fetched_at IS NULL))
@@ -118,24 +118,47 @@ Enabled and disabled routes both count as targets ([BR-046](../../requirements/r
 
 ### 3.2 Preconditions and single flight
 
-A check makes no YouTube request unless all of these hold when it starts: the agreement is current (ARS-023 §3); `auth.Service.Bind` returns a binding; at least one keeper counts; the effective keeper limit (§4.2) is above 0. At most one check runs in the process. A manual request that arrives while a check runs waits for it and returns that check's result.
+A check makes no YouTube request unless all of these hold when it starts:
+
+- the agreement is current, and the agreed policy declares the data use `keeper_playlists` (ARS-023 §2, §3.3; enforces BR-047 AC5 in code);
+- `auth.Service.Bind` returns a binding;
+- at least one keeper counts;
+- the effective keeper limit (§4.2) is above 0.
+
+**Single flight.** At most one check runs in the process. A manual request that arrives while a check runs waits for it and returns that check's result.
+
+**Ownership and lifetime (critic finding 8).** A check, whether the loop or `POST /api/keepers/check` starts it, runs in a goroutine on the keeper service's application context, which is the process context the scheduler uses. It is never run on a request context. The HTTP handler only waits for the result on its own request context. If the client or the ingress gives up, the handler returns without writing, and the check continues and records its own outcome. Only process shutdown cancels a check, which then ends `interrupted`. The keeper service's goroutines join the ADR-036 shutdown drain as a fourth item, after the scheduler, within the same 15 s bound.
+
+**Keeper loop (critic finding 4).** The keeper service owns its own one-minute ticker. It is started in `cmd/server/main.go` right after the HTTP listener starts, independent of `openProducers`, startup resume and the schedule's `Enabled` flag, because keeper checks are reads, not production runs. Each tick, in this order:
+
+1. Clear `item_count` and `item_count_fetched_at` where `item_count_fetched_at <= now − 30 days`. This runs whatever the agreement, connection or limit state.
+2. Evaluate the due rule of [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md) rule 2 and start a check if it holds.
+
+A disabled schedule therefore does not stop keep checking. The owner stops it with a keeper limit of 0.
 
 ### 3.3 Steps
 
-1. Write `keeper_check.last_started_at = now`. Clear `item_count` and `item_count_fetched_at` where `item_count_fetched_at <= now − 30 days`. Load the counting keepers, ordered by `last_completed_at` ascending with NULL first, then by `playlist_id`. Set each keeper's `last_attempt_at = now`.
+1. Write `keeper_check.last_started_at = now`. Apply the 30-day clearing of the keeper loop's step 1 again. Load the counting keepers, ordered by `last_completed_at` ascending with NULL first, then by `playlist_id`. Set each keeper's `last_attempt_at = now`.
 2. **Gate.** For each group of up to 50 keepers: `GET /playlists?part=contentDetails&id=<ids>&maxResults=50`, operation `keeper_playlists_list`. A keeper absent from the response gets `last_attempt_outcome = 'not_accessible'` and is skipped.
-3. **Selection.** A returned keeper is read in full when `item_count IS NULL`, `item_count <> itemCount`, `first_completed_at IS NULL`, `last_full_scan_at IS NULL` or `last_full_scan_at <= now − 7 days`. Otherwise it completes with the gate (step 6, without `last_full_scan_at`).
-4. **Full read.** Record `initial = (first_completed_at IS NULL)` before the first page. Page through `GET /playlistItems?part=contentDetails&playlistId=<id>&maxResults=50[&pageToken=…]`, operation `keeper_playlist_items_list`. For each page, run §3.4 in one write transaction with the page's `contentDetails.videoId` values, then drop them.
-5. **Stop conditions.** A quota refusal ends the whole check (§4.3). A provider or transport error on a keeper sets that keeper's outcome to `failed` (reason code) and continues with the next keeper. Context cancellation (shutdown) ends the whole check with `interrupted`. Every counting keeper of this check that has not completed gets the check's stop outcome.
-6. **Completion of one keeper**, in one transaction: `last_completed_at = now_of_completion`, `first_completed_at = COALESCE(first_completed_at, now_of_completion)`, `last_full_scan_at = now_of_completion` (full read only), `item_count = itemCount`, `item_count_fetched_at = gate time`, `last_attempt_outcome = 'completed'`, `last_attempt_reason = NULL`.
-7. **Finish:** `keeper_check.last_finished_at`, `last_outcome` and `last_reason`. `completed` means every counting keeper completed. `partial` means at least one keeper is `failed` or `not_accessible` and the check was not stopped. A stop gives `quota_limit_reached`, `quota_exhausted` or `interrupted`. `failed` means the gate call itself failed. `not_connected` is written only by a manual request.
+3. **Selection.** A returned keeper is read in full when `item_count IS NULL`, `item_count <> itemCount`, `first_completed_at IS NULL`, `last_full_scan_at IS NULL` or `last_full_scan_at <= now − 7 days`. Otherwise it completes with the gate (step 7, without `last_full_scan_at`).
+4. **Fit check (critic finding 1).** Before a full read, compute `pages = max(1, ⌈itemCount / 50⌉)`, using the count the gate just returned. `L` is the effective keeper limit (§4.2), and `remaining` is `L` minus the keeper units consumed and held in the current quota bucket.
+   - If `pages + 1 > L`, the read can never finish within one quota day, because a check also needs at least one gate unit. The keeper gets `last_attempt_outcome = 'limit_too_low'`; no page is requested and no unit is spent. The check continues with the next keeper.
+   - Otherwise, if `pages > remaining`, the read cannot finish today. The keeper gets `quota_limit_reached`; no page is requested. The check continues with the next keeper, which may be small enough.
+   - Otherwise the full read starts. If the playlist grew during the read, the ledger's keeper limit (§4.3) still stops it at the limit.
+
+   This means a full read is never started unless it can finish in today's remaining units, so a large keeper cannot spend the limit every day without completing, and it does not starve smaller keepers. Resuming a read from a saved page token was rejected: the token is opaque YouTube data, its validity across a day is undocumented, and it would need its own storage and expiry.
+5. **Full read.** Record `initial = (first_completed_at IS NULL)` before the first page. Page through `GET /playlistItems?part=contentDetails&playlistId=<id>&maxResults=50[&pageToken=…]`, operation `keeper_playlist_items_list`. For each page, run §3.4 in one write transaction with the page's `contentDetails.videoId` values, then drop them.
+6. **Stop conditions.** A quota refusal by the ledger ends the whole check (§4.3). A provider or transport error on a keeper sets that keeper's outcome to `failed` (reason code) and continues with the next keeper. Context cancellation (shutdown) ends the whole check with `interrupted`. Every counting keeper of this check that has not completed gets the check's stop outcome.
+7. **Completion of one keeper**, in one transaction: `last_completed_at = now_of_completion`, `first_completed_at = COALESCE(first_completed_at, now_of_completion)`, `last_full_scan_at = now_of_completion` (full read only), `item_count = itemCount`, `item_count_fetched_at = gate time`, `last_attempt_outcome = 'completed'`, `last_attempt_reason = NULL`.
+8. **Finish:** `keeper_check.last_finished_at`, `last_outcome` and `last_reason`. `completed` means every counting keeper completed. `partial` means at least one keeper is `failed`, `not_accessible`, `limit_too_low` or skipped as `quota_limit_reached` by the fit check, and the check was not stopped. A stop gives `quota_limit_reached`, `quota_exhausted` or `interrupted`. `failed` means the gate call itself failed. `not_connected` is written only by a manual request.
 
 **Outcome and reason codes.** These are closed sets. `last_attempt_reason` is set only with `failed`. The designer's sentences (keeper section of the admin interface design) map as follows:
 
 | `last_attempt_outcome` | `last_attempt_reason` | Meaning shown |
 |---|---|---|
 | `quota_exhausted` | — | YouTube's quota was used up |
-| `quota_limit_reached` | — | Paused: today's keeper-check limit is used up (not an error) |
+| `quota_limit_reached` | — | Paused: today's keeper-check limit is used up, or what is left today is too little for this playlist's full read (not an error) |
+| `limit_too_low` | — | **New, needs designer copy:** this playlist needs `{units_needed}` units for one full read, more than the daily limit for keeper checks (`{limit}`) allows, so it is never read; raise the limit (`units_needed` from §5.2) |
 | `not_accessible` | — | YouTube says this playlist doesn't exist or YuHaul can't read it |
 | `failed` | `unreachable` (transport error or timeout) | YouTube couldn't be reached |
 | `failed` | `auth` (authorization rejected or missing during the check) | YouTube isn't connected |
@@ -144,7 +167,7 @@ A check makes no YouTube request unless all of these hold when it starts: the ag
 
 `keeper_check.last_outcome = 'not_connected'` (manual request only) is shown as "YouTube isn't connected". The `reason` fields carry only these codes, never provider text ([ARS-019](ars-019-safe-diagnostic-contract.md)).
 
-No list of a keeper's videos is kept in any table, log line or cache beyond the page transaction of step 4. Requests use `part=contentDetails` only, so no title is received.
+No list of a keeper's videos is kept in any table, log line or cache beyond the page transaction of step 5. Requests use `part=contentDetails` only, so no title is received.
 
 ### 3.4 Mark statement
 
@@ -168,10 +191,14 @@ WHERE v.video_id IN (<page video ids>)
   AND NOT EXISTS (
         SELECT 1 FROM playlist_send_guard g
         WHERE g.video_id = v.id AND g.target_playlist_id = :playlist_id)
+  AND EXISTS (
+        SELECT 1 FROM keeper_playlist k
+        WHERE k.playlist_id = :playlist_id
+          AND <Counting k>)
 ON CONFLICT (video_id) DO NOTHING;
 ```
 
-`<CountedRun r>` is the shared predicate of §6.1. The exclusion treats every addition YuHaul made or may have made to *this* playlist as YuHaul's own (BR-046 AC3(b), BR-022 AC8). An addition of the same video to another playlist does not exclude it. Known limit: a legacy version-0 run that crashed before writing any action row for a send is not detected. Keepers cannot be route targets, so this can only concern history from before the designation.
+`<CountedRun r>` is the shared predicate of §6.1, and `<Counting k>` is the predicate of §3.1. The `EXISTS` re-checks, inside the page's write transaction, that the keeper is still designated and still counting (critic finding 6). If the owner undesignated it, or a route now targets it, while the check was reading, later pages mark nothing. The completion step 7 then updates no row, because the keeper row is gone or the keeper no longer counts; it is guarded by the same condition. The exclusion treats every addition YuHaul made or may have made to *this* playlist as YuHaul's own (BR-046 AC3(b), BR-022 AC8). An addition of the same video to another playlist does not exclude it. Known limit: a legacy version-0 run that crashed before writing any action row for a send is not detected. Keepers cannot be route targets, so this can only concern history from before the designation.
 
 ## 4. Quota ledger keeper class
 
@@ -233,7 +260,8 @@ All endpoints are behind the agreement gate (ARS-023 §3). Errors use the existi
   "keepers": [{
     "playlist_id": "PLk…", "name": "Keepers", "designated_at": "…",
     "counting": true, "not_counting_reason": null, "conflicting_routes": [],
-    "last_completed_at": "…", "last_attempt": {"at": "…", "outcome": "completed", "reason": null}
+    "last_completed_at": "…", "last_attempt": {"at": "…", "outcome": "completed", "reason": null},
+    "item_count": 140, "units_needed": 3
   }],
   "check": {"in_progress": false,
             "last": {"started_at": "…", "finished_at": "…", "outcome": "completed", "reason": null}},
@@ -245,6 +273,7 @@ All endpoints are behind the agreement gate (ARS-023 §3). Errors use the existi
 - The client groups the two keeper operation types as one quota category, "Keeper checks". `resets_at` is the ledger's next reset time when it is known, else `null`.
 - `name` comes from the servable saved playlist list ([ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)); it is `null` when that list is not loaded or lacks the ID. Titles are never stored for keepers.
 - A non-counting keeper has `"not_counting_reason": "route_target"` and `conflicting_routes: [{"route_id": "<uuid>", "name": "Lofi"}]`, using route UUIDs (ARS-004).
+- `item_count` is the stored count (at most 30 days old), else `null`. `units_needed = max(1, ⌈item_count / 50⌉) + 1`, the units one check needs for a full read of this keeper including the gate, else `null`. The client compares it with `quota.limit_units` to explain `limit_too_low`.
 - Keepers are ordered by `designated_at`, then `playlist_id`.
 
 `POST /api/keepers` with body `{"playlist_id": "PLk…"}`. In one write transaction:
@@ -261,7 +290,8 @@ All endpoints are behind the agreement gate (ARS-023 §3). Errors use the existi
 
 `POST /api/keepers/check` (WP4): runs a check synchronously under §3.2.
 
-- `409 {"error":"not_connected"}`, `409 {"error":"no_counting_keeper"}` or `409 {"error":"keep_checking_disabled"}` (limit 0). No request is made in these cases.
+- `409 {"error":"not_connected"}`, `409 {"error":"no_counting_keeper"}`, `409 {"error":"keep_checking_disabled"}` (limit 0) or `409 {"error":"not_covered_by_policy"}` (the agreed policy does not declare `keeper_playlists`). No request is made in these cases.
+- The handler waits on its request context for the check that runs on the application context (§3.2). A client disconnect or ingress timeout does not cancel or interrupt the check.
 - Otherwise `200 {"outcome": "...", "reason": …, "keepers": [<keeper objects as in GET>]}` with the outcome of §3.3 step 7, including `quota_limit_reached` and `quota_exhausted`.
 
 ### 5.3 Route save guard (WP2)
@@ -269,8 +299,9 @@ All endpoints are behind the agreement gate (ARS-023 §3). Errors use the existi
 [BR-046](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC2.1 refuses every save of the current configuration that has a route action targeting a keeper, including an unchanged action. AC2.2 keeps enable or disable, reorder, delete and undesignate allowed while a legacy overlap exists.
 
 - **Save.** `POST /api/routes` and `PUT /api/routes/{route_uuid}`: inside the router store's write transaction, before any insert, if any submitted action's `target_playlist_id` is in `keeper_playlist`: `409 {"error":"keeper_playlist_target","playlist_ids":["PLk…"]}`. Nothing is written. This applies whether the action is new, changed or unchanged.
-- **Enable or disable (new).** `PATCH /api/routes/{route_uuid}` with body exactly `{"is_enabled": true|false}`. It changes only `route.is_enabled` and `updated_at`, does not touch the route's conditions, actions or exclusions, and records a ConfigVersion as `PUT` does. It is not subject to the keeper guard. Errors: `400 {"error":"invalid route id"}` and `404 route not found` as for `PUT` ([ARS-001](ars-001-route-and-playlist-api-contracts.md)); any other body field gives `400 {"error":"invalid_request"}`. The web route list's enable toggle (`web/src/views/RoutesView.tsx`, `toggleEnabled`) must use this endpoint instead of `PUT`, because a `PUT` re-inserts the actions and would be refused during an overlap.
+- **Enable or disable (new).** `PATCH /api/routes/{route_uuid}` with body exactly `{"is_enabled": true|false}`. It changes only `route.is_enabled` and `updated_at`, does not touch the route's conditions, actions or exclusions, and records a ConfigVersion as `PUT` does. It is not subject to the keeper guard. Errors: `400 {"error":"invalid route id"}` as for `PUT` ([ARS-001](ars-001-route-and-playlist-api-contracts.md)); `404 route not found` for an unknown **or soft-deleted** route, which is never re-enabled or changed; any other body field gives `400 {"error":"invalid_request"}`. The web route list's enable toggle (`web/src/views/RoutesView.tsx`, `toggleEnabled`) must use this endpoint instead of `PUT`, because a `PUT` re-inserts the actions and would be refused during an overlap.
 - **Reorder** (`PUT /api/routes/reorder`) and **soft delete** do not write actions and are unaffected.
+- **Write lock first (critic finding 7).** Route create, route update (`PUT`) and keeper designation each run on a dedicated connection that starts with `BEGIN IMMEDIATE`, following the existing pattern in `internal/metadata/searchindex.go`, and then read and check. A deferred transaction (`BeginTx(ctx, nil)`, today in `internal/router/store.go:59` and `:341`) reads under a snapshot and can fail with `SQLITE_BUSY` when it tries to write after the other side committed (WAL). That surfaces as a `500`. With the write lock taken first, the second writer waits up to the connection's `busy_timeout` (5 s, `internal/store/store.go`) and then reads the committed state, so the race ends in the clean `409` (`route_target` or `keeper_playlist_target`). If the lock is still not obtained after the timeout, the endpoint answers `503 {"error":"database_busy"}`, which is retryable and writes nothing, never `500`.
 - **Restore a configuration version and apply a backtest proposal.** Checked on 2026-12-11: `config.Service.Restore` only appends a ConfigVersion copy, and runs capture their configuration from the current routes (`config.Service.ActiveVersionID`), so a restore does not change the current configuration. No operation applies a backtest proposal. `router.Store.CreateRoute` and `UpdateRoute` are the only writers of `route_action`. If restore or apply ever installs routes, it must write through those methods and so meets the same guard. That keeps BR-046 AC2.1's coverage of these operations without a separate check.
 - **Showing an existing overlap.** The route editor and the keeper settings learn about an overlap from `GET /api/keepers` (`counting`, `conflicting_routes`), before any save. The route API itself does not change.
 
@@ -322,6 +353,7 @@ WITH cohort AS (
   JOIN run r ON r.id = v.discovered_in_run_id
   LEFT JOIN kept_video kv ON kv.video_id = v.id
   WHERE <CountedRun r>
+    [AND v.channel_id = :channel_id]
 )
 SELECT ch.channel_id, c.channel_name, c.last_discovered_at,
   SUM(in_p)                    AS picked_up,
@@ -333,7 +365,7 @@ SELECT ch.channel_id, c.channel_name, c.last_discovered_at,
   SUM(in_r * delivered)        AS recent_delivered,
   SUM(in_e)                    AS earlier_picked_up,
   SUM(in_e * delivered)        AS earlier_delivered
-FROM (SELECT DISTINCT channel_id FROM video) ch
+FROM (SELECT DISTINCT channel_id FROM video [WHERE channel_id = :channel_id]) ch
 LEFT JOIN channel c ON c.channel_id = ch.channel_id
 LEFT JOIN (
   SELECT k.*,
@@ -341,7 +373,6 @@ LEFT JOIN (
     (k.started_at >= :r_from AND k.started_at < :r_to) AS in_r,
     (k.started_at >= :e_from AND k.started_at < :e_to) AS in_e
   FROM cohort k) x ON x.channel_id = ch.channel_id
-[WHERE ch.channel_id = :channel_id]
 GROUP BY ch.channel_id
 ORDER BY ch.channel_id;
 ```
@@ -355,8 +386,11 @@ SELECT v.channel_id,
   SUM(kv.initial_backlog = 0 AND kv.counted_at >= :e_from AND kv.counted_at < :e_to) AS earlier_kept,
   SUM(kv.initial_backlog = 1 AND kv.counted_at >= :e_from AND kv.counted_at < :e_to) AS earlier_left_out
 FROM kept_video kv JOIN video v ON v.id = kv.video_id
+[WHERE v.channel_id = :channel_id]
 GROUP BY v.channel_id;
 ```
+
+The bracketed `channel_id` filters are used by the detail endpoint. They sit inside the cohort and the base set, not after the aggregation (critic finding 5). In the critic's measurement, SQLite materialized `cohort` for every counted video and filtered afterwards, so one channel cost about as much as the whole table (1.05 s against 1.27 s on a synthetic production-size database).
 
 The SQL is normative in what it counts. An implementation may restructure it if a test of every §9 F-case gives the same numbers. A channel with no cohort row gets zeros (`COALESCE`). The self-match filter matches [ADR-014](../decisions/adr-014-discovery-credit-requires-native-earliest-evidence.md)'s legacy self-match rule. A `duplicate_match` whose fingerprint row was deleted still counts as a recorded match.
 
@@ -372,6 +406,13 @@ From `keeper_playlist` and §3.1, evaluated in the same transaction:
 | Otherwise | `measured` | — |
 
 When measured: `as_of` = the minimum `last_completed_at` over counting keepers that have one, and `keepers_not_yet_checked` = the number of counting keepers with none. In every state, `keepers_not_counting` = the number of designated keepers that do not count. `last_check` = the `keeper_check` row plus `problems`: the counting keepers whose `last_attempt_outcome` is not `completed`, as `{playlist_id, name, outcome, reason, last_completed_at}`. `name` follows the §5.2 rule. For a keep-trend window, `measured` additionally requires that the minimum `first_completed_at` over counting keepers is before the window's end; otherwise that window is `not_measured` with reason `not_checked_before_period_end`.
+
+### 6.4 Read cost and slow-read log (critic finding 5)
+
+The critic's measurement on a synthetic database of production size gave about 1.27 s for the table and 1.05 s for one channel before the detail filter fix. This is below the revisit threshold of [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) (about 2 s), so computing figures when read stays the approach. The measurement is synthetic, so it does not settle the question for the owner's data:
+
+- **Before WP1 ships (release gate, coder):** time `GET /api/analytics/channels` (all time, default trend windows) and one channel's detail on a copy of the production database, 10 requests each, and record the median and the slowest in the implementation record. If the slowest table request is 2 s or more, apply in this order and measure again: (1) a partial index `CREATE INDEX idx_executed_action_delivered ON executed_action(video_id) WHERE outcome = 'succeeded' AND action_type = 'playlist_insert'`; (2) an index on `run` covering the counted-run predicate and `started_at`; (3) only then return to the architect, because materialized per-channel aggregates would be a design change (a second truth to keep in step, which ARD-012 rejected).
+- **Slow-read log:** like ADR-037's slow overview, each of the two endpoints writes one WARN `channel figures slow` when the handler took at least 2 s. The fields are `scope` (`table` or `detail`), `outcome` (`ok`, `error` or `client_aborted`), `total_ms`, `cohort_query_ms`, `keep_query_ms`, `channels` and `period_kind`. It never logs channel or video IDs. 2 s is an engineering diagnostic threshold, not a product latency promise.
 
 ## 7. Wire types
 
@@ -468,8 +509,15 @@ The coder owns these tests. Use real migrated SQLite and, for YouTube, the count
 - K14. Two concurrent manual checks → one request sequence, and both get the same result.
 - K15. `item_count` fetched 30 days ago is cleared on the next tick, and the next check reads that keeper in full.
 - K16. Gate and page requests carry `part=contentDetails` only; after a check, no table other than `kept_video`, `keeper_playlist` and `keeper_check` changed, and no log line contains a video ID.
-- K17. The scheduler starts a check when one is due, not within 1 hour of the last start, and not when the keeper limit is used up.
+- K17. The keeper loop (§3.2), not the production scheduler, starts a check when one is due; it does not start one within 1 hour of the last start, or when the keeper limit is used up.
 - K18. Shutdown during a read → `interrupted`, and finished pages stay marked.
+- K19. Fit check: keeper A has 3,000 items (60 pages) and keeper B 100 items. With a limit of 50, A gets `limit_too_low` with no `keeper_playlist_items_list` row for A and `units_needed` 61 in `GET /api/keepers`, and B completes the same day. With a limit of 100 and 30 units already used, A gets `quota_limit_reached` with no page request, B completes, and on the next quota day A completes.
+- K20. Between page 1 and page 2 of keeper A's read: (a) undesignate A, so page 2 marks nothing and no `keeper_playlist` row is recreated; (b) in a second case, insert a live route action targeting A directly in SQL (a legacy-overlap fixture, bypassing the guard), so page 2 marks nothing and A's `last_completed_at` is unchanged.
+- K21. A manual check whose HTTP client disconnects after 1 s still completes, records `completed`, and its marks are present. Shutdown during a manual check records `interrupted` and the drain finishes within the ADR-036 bound.
+- K22. With the schedule disabled, and with an interrupted run whose startup resume is waiting for agreement, the keeper loop still clears a 30-day-old `item_count`. Once the agreement is current, it still starts a due check while the schedule is disabled.
+- K23. A shipped policy whose `covers` lacks `keeper_playlists`: no keeper request from the loop, `409 not_covered_by_policy` from the manual endpoint. The same build with `keeper_playlists` declared and agreed checks normally.
+- R1. Two concurrent writers on separate connections (designation of P and a route save targeting P), started together: exactly one succeeds and the other answers `409`, never `500`. With the write lock held by a third connection beyond `busy_timeout`: `503 database_busy` and nothing written.
+- P1. The detail endpoint's query plan has the `channel_id` filter inside the cohort (EXPLAIN QUERY PLAN shows the `video.channel_id` index or filter before aggregation); a slow-read WARN is written at or above 2 s with only the allowed fields.
 
 **Web (Vitest)**
 

@@ -6,14 +6,15 @@ tags: [architecture, decision, yuhaul, compliance, privacy, terms-of-service, yo
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** proposed 2026-12-11. Not implemented. Not independently critiqued. The policy and terms text is for the owner and the designer to write ([BR-047](../../requirements/requirements/br-047-terms-of-use-and-privacy-policy.md) Status). This decision does not depend on its wording, but no release may ship the gate with placeholder text. Exact contract in [ARS-023](../spec/ars-023-terms-and-privacy-agreement.md).
+**Status:** proposed 2026-12-11; revised the same day after critic review of `a28adab`: slot handling made exact, keeper loop separated, and covered data uses declared and enforced. Not implemented. The policy and terms text is for the owner and the designer to write ([BR-047](../../requirements/requirements/br-047-terms-of-use-and-privacy-policy.md) Status). This decision does not depend on its wording, but no release may ship the gate with placeholder text. Exact contract in [ARS-023](../spec/ars-023-terms-and-privacy-agreement.md).
 
 ## Decision
 
 The terms of use and the privacy policy are two Markdown files embedded in the server binary, with a small metadata file: the human label ("version 1.1"), the effective date, the agreement screen's summary and the change notes. Their **policy version** is the SHA-256 of all three, so any change to the texts, the summary or the label is a new version. The label is what the owner sees; the hash is what the server compares. An agreement is one row (`policy_version`, `agreed_at`) in an append-only table. The agreement is **current** when the latest row's version equals the shipped version. Until it is current:
 
 - every `/api/` request answers `403 agreement_required`, except `GET /api/version`, `GET /api/legal` (the texts and the agreement state) and `POST /api/legal/agreement`;
-- the scheduler starts no scheduled run and no keeper check;
+- the scheduler starts no scheduled run. A due slot is marked handled first and then dropped, not saved for later ([ARS-023](../spec/ars-023-terms-and-privacy-agreement.md) §3.4, for both the current scheduler and PR #22's);
+- the keeper loop starts no keeper check (it still clears expired item counts);
 - startup resume of interrupted production runs waits (the producer gate stays closed, as it does today until resume finishes).
 
 When the owner agrees, the server records the row and opens the gate for the rest of the process's life. The version cannot change while the process runs, because the texts are compiled in.
@@ -22,7 +23,7 @@ When the owner agrees, the server records the row and opens the gate for the res
 
 **Price.** Every text change, even a typo fix, asks the owner to agree again. An upgraded installation does nothing on schedule until the owner opens YuHaul and agrees once ([BR-047](../../requirements/requirements/br-047-terms-of-use-and-privacy-policy.md) accepts this cost). A run interrupted by the upgrade deploy resumes only after agreement.
 
-**Example.** Version 1.6 ships the policy with hash `9f2c…`. The schedule is enabled. At 03:00 the scheduler finds no current agreement, logs one INFO line ("scheduled run waiting for agreement") and starts nothing. At 08:15 the owner opens YuHaul and sees only the agreement screen. The screen's request to `GET /api/overview` got `403 agreement_required`. The owner reads both documents and agrees. `POST /api/legal/agreement {"policy_version":"9f2c…"}` records the row. The 08:16 tick starts nothing, because the 03:00 firing has passed, and the next firing runs as usual. Version 1.7 adds keeper checks and their paragraph to the policy. After that deploy the hash differs, and nothing runs until the owner agrees again. So keeper checks cannot start under a policy that does not mention them (AC5).
+**Example.** Version 1.6 ships the policy with hash `9f2c…`. The schedule is enabled. At 03:00 the scheduler finds the 03:00 slot due, marks it handled, finds no current agreement, logs one INFO line ("scheduled run skipped, agreement required") and starts nothing. At 08:15 the owner opens YuHaul and sees only the agreement screen. The screen's request to `GET /api/overview` got `403 agreement_required`. The owner reads both documents and agrees. `POST /api/legal/agreement {"policy_version":"9f2c…"}` records the row. The 08:16 tick starts nothing, because the 03:00 slot was already handled and dropped, and the next slot runs as usual. Version 1.7 adds keeper checks and their paragraph to the policy. After that deploy the hash differs, and nothing runs until the owner agrees again. So keeper checks cannot start under a policy that does not mention them (AC5). This is also enforced in code: `policy.json` declares the data uses it covers (`covers`), and the keeper checker refuses to start unless the agreed version lists `keeper_playlists`. A text that forgot the paragraph but kept the flag would pass this check, so the review of the text against AC4 remains the owner's.
 
 ## Problem
 
@@ -56,7 +57,7 @@ BR-047 AC2: before the owner has agreed to the current privacy policy, no featur
 
 ## Confirmation
 
-- ARS-023 §6 tests A1–A10: exempt paths, 403 on every other path including `/api/auth/initiate`; version mismatch `409`; persistence across restart; scheduler skip and INFO line; startup resume waits and then resumes; shutdown while waiting leaves the run `interrupted`; text change ⇒ new version ⇒ gate closed.
+- ARS-023 §6 tests A1–A12 (A11 slot handling, A12 coverage): exempt paths, 403 on every other path including `/api/auth/initiate`; version mismatch `409`; persistence across restart; scheduler skip and INFO line; startup resume waits and then resumes; shutdown while waiting leaves the run `interrupted`; text change ⇒ new version ⇒ gate closed.
 - Composition (assembled binary): before agreement, fake YouTube receives zero requests while a schedule is enabled and an interrupted run exists; after agreement, the run resumes and the next scheduled firing runs.
 - **Revisit when:** the owner wants typo fixes without re-agreement (then version only a semantic part of the text); several users or accounts are supported; a requirement adds withdrawal of agreement.
 

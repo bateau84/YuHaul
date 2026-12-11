@@ -6,7 +6,7 @@ tags: [architecture, design, yuhaul, statistics, channels, retention, keeper-pla
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** proposed 2026-12-11. Architecture is ready for downstream work, but the owner has not accepted it and it has not been independently critiqued. Nothing is implemented. Implemented conformance needs the checks in [Verification](#verification-and-remaining-uncertainty).
+**Status:** proposed 2026-12-11. Critic review of `a28adab`: sound with changes. Findings 1 and 3–10 are applied (see the [architecture log](../log.md), 2026-12-11), and finding 2 awaits an owner decision. Architecture is ready for downstream work, except where finding 2's decision may change it. Nothing is implemented. Implemented conformance needs the checks in [Verification](#verification-and-remaining-uncertainty).
 
 ## Problem and proposed solution
 
@@ -18,9 +18,9 @@ The design has five parts:
 2. **Keeper designations are local settings with a guard.** A keeper is a playlist ID in a new `keeper_playlist` table. The router store and the keeper store each refuse, inside their own write transaction, a write that would make one playlist both a keeper and a route target. A designation that overlapped a route target before this guard existed counts for nothing until the owner resolves it.
 3. **A keeper check marks newly seen videos once.** Once a day, and when the owner asks, one `playlists.list` call reads each keeper's item count. Only a keeper whose count changed, whose last full read is 7 days old, or which has never been read completely, is read page by page. For each page, one transaction inserts a counted mark for each eligible video that is not marked yet, and the page is then forgotten. The calls use two new quota operation types, and the quota ledger refuses them beyond the owner's daily keeper limit. The decision and its alternatives are in [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md).
 4. **The advisory system and the old retention model are removed.** Advisory generation, endpoints, tables and settings go. So do the unused `retention_signal` table, the fabricated `channel.total_retained` counter and the stored keeper titles.
-5. **Nothing reaches YouTube before agreement.** The server ships the terms and privacy text, and the hash of that text is the policy version. An HTTP gate, the scheduler, startup resume and the keeper check each wait until the owner has agreed to that exact version. See [ADR-041](../decisions/adr-041-terms-and-privacy-agreement-gate.md).
+5. **Nothing reaches YouTube before agreement.** The server ships the terms and privacy text, and the hash of that text is the policy version. An HTTP gate, the scheduler, startup resume and the keeper check each wait until the owner has agreed to that exact version. The keeper check also needs the agreed policy to declare the keeper data use. See [ADR-041](../decisions/adr-041-terms-and-privacy-agreement-gate.md).
 
-**Example.** The owner agrees to the policy, designates "Keepers" (`PLk…`), and Settings refuses "Inbox" because route "Lofi" adds to it. That night the scheduler's daily check costs 1 unit for the count, then 3 units to read the 140 items of "Keepers" for the first time. 31 of those items are videos picked up by counted runs and not added there by YuHaul, so 31 marks are written with `initial_backlog = 1`. The table now shows, for Proximity, "2,269 picked up → 2 delivered → 0 kept", and for Lofi Girl "410 → 120 → 12", kept as of 02:10. On later nights the count is unchanged and the check costs 1 unit. When the owner adds a video, the next check rereads that keeper, marks the video with `initial_backlog = 0`, and the keep-rate trend counts it.
+**Example.** The owner agrees to the policy, designates "Keepers" (`PLk…`), and Settings refuses "Inbox" because route "Lofi" adds to it. That night the keeper loop's daily check costs 1 unit for the count, then 3 units to read the 140 items of "Keepers" for the first time. 31 of those items are videos picked up by counted runs and not added there by YuHaul, so 31 marks are written with `initial_backlog = 1`. The table now shows, for Proximity, "2,269 picked up → 2 delivered → 0 kept", and for Lofi Girl "410 → 120 → 12", kept as of 02:10. On later nights the count is unchanged and the check costs 1 unit. When the owner adds a video, the next check rereads that keeper, marks the video with `initial_backlog = 0`, and the keep-rate trend counts it.
 
 **Most important limits.**
 
@@ -60,7 +60,7 @@ flowchart LR
     G --> KP[/api/keepers/]
     G --> RT[/api/routes/]
   end
-  SCH[Scheduler tick] -->|due and agreed| KC[Keeper checker]
+  SCH[Keeper loop tick] -->|due, agreed, covered| KC[Keeper checker]
   KP -->|POST /check| KC
   KC -->|keeper ops| QL[Quota ledger<br/>keeper class cap]
   QL --> YT[(YouTube API)]
@@ -81,7 +81,8 @@ flowchart LR
 | **Router store guard** | Refuses a route create or update whose actions target a designated keeper, including an unchanged action. A new `PATCH /api/routes/{uuid}` changes only `is_enabled`, so enabling and disabling stay possible during a legacy overlap. | BR-046 AC2.1–AC2.2. `router.Store.CreateRoute` and `UpdateRoute` are the only writers of `route_action` (checked: the only `INSERT INTO route_action` is `internal/router/store.go:480`). Configuration restore only appends history, and no operation applies a backtest proposal (ARS-022 §5.3). | `internal/router`, `internal/server` |
 | **Keeper checker** | Runs one check at a time: count gate, selective page reads, a mark per eligible video, per-keeper state. | BR-046 AC3–AC9. | `internal/keepers` |
 | **Keeper quota class** | Two operation types, `keeper_playlists_list` and `keeper_playlist_items_list`, which `Ledger.Acquire` refuses once the keeper total for the quota day would exceed the keeper limit. | BR-046 AC9: own category and a hard daily limit at admission. | `internal/quota` |
-| **Agreement gate** | Holds whether the owner agreed to the current policy version, and gates HTTP, the scheduler, startup resume and keeper checks. | BR-047 AC2, AC5. | new `internal/legal` |
+| **Agreement gate** | Holds whether the owner agreed to the current policy version and which data uses that version covers. It gates HTTP, the scheduler, startup resume and keeper checks. | BR-047 AC2, AC5. | new `internal/legal` |
+| **Keeper loop** | A one-minute ticker owned by the keeper service. Each tick it clears expired item counts and starts a due check. It starts after the listener, independent of the production scheduler, its `Enabled` flag and startup resume, and it joins the shutdown drain. | BR-046 AC8–AC9: expiry and checking must not depend on whether scheduled runs are enabled (critic finding 4). | `internal/keepers` |
 
 The advisory package `internal/advisory`, its pipeline hook `WithAdvisoryGenerator`, the server's advisory handler and the stats advisory adapters are deleted. `stats.RecordRetentionSignal`, `UpdateChannelRetained` and `state.IncrementChannelRetainedTx` are deleted.
 
@@ -98,7 +99,7 @@ The detail endpoint calls the same function filtered to one channel, so the valu
 
 ### Designating a keeper
 
-`POST /api/keepers {playlist_id}` starts a write transaction and checks two things: the ID is in the servable saved playlist list ([ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)), and no route that is not soft-deleted (enabled or disabled) has an action targeting it. If both hold, it inserts the row. Saving a route runs the inverse check in its own transaction, also for an action that did not change. SQLite serializes the two transactions, so they cannot both pass on stale reads. During a legacy overlap the owner can still enable or disable the route (through `PATCH`, which writes no action), reorder or delete it, or undesignate the keeper. Production runs keep delivering to that playlist, and the keeper counts again once no live route action targets it ([BR-046](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC2.2). Undesignating deletes the `keeper_playlist` row and leaves every mark untouched (BR-046 AC4).
+`POST /api/keepers {playlist_id}` takes the write lock first (`BEGIN IMMEDIATE` on a dedicated connection) and then checks two things: the ID is in the servable saved playlist list ([ADR-039](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)), and no route that is not soft-deleted (enabled or disabled) has an action targeting it. If both hold, it inserts the row. Saving a route runs the inverse check in its own transaction, also for an action that did not change, and takes the write lock first too. With the lock taken before the reads, the second writer waits and then sees the first one's commit, so a race ends in a clean `409`, not in the `500` that a deferred transaction's busy snapshot upgrade would give under WAL (critic finding 7; ARS-022 §5.3). During a legacy overlap the owner can still enable or disable the route (through `PATCH`, which writes no action), reorder or delete it, or undesignate the keeper. Production runs keep delivering to that playlist, and the keeper counts again once no live route action targets it ([BR-046](../../requirements/requirements/br-046-keeper-playlists-as-keep-signal.md) AC2.2). Undesignating deletes the `keeper_playlist` row and leaves every mark untouched (BR-046 AC4).
 
 ### A keeper check
 
@@ -111,11 +112,13 @@ Normative steps are in [ADR-040](../decisions/adr-040-keeper-check-by-item-count
 5. **Keeper state:** after the last page, the keeper's `last_completed_at`, `last_full_scan_at` and the stored count are updated. A keeper whose count did not change completes with the gate alone.
 6. **Stops:** the keeper limit, an exhausted quota, a provider failure or shutdown ends the check. Marks from finished pages stay, and the unfinished keepers keep their earlier *as of* time (BR-046 AC7).
 
-**Triggers.** The scheduler's existing one-minute tick starts a check when the preconditions hold, the oldest counting keeper completed 24 hours ago or more (or never), no attempt started in the last hour, and the keeper limit is not used up for the quota day. The owner can also start one with `POST /api/keepers/check`.
+**Triggers.** The keeper loop's one-minute tick starts a check when the preconditions hold, the oldest counting keeper completed 24 hours ago or more (or never), no attempt started in the last hour, and the keeper limit is not used up for the quota day. The owner can also start one with `POST /api/keepers/check`. Either way the check runs on the application context and joins the shutdown drain. The HTTP handler only waits for the result, so a client or ingress timeout never interrupts it (critic finding 8).
+
+**Fit check.** Before reading a keeper in full, the check compares the pages it needs with the keeper limit. A keeper that cannot be read within a whole day's limit is `limit_too_low` and costs nothing. One that cannot finish in what is left today is skipped until the next quota day. Either way the check moves on to the other keepers, so one large keeper can neither burn the limit daily without completing nor starve the rest (critic finding 1; ADR-040 rule 4a).
 
 ### Agreement
 
-At startup, the gate loads the latest agreement before the listener starts. Until the stored version equals the hash of the shipped documents, every `/api/` request except `GET /api/version`, `GET /api/legal` and `POST /api/legal/agreement` answers `403 agreement_required`. The scheduler starts no run and no keeper check, and startup resume waits. When the owner agrees, the gate opens for the rest of the process's life. See [ARS-023](../spec/ars-023-terms-and-privacy-agreement.md).
+At startup, the gate loads the latest agreement before the listener starts. Until the stored version equals the hash of the shipped documents, every `/api/` request except `GET /api/version`, `GET /api/legal` and `POST /api/legal/agreement` answers `403 agreement_required`. The scheduler marks any due slot handled and drops it, the keeper loop starts no check, and startup resume waits (ARS-023 §3.4). When the owner agrees, the gate opens for the rest of the process's life. See [ARS-023](../spec/ars-023-terms-and-privacy-agreement.md).
 
 ## Invariants and guarantees
 
@@ -125,16 +128,24 @@ At startup, the gate loads the latest agreement before the listener starts. Unti
 | I-2 | delivered ≤ picked up and kept ≤ picked up for every channel and period. | Delivered and kept are counted only inside the cohort join (ARS-022 §6.1). | A seeded channel where either exceeds picked up. |
 | I-3 | A video is marked at most once and a mark is never removed by a check, undesignation or later absence. | `kept_video.video_id` is the primary key and inserts use `ON CONFLICT DO NOTHING`. No code path deletes from `kept_video` (deletion is reserved for the future data-deletion request, see follow-ups). | A second check that changes `counted_at`, or a row count that drops after undesignation. |
 | I-4 | The kept count equals the number of marks (BR-046 AC6). | There is no stored counter. Kept is `COUNT(*)` over marks. | Not falsifiable by data; a code review finds a stored kept counter. |
-| I-5 | A keeper is never a route target, and an overlapping legacy designation counts for nothing. | Same-transaction checks in the keeper registry and the router store. The *counting* predicate is evaluated at read and at check start. | A route save that persists an action to a keeper; a check that reads a non-counting keeper. |
+| I-5 | A keeper is never a route target, and an overlapping legacy designation counts for nothing. | Same-transaction checks in the keeper registry and the router store, each taking the write lock first. The *counting* predicate is evaluated at read, at check start and again inside every mark transaction (critic finding 6). | A route save that persists an action to a keeper; a check that reads a non-counting keeper. |
 | I-6 | Keeper calls never exceed the keeper limit for a quota day. | `Ledger.Acquire` sums keeper-class units consumed plus held for the bucket under its mutex. This is the same atomic admission as the daily limit ([ADR-033](../decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md)). | Ledger rows of the keeper types whose unit sum for one bucket exceeds the effective limit. |
 | I-7 | Keep checking changes no playlist and figures change no setting. | The keeper checker only has read operations. The read model has no write path. | Any `playlist_items_insert` row or setting change caused by a check or a read. |
-| I-8 | No keeper membership outlives the check; no keeper title is stored; a stored item count is never older than 30 days. | Page IDs live only in the page transaction. `playlists.list` uses `part=contentDetails`. The scheduler tick and check start clear `item_count` older than 30 days. | A table or log that holds a keeper's video list; a `keeper_playlist` count with `item_count_fetched_at` older than 30 days. |
-| I-9 | No YouTube request is made and no run starts before agreement to the current policy version. | Agreement gate at HTTP, scheduler, startup resume and keeper due check (ADR-041). | Any ledger row, or any run row created by the scheduler or Run Now, while `agreement.current` is false. |
+| I-8 | No keeper membership outlives the check; no keeper title is stored; a stored item count is never older than 30 days. | Page IDs live only in the page transaction. `playlists.list` uses `part=contentDetails`. The keeper loop's tick and the check start clear `item_count` older than 30 days. | A table or log that holds a keeper's video list; a `keeper_playlist` count with `item_count_fetched_at` older than 30 days. |
+| I-9 | No YouTube request is made and no run starts before agreement to the current policy version. | Agreement gate at HTTP, scheduler, startup resume, keeper loop and manual check; keeper checks also need `Covers("keeper_playlists")` (ADR-041). | Any ledger row, or any run row created by the scheduler or Run Now, while `agreement.current` is false. |
 | I-10 | The trend and table never show 0 or a substitute for an unmeasured figure. | The wire types `Measure` and `Rate` (ARS-022 §7) have no numeric value in the `not_measured` and `no_data` states. | A response with `status: not_measured` that carries a number. |
 
 ## Alternatives and trade-offs
 
 **Figures computed when read (chosen) or kept as counters.** Counters on `channel` (the old design) can answer only all time. They need every writer to keep them in step, and they were wrong in production. Time-bucketed materialized counts would support periods, but they need a backfill, a rebuild path and a second truth to reconcile. A read-time query scans the videos of counted runs once per request. At the volumes QS-001 uses (150,000 videos) this is one indexed pass grouped by channel. No quality scenario sets a response target for this page. If the measured time becomes a problem, add a covering index first and materialize only after that. *Revisit when* the request takes longer than about 2 seconds on the owner's data.
+
+*Re-examined 2026-12-11 after the critic's measurement.* On a synthetic database of production size, the table took about 1.27 s and one channel's detail 1.05 s. SQLite materialized the cohort of every counted video and applied the channel filter afterwards. Three changes follow:
+
+- the detail query filters by channel inside the cohort (ARS-022 §6.2);
+- a timing on a copy of the production database is a release gate for WP1, with a fixed order of index remedies (ARS-022 §6.4);
+- both endpoints log one WARN at 2 s or more, as ADR-037's slow overview does.
+
+The approach and the 2-second revisit threshold stay. The measured time is below the threshold. Materializing aggregates would bring back the second truth this design removes, and the measurement did not show that indexes cannot fix it. If the production timing is 2 s or more after the index remedies, the choice returns to the architect.
 
 **A new keeper table (chosen) or reusing `retention_playlist` and `retention_signal`.** `retention_signal` stores membership per video and playlist with a `membership_source`, which BR-046 AC8 forbids keeping beyond the check. `retention_playlist.playlist_name` stores titles with no 30-day limit (ADR-039 open risk). Reusing them would mean keeping both shapes and guarding against their misuse. The migration copies active designations into `keeper_playlist` and drops both tables, which also removes the stored titles.
 
@@ -172,7 +183,7 @@ The future follow-ups must not be made harder. Revocation deletion within 7 days
 
 **Implementation proof still needed (owner: coder; product acceptance: reviewer).** The test list is in ARS-022 §9 and ARS-023 §6. The composition check, which must use the assembled binary with fake YouTube through the ADR-001 seam, is:
 
-1. Before agreement, every API path except the three exempt ones returns `403`, fake YouTube receives no request and the scheduler starts nothing.
+1. Before agreement, every API path except the three exempt ones returns `403`, fake YouTube receives no request, the scheduler starts nothing and drops due slots, and the keeper loop starts no check.
 2. After agreement: designate a keeper, trigger a check, and see the expected marks and ledger rows under the keeper types. A second check makes one gate call only.
 3. Open Insights: the figures match a hand count of the seeded data.
 
@@ -185,6 +196,9 @@ The future follow-ups must not be made harder. Revocation deletion within 7 days
 
 - **F-1 (specifier and owner, not blocking).** Under BR-044 AC2, videos discovered by a run that does not count (discovery cut short, or an old failed run with no saved scan outcome, such as run 14 with 62,866 videos) are never picked up, so their later deliveries and keeps appear in no channel figure. The owner's example "Proximity 2,269 picked up" came from the old `total_discovered` counter and will probably read lower. This design follows the requirement as written.
 - **F-2 (ARD-002 compliance owner, not blocking).** `channel.channel_name` stores YouTube channel names with no 30-day limit (written in `internal/discovery/engine.go:910–913`). The channel table displays them. This is the same kind of gap as the keeper titles, but outside BR-046's scope.
+
+- **F-3 (designer, not blocking implementation of the backend).** The critic's changes add states that need copy: a keeper outcome `limit_too_low` (this playlist needs `units_needed` units for one full read, more than the daily keeper limit), the manual check's `409 not_covered_by_policy`, and a route or keeper save's `503 database_busy` (retryable). See ARS-022 §3.3, §5.2 and §5.3.
+- **Critic finding 2 (owner).** Waiting for the owner's decision; not applied in this revision.
 
 ## Follow-ups not designed here
 
