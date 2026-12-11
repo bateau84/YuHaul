@@ -2,6 +2,8 @@
 // stage", §11 checks): for every page prop × mood × outfit day × sky × width,
 // nothing in the scenery slot, the sky corner, the talk column or Yu's box
 // overlaps another zone, and no two items inside Yu's box overlap.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { outfits, type Outfit } from './calendar'
 import { moods } from './mood'
@@ -14,11 +16,17 @@ import {
   propBox,
   setPiecesFor,
   STAGE_WIDTHS,
+  skyCorner,
+  desktopMetrics,
+  phoneMetrics,
   type Box,
   yuProps,
   type YuProp,
 } from './stageLayout'
 
+// The stage grows when the label or a bubble wraps (on phones it is often
+// 150–170 px high, not 96): check the minimum and taller stages.
+const STAGE_EXTRA_HEIGHTS = [0, 30, 70, 120]
 const allSkies: SkyState[] = [...skies.map((sky) => ({ sky, lightNight: false })), { sky: 'night', lightNight: true }]
 const days: Array<{ outfit: Outfit | null; solstice: boolean; label: string }> = [
   { outfit: null, solstice: false, label: 'outfits off' },
@@ -30,6 +38,12 @@ const props: Array<YuProp | null> = [null, ...yuProps]
 const fmt = (b: Box) => `[${b.x.toFixed(1)},${b.y.toFixed(1)} ${b.w.toFixed(1)}×${b.h.toFixed(1)}]`
 
 describe('stage zones never overlap (§7)', () => {
+  it('the modelled stage is never wider than the real one (scrollbar included)', () => {
+    // Measured in Chromium with a page scrollbar (PR #28 review): 313 and 273 px.
+    expect(layoutStage(360, [], { sky: 'day', lightNight: false }, null).width).toBeLessThanOrEqual(313)
+    expect(layoutStage(320, [], { sky: 'day', lightNight: false }, null).width).toBeLessThanOrEqual(273)
+  })
+
   it('set pieces, Yu, talk column, moon/sun, bats and Pause are disjoint at every width', () => {
     const failures: string[] = []
     let combos = 0
@@ -37,7 +51,8 @@ describe('stage zones never overlap (§7)', () => {
       for (const day of days) {
         for (const sky of allSkies) {
           const pieces = setPiecesFor(day.outfit, sky, day.solstice)
-          const s = layoutStage(width, pieces, sky, day.outfit)
+          for (const extra of STAGE_EXTRA_HEIGHTS) {
+          const s = layoutStage(width, pieces, sky, day.outfit, extra)
           combos++
           const zones: Array<[string, Box | null]> = [
             ['yu', s.yu],
@@ -57,10 +72,11 @@ describe('stage zones never overlap (§7)', () => {
           if (s.celestial && s.pieces.length > 0 && s.slot.y - (s.celestial.y + s.celestial.h) < 10) failures.push(`${width}: sky corner within 10 px of the slot`)
           if (intersects(s.yu, s.talk)) failures.push(`${width}: Yu overlaps the talk column`)
           if (s.celestial && intersects(s.celestial, s.pause)) failures.push(`${width}: moon/sun under Pause`)
+          }
         }
       }
     }
-    expect(combos).toBe(STAGE_WIDTHS.length * days.length * allSkies.length)
+    expect(combos).toBe(STAGE_WIDTHS.length * days.length * allSkies.length * STAGE_EXTRA_HEIGHTS.length)
     expect(failures).toEqual([])
   })
 
@@ -105,5 +121,18 @@ describe("Yu's box: fixed prop sides (§7)", () => {
       const right = b.x >= 115 && b.x + b.w <= 140
       expect(left || right, prop).toBe(true)
     }
+  })
+})
+
+describe('the model and yu.css agree (§7)', () => {
+  const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+  it('sky corner, Yu size and stage padding are the numbers the model checks', () => {
+    const c = skyCorner
+    expect(css).toContain(`.yu-celestial { position: absolute; top: ${c.celestialTop * 100}%; right: ${c.celestialRight}px; width: ${c.celestial}px; height: ${c.celestial}px;`)
+    expect(css).toContain(`.yu-bats { top: ${c.bats.top}px; right: calc(${c.celestialRight}px + ${c.celestial}px + ${c.bats.clearance}px);`)
+    expect(css).toMatch(new RegExp(`\\.yu-stage__pause \\{[^}]*width: ${c.pause}px;\\s*height: ${c.pause}px;`))
+    expect(css).toMatch(new RegExp(`\\.yu-stage \\{[^}]*min-height: ${desktopMetrics.minHeight}px;\\s*padding: 10px ${desktopMetrics.pad}px;`))
+    expect(css).toContain(`.yu-stage { min-height: ${phoneMetrics.minHeight}px; padding: ${phoneMetrics.pad}px; gap: ${phoneMetrics.gap}px; }`)
+    expect(css).toContain(`.yu-stage__yu svg { width: ${phoneMetrics.yuWidth}px; height: auto; }`)
   })
 })
