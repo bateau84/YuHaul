@@ -9,6 +9,7 @@ package quota
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -257,6 +258,23 @@ type BudgetSnapshot struct {
 	Remaining  int       // Units still available in this bucket (>= 0).
 	NextReset  time.Time // Estimated next reset time, if known.
 	ResetKnown bool      // True when NextReset is based on a configured schedule or API value.
+}
+
+// MarshalJSON writes the budget in the web's wire shape, shared by
+// GET /api/overview (its quota object) and GET /api/analytics/quota (its
+// budget object): daily_limit, consumed_today, remaining, and reset_at in
+// RFC 3339 UTC. reset_at is omitted when the next reset is unknown or zero.
+func (b BudgetSnapshot) MarshalJSON() ([]byte, error) {
+	wire := struct {
+		DailyLimit    int    `json:"daily_limit"`
+		ConsumedToday int    `json:"consumed_today"`
+		Remaining     int    `json:"remaining"`
+		ResetAt       string `json:"reset_at,omitempty"`
+	}{DailyLimit: b.DailyLimit, ConsumedToday: b.Consumed, Remaining: b.Remaining}
+	if b.ResetKnown && !b.NextReset.IsZero() {
+		wire.ResetAt = b.NextReset.UTC().Format(time.RFC3339)
+	}
+	return json.Marshal(wire)
 }
 
 // Ledger tracks API quota consumption in SQLite.

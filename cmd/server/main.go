@@ -612,15 +612,6 @@ func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, erro
 	if err != nil {
 		return nil, fmt.Errorf("overview: quota budget: %w", err)
 	}
-	quotaResp := map[string]any{
-		"daily_limit":    budget.DailyLimit,
-		"consumed_today": budget.Consumed,
-		"remaining":      budget.Remaining,
-	}
-	if !budget.NextReset.IsZero() {
-		quotaResp["reset_at"] = budget.NextReset.UTC().Format(time.RFC3339)
-	}
-
 	began = time.Now()
 	activeErrors, err := o.queueSvc.ListActiveErrors(ctx)
 	timings.ActiveErrors = time.Since(began)
@@ -653,7 +644,7 @@ func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, erro
 	return &server.Overview{
 		LastRun:        lastRun,
 		RunsToday:      runsToday,
-		Quota:          quotaResp,
+		Quota:          budget,
 		ErrorCount:     len(activeErrors),
 		DeferredCount:  len(pendingDeferred),
 		ScheduleStatus: scheduleStatus,

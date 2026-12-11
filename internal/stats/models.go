@@ -105,11 +105,12 @@ type RetentionPlaylist struct {
 	LastCheckedAt  *time.Time `json:"last_checked_at,omitempty"`
 }
 
-// QuotaBreakdown returns the ledger entries for a run or date range.
+// QuotaBreakdown is one operation's ledger total for a quota bucket date.
+// The JSON names are the web's wire contract (web/src/types.ts).
 type QuotaBreakdown struct {
 	Date      string `json:"date"`
-	Operation string `json:"operation"`
-	Units     int    `json:"units"`
+	Operation string `json:"operation_type"`
+	Units     int    `json:"units_consumed"`
 	CallCount int    `json:"call_count"`
 }
 
