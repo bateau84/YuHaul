@@ -202,7 +202,7 @@ Holidays override the season they fall in. All ranges include both end dates and
 | Midsummer's Eve | 23 Jun | Flower crown | Bonfire at dusk and night |
 | Autumn | 1 Sep – 30 Nov | Knitted scarf | Falling leaves |
 | Halloween | 25 – 31 Oct | **Witch hat** (owner's choice 2026-12-11, option A; see "Holiday outfits" below). The pumpkin lantern stands in the scenery slot (§7; moved there 2026-12-11 because, held beside Yu, it collided with the magnifier and binoculars) | Bats at night, beside the moon |
-| Christmas | 1 – 28 Dec | Santa hat with swinging pompom, striped scarf | Snow, Christmas tree, string lights on Yu's roof at dusk and night, lights and a snow cap around the board, "🎄 {n} days to Christmas Eve" in the board header (1–23 Dec) |
+| Christmas | 1 – 28 Dec | Santa hat with swinging pompom, striped scarf | Snow, Christmas tree, string lights on Yu's roof at dusk and night, lights and a snow cap around the board, "🎄 {n} days to Christmas Eve" in the board header (1–23 Dec; on phones "🎄 {n} DAYS" in the header line, §9.1 “The phone fold (US-101)”) |
 | Lucia day | 13 Dec | **Replaces the Christmas outfit for the day** (owner's choice 2026-12-11, option L2; see "Holiday outfits" below): a candle crown instead of the Santa hat, a white gown band with a red sash and bow instead of the striped scarf | The Christmas scene with a **single candle** beside the tree in the scenery slot. **No string lights on Yu's roof** that day (the crown sits where they hang; the candles are the light). Chatty greeting: "Happy Lucia day!" |
 | Winter solstice | 21 Dec | Keeps the Christmas outfit | A lantern in the scene. Chatty greeting: "Longest night of the year. From tomorrow the light comes back." |
 
@@ -364,7 +364,7 @@ The regions, in reading order:
 1. The page heading **"Board"** (`h1`).
 2. Yu stage.
 3. **Departures board** (dark panel, monospace numbers). Header: "Departures · Haul {id} · {start}–{end}". **"Latest haul" on the Board always means the latest finished production haul** (scheduled or manual): the header, per-route counts, Turned away / No entry, Just delivered, the proud mood and Yu's delivery sentence all use it. `GET /api/overview` `last_run` is the newest haul of any type, so when it is not a finished production haul the Board reads `GET /api/runs` to find one. With no production haul the board reads "No production hauls yet." (or "No hauls yet." when there are no hauls at all).
-   - **Next haul** (2026-12-11, BR-016 AC6 and AC7; released in `v1.12.0` (PR #35): `NextHaulLine` in `web/src/views/Overview.tsx`). One line directly under the header, inside the board panel: "Next haul {day} at {clock}", for example "Next haul today at 12:00", in the viewer's zone, with the day and time format of the admin design's “Settings → Schedule and Its Time Zone”. When the viewer's clock shows a different time from the schedule zone's at that instant (the browser's UTC offset then differs from the offset in `next_run_at`) it adds the zone: "Next haul tomorrow at 00:00 · America/New_York time". With scheduling off: "Scheduling is off." *(2026-12-11)* When the schedule zone can't be loaded (`schedule_status.state = zone_unavailable`): "▲ Scheduled hauls stopped: the time zone can't be loaded" (Yu is then Needs you, §6.2). When the schedule has no time within a year (`no_upcoming_time`): "▲ Scheduled hauls stopped: no time in the coming year". When the saved expression doesn't parse (`expression_invalid`): "▲ Scheduled hauls stopped: the saved schedule isn't valid". Any other `state` value than `on` or `off` that this page doesn't know: "▲ Scheduled hauls stopped: reason unknown" (ARS-025 §2 and §8; admin design). Both use the board's warning colour with the "▲" and the words, never colour alone, and keep the same place and link. When the next time is not known because the read failed, or because an older server reports no `state` and no `next_run_at`: no line. An unknown `state` is never "no line" (AC7.8). *(Corrected 2026-12-11; earlier this sentence included "or an unknown state".)* The line is a link to Settings → Schedule (`/settings#schedule`), like every board row links to its page; its name is its text. It shows whether or not there is a production haul yet, and while a haul is on the road (it is then the next scheduled start after that haul's). It never promises a start: the Holding bay row and Yu already say when quota is used up. When the shown time passes, the Board reads again about a minute later, so a past time is never shown as the next haul for longer than that. The time is a `time` element with the instant in `datetime`. On phones the line must keep the US-101 fold (360 × 740: mood label, every board and queue row and the first Just delivered video); if it does not, the visible "Departures · " prefix of the header is dropped below 480 px, since the visually hidden caption still names the board.
+   - **Next haul** (2026-12-11, BR-016 AC6 and AC7; released in `v1.12.0` (PR #35): `NextHaulLine` in `web/src/views/Overview.tsx`). One line directly under the header, inside the board panel: "Next haul {day} at {clock}", for example "Next haul today at 12:00", in the viewer's zone, with the day and time format of the admin design's “Settings → Schedule and Its Time Zone”. When the viewer's clock shows a different time from the schedule zone's at that instant (the browser's UTC offset then differs from the offset in `next_run_at`) it adds the zone: "Next haul tomorrow at 00:00 · America/New_York time". With scheduling off: "Scheduling is off." *(2026-12-11)* When the schedule zone can't be loaded (`schedule_status.state = zone_unavailable`): "▲ Scheduled hauls stopped: the time zone can't be loaded" (Yu is then Needs you, §6.2). When the schedule has no time within a year (`no_upcoming_time`): "▲ Scheduled hauls stopped: no time in the coming year". When the saved expression doesn't parse (`expression_invalid`): "▲ Scheduled hauls stopped: the saved schedule isn't valid". Any other `state` value than `on` or `off` that this page doesn't know: "▲ Scheduled hauls stopped: reason unknown" (ARS-025 §2 and §8; admin design). Both use the board's warning colour with the "▲" and the words, never colour alone, and keep the same place and link. When the next time is not known because the read failed, or because an older server reports no `state` and no `next_run_at`: no line. An unknown `state` is never "no line" (AC7.8). *(Corrected 2026-12-11; earlier this sentence included "or an unknown state".)* The line is a link to Settings → Schedule (`/settings#schedule`), like every board row links to its page; its name is its text. It shows whether or not there is a production haul yet, and while a haul is on the road (it is then the next scheduled start after that haul's). It never promises a start: the Holding bay row and Yu already say when quota is used up. When the shown time passes, the Board reads again about a minute later, so a past time is never shown as the next haul for longer than that. The time is a `time` element with the instant in `datetime`. On phones it follows “The phone fold (US-101)” below: at 480 px and narrower, the zone is named by its place, "· New York time".
      *Superseded (kept for history):* "Next haul (not shown in the current release). … It is left out because it cannot be derived correctly in the browser: the server matches cron fields against its own process time zone, which no API exposes, and an `@every` schedule counts from the scheduler's in-memory last firing … Showing it needs a server-provided next firing time (a future capability, owner: architect)." BR-016 AC6 and AC7 now require the server to report the next scheduled start in a stored zone.
    - Rows 01…n: enabled routes in evaluation order, showing number, name, a "LAST STOP" tag if final, the count delivered in the latest haul, and a status. The statuses are "● ON TIME" when the route delivered in that haul, "○ QUIET" when it delivered 0 but last matched fewer than 14 days ago, "▲ NOTHING IN {d} DAYS" when its last match is 14 or more days ago (as in §1 and SC-101; "NOTHING IN 30+ DAYS" when it has no match in the 30-day window and is more than 14 days old), and "PARKED" for disabled routes, which are listed last and dimmed. Yu's second bubble (§6.3) keeps its stricter "older than 14 days" rule, so at exactly 14 days the board warns and Yu stays quiet, as SC-101 shows.
    - Separator, then the queue rows: **Holding bay (deferred)** {deferred_count} with "◷ AFTER {quota reset time}" when quota is 0, otherwise "◷ NEXT HAUL". **Errors** {error_count} with "● CLEAR" or "▲ NEEDS YOU". **Turned away / No entry** {rejected} / {excluded} from the latest haul, with "see why →".
@@ -373,6 +373,59 @@ The regions, in reading order:
 4. **Just delivered: the postcard stack.** Directly under the board. Defined in "Just delivered — the postcard stack" below. Empty state: "Nothing delivered in haul {id}."
 5. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions. Then the latest haul's status line (any type), then **Quota today**.
 6. The **active-haul region** (phase, stop control, stale status) replaces Just delivered, in the same place directly under the board, while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
+
+##### The phone fold (US-101)
+
+**What must be above the bottom bar** at 360 × 740, without scrolling:
+- the mood label;
+- every board route row and queue row;
+- the Next haul line;
+- the "Just delivered" heading with its source label;
+- "Postcard 1 of {n}";
+- the **first line of the top card's title**.
+
+The first item in Just delivered is identified by its title. The card's picture is decoration (`aria-hidden`) and may continue below the bar.
+
+**It holds whatever else is on screen:** every day of the year, with or without seasonal decoration, in both looks (TV cart and Classic), at every motion level, and with the Next haul line naming a zone. **Seasonal decoration never pushes the fold.**
+
+**Reference state for the check:**
+- three route rows, one of them "▲ NOTHING IN 111 DAYS" and one a last stop with a 15-character name;
+- a parked row;
+- all three queue rows;
+- Yu with a two-line bubble and a button (Needs you);
+- 100 deliveries, with a first title that wraps to two lines.
+
+Each extra route row costs one line, and the fold moves by that much; a board with more routes is expected to scroll.
+
+**Layout at 480 px and narrower.** These rules always apply at those widths; they are not fallbacks.
+1. **One line per board row** (§11 item 10), with compact status words:
+   - "● ON TIME", "○ QUIET", "▲ {d} DAYS" and "▲ 30+ DAYS", whose words "NOTHING IN" are visually hidden but read;
+   - "PARKED";
+   - the last-stop tag reads "LAST" (accessible text "last stop");
+   - the queue rows keep "◷ NEXT HAUL", "◷ AFTER {time}", "● CLEAR" and "▲ NEEDS YOU". Turned away / No entry drops its visible "see why →": the row is already the link, and its accessible name keeps "see why".
+
+   A route name longer than the space left wraps (it is never cut off). The reference names fit on one line.
+2. **The board header** drops its visible "Departures · " prefix; the visually hidden caption still names the board.
+3. **The Next haul line names a zone by its place:** the IANA zone's last part, with underscores read as spaces. "· New York time" stands for "· America/New_York time" and "· Oslo time" for "· Europe/Oslo time". The time element's accessible text says the same. `Etc/…` zones keep their short name ("· UTC time"). With this, the line doesn't wrap at 360 px.
+4. **The Christmas countdown** moves into the header line, right-aligned, as "🎄 {n} DAYS". Its accessible text is "{n} days to Christmas Eve", and the tree is hidden. If the header line can't hold it at that width, the countdown isn't shown on the Board. The haul's numbers always win.
+5. **Seasonal board decoration adds no height:**
+   - the string lights sit on the board panel's top border;
+   - the snow cap overlaps its top edge;
+   - neither is drawn as its own row or margin.
+6. **Spacing:**
+   - 8 px between the board panel and the Just delivered panel;
+   - 10 px top padding in the Just delivered panel;
+   - no extra gap between the heading and the source label's line.
+7. **The source label** "from YouTube · art by YuHaul ⓘ" keeps its own line under the heading: it doesn't fit beside "Just delivered" at 360 px. It is never shortened or hidden to save space.
+8. **Below 400 px** the card's picture is 128 × 72 (“Just delivered — the postcard stack”, Board context).
+
+**Check:**
+- **Pass condition:** in the reference state, at 360 × 740, the bottom of the first title line is at least 4 px above the bottom bar's top edge.
+- **Runs:**
+  - on 14 Apr and on 20 Dec, with the Christmas board;
+  - in both looks;
+  - with the Next haul line with and without a zone.
+- **Record:** the measurements go in the PR.
 
 #### Just delivered — the postcard stack
 
@@ -517,12 +570,12 @@ That is up to 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** (a f
 ##### Board context
 
 - **Lively confetti** when new deliveries are first shown (§8): unchanged; it falls behind the cards and never over the text column.
-- **Christmas** board lights and snow cap: unchanged; the seasonal stamp is the only addition here.
+- **Christmas** board lights and snow cap: as in §6.4. On phones they add no height, and the countdown moves into the header line (“The phone fold (US-101)”). The seasonal stamp is the only addition here.
 - **Phone layout (< 1024 px):** the card on the left, with the counter, title, channel, Watch on YouTube and route beside it. Under them, **‹ Previous** and **Next ›** on one line. There is no next-titles list.
   - **400 px and wider:** a 160 × 90 picture, and **All {n} in haul {id} ›** on the buttons' line, at its right end.
   - **Below 400 px:** a 128 × 72 picture, with the fan of cards behind tightened so the stack takes at most 150 px of width. The text column takes the rest of the width: about 146 px at 360 px and about 106 px at 320 px, after the page and panel padding. That is enough at 320 px, the narrowest supported width, because titles break between words. The card and fan don't shrink further: a smaller picture would no longer read as Yu's art. **All {n} in haul {id} ›** goes on its own line under the buttons.
   - **Text and spacing:** titles wrap only between words. A single word longer than the column breaks inside the word as a last resort (`overflow-wrap: break-word`, never `anywhere` or `break-all`). The buttons' line starts below the bottom of the fanned stack, so no card overlaps a button at any width or zoom.
-  - **US-101 fold** at 360 × 740: the card's picture and the first line of its title are above the bottom bar, measured with the Next haul line shown and with the source label (below) on its own line. If they are not, the picture shrinks to 128 × 72 at 360 px too.
+  - **US-101 fold:** the counter and the first line of the top card's title are above the bottom bar at 360 × 740; the picture may continue below it. The rules and the check are in “The phone fold (US-101)” above.
 - **Accessibility:** the section is a region labelled "Just delivered"; the card and title are one link named by the title; the counter is text; buttons ≥ 36 px high (≥ 44 px on phones) with visible, unobscured focus (SC 2.5.8, 2.4.7, 2.4.11); cover art `aria-hidden` (the title is adjacent; SC 1.1.1); postmark and stamp hidden; everything readable at 320 px and 200 % (SC 1.4.10, 1.4.4).
 
 ##### YouTube attribution in the stack
@@ -531,7 +584,7 @@ The admin interface design's “YouTube Attribution — Source Label and Watch o
 
 - **Source label:** the "Just delivered" heading row carries **"from YouTube · art by YuHaul ⓘ"**, with the popover "Titles and channel names come from YouTube. Cover art is drawn by YuHaul." The cards show generated cover art, so the art part is always present here.
   - On desktop it sits at the right end of the heading row.
-  - On phones it takes its own line under the heading, right-aligned, about 24 px. The US-101 fold above is measured with it.
+  - On phones it takes its own line under the heading, right-aligned, about 24 px. “The phone fold (US-101)” is measured with it.
   - The Journey header shows the same art, so its `h1` row carries the same label (§9.4).
 - **Watch on YouTube ↗:** for the **top card only**, as item 3a beside the card, after the channel and duration. Accessible name: "Watch on YouTube: {title} (opens in a new tab)".
   - It changes with the top card when you flip.
@@ -693,10 +746,10 @@ These are HTML fragments made for the design companion. Opened directly they ren
 7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 outline. The Yu stage's only focusable elements are its reply buttons, Pause animation and, on phones, the mood label when it links to a fix (§7).
 8. **Focus not obscured (2.4.11):** the phone bottom bar and Yu stage never cover the focused element. The Yu stage is not sticky. Below 1024 px the layout reserves the bar's height under the scroll area, so no content can scroll beneath the bar.
 9. **Target size (2.5.8):** buttons, chips and nav items are ≥ 24 × 24 CSS px. Primary actions are ≥ 44 px tall on a phone.
-10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below each board row is one compact line: the route, then its count and status (decision by General, 2026-12-10, so that at 360 × 740 the mood label, every board and queue row and the first Just delivered video are visible above the bottom bar). The caption is visually hidden there because the board header already names the haul. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
+10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below each board row is one compact line: the route, then its count and its compact status (§9.1 “The phone fold (US-101)”), so that at 360 × 740 everything US-101 names is above the bottom bar. A route name too long for the line wraps rather than being cut off. The caption is visually hidden there because the board header already names the haul. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
 11. **Status messages (4.1.3):** unchanged from the admin interface design. Yu's bubbles are not live regions.
 12. **Ill (2026-12-11):** "Yu · ill" and the Ill bubbles are text; the face, tint and thermometer are inside the `aria-hidden` drawing and carry no meaning of their own (1.1.1, 1.4.1). The paler body and green face are decorative: no text sits on them, and the face features stay `ink` on the pale face (about 15:1). The bubbles keep the §10.2 bubble colours. [Read why] and [Open haul {id}] are links with visible text and ≥ 24 × 24 px targets (2.5.8); [Read why] moves focus to the "Haul failed" heading (2.4.3). *Check:* on a failed haul a screen reader reads "Yu · ill", "Haul 109 failed while discovering new videos.", "I couldn't tell what went wrong." and "Read why", and nothing for the drawing; with reduced motion Yu has no running animation.
-13. **Next haul (2026-12-11):** the Board's "Next haul …" line and Yu's Ready bubble are text and name the zone whenever it differs from the schedule zone, so the time is never heard or seen without it (1.3.1). The line is a link with its text as name and a target ≥ 24 px tall (2.4.4, 2.5.8). It is not a live region; a re-read that changes it is not announced. *Check:* in a browser set to America/New_York with the schedule in Europe/Oslo, a screen reader reads "Next haul tomorrow at 00:00 · America/New_York time, link"; with scheduling off, "Scheduling is off, link"; with the zone failing, "▲ Scheduled hauls stopped: the time zone can't be loaded, link", and following it puts focus on the Settings warning block.
+13. **Next haul (2026-12-11):** the Board's "Next haul …" line and Yu's Ready bubble are text and name the zone whenever it differs from the schedule zone, so the time is never heard or seen without it (1.3.1). The line is a link with its text as name and a target ≥ 24 px tall (2.4.4, 2.5.8). It is not a live region; a re-read that changes it is not announced. *Check:* in a browser set to America/New_York with the schedule in Europe/Oslo, a screen reader reads "Next haul tomorrow at 00:00 · America/New_York time, link" (at 480 px and narrower, "· New York time", §9.1 “The phone fold (US-101)”); with scheduling off, "Scheduling is off, link"; with the zone failing, "▲ Scheduled hauls stopped: the time zone can't be loaded, link", and following it puts focus on the Settings warning block.
 14. **Source label and Watch on YouTube (2026-12-11, BR-048):** these follow the admin interface design, “YouTube Attribution — Source Label and Watch on YouTube”:
     - The label's words are visible text before the data (1.3.2).
     - The ⓘ popover is dismissible with Escape, can be hovered, and persists (1.4.13).

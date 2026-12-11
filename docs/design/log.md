@@ -8,6 +8,23 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **The phone fold (US-101) with the postcard stack, Christmas and named zones** (PR #40 rebased on #39 and #41, `feb6cd0`; designer's ruling). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md): new §9.1 “The phone fold (US-101)”, the Next haul bullet, §6.4 Christmas row, the postcard stack's Board context and attribution notes, §11 item 10. [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) “Phone fold (US-101)” now points there. Also [US-101](/docs/design/user-stories/us-101-glance-at-the-depot.md) and [SC-101](/docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md) step 3.
+  - **Measured at 360 × 740** (coder, with the art label on its own line, "Next haul today at 03:00 PM" and the 128 × 72 picture):
+    - 14 Apr: picture bottom 686, first title line 641.
+    - 20 Dec: picture bottom 763, first title line 718.
+    - The bottom bar starts at 676.
+    - A named zone wraps the Next haul line, about 17 px more.
+    - The screenshots also show board rows wrapping to two and three lines ("01 Music Discovery LAST STOP … ▲ NOTHING IN 111 DAYS", "Turned away / No entry … see why →"). That breaks §11 item 10's one-line rule and accounts for much of the Christmas loss.
+  - **Ruling:**
+    - **What US-101 guarantees:** the first item is identified by its title. The counter and the first title line must be above the bar; the picture, which is decoration, may continue below it. US-101's wording isn't weakened: "the first item" is defined. Only §9.1's own stricter rule, which included the picture, is relaxed.
+    - **Every day:** seasonal decoration never pushes the fold.
+    - **Named zones:** the variant must pass too.
+    - **Recovered space**, always applied at 480 px and narrower: one line per board row with compact statuses ("▲ {d} DAYS", "LAST", no visible "see why →"); no "Departures · "; the zone named by its place ("· Oslo time"); the Christmas countdown in the header line as "🎄 {n} DAYS" (dropped if it doesn't fit); lights and snow cap with no added height; 8 px between the panels and 10 px top padding.
+    - **Rejected:** the label sharing the heading row (it doesn't fit at 360 px: about 327 px needed, about 306 px available), hiding the label, moving the Next haul line, and hiding the Board's `h1`.
+  - **Estimate, not measured by the designer:** compact rows recover about 40–60 px with the reference data, the countdown line about 24 px, the decoration about 10–14 px and the spacing about 8 px. That is about 80–100 px against the 42 px needed at Christmas, or about 25 px less needed with the shorter zone name. The coder's measurement decides.
+  - **For the coder (PR #40):** implement the eight layout rules and run the check: the reference state at 360 × 740, 14 Apr and 20 Dec, both looks, zone and no zone. Pass when the first title line ends at least 4 px above the bar. If it still fails, report the numbers before changing anything else.
+  - **Owner:** no decision is needed unless the owner wants the picture guaranteed above the fold as well. That would need a smaller or hidden Yu stage on the Board, or moving Just delivered above the board, so it is not recommended.
+
 - **YouTube attribution: the parcel icon is not cover art, and the build's accepted differences become the rules** (review of PR #41, findings 3 and 4; designer's decisions). [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) “YouTube Attribution — Source Label and Watch on YouTube” and DD-30, [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 and §9.4, [SC-013](/docs/design/scenarios/sc-013-where-did-this-title-come-from.md), [US-026](/docs/design/user-stories/us-026-know-what-comes-from-youtube.md).
   - **Finding 3, option (b):** the 📦 parcel in the thumbnail frame (`Overview.tsx`, `DecisionDetailView.tsx`) is an interface icon, not cover art. Just delivered and the Journey read "from YouTube ⓘ", and their popovers leave out "Cover art is drawn by YuHaul." The art label "from YouTube · art by YuHaul ⓘ" applies only with generated Yu cover art (PR #40), in the same release, and the US-101 fold is measured again then. Reasons:
     - a generic icon, the same for every video, can't pass for YouTube content;
