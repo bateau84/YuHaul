@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
 import * as mock from '../api/mock'
@@ -45,6 +45,18 @@ describe('Insights sections', () => {
     expect(strip).toHaveTextContent('Left6900')
     expect(screen.getByRole('cell', { name: 'playlistItems.insert' })).toBeInTheDocument()
     expect(within(screen.getByRole('navigation', { name: 'Insights sections' })).getByRole('link', { name: 'Quota' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  // BR-048: Trends and Quota show nothing from YouTube, so no source label.
+  it('has no source label on Insights · Trends or Insights · Quota', async () => {
+    for (const [path, h1] of [['/analytics?tab=quota', 'Insights · Quota'], ['/analytics', 'Insights · Trends']]) {
+      const { unmount } = renderAt(path)
+      await screen.findByRole('heading', { level: 1, name: h1 })
+      await waitFor(() => expect(screen.queryByText(/^Loading/)).toBeNull())
+      expect(screen.queryByRole('button', { name: 'About the sources' })).toBeNull()
+      expect(screen.queryByText(/from YouTube/)).toBeNull()
+      unmount()
+    }
   })
 
   it('reports a quota read failure with a retry, never zeros', async () => {
