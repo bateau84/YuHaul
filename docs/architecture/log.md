@@ -10,6 +10,18 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**ADR-045 revised after critic review (SOUND WITH CHANGES).** The gate stands. The ended mark was too late. The terminal row is visible about 270 µs (median, 214–451 µs, `completed`; critic probe) before `machine.CompleteRun` or `FailRunWithScanOutcome` returns, because they read the row back and a failed run also recomputes its counters. Marking after they return would have closed only about 6 % of the window.
+
+Changes in [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1 and §8.3:
+
+- **Mark point.** The mark fires at the terminal `UPDATE` through a `state.WithTerminalCommit` observer on the execution context. It is called by the four autocommit `Store` terminal writers, and stop settlement still marks after its commit. A store hook and splitting the `Machine` methods were rejected.
+- **Corrections.** The window figures are corrected, and so is the false premise that post-commit work is in-memory only. The residual limit (a recompute that waits on SQLite's writer lock for longer than 2 s still gets a 409 with a WARN line) is recorded.
+- **Registry readers.** `executing` in run reads becomes false once ended, and `EndableRuns` ignores ended runs.
+- **Control lifecycle.** The invariant "unregister before the gate is released" is stated, and `registerRun` replaces an ended control (panics under `strictControls`).
+- **Tests.** A12 and A21 assert from the commit-point seam; A17 gains a post-commit failure case; A19 covers `executing` and `EndableRuns`; A20 covers the observer and control replacement; A15's upper bound is loosened.
+- **Coder list.** It now includes migrating the 21 test references to `productionMu`.
+- **Follow-up, recorded separately.** A committed `failed` row can be overwritten as `interrupted` through `retainThenFail` → `interruptAuthorityRun` (unguarded `Store.InterruptRun`).
+
 **Renumbered: ADR-044 → ADR-045 (admission waits briefly for an ended haul).** `origin/feat/video-thumbnails` (`c89ee9b`) already uses ADR-044 for `adr-044-run-video-thumbnails-from-stored-metadata.md`. The admission decision is now [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md). The next free number was checked on `origin/main` and every remote branch: no other file or text used ADR-045. The file name, title, the ARS-013 §2.2.1 heading and its anchor, and the dated pointers in ADR-022, ARS-014, ARS-016 and ARS-017 are updated, and so are the index and the entry below. The content is unchanged. Any reference to “ADR-044” for this decision in commit `39c992e` means ADR-045.
 
 **Haul Now no longer refused right after a haul ends ([ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md); branch `fix/run-now-after-ending`).** Not implemented.
