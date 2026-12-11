@@ -140,7 +140,7 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
 ### 6.3 Speech
 
 - Yu speaks in **one or two short bubbles**, filled from fixed templates with real data only. Yu never states a cause, count or prediction that the underlying data does not contain.
-- **Chattiness setting:** *Chatty* (default) adds a greeting in front of the first bubble ("Morning!", "Still up?", "Happy Midsummer!"). *Brief* shows only the facts.
+- **Chattiness setting:** *Chatty* (default) adds a greeting in front of the first bubble ("Morning!", "Still up?", "Happy Midsummer!"). *Brief* shows only the facts. A holiday's greeting is named in its §6.4 row; on 13 Dec it is "Happy Lucia day!" (2026-12-11). An emoji in a greeting (for example 🕯️) is optional and decorative: it is hidden from assistive technology and the words carry the greeting.
 - Each bubble may carry **at most two** reply buttons, and each button leads to a real page or opens an existing confirmation.
 - The bubbles are plain text in a region labelled "Yu's summary". They are **not** a live region, because the underlying views already announce their own status changes (see the admin interface design) and announcing twice is noise.
 - **Templates on the Board** (the first matching template per mood; `{}` marks data):
@@ -184,11 +184,31 @@ Holidays override the season they fall in. All ranges include both end dates and
 | Summer | 1 Jun – 31 Aug | Sunglasses (pushed up on the roof, so the eyes stay visible) | Light nights |
 | Midsummer's Eve | 23 Jun | Flower crown | Bonfire at dusk and night |
 | Autumn | 1 Sep – 30 Nov | Knitted scarf | Falling leaves |
-| Halloween | 25 – 31 Oct | Small pumpkin lantern, standing in the scenery slot (§7; moved there 2026-12-11 because, held beside Yu, it collided with the magnifier and binoculars) | Bats at night, beside the moon |
+| Halloween | 25 – 31 Oct | **Witch hat** (owner's choice 2026-12-11, option A; see "Holiday outfits" below). The pumpkin lantern stands in the scenery slot (§7; moved there 2026-12-11 because, held beside Yu, it collided with the magnifier and binoculars) | Bats at night, beside the moon |
 | Christmas | 1 – 28 Dec | Santa hat with swinging pompom, striped scarf | Snow, Christmas tree, string lights on Yu's roof at dusk and night, lights and a snow cap around the board, "🎄 {n} days to Christmas Eve" in the board header (1–23 Dec) |
+| Lucia day | 13 Dec | **Replaces the Christmas outfit for the day** (owner's choice 2026-12-11, option L2; see "Holiday outfits" below): a candle crown instead of the Santa hat, a white gown band with a red sash and bow instead of the striped scarf | The Christmas scene with a **single candle** beside the tree in the scenery slot. **No string lights on Yu's roof** that day (the crown sits where they hang; the candles are the light). Chatty greeting: "Happy Lucia day!" |
 | Winter solstice | 21 Dec | Keeps the Christmas outfit | A lantern in the scene. Chatty greeting: "Longest night of the year. From tomorrow the light comes back." |
 
 The setting **Seasonal outfits** (on by default) turns off the outfit layer and the scene extras together.
+
+**Holiday outfits** (2026-12-11; drawing coordinates are in Yu's 140 × 110 viewBox; the [illustrative mock-up](depot-board-redesign-mockups/yu-lucia-and-halloween.html) holds the prototype SVG, and this text wins where they differ). Both stay inside Yu's box (§7): nothing below the roof line except the bumper band, nothing in the upper-right mood-extras area (x ≥ 108, y ≤ 36), nothing over the eyes or mouth (the face window x 38–102, y 40–68 stays clear), and nothing beyond the body's sides where the props are held.
+
+- **Lucia day crown and gown** (13 Dec):
+  - *Crown:* a wreath of lingonberry leaves on the roof (a green `#2f6b3a` arc from x 32 to 108 at y about 26–31, short leaf strokes `#3f8a4d`, three red berries `#c1121f`) with **five candles** standing in it at x 44, 57, 70, 83 and 96: white `#fffdf5` with a `#d9cfae` edge, 5 × 15, a short wick, and a teardrop flame (`#ffb703`, inner `#fff3b0`) with a soft halo (`#ffd166` at 25 % opacity). The rightmost flame ends by x 100.
+  - *Gown and sash:* on the bumper, where the Christmas scarf sits, a white `#fffdf5` band, a red `#c1121f` sash crossing it, dropping slightly from left to right, and a red bow at about x 97–111, y 73–83. Its two tails hang to the right of the right wheel (never over it) and are the outfit's one **soft part**: they swing in Lively.
+  - *Motion:* the flames flicker on the existing flame cycle (`yu-flicker`, 1.4 s, a gentle height change, never a flash) in Cozy and Lively, and stand steady under Still, reduced motion and Pause. The halo doesn't pulse.
+  - *Scenery slot:* the Christmas tree and, to its right, one candle on a small holder (about 10 × 26 px on desktop, 60 % on phones), its flame flickering like the crown's. Tree and candle together fit the slot (30 + 2 + 10 px; phones 18 + 2 + 6 px).
+- **Halloween witch hat** (25–31 Oct):
+  - A wide brim (an ellipse centred at x 68, y 31, about 66 × 9) and a cone from x 52–84 rising to a tip at about (60, 6), filled `#2d1b47`, with an orange `#f28c1a` band, a gold `#ffd166` buckle and a small gold star on the cone.
+  - The tip bends to the left, away from the mood extras, ending in a small gold bead at about (46, 8): the outfit's one **soft part**, swinging in Lively.
+  - *Visible on every sky:* the dark fill carries the shape by day (about 10:1 against the morning and day skies, 4.7:1 against the light night); at dusk and night a light rim `#b69cff` (1.5 px) outlines brim and cone (about 7:1 against the night sky, 3:1 in the dusk band) and the bent tip. By day the rim is `#8b5cf6`.
+  - The pumpkin stays in the scenery slot; nothing is held.
+- Both work with every mood face, including Ill's paler body (the outfit covers neither the face nor the thermometer), with every page prop on its fixed side, with "z z", "?" and the thermometer, and in both themes (the stage's sky doesn't change with the theme).
+
+**Mood extras and bats on every sky** (2026-12-11; defect found in the costume renders: Out of fuel's "z z" was drawn in `ink` and the Halloween bats in `#1b1a17`, both about 1:1 against the night sky, so they disappeared at night).
+- "z z" (Out of fuel) and "?" (Stuck) use `ink` `#2b1a05` on the morning, day and light-night skies (≥ 5:1) and `#fff3e0` on the dusk and night skies (≥ 4.8:1 through the dusk band, ≥ 14:1 at night). The colour follows the sky actually shown, including a Settings sky preview.
+- The Halloween bats (dark night only) are `#cbbfe6`, about 9–11:1 against the night sky.
+- Ill's thermometer already has its own white tube and `ink` outline and reads on every sky; unchanged.
 
 ### 6.5 Sky (time of day)
 
@@ -250,9 +270,14 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 |---|---|---|
 | **Yu's box** | Yu's own 140 × 110 drawing (about 120 px wide on desktop, 72 px on phones) at the stage's bottom left | Yu, the outfit, the page prop and the mood extras. Inside it, fixed sides: the **left hand** holds clipboard, clipboard and pencil, parcels, mirror and map (drawing x 0–24); the **right hand** holds magnifier and binoculars (x 117–140, y 39–64); **mood extras float above the right hand** ("z z", "?", Ill's thermometer: x 110–130, y 0–34) and Proud's sparkles above both hands. One page prop per page, so the two hands never compete. No scene element is ever drawn inside Yu's box. |
 | **Scenery slot** | Bottom-right corner of the stage, standing on the ground line: desktop 48 × 56 px, 16 px from the right edge; phones 28 × 34 px (the same drawings at 60 %), 8 px from the right edge | The season's ground **set pieces**: the Christmas tree, the solstice lantern (left of the tree, both fit: 30 + 4 + 14 px; on phones 18 + 2 + 8 px), the Midsummer bonfire, the Halloween pumpkin lantern, and any set piece added later. At most two per day, together no wider than the slot. While a set piece is shown, the talk column (label and bubbles) keeps a right margin of 64 px on desktop and 36 px on phones, so a bubble never covers it, however long it wraps. |
-| **Sky corner** | Top right: the Pause animation toggle in the corner, the moon or sun to its left (§7 below) | Nothing else. Halloween **bats** fly just left of the moon (their right edge 8 px left of the moon's left edge), never across it. Clear of the scenery slot by at least 10 px at every width (desktop: the moon ends about 45 px from the top, the slot starts about 64 px down; phones: about 39 and 49 px). |
+| **Sky corner** | Top right: the Pause animation toggle in the corner, the moon or sun to its left (§7 below) | Nothing else. Halloween **bats** fly just left of the moon (desktop; on phones the moon, sun and bats move above Yu's box, see "Sky corner against the label and bubbles" below) (their right edge 8 px left of the moon's left edge), never across it. Clear of the scenery slot by at least 10 px at every width (desktop: the moon ends about 45 px from the top, the slot starts about 64 px down; phones: about 39 and 49 px). |
 | **Sky and ground textures** | The whole stage, behind everything | Falling snow, leaves, petals and confetti, the aurora band, May 17 bunting, stars and Lively's clouds. They are drawn behind Yu, the label, the bubbles, Pause and the scenery slot, never in front, so they never hide anything; they may pass behind the label or a bubble, which are opaque panels. |
 
+- **Sky corner against the label and bubbles** (2026-12-11, part 2, non-urgent; from the PR #28 review: on phones the bats sat behind the mood label, the moon partly behind the first bubble, and the 36 px margin made phone stages taller). It is independent of the Lucia and Halloween outfits and ships separately.
+  - *Phones (< 1024 px):* the moon or sun (20 px) and the Halloween bats move **above Yu's box**, into the strip between the stage's top edge and the top of Yu's drawing: the moon at 52 px from the stage's left edge and 6 px from the top, the bats (28 × 11 px) at 12 px from the left and 10 px from the top. At the minimum 96 px stage the drawing starts about 31 px down, so they keep at least 5 px clear of Yu's box (outfits included, because hats and crowns are inside the drawing); a taller stage only adds space. The top-right corner then holds only Pause, the talk column has nothing behind it but textures, and the label and bubbles can never cover the moon or the bats.
+  - *Desktop (≥ 1024 px):* the sky corner stays at the top right. The talk column (label row and bubbles) keeps a right margin of **152 px** at all times, which clears Pause, the moon, the bats beside it and the scenery slot, so a long bubble never reaches under any of them. This replaces the 64 px slot margin on desktop.
+  - *The slot margin on phones* applies **only to the bubbles**, not to the label row (the slot is at the bottom; the label row is at the top), and only while a set piece is shown: 36 px. The label row keeps only Pause's 36 px. This reduces the extra wrapping that made phone stages taller.
+  - *Check:* at 360 and 320 px on a Halloween night with the longest label ("Yu · can't reach the depot") and a three-line bubble, the moon and bats are fully visible above Yu; at 1280 px with a 300-character bubble, nothing in the sky corner or the slot is covered.
 - **Set pieces appear at every motion level.** Still shows them in their resting state (tree bulbs lit but not twinkling, flames steady); only falling particles and other moving extras need Cozy or Lively. Seasonal outfits off removes them, as before.
 - **Checks** (implementer, automated where possible): for every page prop (including no prop) × every mood × every outfit and set-piece day (including 21 Dec) × every sky × widths 1280, 1024, 768, 360 and 320 px, the bounding boxes of the scenery slot's set pieces don't intersect Yu's box, the talk column, the moon or sun, or Pause; no two items inside Yu's box intersect; and with Still the tree is visible on a December day. A screenshot of the Settings stage on 21 Dec at night, desktop and 360 px, shows the mirror, the tree and the lantern fully.
 
@@ -447,6 +472,7 @@ These correct the mock-ups, which used white text on orange and a pale switch-of
 - [Depot Board refined: moods, desktop and phone](depot-board-redesign-mockups/depot-board-refined-v1.html)
 - [Christmas Yu by time of day, the decorated board, Yu's year](depot-board-redesign-mockups/yu-seasons-and-time-of-day.html)
 - [Delivery sheet, haul, journey, Settings, Midsummer and solstice scenes](depot-board-redesign-mockups/depot-board-screens-v1.html)
+- [Lucia day crown and gown, Halloween witch hat, night colours for "z z" and bats](depot-board-redesign-mockups/yu-lucia-and-halloween.html) (2026-12-11)
 
 These are HTML fragments made for the design companion. Opened directly they render without its frame styles. Where they disagree with this document (contrast tokens, Yu's prominence, the "8 would match" claim, the "duplicate 6" breakdown), this document wins.
 
