@@ -6,7 +6,7 @@ tags: [architecture, specification, scheduling, time-zone, dst, settings, api, o
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted specification, 2026-12-11; recheck fix the same day: `@every` is never stopped by the zone (§2, §5.2 steps 3–4, test 13e) and the clock-step-backwards bound is recorded (§5.5). Revised earlier the same day after critic review of `4788005` (SOUND WITH CHANGES): `schedule_status.state` (§2, §5.3), write-locked saves and a conditional slot claim (§1.1, §5.2, §5.5), validation of every field before any write (§3), the empty-segment rule (§3.1) and zone equivalence in the check endpoint (§4). Not implemented. Realizes [ADR-043](../decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md). Conformance evidence (§9) is owed by the implementing coder change; none has run.
+**Status:** accepted specification, 2026-12-11; recheck fix the same day: `@every` is never stopped by the zone (§2, §5.2 steps 3–4, test 13e) and the clock-step-backwards bound is recorded (§5.5). Revised earlier the same day after critic review of `4788005` (SOUND WITH CHANGES): `schedule_status.state` (§2, §5.3), write-locked saves and a conditional slot claim (§1.1, §5.2, §5.5), validation of every field before any write (§3), the empty-segment rule (§3.1) and zone equivalence in the check endpoint (§4). Implemented on branch `feat/schedule-browser-timezone-impl` (2026-12-11, not yet merged or released). Realizes [ADR-043](../decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md). Conformance evidence: §9.1.
 
 ## Purpose and scope
 
@@ -295,3 +295,16 @@ Owned by the implementing coder change. All clock-dependent tests use an injecte
 22. *Claim before save.* The check claims 06:00Z and commits; the save then runs. `schedule_saved_at` is after 06:00Z, the run for 06:00Z exists once, and no later check acts on 06:00Z again.
 23. *Save moment read after the lock.* A test holds the write lock in its own transaction; `SaveSchedule` is called in a goroutine with a clock the test advances while the lock is held; after release, the stored `schedule_saved_at` equals the clock value after the advance, not before.
 24. *Two claims for one slot.* Two `ClaimSlot` calls with the same snapshot and slot: exactly one returns true.
+
+### 9.1 Conformance evidence (2026-12-11, branch `feat/schedule-browser-timezone-impl`)
+
+| Tests | Where |
+|---|---|
+| 1–4, and a brute-force oracle of rule 2 over nine zones (Europe/Oslo, Australia/Lord_Howe, America/Santiago, America/St_Johns, Antarctica/Troll, America/Havana, Asia/Tehran, America/New_York, Pacific/Chatham) and five expressions for 2027 | `internal/scheduler/cron_zone_test.go` |
+| 5, 23, 24, and a claim refused after a schedule change | `internal/scheduler/store_zone_test.go` |
+| 6–14, 13a–13e (13c asserted by the shared `status()` helper), 20–22 | `internal/scheduler/scheduler_zone_test.go` |
+| 15–17, and 13 and 18 over `GET /api/settings` | `internal/config/schedule_zone_settings_test.go` |
+| 18, 19 (real scheduler wired into both endpoints; the logged slot equals the earlier `next_run_at`) | `cmd/server/schedule_status_test.go` |
+| 8, 9, 13, 13a, 13d, 13e through the real binary (`TZ=UTC`, disposable database, file-driven test clock) | `cmd/server/schedule_zone_composition_integration_test.go` (`-tags integration`) |
+
+Two deliberate mutations were caught: ignoring the save mark in the minute check failed tests 9, 11, 12 and 21; ignoring schedule changes in `ClaimSlot` failed test 21 and the store's refused-claim test. Test 16's variant (an unchanged resend, then a restart that still makes its catch-up) is covered in parts: the unchanged resend leaves the mark unchanged (test 16) and an unchanged mark never filters a catch-up (`TestScheduler_CatchUpAfterDowntime`); it is not one combined test.
