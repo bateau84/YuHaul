@@ -2,12 +2,24 @@ import { describe, expect, it } from 'vitest'
 import { currentLocalObservedAt, currentLocalUnavailableLabel } from './current-local-metadata'
 
 describe('currentLocalObservedAt', () => {
-  it.each([
-    '2026-11-07T10:15:30Z',
-    '2024-02-29T23:59:59.123456789Z',
-    '2026-11-07T10:15:30-08:00',
-  ])('labels a valid RFC3339 source fetch time without converting it (%s)', (value) => {
-    expect(currentLocalObservedAt(value)).toBe(`Observed at ${value}`)
+  // Local wall-clock instants, so the expectations hold in any time zone.
+  const now = new Date(2026, 11, 11, 12, 0, 0)
+  const at = (...parts: [number, number, number, number, number]) => new Date(...parts).toISOString()
+
+  it('says "today at" for an observation from the same local day', () => {
+    expect(currentLocalObservedAt(at(2026, 11, 11, 6, 3), now, 'en-GB')).toEqual({ iso: at(2026, 11, 11, 6, 3), text: 'today at 06:03' })
+  })
+
+  it('gives day and month for an earlier day this year, and the year otherwise', () => {
+    expect(currentLocalObservedAt(at(2026, 11, 3, 6, 3), now, 'en-GB')?.text).toBe('3 Dec at 06:03')
+    expect(currentLocalObservedAt(at(2025, 11, 3, 6, 3), now, 'en-GB')?.text).toBe('3 Dec 2025 at 06:03')
+  })
+
+  it('never shows the raw value; the time element carries RFC 3339 without nanoseconds', () => {
+    const observed = currentLocalObservedAt('2024-02-29T23:59:59.123456789Z', now, 'en-GB')
+    expect(observed?.iso).toBe('2024-02-29T23:59:59.123Z')
+    expect(observed?.text).not.toContain('T23')
+    expect(currentLocalObservedAt('2026-11-07T10:15:30-08:00', now, 'en-GB')?.iso).toBe('2026-11-07T18:15:30.000Z')
   })
 
   it.each([
