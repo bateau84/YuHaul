@@ -16,6 +16,8 @@
   --board-ok: #6ee7a0;
   --board-warn: #fbbf24;
   --board-bad: #ff8a7a;
+  /* The focus ring on the board surfaces, which are dark in both themes. */
+  --focus-on-dark: #fff3e0;
   --ok-chip-fg: #14532d;
   --ok-chip-bg: #e3f6ea;
   --warn-chip-fg: #7a4b00;
@@ -1336,6 +1338,25 @@ button.bottom-nav-link:focus-visible {
 
 .ui-board__row a {
   color: var(--board-text);
+}
+
+/* Focus on the board surfaces (§10.2 focus-on-dark): ink is about 1.2:1 here.
+   Rows and count-strip items draw the ring inside their own edge, so it takes
+   no space and the phone fold does not move (§9.1 fold rule 1); the control
+   inside draws none. Inline links keep it outside. The underline stays. */
+.ui-board :focus-visible,
+.ui-count-strip :focus-visible {
+  outline: 2px solid var(--focus-on-dark);
+  outline-offset: 2px;
+}
+.ui-board__row:has(:focus-visible),
+.ui-count-strip__item:has(:focus-visible) {
+  outline: 2px solid var(--focus-on-dark);
+  outline-offset: -2px;
+}
+.ui-board__row :focus-visible,
+.ui-count-strip__item :focus-visible {
+  outline: none;
 }
 
 .ui-board__row--dimmed th,
