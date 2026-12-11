@@ -111,6 +111,8 @@ export function Switch({ label, checked, onChange, description, disabled, id }: 
 export interface SegmentOption<T extends string> {
   value: T
   label: ReactNode
+  // One line under the label, read as the option's description.
+  description?: string
 }
 
 export interface SegmentedControlProps<T extends string> {
@@ -129,10 +131,11 @@ export function SegmentedControl<T extends string>({ legend, options, value, onC
   const auto = useId()
   const group = name ?? auto
   const noteId = `${auto}-note`
+  const described = options.some((o) => o.description)
   return (
     <fieldset className="ui-segmented" aria-describedby={note ? noteId : undefined}>
       <legend className="ui-segmented__legend">{legend}</legend>
-      <div className="ui-segmented__options">
+      <div className={`ui-segmented__options${described ? ' ui-segmented__options--described' : ''}`}>
         {options.map((o) => (
           <label key={o.value} className="ui-segmented__option">
             <input
@@ -141,8 +144,12 @@ export function SegmentedControl<T extends string>({ legend, options, value, onC
               value={o.value}
               checked={o.value === value}
               onChange={() => onChange(o.value)}
+              // The label alone names the option; the description line describes it.
+              aria-labelledby={o.description ? `${auto}-${o.value}-label` : undefined}
+              aria-describedby={o.description ? `${auto}-${o.value}-desc` : undefined}
             />
-            <span>{o.label}</span>
+            <span id={`${auto}-${o.value}-label`}>{o.label}</span>
+            {o.description && <span id={`${auto}-${o.value}-desc`} className="ui-segmented__desc">{o.description}</span>}
           </label>
         ))}
       </div>

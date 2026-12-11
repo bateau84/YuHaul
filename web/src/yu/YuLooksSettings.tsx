@@ -64,9 +64,9 @@ export function YuLooksSettings({ preview, onPreviewChange, outfitSelectRef }: Y
         onChange={(v) => setYuPrefs({ motion: v })}
         note={reduced ? "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here." : undefined}
         options={[
-          { value: 'still', label: 'Still' },
-          { value: 'cozy', label: 'Cozy' },
-          { value: 'lively', label: 'Lively' },
+          { value: 'still', label: 'Still', description: 'Yu and the scene stay still.' },
+          { value: 'cozy', label: 'Cozy', description: 'Yu breathes and blinks; a little snow, leaves or sparkle in season.' },
+          { value: 'lively', label: 'Lively', description: 'Yu hops and looks around now and then, more falls from the sky, and the Board celebrates new deliveries.' },
         ]}
       />
       <SegmentedControl<Chattiness>
