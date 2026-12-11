@@ -16,7 +16,7 @@ Decisions and corrections recorded with this contract:
 - **Migration 029** holds the index; a `BEFORE INSERT` purge trigger covers `REPLACE`; a metadata move purges both IDs; canceled write transactions are closed or discarded (§§9.2, 10.2, 10.5, 10.11).
 - **Writers take the write lock first (§10.5).** With 029's triggers, a deferred writer's first trigger-firing statement loads `title_search` and opens a read transaction, so its write upgrade gets an immediate `SQLITE_BUSY` without `_busy_timeout`. `BEGIN IMMEDIATE` therefore applies to every writer that can fire the `transient_metadata` triggers before it holds the write lock (`Expire` and `Refresh`); test R9 covers it.
 - **Startup index step (§10.4)** is `metadata.PrepareSearchIndex`, which `cmd/server` calls right after `store.Open`. `store` importing `metadata` (which imports `auth`, `youtube` and `quota`) would create test import cycles in `internal/quota` and `internal/auth`, so `store` stays the lowest layer.
-- **R4 concurrency reworded, and this spec's multi-transaction writers yield (2026-12-11).** SQLite's busy handler polls instead of queueing writers, so an unpaced loop of back-to-back write transactions can keep any waiter out past `busy_timeout`. No test can promise "no `SQLITE_BUSY`" against such a loop. R4 now runs its concurrent writers paced the way the product paces its own (§10.10, *Yield between write transactions*), and §10.10 makes that pacing a rule for every writer of `transient_metadata` or the search index that commits several transactions in a row. `ExpireStale` follows it too, on the same branch (PR #43). The rule does not reach writers outside this spec; the corpus importer is a known exception (§10.10). See §10.10. *Mechanism replaced by [ADR-048](../decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) (2026-12-11, revised after critic review; not built): the proportional 1–20 ms yield resonated with SQLite's 100 ms polls. Paced loops now take one process-wide pacing turn, bound each hold to a measured target (provisionally 40 ms), and leave a 30 ms gap, or 110 ms after a hold over 120 ms and every 8th transaction.*
+- **R4 concurrency reworded, and this spec's multi-transaction writers yield (2026-12-11).** SQLite's busy handler polls instead of queueing writers, so an unpaced loop of back-to-back write transactions can keep any waiter out past `busy_timeout`. No test can promise "no `SQLITE_BUSY`" against such a loop. R4 now runs its concurrent writers paced the way the product paces its own (§10.10, *Yield between write transactions*), and §10.10 makes that pacing a rule for every writer of `transient_metadata` or the search index that commits several transactions in a row. `ExpireStale` follows it too, on the same branch (PR #43). The rule does not reach writers outside this spec; the corpus importer is a known exception (§10.10). See §10.10. *Mechanism replaced by [ADR-048](../decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) (2026-12-11, revised after critic review; not built): the proportional 1–20 ms yield resonated with SQLite's 100 ms polls. Paced loops now take one process-wide pacing turn, bound each hold to a measured target (provisionally 40 ms), and leave a 30 ms gap, or 110 ms after a hold over 120 ms and every 8th transaction. The hold spike (2026-12-11) is recorded in §10.10. F is about 10 ms, but `Expire`'s hold is not linear in size, so its fitted intercept reaches the 30 ms stop line; the constants stay provisional until the architect decides.*
 - **P3(d) is diagnostic** and is met by the §9.2 bound, so Copy C is not built (§9.2). §6.4–§6.5 use the `run_video_outcome_video_run` index (§1.3).
 
 Dependencies:
@@ -993,6 +993,99 @@ Search on the indexed path answers `500` (§10.7). This is a new availability de
 
   SQLite's busy handler polls and is not first-come-first-served. Its tries (and ADR-046's, which copy its back-off) are at most 25 ms apart up to 128 ms and at most 100 ms apart after that. So a waiter that arrives with up to 128 ms of a hold left gets the lock in the next short gap, and any waiter gets it at the next long gap at the latest. Sizes, start sizes and the target are provisional until the measurement spike of ADR-048 *Confirmation* records hold against size on the gate disk here. `PrepareSearchIndex` at startup runs before any other writer exists, and is unpaced. *Superseded mechanism:* until ADR-048 is built, the loops leave `batchYield(held)` free: half the hold, 1–20 ms (`metadata.yieldWriteLock`). That gap is always shorter than the waiter's 100 ms poll step and can resonate with it; a debugger measured waits of 0.4–2 s and `SQLITE_BUSY` at a 2 s timeout. The reconcile batches, the optimize steps and the `ExpireStale` chunks are the paced loops of this spec. If `ctx` ends during a gap or while waiting for the turn, `ExpireStale` returns the chunks already committed with `ctx`'s error. A loop that makes a YouTube (network) request between its commits meets the rule when that request keeps the lock free for at least `store.MinWriteGap`; it takes no turn. **Scope and known exception.** The rule covers this spec's writers only. Writers that other specs own are governed there and have not been audited against it. One is known to break it: the corpus importer (ARS-002, ADR-009) commits chunks of up to 1,000 rows back to back (`internal/migration/migration.go`, `RunChunked` → `commitChunk`), inside the server (`internal/corpusimport/manager.go`) and alongside the scheduler and pipeline writers. While an import runs, it can keep them out until `busy_timeout`. The follow-up is recorded in [ARS-002](ars-002-web-corpus-import-api.md#open-questions). Tests: `TestExpireStaleYieldsWriteLockBetweenChunks` (a second pool without a busy handler takes the lock between chunks) and `TestExpireStaleYieldHonoursCancellation`, in `internal/metadata/expire_yield_test.go`, plus R4a–R4f for the pacing. The short-gap bound covers one waiter whose dense tries are not taken by another waiter; the long-gap bound covers every waiter but only up to the next long gap, so a transaction that holds for seconds even at its floor size still delays waiters by that hold. A first-come-first-served queue across all writers was rejected as a change to every writer in the code (ADR-046, option D). ADR-046 (branch `fix/write-lock-honours-cancel-impl`, in final testing) does not change this rule; its waiters get the same bounds. Under ADR-046 a waiter that still runs out of time gets `store.ErrWriterBusy`, which `diag` still classifies as `SQLITE_BUSY`.
 - **Discovery** purges only rows it overwrites and adds one entry per held title, inside its existing transaction. The spike measures this cost. The §9.2 P3(d) estimate bounds it.
+
+**ADR-048 hold spike (2026-12-11): measured; one stop condition raised for the architect; constants stay provisional.** The fixed per-commit cost F is about 10 ms on this disk, well under 30 ms. But `Expire`'s hold does not grow linearly with size. A straight line fitted to its median holds crosses zero at 22–35 ms, which is at or above the 30 ms stop line. So, as ADR-048 *Confirmation* requires, the constants are not set here; the architect decides. The recommendation is below.
+
+- **Setup.**
+  - Host: Intel i7-10510U (8 threads) with 14 GB RAM. The disk is a Samsung PM981 NVMe (`MZVLB512HBJQ`) under dm-crypt, LVM and ext4 (`rw,relatime`), with files under `$HOME/.cache`, not tmpfs. Go 1.26.3, modernc v1.58.0.
+  - The database was opened with `store.Open`'s DSN: WAL, `synchronous` at its default (FULL) and the default autocheckpoint of 1,000 pages.
+  - The host was shared and loaded. The 1-minute load average was 4–8 during the runs (15-minute average 11–21).
+- **Data.**
+  - 150,000 held titles (145,000 plus a cohort of 5,000 expiring sooner), 20–100 code points, in the §10.10 spike's script mix. They were inserted by raw SQL, then indexed by the real `reconcileBatch` through `inWriteTxHeld`.
+  - The index added 44 MB.
+  - The `Expire` and optimize cases first added 30,000 and 40,000 more indexed titles, so the index stayed above 150,000 while rows were removed.
+- **Method.**
+  - The hold runs from `BEGIN IMMEDIATE` to the return of `COMMIT`, as `inWriteTxHeld` measures it. The importer's hold runs from `BeginTx` (deferred) to the return of `Commit`.
+  - Each case ran at least 25 transactions, with a 30 ms gap between them. `Expire`, reconcile and the importer ran at least twice; optimize ran twice.
+  - A checkpoint counts when the `-shm` checkpoint header's `nBackfill` changed across `COMMIT`.
+  - The harness lived in a scratch worktree and is not committed.
+
+| Loop, unit | Size | Hold p50 / p95 / max (ms) | `COMMIT` ran a checkpoint |
+|---|---|---|---|
+| `Expire`, rows | 1 | 8.8–11.8 / 14.7–16.2 / 19.6–26.2 | 1 of 25–30 |
+| | 5 | 10.6–15.5 / 31–42 / 68–124 | 3–4 of 25–30 |
+| | 20 | 27–36 / 107–150 / 116–158 | 10–12 of 25–30 (about 40 %) |
+| | 50 | 56–125 / 135–180 / 144–190 | 14–19 of 25–30 (about 60 %) |
+| | 200 | 150–172 / 452–614 / 568–733 | every one |
+| | 400 | 277–311 / 893–1,232 / 913–1,334 | every one |
+| | 800 | 443–524 / 609–646 / 686–793 | every one |
+| Reconcile, adds | 1 | 8.3–12.0 / 42–66 / 67–82 | 0 |
+| | 5 | 11.2–11.4 / 22–23 / 25–30 | 2 of 25–30 |
+| | 20 | 13.4–13.9 / 19–24 / 57–61 | 0 |
+| | 50 | 17.1–18.4 / 36–39 / 39–42 | 1–2 of 25–30 |
+| | 200 | 34–47 / 72–79 / 81–118 | 3–4 of 25–30 |
+| | 400 | 54–57 / 133–141 / 134–152 | 6–7 of 25–30 |
+| | 800 | 86–96 / 134–180 / 155–195 | 7 of 25–30 (about 25 %) |
+| Optimize, merge pages | 16 | 15.7–18.3 / 31–34 / 64–81 | 35–37 of 335 (about 11 %) |
+| | 50 | 24–29 / 42–48 / 54–64 | 23 of 128 (18 %) |
+| | 200 | 59–76 / 93–117 / 99–124 | 15 of 36 (about 42 %) |
+| | 500 | 135–154 / 175–218 / 181–246 | 16 of 30 (53 %) |
+| Importer, source rows | 10 | 9.3–9.4 / 14.6–14.7 / 15.9–16.2 | 0 of 25 |
+| | 100 | 25–27 / 34–39 / 217–244 | 2 of 25 |
+| | 1,000 | 205–208 / 253–255 / 264–274 | 14 of 25 (56 %) |
+
+**Fit `hold ≈ F + c × size`.** Each row gives F (ms) and c (ms per unit). "Medians" fits the median hold of each size. "Without checkpoints" fits every transaction whose `COMMIT` ran no checkpoint.
+
+| Loop | Fit to medians | Fit to all transactions | Fit without checkpoints | Size-1 hold, median |
+|---|---|---|---|---|
+| `Expire` | F 22–35, c 0.55–0.65 (four runs) | F 49–56, c 0.59–0.66 | F 5.9–9.7, c 1.83–1.95 | 8.8–11.8 ms |
+| Reconcile adds | F 12.0–13.8, c 0.097–0.105 | F 14.9, c 0.106 | F 14.0, c 0.099 | 8.3–12.0 ms |
+| Optimize | F 11.2–15.8, c 0.25–0.28 | F 14.2, c 0.237 | F 12.2, c 0.232 | (16 pages) 15.7–18.3 ms |
+| Importer | F 6.3–7.2, c 0.198–0.201 | not computed | not computed | (10 rows) 9.3 ms |
+
+**Reading the fit.**
+
+- **The fixed cost.** A one-row commit costs 8–12 ms, mostly the `COMMIT` itself. That is the `fsync` cost of `synchronous=FULL` on this disk, and it is F.
+- **`Expire` is not linear.** From 20 to 50 rows it costs about 2 ms per row, even in transactions that ran no checkpoint (median at 50 rows: 118–121 ms without a checkpoint). From 200 rows up it costs about 0.55 ms per row, and every commit runs a checkpoint. That is why the line through `Expire`'s medians starts at 22–35 ms: the intercept comes from the curve's shape, not from a cost paid at every commit. The cause was not established. FTS5's automatic segment merging inside the purge transactions is suspected but not verified.
+- **Reconcile, optimize and the importer are close to linear.** Their intercepts (6–16 ms) agree with their size-1 holds.
+
+**Totals for a 5,000-row sweep and a 150,000-title backfill.** The sweep is `Expire` of the cohort followed by a complete optimize. The backfill is a reconcile from an empty index.
+
+- *Unpaced* means back to back at a fixed size.
+- *Paced* simulates ADR-048 in the harness: the resize rule, the floor rule, a 30 ms gap, and a 110 ms gap after a hold over 120 ms and after every 8th transaction. Start sizes were `Expire` 20, optimize 50 and reconcile 20; maximum sizes were 800, 500 and 800.
+- There was no competing writer, so the pacing turn did not come into play.
+- Each figure comes from one run. The 1-minute load average was 4.9–6.2.
+
+| Run | Sweep `Expire` | Sweep optimize | Sweep total | Backfill |
+|---|---|---|---|---|
+| Unpaced, 200 | 5.7 s, 25 transactions, p95 418 ms | 1.6 s, 13 steps at 500 pages | **7.3 s** | **37.9 s**, 751 transactions, p95 114 ms |
+| Unpaced, 800 | 5.9 s, 7 transactions, max 1.6 s | 1.8 s | **7.7 s** | **21.7 s** (seed run 26.2 s), 188 transactions, p95 179 ms |
+| Paced, target 40 ms | 13.5 s, 109 transactions, p50/p95 41/171 ms, 23 over 120 ms, 35 long gaps | 4.0 s, 51 steps, p95 63 ms | **17.6 s (2.4× the 200 run)** | **95.2 s (4.4× the 800 run)**, 1,084 transactions, p50/p95 38/102 ms, 38 over 120 ms, floor rose to 128 |
+| Paced, target 50 ms | 13.1 s, 105 transactions, p95 163 ms | 4.0 s | **17.1 s (2.3×)** | **54.7 s (2.5×)**, 544 transactions, p95 120 ms, floor rose to 291 |
+| Paced, target 60 ms | 10.0 s, 73 transactions, p50/p95 71/222 ms, 14 over 120 ms | 3.1 s | **13.1 s (1.8×)** | **47.6 s (2.2×)**, 422 transactions, p95 136 ms, floor rose to 358 |
+
+Gap time was 48 %, 44 % and 40 % of the paced backfill at 40, 50 and 60 ms.
+
+**Findings for the architect.**
+
+1. **The stop condition.** The literal fit for `Expire` reaches F ≥ 30 ms in three of four runs. The measured fixed cost is about 10 ms, so shrinking a batch does help: 5 rows hold about 12 ms and 20 rows about 30 ms. The architect decides whether that settles the stop condition.
+2. **`Expire` holds vary widely, and the pacer cannot keep them near target.** At 20–50 rows, 40–60 % of commits ran a checkpoint, and holds reached 107–180 ms at p95. At target 40, 21 % of the sweep's `Expire` transactions held over 120 ms. ADR-048 accepts that a checkpoint inside `COMMIT` overstates the hold. Here it also triggers a long gap on almost every checkpointing commit.
+3. **The floor rule trips on noise.** In every paced backfill, the floor rose well above `minSize` (to 128, 291 and 358 rows) without a real fixed cost. The cause was a checkpoint or slow batch right after a shrink. A raised floor then keeps sizes, and holds over 120 ms, high for the rest of the run: there were 28–38 such holds per backfill. The rule probably needs a sample of more than one transaction, or should skip checkpointed commits.
+4. **The cost of pacing.** Pacing makes the sweep 1.8–2.4× slower and the backfill 2.2–4.4× slower. A 40 ms target costs most because the gaps (30 and 110 ms) are long relative to the hold. The backfill runs unpaced at startup, so the paced backfill cost applies only when a later reconcile has a lot to add.
+
+**Recommended constants, if the architect accepts F ≈ 10 ms.**
+
+- **`TargetWriteHold` = 40 ms.** This is ADR-048's rule: the smallest value that keeps F under half the target. At 40 ms, F is about 25 % of the target. If the sweep's 2.4× cost is too high, 60 ms is the alternative. It costs 1.8×, with a similar share of `Expire` holds over 120 ms (19 % against 21 %). But ADR-048's worst-case wait, 8 × (hold + 30 ms) + 110 ms, rises from about 670 ms to about 830 ms.
+- **Sizes.** Starts are chosen so the median hold is about 40 ms. Maximums keep the start of an unpaced startup run safe.
+
+| Loop | `start` | `minSize` | `maxSize` | Basis |
+|---|---|---|---|---|
+| `Expire` | 20 | 1 | 200 (was 800) | 20 rows: median 27–36 ms. 800 rows held 0.44–0.52 s at the median and is never useful. |
+| Reconcile | 200 (was 20) | 1 | 800 | 200 adds: median 34–47 ms. 800 adds: p95 under 180 ms, for the unpaced startup backfill. |
+| Optimize | 100 (was 50) | 16 | 500 | 50–200 pages: median 24–76 ms. 500 pages stays the startup size (p95 175–218 ms). |
+| Importer | 100 | 1 | 1,000 | 100 rows: median 25–27 ms. |
+
+These constants stay provisional until the architect decides findings 1–3.
 
 **Spike (first implementation task, throwaway code, results recorded in this section and the log).** The spike runs on the gate host class.
 
