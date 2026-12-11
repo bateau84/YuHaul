@@ -8,6 +8,11 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Focus ring on the board surfaces implemented** (branch `fix/board-focus-ring-impl`). `--focus-on-dark` in `web/src/index.css` draws the ring on `.ui-board` and `.ui-count-strip`: inside a row or count-strip item that holds focus, outside an inline link (the Next haul line). Light surfaces keep `focus`.
+  - Checked in headless Chrome at 360 and 1280 px, light and dark: Tab to a row shows the cream ring inside it, the link keeps its underline, no horizontal scroll.
+  - Fold at 360 × 740, named zone (Next haul line on two lines): the first postcard title line ends 45 px above the bottom bar, the same as v1.15.0.
+  - Count-strip items hold no focusable control today, so their rule has nothing to show yet.
+
 - **Focus ring on the board surfaces** (PR #40 review finding, for the next release; designer's decision). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §10.2, new token `focus-on-dark`; §9.1 fold rule 1; §11 item 7.
   - **The problem:** the `focus` ring (2 px `#2b1a05`) is about 1.2:1 on `board-cell` `#2c2a25`, nearly invisible. Only the underline showed focus.
   - **Now:** focusable elements on `board` and `board-cell` use a 2 px `#fff3e0` ring, in both themes.
