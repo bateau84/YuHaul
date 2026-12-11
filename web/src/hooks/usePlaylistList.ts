@@ -48,10 +48,6 @@ export function usePlaylistList(enabled = true): PlaylistListState {
   const readSeq = useRef(0)
   const busyRef = useRef(false)
   const mounted = useRef(true)
-  const readRef = useRef(read)
-  useEffect(() => {
-    readRef.current = read
-  }, [read])
 
   // mode 'background' keeps the current line (and its button and status
   // region) until the read answers; used after an unconfirmed refresh.
@@ -79,11 +75,12 @@ export function usePlaylistList(enabled = true): PlaylistListState {
   }, [enabled, doRead])
   /* eslint-enable react/set-state-in-effect */
 
+  // The handlers read `read` from the render that drew their button, never a
+  // copy synced by an effect: a press can arrive before that effect runs.
   const retryRead = useCallback(() => {
-    const r = readRef.current
-    if (r.phase === 'failed' && r.retrying) return
+    if (read.phase === 'failed' && read.retrying) return
     void doRead('retry')
-  }, [doRead])
+  }, [read, doRead])
 
   const reload = useCallback(() => {
     void doRead('open')
@@ -91,7 +88,7 @@ export function usePlaylistList(enabled = true): PlaylistListState {
 
   const refresh = useCallback(() => {
     if (busyRef.current) return
-    const r = readRef.current
+    const r = read
     if (r.phase !== 'ready' || r.list.status === 'not_connected') return
     const mode = r.list.status === 'loaded' ? 'refresh' : 'load'
     const previous = r.list.status === 'loaded' ? r.list.fetchedAt : undefined
@@ -144,7 +141,7 @@ export function usePlaylistList(enabled = true): PlaylistListState {
       busyRef.current = false
       if (mounted.current) setBusy(null)
     })()
-  }, [doRead])
+  }, [read, doRead])
 
   return { read, busy, message, retryRead, refresh, reload }
 }
