@@ -171,7 +171,7 @@ func (g *productionGate) state() (held bool, holderRun int64, holderEnded bool, 
 - Acquisition sets `held`, `holderRun` (the argument), `holderEnded=false` and a fresh `released`, all in one critical section.
 - `Lock` loops: if the gate is free it acquires; otherwise it waits on the current `released`.
 - `state` returns the four values from one critical section. A waiter that then waits on `released` cannot miss the release: that channel belongs to the acquisition it observed, and it is closed whether that holder releases before or after the wait begins.
-- Lock order is unchanged: `initiationMu`, then the gate, then `runsMu`, then `runControl.mu`. `gate.mu` is a leaf lock.
+- Lock order is unchanged: the initiation section (formerly `initiationMu`; see below), then the gate, then `runsMu`, then `runControl.mu`. `gate.mu` is a leaf lock.
 
 **Holder run by entry point:**
 
@@ -185,7 +185,7 @@ func (g *productionGate) state() (held bool, holderRun int64, holderEnded bool, 
 
 **Ended mark (revised 2026-12-11 after critic review; set at the terminal commit).** `func (p *Pipeline) markRunEnded(runID int64)`:
 
-- closes `runControl.ended`, a channel made in `registerRun` and closed at most once, if the run is registered;
+- closes `runControl.ended`, a channel made in `registerRun`, if the run is registered. The close goes through a `sync.Once` on the control (`endOnce`), so calling `markRunEnded` twice for the same run is a no-op, not a panic. `gate.MarkEnded` is idempotent as well;
 - then calls `p.gate.MarkEnded(runID)`. It never holds `runsMu` or `ctl.mu` while calling the gate. It never blocks and never touches the database. It calls the test hook `afterRunEnded` last.
 
 The mark must be set the moment the terminal row is visible to other readers, before any further read or write by the holder. It is never set before a commit or when the `UPDATE` affected no row. Two mechanisms do this:
@@ -197,7 +197,7 @@ The mark must be set the moment the terminal row is visible to other readers, be
    func WithTerminalCommit(ctx context.Context, fn TerminalCommitFunc) context.Context
    ```
 
-   `Store.CompleteRun`, `Store.FailRunWithScanOutcome` (and so `Store.FailRun`), `Store.InterruptRun` and `Store.InterruptRunWithCause` call the observer from `ctx` when two things hold: `ExecContext` returned no error, and `RowsAffected() == 1`. They call it before returning, and before the `Machine` method continues with `GetRun` or `RecomputeRunCounters`. These are autocommit statements, so the row is committed at that point. Transactional writers (`StopRunTx`, the Discard and Mark-as-ended transactions) never call it; their callers mark after commit where needed.
+   `Store.CompleteRun`, `Store.FailRunWithScanOutcome` (and so `Store.FailRun`), `Store.InterruptRun` and `Store.InterruptRunWithCause` call the observer from `ctx` when three things hold: `ExecContext` returned no error, `RowsAffected()` returned no error, and it returned exactly 1. An error from `RowsAffected()` means **no mark**, even though the statement may have committed: the writer cannot prove it changed the row. The writer's existing error return is unchanged. The mark then comes from a later writer call that proves it, or the press is refused as for a working haul, which fails safe. They call it before returning, and before the `Machine` method continues with `GetRun` or `RecomputeRunCounters`. These are autocommit statements, so the row is committed at that point. Transactional writers (`StopRunTx`, the Discard and Mark-as-ended transactions) never call it; their callers mark after commit where needed.
 
    The pipeline installs `WithTerminalCommit(ctx, func(id int64, _ state.RunStatus) { p.markRunEnded(id) })` once, at the top of `executeHeld` and of `RetryQueueEntry`, before any other derivation of `ctx`. `runFinalizationContext` uses `context.WithoutCancel`, which keeps values, so every finalization write in those executions carries the observer. Simulations, startup recovery and HTTP handlers do not install it.
 2. **Stop settlement:** `settleStopProtecting` calls `markRunEnded` right after its stop transaction commits, before logging and broadcasting. This covers `settleStop` and `settleRefusedRetry` with a marked stop.
@@ -225,14 +225,25 @@ If the writer later fails, for example `GetRun` or `RecomputeRunCounters` after 
 **Admission helper.**
 
 ```go
-const endingWaitWarnAfter = 2 * time.Second // p.endingWarnAfter overrides it in tests only
+const (
+    endingWaitWarnAfter = 2 * time.Second  // p.endingWarnAfter overrides it in tests only
+    endingWaitBound     = 30 * time.Second // p.endingBound overrides it in tests only
+)
+var ErrProductionEndingStalled = errors.New("the previous haul is still finishing")
 func (p *Pipeline) acquireForAdmission(ctx context.Context, action string) error
 ```
 
-It returns `nil` with the gate held (`holderRun` 0), `ErrProductionRunActive` (only for a holder that has not ended, or has no run), or an error for which `errors.Is(err, ctx.Err())` holds. It never returns `ErrProductionRunActive` because of an ended holder. In order:
+It returns one of:
+
+- `nil`, with the gate held (`holderRun` 0);
+- `ErrProductionRunActive`, only for a holder that has not ended or has no run;
+- `ErrProductionEndingStalled`, only when an ended holder has not released the gate within `endingWaitBound`;
+- an error for which `errors.Is(err, ctx.Err())` holds.
+
+It never returns `ErrProductionRunActive` because of an ended holder. In order:
 
 1. If `TryLock(0)` succeeds, return `nil`.
-2. Start a timer for `p.endingWarnAfter` (default `endingWaitWarnAfter`) and stop it on return. Record the start time.
+2. Start two timers, `warn` for `p.endingWarnAfter` (default 2 s) and `bound` for `p.endingBound` (default 30 s), and stop both on return. Record the start time.
 3. Loop:
    1. Read `held, holderRun, holderEnded, released := gate.state()`.
    2. If `!held`, try `TryLock(0)`. On success, return `nil`, logging *waited* if the admission had waited. On failure, continue the loop.
@@ -240,14 +251,29 @@ It returns `nil` with the gate held (`holderRun` 0), `ErrProductionRunActive` (o
    4. Otherwise `select`:
       - `<-released`: continue the loop. A new holder is judged afresh, so a working holder that won the gate means refusal.
       - `<-ctx.Done()`: log *abandoned* and return the context error.
-      - timer: log *still waiting* once, set the timer's channel to nil so it does not fire again, and continue the `select` with the same `released` and `ctx`. *(Until the 2026-12-11 AC23 alignment this branch returned `ErrProductionRunActive`.)*
+      - `warn`: log *still waiting* once, set that channel to nil so it does not fire again, and continue the `select` with the same `released` and `ctx`. *(Until the 2026-12-11 AC23 alignment this branch returned `ErrProductionRunActive`.)*
+      - `bound` *(added 2026-12-11, critic recheck)*: log *stalled* (ERROR) and return `ErrProductionEndingStalled`. The admission never took the gate, so the stalled holder keeps it alone; nothing is read, written or started.
 
-`AdmitRunNow` calls it inside `initiationMu`, after `refuseWhileRecovering`. The refusal order of §3.1 is unchanged. The HTTP mapping is unchanged:
+**Why 30 s.** The legitimate worst case after a terminal commit is about 10–15 s. It is made of a 5-second finalization context per write (`runFinalizationContext`), SQLite's 5-second `busy_timeout` on the failed run's counter recompute, and the `completeRun` retry or the `interruptAuthorityRun` fallback. 30 s is about 2–3 times that. A holder still holding the gate after 30 s is a defect, and the answer says so as a server fault, not as a concurrent run.
+
+`AdmitRunNow` calls it inside the initiation section (below), after `refuseWhileRecovering`. The refusal order of §3.1 is unchanged. HTTP mapping:
 
 - `ErrProductionRunActive` is still `409 production_run_active`.
+- `ErrProductionEndingStalled` *(added 2026-12-11)* is `503` with code `production_ending_stalled` and the message `The previous haul is still finishing. Try again in a moment.` It applies on all four endpoints. Discard and Mark as ended add `"run_id": <target>` to the body, as their other refusals do. The pipeline has already logged the ERROR, so the handler does not log again. The answer is never `409`. It satisfies BR-017 AC23 because it reports a server fault, not a concurrent-run refusal.
 - A context error is handled as a client abort through the server's existing abort handling, with no ERROR log, never 409 and never 500.
 
-`RequeueStranded` receives the detached 2-minute context its handler already supplies (`requeueDeadline`). A context end while waiting maps to Requeue's existing not-applied response, never to `production_run_active`. For the request-bound admissions (Run Now, Discard, Mark as ended), a context end is a client abort.
+**Context-aware initiation section (added 2026-12-11, critic recheck).** `initiationMu sync.Mutex` becomes `initiation chan struct{}` with capacity 1, created in `NewPipeline`:
+
+```go
+func (p *Pipeline) acquireInitiation(ctx context.Context) error // select { case p.initiation <- struct{}{}: return nil; case <-ctx.Done(): return ctx error }
+func (p *Pipeline) releaseInitiation()                          // <-p.initiation; panics if not held (select with default)
+```
+
+- `AdmitRunNow`, `DiscardRun`, `EndLegacyRun` and `RequeueStranded` replace `initiationMu.Lock(); defer Unlock()` with `if err := p.acquireInitiation(ctx); err != nil { return nil, err }; defer p.releaseInitiation()`.
+- An admission queued behind a waiting one therefore returns when its client disconnects, with the same client-abort handling, and never takes the section.
+- Lock order is unchanged: initiation, then the gate, then `runsMu`, then `runControl.mu`. `StopRun` still takes neither.
+
+`RequeueStranded` receives the detached 2-minute context its handler already supplies (`requeueDeadline`). The 30-second bound applies inside it, so a stalled ended holder gives Requeue the same `503 production_ending_stalled`. A context end, which can only come from waiting more than 2 minutes in the initiation section, maps to Requeue's existing not-applied response, never to `production_run_active`. For the request-bound admissions (Run Now, Discard, Mark as ended), a context end is a client abort.
 
 **"Genuinely working", one definition:**
 
@@ -262,6 +288,7 @@ It returns `nil` with the gate held (`holderRun` 0), `ErrProductionRunActive` (o
 | Event | Level | Message | Attributes |
 |---|---|---|---|
 | Admitted after waiting | INFO, or WARN if the *still waiting* line was logged | `production admission waited for an ended run` | `action`, `ended_run_id`, `waited_us` |
+| Bound reached (30 s); `ErrProductionEndingStalled` | ERROR | `production admission ended-run wait exceeded its bound` | `action`, `ended_run_id`, `waited_us`, `bound_ms` |
 | Wait passes the threshold (2 s), still waiting | WARN | `production admission still waiting for an ended run` | `action`, `ended_run_id`, `waited_us`, `warn_after_ms` |
 | Genuine refusal | INFO | `production admission refused` | `action`, `holder_run_id` (0 when the holder has no run) |
 | Context ended while waiting | INFO | `production admission abandoned` | `action`, `ended_run_id`, `waited_us` |
@@ -274,7 +301,8 @@ It returns `nil` with the gate held (`holderRun` 0), `ErrProductionRunActive` (o
 2. `pipeline.go`, `run_now.go`, `retry.go`, `discard.go`, `end_legacy.go`, `requeue.go`: replace `productionMu` in the ten functions, with the holder runs above. `RunNowAdmission.Execute` and `Release` unlock the gate.
 3. `stop.go`: `runControl.ended`, `hasEnded`, `markRunEnded`, the `registerRun` replacement and `strictControls`. In `internal/state`: `TerminalCommitFunc`, `WithTerminalCommit`, and the observer call in the four autocommit terminal writers of `store.go`. In `pipeline.go` and `retry.go`, install the observer at the top of `executeHeld` and `RetryQueueEntry`. In `stop.go`, call `markRunEnded` explicitly after `settleStopProtecting`'s commit.
 4. `acquireForAdmission` and its four callers. `ProductionRunActive`, and the `registeredRunIDs` filter, which also changes `ExecutingRuns` and `EndableRuns` as stated above.
-5. Server: map a context error from the four admissions as a client abort (`server.go` `handleStartRun`, `run_control.go`, `stranded_handlers.go`). No new code or status.
+5. Server: map a context error from the four admissions as a client abort, and `ErrProductionEndingStalled` as `503 production_ending_stalled` (`server.go` `handleStartRun`, `run_control.go` Discard and Mark as ended, `stranded_handlers.go` `writeRequeueRefusal`). Add the code to the server's closed code list and the SPA's error types; the copy is the designer's.
+5a. `initiationMu` → the `initiation` semaphore with `acquireInitiation(ctx)`/`releaseInitiation()` in the four admissions, and migrate the 4 test references to `initiationMu` (`end_legacy_integration_test.go` 2, `requeue_confirm_integration_test.go` 2).
 6. Migrate the 21 existing test references to `productionMu` to the gate API: `run_now_test.go` (6), `stop_integration_test.go` (5), `discard_integration_test.go` (4), `end_legacy_integration_test.go` (4), `requeue_confirm_integration_test.go` (2), all in `internal/pipeline`. Keep each test's meaning: a test that held `productionMu` to simulate a working holder now holds the gate with a run that has not ended.
 7. Tests A12–A21 and the end-to-end load runs (§8.3). Promote the debugger's `TestDbgRunNowAfterCompletedCommit` into A21. Update §10 with the realization.
 
@@ -338,6 +366,7 @@ The request body is ignored, as today. The handler order is: `trackRun()` → `A
 | Shutting down | `503` | `{"error": "server is shutting down"}` (unchanged) |
 | Startup recovery | `503` | `{"error": "<ErrStartupRecoveryActive text>"}` (unchanged) |
 | Production active | `409` | `{"error": "a production run is already active", "code": "production_run_active"}` |
+| Previous haul ended but still holding production after 30 s *(added 2026-12-11, ADR-045)* | `503` | `{"error": "The previous haul is still finishing. Try again in a moment.", "code": "production_ending_stalled"}` |
 | Candidate unusable | `409` | `{"error": "run <id> stopped at its time limit but cannot be resumed safely; no new run was started", "code": "resume_unavailable", "run_id": <id>, "reason": "<closed reason>"}` |
 | Other | `500` | `{"error": "failed to start run"}` (unchanged) |
 
@@ -468,7 +497,11 @@ Each test uses real migrated SQLite (`store.ApplyMigrations`) unless marked *uni
 - **A17 no mark without a commit.**
    - (a) Make the terminal `UPDATE` fail on both `CompleteRun` attempts. No mark is set, the row stays `running`, and a press is refused at once.
    - (b) Make it affect zero rows, for example with a stop marker present. No mark is set.
-   - (c) Make `GetRun` fail after the `UPDATE` commits. The mark is set, the row is `completed`, and a press waits and is admitted.
+   - (c) Make `GetRun` fail after the `UPDATE` commits. The mark is set, the row is `completed`, and a press waits and is admitted. Then `completeRun`'s retry runs `CompleteRun` again, its `UPDATE` matches again, and the observer fires a **second** time for the same run. Assert two observer calls, one closed `ended` channel, no panic, and an unchanged gate state.
+   - (d) Make `FailRunWithScanOutcome`'s `RecomputeRunCounters` fail after its `UPDATE` commits. The observer fires for `failed`. `retainThenFail` then calls `interruptAuthorityRun`, whose `InterruptRun` matches and fires the observer again for `interrupted` (the pre-existing overwrite recorded in ADR-045's Findings). Assert two calls, no panic, and the press admitted after release.
+   - (e) Make `RowsAffected()` return an error through a driver seam. The observer does not fire and no mark is set.
+- **A15b stalled holder (added 2026-12-11, critic recheck).** Set `p.endingWarnAfter = 50ms` and `p.endingBound = 300ms`, then block the hook until the test ends. The press returns `ErrProductionEndingStalled` after at least 300 ms, never `ErrProductionRunActive`. It logged WARN *still waiting* once and then ERROR `production admission ended-run wait exceeded its bound`. The press never held the gate: the holder-count assertion stays at 1, and no run, decision or claim was written. Through `POST /api/runs`, `POST /api/runs/{id}/discard`, `POST /api/runs/{id}/end` and `POST /api/stranded-videos/requeue`, the response is `503` with `"code":"production_ending_stalled"` and the exact message, and never `409`. After the hook is released, a new press is admitted.
+- **A16b queued admission cancels.** Hold the initiation section with a press waiting on an ended holder. A second admission (Run Now, then Discard) queues on `acquireInitiation`. Cancel its context: it returns promptly with an error satisfying `errors.Is(err, context.Canceled)`, never takes the section, and changes nothing. The first press still completes normally.
 - **A18 contender.** With the holder ended and blocked, start a scheduler `Execute(runB)` blocked in `Lock`, and the press. Release the holder. Repeat 200 times. Every iteration is either {press admitted, `runB` executes after it} or {`runB` wins, press `ErrProductionRunActive` with `holder_run_id=runB`}. An atomic counter of current holders, incremented and decremented inside every entry point, never exceeds 1.
 - **A19 shared definition.** With the A12 (a) seam:
    - `DiscardRun`, `EndLegacyRun` and `RequeueStranded` wait and then proceed, each with its own `action` value in the log;

@@ -10,7 +10,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## Decision
 
-An admission (Haul Now, Discard, Mark as ended, Requeue) now refuses with `production_run_active` only when a haul is genuinely still working. If the production lock is held by a registered production run whose terminal state is already committed, the admission waits for the lock until the holder releases it, or until the admission's own context ends, and then proceeds as usual. The wait never turns into a concurrent-run refusal: if it passes **2 seconds**, the admission logs one WARN and keeps waiting (revised 2026-12-11 for [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC23; the first version refused with `409` at 2 s). The admission still refuses at once when:
+An admission (Haul Now, Discard, Mark as ended, Requeue) now refuses with `production_run_active` only when a haul is genuinely still working. If the production lock is held by a registered production run whose terminal state is already committed, the admission waits for the lock until the holder releases it, or until the admission's own context ends, and then proceeds as usual. The wait never turns into a concurrent-run refusal. If it passes **2 seconds**, the admission logs one WARN and keeps waiting. If it reaches **30 seconds**, the holder is treated as stalled: the admission returns `503 production_ending_stalled` (“The previous haul is still finishing. Try again in a moment.”) and logs an ERROR, never a `409`. *(Revised 2026-12-11 twice: for [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC23, where the first version refused with `409` at 2 s; and on the critic's recheck, which added the 30 s bound, accepted by General.)* The admission still refuses at once when:
 
 - the holder's haul is still running, or
 - the holder has no registered production run (a Discard, Mark as ended or Requeue in progress, a scheduled run being created, or a queue retry before its run exists).
@@ -58,9 +58,9 @@ Discard (`internal/pipeline/discard.go`), Mark as ended (`end_legacy.go`) and Re
 | Obligation | How |
 |---|---|
 | Owner's product meaning (above), recorded as [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC23; BR-017 AC6 and AC12 | Refusal only for genuinely active production. No overlap: the gate admits one holder, and a waiting admission takes it only after release. AC12's refusal order is unchanged. |
-| BR-017 AC20–21 (Discard refusals, all-or-nothing against a press) | Discard uses the same admission helper. `initiationMu` still serializes Discard against a press. |
+| BR-017 AC20–21 (Discard refusals, all-or-nothing against a press) | Discard uses the same admission helper. The initiation section (formerly `initiationMu`, now a context-aware semaphore) still serializes Discard against a press. |
 | [ADR-025](adr-025-stop-active-run-and-deferred-handoff.md) (BR-035 AC14) and rule 4 | Stop settlement still runs under the lock the executing run holds. The ended mark for a stopped run is set after that settlement commits. |
-| [ADR-027](adr-027-requeue-stranded-videos.md) and [ARS-017](../spec/ars-017-requeue-stranded-videos.md) §4 | Requeue still runs with `initiationMu` and the gate held and no live production run registered. An ended run no longer counts as live. |
+| [ADR-027](adr-027-requeue-stranded-videos.md) and [ARS-017](../spec/ars-017-requeue-stranded-videos.md) §4 | Requeue still runs with the initiation section and the gate held and no live production run registered. An ended run no longer counts as live. |
 | [ARS-016](../spec/ars-016-mark-legacy-run-as-ended.md) step 3 | Same: an ended registered run is not live. |
 
 ## Decision drivers
@@ -68,7 +68,7 @@ Discard (`internal/pipeline/discard.go`), Mark as ended (`end_legacy.go`) and Re
 1. **Product meaning.** Do not refuse because of a haul that already reads terminal.
 2. **Keep the exclusion.** The lock must keep covering the terminal commit, stop settlement and everything the holder does after it (ADR-025 AC14, ADR-027 rule 4). There must never be two holders.
 3. **Keep fast genuine refusals.** ADR-022 chose an immediate, predictable 409 while a haul works, and test A6 asserts it. A press during a running haul must not get slower.
-4. **Cancellable and observable, never a false refusal.** The wait ends when the gate is released or the admission's context ends. A long wait is logged, not converted into a refusal, because AC23 forbids refusing on account of the ended run. *(Until 2026-12-11 this driver read “Bounded and cancellable”, and the wait ended with a refusal at 2 s.)*
+4. **Cancellable, observable and bounded, never a false refusal.** The wait ends when the gate is released, when the admission's context ends, or at 30 s with a server-fault answer (`503 production_ending_stalled`). A long wait is logged, not converted into a concurrent-run refusal, because AC23 forbids refusing on account of the ended run. Queued admissions also honour their clients' disconnects. *(Until 2026-12-11 this driver read “Bounded and cancellable”, and the wait ended with a refusal at 2 s.)*
 5. **Least machinery.** Use in-memory state the pipeline already owns, with no new store and no polling of the database.
 
 ## Options and comparison
@@ -100,9 +100,9 @@ Discard (`internal/pipeline/discard.go`), Mark as ended (`end_legacy.go`) and Re
 - A new internal gate type replaces `sync.Mutex`. It is used in ten functions, and the coder list in ARS-013 §2.2.1 covers each of them.
 - The ended mark depends on two things: the commit observer being installed at each production entry point, and the four autocommit `Store` terminal writers calling it. The transactional stop settlement marks explicitly. An entry point or writer that misses it keeps today's refusal for that ending. That fails safe, but it is a defect, and test A12 enumerates the endings to catch it.
 - The observer runs on the holder's goroutine, inside the `Store` writer. It must not block and must not touch the database. It takes only `runsMu`, `runControl.mu` and `gate.mu`, one at a time, and no terminal writer is called while any of these is held. A12 runs with `-race` under a test timeout to catch a deadlock.
-- While a press waits (in practice a fraction of a millisecond), it holds `initiationMu`. A concurrent Discard, Mark as ended or Requeue waits behind it.
+- While a press waits (in practice a fraction of a millisecond), it holds the initiation section (formerly `initiationMu`). A concurrent Discard, Mark as ended or Requeue waits behind it.
 - Post-commit work is **not** only in memory. A completed run reads its row back. A failed run also recomputes its counters, a database write, which can wait for SQLite's writer lock for up to `busy_timeout` (5 s) when another writer holds it. Each finalization write is also bounded by the 5-second finalization context. A press in that rare contended case waits correspondingly longer, logs WARN `production admission still waiting for an ended run` after 2 s, and is then admitted. It is not refused. *(Corrections 2026-12-11: the first version said post-commit work was in-memory only, which is false for failed runs, and refused with `409` at 2 s, which [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC23 forbids.)*
-- If a holder ever hangs after its terminal commit (a defect), presses wait until their own context ends. For Haul Now, Discard and Mark as ended that is when the HTTP client gives up; for Requeue it is its existing 2-minute detached deadline. Later admissions queue behind `initiationMu` meanwhile. The WARN line makes the hang visible. This is preferred to a false `production_run_active`.
+- If a holder ever hangs after its terminal commit (a defect), a press waits at most 30 s and then gets `503 production_ending_stalled`, with an ERROR log. Admissions queued behind it on the initiation section give up as soon as their own client disconnects, because the section is now a semaphore taken with `select` on `ctx.Done()`. *(Until the 2026-12-11 recheck, a press waited until its client gave up, and queued admissions waited on `initiationMu` regardless of their clients.)*
 - The ended mark now precedes the writer's own read-back. If that read-back or the recompute then fails, the row is still terminal and the mark stays set, which is correct: what the owner sees is the committed row.
 - When an ended holder releases the gate, a blocked scheduler `Execute` or queue retry can win it. The press then sees a genuinely working haul and is refused. That is correct.
 
@@ -118,13 +118,15 @@ ARS-013 §8.3 tests A12–A21 and the two named end-to-end tests, run repeatedly
 - an ending matrix with a hook placed right after each terminal commit;
 - immediate refusal for a running haul and for holders with no registered run;
 - a long wait that logs a WARN and is still admitted;
+- a holder stalled past the 30 s bound: `503 production_ending_stalled`, an ERROR log and no second holder;
+- a queued admission whose client disconnects returns without taking the initiation section;
 - context cancellation while waiting;
 - no ended mark when the terminal commit fails;
 - a race with a blocked scheduler `Execute` under `-race`, where exactly one holder is ever observed.
 
 **Revisit if:**
 
-- a production log shows the still-waiting WARN, in which case investigate the holder's post-commit work;
+- a production log shows the still-waiting WARN or the stalled ERROR, in which case investigate the holder's post-commit work;
 
 - post-commit work under the lock ever grows to include I/O;
 - a timeout WARN is seen in production logs;
@@ -170,3 +172,18 @@ After the critic revision, the specifier recorded the owner's rule as BR-017 AC2
 - request-bound admissions treat a context end as a client abort.
 
 Driver 4, the consequences, the findings and ARS-013 §2.2.1 (helper, observability, test A15) are updated. The gate, the mark point and the refusal rule for a working haul are unchanged.
+
+## Critic recheck (2026-12-11): SOUND, with one recommended change, accepted by General
+
+The critic found the decision sound at `75a2122` and the observer coverage complete. It recommended a bound, which General accepted. The resulting changes:
+
+1. **Bounded wait.** The wait is bounded at 30 s. The legitimate worst case is about 10–15 s: a 5-second finalization context per write, SQLite's 5-second `busy_timeout` on the failed run's counter recompute, and the retry or interrupt fallback. 30 s is about 2–3 times that. At the bound, the admission returns `ErrProductionEndingStalled`:
+   - it is mapped to `503` with code `production_ending_stalled` and the message “The previous haul is still finishing. Try again in a moment.”;
+   - the pipeline logs an ERROR, and the answer is never `409`;
+   - the WARN at 2 s stays.
+
+   Requeue keeps its 2-minute detached context, with the 30 s bound inside it. **This satisfies [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC23:** the 503 is a server-fault answer about a stalled previous haul, not a concurrent-run refusal (“a haul is already running”). It occurs only when post-commit work exceeds its own bounds, which is a defect. Test A15b covers it.
+2. **Context-aware initiation section.** `initiationMu` becomes a one-slot semaphore taken with `select` on `ctx.Done()`, so admissions queued behind a waiting one honour their clients' disconnects. Test A16b covers it.
+3. **Idempotent mark.** An error from `RowsAffected()` means no mark. Closing `ended` uses a `sync.Once`, so the observer may fire twice for one run without a panic. That happens when the first `CompleteRun` commits, its `GetRun` fails and the retry matches again, and on the pre-existing failed→interrupted path. Test A17 (c)–(e) covers both.
+
+**Designer follow-up:** the web needs copy for `503 production_ending_stalled` on Haul Now, Discard, Mark as ended and Requeue. The server message above is the fallback until the designer supplies it.
