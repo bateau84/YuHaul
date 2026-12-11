@@ -240,7 +240,6 @@ The covering index of §6 "Revisit" is not built.
 - **What the read transaction covers.** Every `quota_ledger` and `run` read is inside it. The daily limit, the reset schedule, `reset_next_at` (all in `quota_settings`) and `Scheduler.Status` are read just before it opens. `budget.consumed_today` and `remaining` are computed from the transaction's own breakdown, so `budget`, `breakdown` and `day` always agree.
 - **Empty `date`.** `?date=` with an empty value is `400 invalid_date` (Q2); an absent parameter means today.
 - **Refresh when a haul ends.** The page reads again when the layout's overview read (`GET /api/overview`, made on navigation and every minute) shows the latest haul leave `running`. The page adds no polling of its own.
-- **One read for today and its history.** `days` comes in the same response as today, so the design's "Recent days failed, today loaded" state cannot occur: a failed read fails the whole page.
 
 ## Derived from
 
