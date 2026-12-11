@@ -628,19 +628,22 @@ func (p *Pipeline) failRun(ctx context.Context, runID int64, message string, err
 	}
 	err = withIntegrityCode(err)
 	reason := diag.Reason(err, message)
+	attrs := []any{"run_id", runID, "diagnostic", reason}
+	if diag.Unclassified(err) {
+		// Type names and structural fields only, never error text: enough to
+		// recognise the next occurrence of a cause the classifier misses.
+		attrs = append(attrs, "cause_shape", diag.Fingerprint(err))
+	}
 	var mutation *mutationFailure
 	if errors.As(err, &mutation) {
-		attrs := []any{"run_id", runID, "diagnostic", reason}
 		if mutation.accounting != nil {
 			attrs = append(attrs, "accounting_diagnostic", diag.Encode(mutation.accounting, "action_execution", "account_quota"))
 		}
 		if mutation.renewal != nil {
 			attrs = append(attrs, "renewal_category", auth.RenewalFailureCategory(mutation.renewal))
 		}
-		p.logger.ErrorContext(ctx, "pipeline phase failed", attrs...)
-	} else {
-		p.logger.ErrorContext(ctx, "pipeline phase failed", "run_id", runID, "diagnostic", reason)
 	}
+	p.logger.ErrorContext(ctx, "pipeline phase failed", attrs...)
 	var refusal *retryAdmissionRefusal
 	if errors.As(err, &refusal) {
 		p.endRefusedRetry(ctx, runID, refusal, reason)

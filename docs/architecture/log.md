@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**ARS-019 amended: YouTube read faults classify (haul 109 diagnosis; branch `fix/release-metadata-and-startup-logs`).** Production run 109 failed with `code=unknown_error` in discovery because `ReadError` unwrapped only `Primary` and the adapter's text-free transport, body-read and no-response failures had no registered type. [ARS-019](spec/ars-019-safe-diagnostic-contract.md) now registers `*youtube.ReadTransportError` (`Canceled=false`) as `transport_error`, states that `ReadError` unwraps to `Accounting` only when it has no primary cause (so an accounting-only ledger fault is `sqlite_error` and a primary cause still wins), and adds the `cause_shape` fingerprint on unclassified run failures. `Canceled` follows the caller's context, as ARS-024 §2 requires. No new code; read timeouts and retries are unchanged (ARS-024).
+
 **ADR-037 §3 amended: startup interruption and reconcile progress lines (1.5.2 startup incident; branch `fix/release-metadata-and-startup-logs`).** A stage killed mid-way logged nothing and SIGTERM receipt was not logged. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 now adds `startup stage started`, an immediate `startup interrupted` (WARN, naming stage and signal) or `shutdown signal received` line, `signal` on `shutting down`, and a 10 s `title search reconcile progress` line separating lock wait from hold time. Same safe-field rules. Release images now also receive `VERSION`/`COMMIT`/`BUILT_AT` build-args, so they no longer report `unknown`.
 
 ## 2026-12-10

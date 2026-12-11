@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -321,4 +322,43 @@ func TestVideoOutcomeMessage_ExcludesSentinel(t *testing.T) {
 	require.True(t, msg.Valid, "a failed video must carry an outcome message")
 	assert.Contains(t, msg.String, "backendError", "vetted provider reason must remain visible")
 	assert.NotContains(t, msg.String, diagSentinel)
+}
+
+// An unclassified failure logs a structural fingerprint of its error chain at
+// ERROR so the next occurrence can be identified, never the error text. A
+// classified failure needs none.
+func TestFailRunLogsCauseShapeOnlyWhenUnclassified(t *testing.T) {
+	const secret = "TOKEN_SENTINEL_plain_ascii_5521"
+	cases := map[string]struct {
+		err  error
+		want string
+	}{
+		"unclassified read error": {
+			err:  fmt.Errorf("discovery: %s: %w", secret, &youtube.ReadError{Primary: errors.New(secret), Status: 200}),
+			want: `cause_shape="*fmt.wrapError>*youtube.ReadError{Primary=*errors.errorString,Accounting=nil,Renewal=nil,Interruption=nil,Status=200}"`,
+		},
+		"classified provider error": {err: &youtube.APIError{Status: 500, Reason: "backendError"}},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			db, stateStore, machine, broadcast, cleanup := setupPipelineTest(t)
+			defer cleanup()
+			runID, err := stateStore.CreateRun(ctx, &state.Run{StartedAt: time.Now().UTC(), RunType: state.RunTypeManual, Status: state.RunStatusRunning})
+			require.NoError(t, err)
+			var logs bytes.Buffer
+			p := NewPipeline(db, machine, stateStore, nil, nil, nil, nil, nil, nil, nil, broadcast,
+				WithLogger(slog.New(slog.NewTextHandler(&logs, nil))))
+
+			p.failRun(ctx, runID, "discovery phase failed", c.err)
+
+			assert.NotContains(t, logs.String(), secret)
+			if c.want == "" {
+				assert.NotContains(t, logs.String(), "cause_shape")
+				return
+			}
+			assert.Contains(t, logs.String(), "level=ERROR msg=\"pipeline phase failed\"")
+			assert.Contains(t, logs.String(), c.want)
+		})
+	}
 }

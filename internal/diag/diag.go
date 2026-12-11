@@ -263,8 +263,99 @@ func Classify(err error, phase, operation string) Facts {
 	}
 	if _, ok := findCause[*net.OpError](err); ok {
 		f.Code = "transport_error"
+		return f
+	}
+	// The YouTube adapter replaces an admitted transport failure with this
+	// text-free type. Canceled means the caller's context ended; that is not
+	// a transport fault, and the caller's own context supplies its code.
+	if te, ok := findCause[*youtube.ReadTransportError](err); ok && !te.Canceled {
+		f.Code = "transport_error"
 	}
 	return f
+}
+
+// Unclassified reports whether err carries no registered fact, so its stored
+// reason would be code=unknown_error.
+func Unclassified(err error) bool {
+	return err != nil && Classify(err, "unknown", "unknown").Code == "unknown_error"
+}
+
+// maxFingerprintNodes bounds the errors a Fingerprint describes.
+const maxFingerprintNodes = 16
+
+// Fingerprint describes the shape of err's chain for an operator: Go type
+// names, chain structure and a few vetted structural fields (statuses, flags),
+// never Error() text or any string field. "a>b" is a wrapper a of b, "a[b,c]"
+// a join, "…" a truncated chain. It identifies an unclassified cause without
+// releasing unvetted prose.
+func Fingerprint(err error) string {
+	var b strings.Builder
+	budget := maxFingerprintNodes
+	writeFingerprint(&b, err, &budget)
+	return b.String()
+}
+
+func writeFingerprint(b *strings.Builder, err error, budget *int) {
+	if err == nil || isNilError(err) {
+		b.WriteString("nil")
+		return
+	}
+	if *budget <= 0 {
+		b.WriteString("…")
+		return
+	}
+	*budget--
+	fmt.Fprintf(b, "%T", err)
+	switch e := err.(type) {
+	case *youtube.ReadError:
+		for i, field := range []struct {
+			name string
+			err  error
+		}{{"Primary", e.Primary}, {"Accounting", e.Accounting}, {"Renewal", e.Renewal}, {"Interruption", e.Interruption}} {
+			if i == 0 {
+				b.WriteString("{")
+			} else {
+				b.WriteString(",")
+			}
+			b.WriteString(field.name + "=")
+			writeFingerprint(b, field.err, budget)
+		}
+		fmt.Fprintf(b, ",Status=%d}", e.Status)
+		return
+	case *youtube.ReadTransportError:
+		fmt.Fprintf(b, "{Canceled=%t}", e.Canceled)
+		return
+	case *youtube.APIError:
+		fmt.Fprintf(b, "{Status=%d}", e.Status)
+		return
+	}
+	if joined, ok := err.(interface{ Unwrap() []error }); ok {
+		b.WriteString("[")
+		for i, cause := range joined.Unwrap() {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			writeFingerprint(b, cause, budget)
+		}
+		b.WriteString("]")
+		return
+	}
+	if wrapped, ok := err.(interface{ Unwrap() error }); ok {
+		if next := safeUnwrap(wrapped); next != nil {
+			b.WriteString(">")
+			writeFingerprint(b, next, budget)
+		}
+	}
+}
+
+// safeUnwrap tolerates a wrapper whose Unwrap panics (a typed-nil receiver).
+func safeUnwrap(w interface{ Unwrap() error }) (next error) {
+	defer func() {
+		if recover() != nil {
+			next = nil
+		}
+	}()
+	return w.Unwrap()
 }
 
 // findCause traverses ordinary and joined error chains without calling Error.

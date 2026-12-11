@@ -106,10 +106,15 @@ For one cause, apply the following precedence using typed inspection through `%w
 | `errors.Is(err, context.DeadlineExceeded)` or typed `net.Error` with `Timeout()` true | `code=timeout` | Shared classifier; never the timeout object's message/address. |
 | `errors.Is(err, context.Canceled)` | `code=canceled` | Shared classifier. A canceled execution context alone is not evidence that an unrelated error was a cancellation. |
 | Typed `*net.OpError` or `*url.Error`, absent the above causes | `code=transport_error` | Shared classifier. Unwrapping a URL error alone is insufficient: its nested cause can still contain body, URL or credential text. |
+| `*youtube.ReadTransportError` with `Canceled=false`, absent the above causes | `code=transport_error` | YouTube adapter: the text-free replacement for an admitted transport failure, a 2xx body that could not be read, or a request that returned no response. `Canceled=true` means the caller's context ended (never an attempt-only deadline, ARS-024 §2.2) and releases no code from this row. |
 | A source knows parsing failed, a panic occurred, no usable authorization exists, or action authority failed | Respectively `invalid_provider_response`, `panic`, `authorization_unavailable`, `action_authority_invalid` | Source supplies that registered code from the actual branch/type. Do not infer it from arbitrary prose. Panic handling never formats the recovered value, even an `error`. |
 | Anything else, including an ordinary `errors.New("SQLITE_BUSY")` | `code=unknown_error` | Shared classifier. Caller phase/operation remain useful; cause detail is unavailable. |
 
 The classifier may depend on the existing YouTube adapter, SQLite driver and OAuth/standard error types. The YouTube adapter must not import the classifier back and create an import cycle: it owns its exact reason-admission helper and body-free `APIError`; `diag` consumes/revalidates it. Its own source logs use fixed messages and registered facts only. This needs no generic plugin classifier registry or error-handler service.
+
+`*youtube.ReadError` unwraps to its `Primary` cause, and only when there is none to its `Accounting` error. A failed ledger write therefore keeps its `sqlite_error` code, while an accounting error beside a primary cause never overrides it; callers report that secondary error separately as above.
+
+When a run failure still classifies as `unknown_error`, the `pipeline phase failed` ERROR line adds `cause_shape` from `diag.Fingerprint`: Go type names, chain structure (`a>b` wraps, `a[b,c]` joins, at most 16 errors) and a few vetted structural fields (`Status`, `Canceled`, the four `ReadError` slots). It never calls `Error()` and never includes a string field. It is a log field only, never stored or projected.
 
 YouTube `APIError` must continue not to retain a raw body. A provider parse/body-read/transport error can remain a wrapped internal cause in memory for control flow, but no caller may persist, serialize or log that chain. Safe `APIError.Error()` is defense in depth, not a substitute for classifying outer wrappers.
 
