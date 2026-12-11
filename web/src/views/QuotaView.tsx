@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import * as api from '../api/client'
-import type { QuotaDay, QuotaForecast, QuotaInsights } from '../api/analytics'
+import type { QuotaDay, QuotaForecast, QuotaInsights, QuotaSpender } from '../api/analytics'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
 import { InsightsTabs } from '../components/InsightsTabs'
 import { Button, Panel, YuStage } from '../components/ui'
@@ -201,9 +201,9 @@ export function QuotaView() {
   const detail = shown && below === null ? (
     <>
       <HourChart day={shown} forecast={past ? null : today.forecast} now={now} phone={phone} narrow={narrow} />
-      <WhoSpent day={shown} forecast={past ? null : today.forecast} />
-      <WhereItWent day={shown} />
-      {shown.units > 0 && <Failed day={shown} />}
+      <WhoSpent day={shown} forecast={past ? null : today.forecast} phone={phone} />
+      <WhereItWent day={shown} phone={phone} />
+      {shown.units > 0 && <Failed day={shown} phone={phone} />}
       <p className="page-muted quota-closing">
         These are YuHaul's own counts of what it asked YouTube for. The quota page in Google Cloud Console may differ slightly.
       </p>
@@ -451,11 +451,45 @@ function HourChart({ day, forecast, now, phone, narrow }: { day: QuotaDay; forec
 
 // ---- Who spent it ------------------------------------------------------------
 
-function WhoSpent({ day, forecast }: { day: QuotaDay; forecast: QuotaForecast | null }) {
+function What({ s }: { s: QuotaSpender }) {
+  return s.kind === 'haul' ? <Link to={`/runs/${s.run_id}`}>{spenderName(s)}</Link> : <>{spenderName(s)}</>
+}
+
+function WhoSpent({ day, forecast, phone }: { day: QuotaDay; forecast: QuotaForecast | null; phone: boolean }) {
   const when = day.is_today ? 'today' : `on ${dayName(day.date)}`
   const est = forecast?.estimate
   const nextRow = day.is_today && est && forecast?.next_haul_at && forecast.schedule_state === 'on' && !forecast.next_haul_after_reset
   if (day.spenders.length === 0 && !nextRow) return null
+  const totalFailed = didntSucceedText({ failed: failedTotals(day), not_recorded: { units: notRecordedUnits(day), calls: notRecordedUnits(day) } })
+  if (phone) {
+    return (
+      <Panel title="Who spent it" headingLevel={3} className="quota-who">
+        <div role="table" aria-label={`What spent quota ${when}, in time order`} className="quota-cards">
+          <div role="rowgroup">
+            {day.spenders.map((s, i) => (
+              <div role="row" className="quota-card" key={`${s.kind}-${s.run_id ?? i}-${s.first_at ?? 'x'}`}>
+                <div role="cell" className="quota-card__head"><span className="quota-time">{spanText(s.first_at, s.last_at)}</span> <What s={s} /></div>
+                <div role="cell">{num(s.units)} units · {num(s.calls)} {s.calls === 1 ? 'call' : 'calls'}</div>
+                <div role="cell">{mixText(s.activities)}</div>
+                <div role="cell">Didn't succeed: {didntSucceedText(s)}</div>
+                <ActivityBar className="quota-bar--card" activities={s.activities} total={s.units} left={0} />
+              </div>
+            ))}
+            {nextRow && (
+              <div role="row" className="quota-card quota-estimate">
+                <div role="cell"><span className="quota-time">{clock(forecast!.next_haul_at!)}</span> Next haul (scheduled) · about {num(typical(est!.median))} · estimate</div>
+              </div>
+            )}
+            {day.spenders.length > 0 && (
+              <div role="row" className="quota-card quota-card--total">
+                <div role="cell">{day.is_today ? 'Total so far' : 'Total'}: {num(day.units)} units · {num(day.calls)} calls · Didn't succeed: {totalFailed}</div>
+              </div>
+            )}
+          </div>
+        </div>
+      </Panel>
+    )
+  }
   return (
     <Panel title="Who spent it" headingLevel={3} className="quota-who">
       <table className="table quota-table" role="table">
@@ -475,7 +509,7 @@ function WhoSpent({ day, forecast }: { day: QuotaDay; forecast: QuotaForecast | 
             <tr role="row" key={`${s.kind}-${s.run_id ?? i}-${s.first_at ?? 'x'}`}>
               <td role="cell" data-label="When" className="quota-time">{spanText(s.first_at, s.last_at)}</td>
               <td role="cell" data-label="What">
-                {s.kind === 'haul' ? <Link to={`/runs/${s.run_id}`}>{spenderName(s)}</Link> : spenderName(s)}
+                <What s={s} />
               </td>
               <td role="cell" data-label="Mix">{mixText(s.activities)}</td>
               <td role="cell" data-label="Units" className="num">
@@ -499,7 +533,7 @@ function WhoSpent({ day, forecast }: { day: QuotaDay; forecast: QuotaForecast | 
               <td role="cell" colSpan={3} data-label="">{day.is_today ? 'Total so far' : 'Total'}</td>
               <td role="cell" className="num" data-label="Units">{num(day.units)}</td>
               <td role="cell" className="num" data-label="Calls">{num(day.calls)}</td>
-              <td role="cell" data-label="Didn't succeed">{didntSucceedText({ failed: failedTotals(day), not_recorded: { units: notRecordedUnits(day), calls: notRecordedUnits(day) } })}</td>
+              <td role="cell" data-label="Didn't succeed">{totalFailed}</td>
             </tr>
           </tfoot>
         )}
@@ -510,7 +544,7 @@ function WhoSpent({ day, forecast }: { day: QuotaDay; forecast: QuotaForecast | 
 
 // ---- Where it went -------------------------------------------------------------
 
-function WhereItWent({ day }: { day: QuotaDay }) {
+function WhereItWent({ day, phone }: { day: QuotaDay; phone: boolean }) {
   const when = day.is_today ? 'today' : `on ${dayName(day.date)}`
   if (day.units === 0) {
     return (
@@ -524,6 +558,30 @@ function WhereItWent({ day }: { day: QuotaDay }) {
     total: day.activities.find((x) => x.activity === a),
     ops: day.operations.filter((o) => o.activity === a),
   })).filter((g) => g.total && g.total.units > 0)
+  if (phone) {
+    return (
+      <Panel title="Where it went" className="quota-where">
+        <p className="quota-lead">{whereLead(day)}</p>
+        <div role="table" aria-label={`Quota used ${when} by activity and call`} className="quota-cards">
+          {groups.map((g) => (
+            <div role="rowgroup" className="quota-card" key={g.activity}>
+              <div role="row" className="quota-card__head">
+                <span role="rowheader"><i className={`quota-key quota-seg--${g.activity}`} aria-hidden="true" />{activityName(g.activity)}</span>
+                <span role="cell" className="quota-card__figure">{num(g.total!.units)} · {shareText(g.total!.units, day.units)}</span>
+              </div>
+              <div role="row"><span role="cell" className="page-muted">{activityDescriptions[g.activity]}</span></div>
+              {g.ops.map((o) => (
+                <div role="row" className="quota-card__line" key={o.operation_type}>
+                  <span role="cell">{callName(o.operation_type)}{!isKnownCall(o.operation_type) && <code className="quota-code"> {o.operation_type}</code>}</span>
+                  <span role="cell" className="quota-card__figure">{num(o.calls)} × {num(unitsPerCall(o))} = <strong>{num(o.units)}</strong></span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </Panel>
+    )
+  }
   return (
     <Panel title="Where it went" className="quota-where">
       <p className="quota-lead">{whereLead(day)}</p>
@@ -570,47 +628,61 @@ function WhereItWent({ day }: { day: QuotaDay }) {
 
 // ---- Calls that didn't succeed -------------------------------------------------
 
-function Failed({ day }: { day: QuotaDay }) {
+function CallsCovered({ o }: { o: QuotaDay['outcomes'][number] | undefined }) {
+  if (!o || o.operations.length === 0) return <>none</>
+  return (
+    <ul className="quota-calls">
+      {o.operations.map((op) => (
+        <li key={`${op.operation_type}-${op.http_status}`}>
+          {callName(op.operation_type)}: {num(op.calls)} {op.calls === 1 ? 'call' : 'calls'}, {num(op.units)} {op.units === 1 ? 'unit' : 'units'}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Failed({ day, phone }: { day: QuotaDay; phone: boolean }) {
   const when = day.is_today ? 'today' : `on ${dayName(day.date)}`
   const notRecorded = notRecordedUnits(day)
+  const rows = failureOrder.map((name) => ({ name, o: day.outcomes.find((x) => x.outcome === name), n: failureNames[name] }))
   return (
     <Panel title="Calls that didn't succeed" className="quota-failed">
       <p className="quota-lead">{failedLead(day)}</p>
-      <table className="table quota-table" role="table">
-        <caption className="sr-only">Calls that didn't succeed {when}</caption>
-        <thead role="rowgroup">
-          <tr role="row">
-            <th role="columnheader" scope="col">Result</th>
-            <th role="columnheader" scope="col">Calls it covers</th>
-            <th role="columnheader" scope="col" className="num">Calls</th>
-            <th role="columnheader" scope="col" className="num">Units</th>
-          </tr>
-        </thead>
-        <tbody role="rowgroup">
-          {failureOrder.map((name) => {
-            const o = day.outcomes.find((x) => x.outcome === name)
-            const n = failureNames[name]
-            return (
+      {phone ? (
+        <div role="table" aria-label={`Calls that didn't succeed ${when}`} className="quota-cards">
+          <div role="rowgroup">
+            {rows.map(({ name, o, n }) => (
+              <div role="row" className={`quota-card${o ? '' : ' quota-zero'}`} key={name}>
+                <div role="cell" className="quota-card__head">{n.symbol} {n.text}</div>
+                <div role="cell">{num(o?.calls ?? 0)} {(o?.calls ?? 0) === 1 ? 'call' : 'calls'} · {num(o?.units ?? 0)} units</div>
+                <div role="cell"><CallsCovered o={o} /></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <table className="table quota-table" role="table">
+          <caption className="sr-only">Calls that didn't succeed {when}</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" scope="col">Result</th>
+              <th role="columnheader" scope="col">Calls it covers</th>
+              <th role="columnheader" scope="col" className="num">Calls</th>
+              <th role="columnheader" scope="col" className="num">Units</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {rows.map(({ name, o, n }) => (
               <tr role="row" key={name} className={o ? undefined : 'quota-zero'}>
                 <td role="cell" data-label="Result">{n.symbol} {n.text}</td>
-                <td role="cell" data-label="Calls it covers">
-                  {o && o.operations.length > 0 ? (
-                    <ul className="quota-calls">
-                      {o.operations.map((op) => (
-                        <li key={`${op.operation_type}-${op.http_status}`}>
-                          {callName(op.operation_type)}: {num(op.calls)} {op.calls === 1 ? 'call' : 'calls'}, {num(op.units)} {op.units === 1 ? 'unit' : 'units'}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : 'none'}
-                </td>
+                <td role="cell" data-label="Calls it covers"><CallsCovered o={o} /></td>
                 <td role="cell" className="num" data-label="Calls">{num(o?.calls ?? 0)}</td>
                 <td role="cell" className="num" data-label="Units">{num(o?.units ?? 0)}</td>
               </tr>
-            )
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      )}
       {notRecorded > 0 && (
         <p>{num(notRecorded)} units were counted without a recorded result. They're in the totals, not in this list.</p>
       )}
@@ -620,4 +692,3 @@ function Failed({ day }: { day: QuotaDay }) {
     </Panel>
   )
 }
-

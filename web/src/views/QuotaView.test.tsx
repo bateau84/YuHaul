@@ -224,6 +224,20 @@ describe('Insights · Quota', () => {
     expect(order()).toEqual(["Today's quota", 'Will the next haul fit?', 'Quota day'])
   })
 
+  it('phones show compact cards that keep table roles', async () => {
+    quotaFrom()
+    setPhone(true)
+    renderAt('/analytics?tab=quota')
+    const who = await screen.findByRole('table', { name: 'What spent quota today, in time order' })
+    const haul = within(who).getByRole('link', { name: 'Haul 112 (manual)' }).closest('[role=row]') as HTMLElement
+    expect(within(haul).getByText('471 units · 81 calls')).toBeInTheDocument()
+    expect(within(haul).getByText("Didn't succeed: ◷ 5 calls · 54 units")).toBeInTheDocument()
+    const where = screen.getByRole('table', { name: 'Quota used today by activity and call' })
+    expect(within(where).getAllByRole('rowheader').map((h) => h.textContent)).toEqual(['Discovery', 'Delivery', 'Playlist list'])
+    expect(within(where).getByText((_, el) => el?.textContent === '13 × 50 = 650')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: "Calls that didn't succeed today" })).toBeInTheDocument()
+  })
+
   it('reads again about a minute after the reset and announces the new day', async () => {
     const spy = quotaFrom({}, (q) => {
       // The day ended 59.8 s ago, so the boundary read is due in 0.2 s.
