@@ -132,6 +132,10 @@ type Run struct {
 	// DiscoveryScanOutcome is the saved channel-scan outcome (ScanOutcome*
 	// values); nil is unknown. Serialized by MarshalJSON as discovery_scan.
 	DiscoveryScanOutcome *string `json:"-"`
+	// DiscoveryHandoffCount is the number of videos this production run
+	// discovered and saved, then handed to the Deferred queue instead of
+	// processing (ARS-024 §11). Nil for simulations.
+	DiscoveryHandoffCount *int `json:"discovery_handoff_count"`
 	// StopRequestedAt is the durable stop marker. It is set once, on a running
 	// run, when the user presses Stop; the run then ends only as stopped.
 	StopRequestedAt *time.Time `json:"stop_requested_at"`

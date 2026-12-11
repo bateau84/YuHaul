@@ -67,6 +67,9 @@ var outcomeInventory = []outcomeSite{
 
 	// internal/pipeline
 	{"internal/pipeline/authority.go", `final_outcome IN`, inventoryHandled, "final-outcome list includes the value"},
+	{"internal/pipeline/discovery_handoff.go", `o\.final_outcome = 'not_yet_evaluated'`, inventoryNotApplicable, "selects saved discoveries still not_yet_evaluated (ARS-024 §9); an unavailable video is not one"},
+	{"internal/discovery/engine.go", `o\.final_outcome = 'not_yet_evaluated'`, inventoryNotApplicable, "selects saved discoveries still not_yet_evaluated for the AC10 handoff (ARS-024 §7)"},
+	{"internal/state/store.go", `o\.final_outcome = 'not_yet_evaluated'`, inventoryNotApplicable, "discovery_handoff_count counts handed-off videos still not_yet_evaluated (ARS-024 §11)"},
 	{"internal/pipeline/pipeline.go", `case state\.FinalOutcome|FinalOutcomeDeferred && err`, inventoryNotApplicable, "switch over the executor result, which is only accepted, deferred or failed"},
 	{"internal/pipeline/pipeline.go", `recorded\.String == string\(state\.FinalOutcomeFailed\)`, inventoryNotApplicable, "failed-specific check for an already recorded failure"},
 	{"internal/pipeline/retry.go", `FinalOutcomeUnavailableOnYouTube`, inventoryHandled, "retry accepts the value as a final outcome"},
