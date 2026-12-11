@@ -196,7 +196,7 @@ func (m *Manager) ExpireStale(ctx context.Context) (int, error) {
 			break
 		}
 		if err := yieldWriteLock(ctx, held); err != nil {
-			return expired, err
+			return expired, fmt.Errorf("metadata: expire stale: yield: %w", err)
 		}
 	}
 	return expired, nil

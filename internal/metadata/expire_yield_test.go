@@ -47,11 +47,28 @@ func TestExpireStaleYieldsWriteLockBetweenChunks(t *testing.T) {
 	}})
 
 	won := make(chan int, 1)
+	done := make(chan struct{})
+	t.Cleanup(func() { close(done); <-won }) // stop the competitor before conn closes
 	go func() {
 		wins := 0
 		defer func() { won <- wins }()
-		for k := range gaps {
+		for {
+			var k int64
+			select {
+			case <-done:
+				return
+			case got, ok := <-gaps:
+				if !ok {
+					return
+				}
+				k = got
+			}
 			for committing.Load() == k {
+				select {
+				case <-done:
+					return
+				default:
+				}
 				if _, err := conn.ExecContext(context.Background(), "BEGIN IMMEDIATE"); err != nil {
 					continue // locked: ExpireStale holds it, or SQLITE_BUSY
 				}
@@ -69,9 +86,11 @@ func TestExpireStaleYieldsWriteLockBetweenChunks(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, rows, expired)
 	assert.EqualValues(t, chunks, committing.Load())
+	wins := <-won
+	won <- wins // for the cleanup's receive
 	// Every gap is at least 1 ms against a spinning competitor; allow one
 	// lost gap for a descheduled goroutine on a loaded host.
-	assert.GreaterOrEqual(t, <-won, chunks-2, "the competitor took the lock in nearly every gap between %d chunks", chunks)
+	assert.GreaterOrEqual(t, wins, chunks-2, "the competitor took the lock in nearly every gap between %d chunks", chunks)
 }
 
 // ExpireStale stops in the yield when its context ends, and returns the
@@ -93,6 +112,9 @@ func TestExpireStaleYieldHonoursCancellation(t *testing.T) {
 
 	expired, err := mgr.ExpireStale(ctx)
 	require.ErrorIs(t, err, context.Canceled)
+	// Without the yield the next Expire also fails on ctx, but as an expire
+	// transaction error; the prefix shows the yield is where it stopped.
+	require.ErrorContains(t, err, "metadata: expire stale: yield: context canceled")
 	assert.Equal(t, 50, expired, "the first chunk committed, then the yield saw the cancellation")
 	assert.Equal(t, 100, count(t, ms.DB(), "title_search_doc"))
 }
