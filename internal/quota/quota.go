@@ -975,6 +975,74 @@ func (l *Ledger) nextReset(ctx context.Context, now time.Time) (time.Time, bool,
 	return nextResetAfter(now, loc, offset), true, nil
 }
 
+// Day is one quota day under the current effective reset schedule: its label
+// (the ledger's date) and the interval from its reset to the next. The
+// interval is 23, 24 or 25 hours long across daylight-saving changes.
+type Day struct {
+	Date  string
+	Start time.Time
+	End   time.Time
+	Zone  string // IANA name of the reset schedule's zone.
+}
+
+// DayAt returns the quota day containing now. A provider-reported
+// reset_next_at does not move the interval (ARS-026 §4.3).
+func (l *Ledger) DayAt(ctx context.Context, now time.Time) (Day, error) {
+	loc, offset, err := l.scheduleLocation(ctx)
+	if err != nil {
+		return Day{}, err
+	}
+	return dayFor(bucketDateFor(now, loc, offset), loc, offset)
+}
+
+// DayOn returns the quota day labelled date (YYYY-MM-DD).
+func (l *Ledger) DayOn(ctx context.Context, date string) (Day, error) {
+	loc, offset, err := l.scheduleLocation(ctx)
+	if err != nil {
+		return Day{}, err
+	}
+	return dayFor(date, loc, offset)
+}
+
+// NextReset returns the next reset after now, honouring a provider-reported
+// reset_next_at while it lies in the future; known is false when no reset
+// can be determined.
+func (l *Ledger) NextReset(ctx context.Context, now time.Time) (time.Time, bool, error) {
+	return l.nextReset(ctx, now)
+}
+
+func (l *Ledger) scheduleLocation(ctx context.Context) (*time.Location, time.Duration, error) {
+	sch, err := l.effectiveSchedule(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	loc, err := time.LoadLocation(sch.Timezone)
+	if err != nil {
+		return nil, 0, fmt.Errorf("quota: load timezone %q: %w", sch.Timezone, err)
+	}
+	offset, err := parseTimeOfDay(sch.TimeOfDay)
+	if err != nil {
+		return nil, 0, fmt.Errorf("quota: parse time of day %q: %w", sch.TimeOfDay, err)
+	}
+	return loc, offset, nil
+}
+
+// dayFor uses the same reset instant as bucketDateFor: the label's local
+// midnight plus the schedule's time of day.
+func dayFor(date string, loc *time.Location, offset time.Duration) (Day, error) {
+	d, err := time.ParseInLocation("2006-01-02", date, loc)
+	if err != nil {
+		return Day{}, fmt.Errorf("quota: parse quota day %q: %w", date, err)
+	}
+	y, m, dd := d.Date()
+	return Day{
+		Date:  date,
+		Start: time.Date(y, m, dd, 0, 0, 0, 0, loc).Add(offset).UTC(),
+		End:   time.Date(y, m, dd+1, 0, 0, 0, 0, loc).Add(offset).UTC(),
+		Zone:  loc.String(),
+	}, nil
+}
+
 // time helpers.
 
 func parseTimeOfDay(s string) (time.Duration, error) {
