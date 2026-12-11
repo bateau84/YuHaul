@@ -19,7 +19,7 @@ relationships:
 2. The bubble reads: "Morning! I've used up today's YouTube quota. 12 video(s) are in the holding bay. I'll take them after 09:00."
 3. The board header reads "Departures · Haul 42" and "🎄 15 days to Christmas Eve". The rows read: 01 +2 ● ON TIME, 02 0 ▲ NOTHING IN 14 DAYS, 03 +1 ● ON TIME, Holding bay 12 ◷ AFTER 09:00, Errors 0 ● CLEAR.
 4. Just delivered, directly under the board, lists three videos. Tapping one opens its journey, ending "Added to the playlist of route 01 · New Discoveries ({short id})." No YouTube request is made to show it.
-5. At 23:10 the same day, with quota restored and no haul running, Yu has its headlights on in a night sky, its eyes are open, and the label reads **"Yu · ready"**.
+5. At 23:10 the same day, with quota restored and no haul running, Yu's screen glows in a night sky (with the Classic look, its headlights are on; 2026-12-11), its eyes are open, and the label reads **"Yu · ready"**.
 
 **Success condition:** the mood shown at each step matches the priority rules (out of fuel at 08:40, ready at 23:10, never asleep only because it is night). The outfit is Christmas. Every count equals the haul's recorded counts.
 
