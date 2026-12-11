@@ -99,7 +99,7 @@ The server owns every setup fact and error code. The web shows them, asks for a 
 | `terms` | yes | `ok` when served (the gate guarantees agreement). `not_required` when no agreement gate exists in the build. |
 | `google_client` | yes | `ok` when `credentials.state = ok`, else `not_done`. Carries `expected_redirect_uri` and `scopes` (from `auth.DefaultScopes()`) for BR-049 AC2's instructions. |
 | `credentials` | yes | `ok` (active and valid); `not_loaded` (a valid file, not yet active); `no_file`; `file_missing`; `ambiguous_files`; `invalid` (with `error` from §3.2/§3.3/§3.4); `restart_required`. Fields: `source` (`env`, `file`, `none`), `active`, `file` (`null` or `{name, expected_dir, ignored}`; base name only), `client_id`, `redirect_uris` (every URI the file or env lists), `error` (`null` or code). |
-| `connection` | yes | From `auth.Service.Status`: `not_configured`, `not_connected`, `connected`, or `reconnect_required` (any existing authorization state that needs the owner to reconnect, such as renewal refused with `invalid_grant`). Fields: `last_attempt` (`null` or `{code, at}`, §4.5), `attempt_pending` (an issued OAuth state not yet consumed and not expired). |
+| `connection` | yes | From `auth.Service.Status`: `not_configured`, `not_connected`, `connected`, or `reconnect_required` (any existing authorization state that needs the owner to reconnect, such as renewal refused with `invalid_grant`). Fields: `last_attempt` (`null` or `{code, at}`, §4.5), `attempt_pending` (an issued OAuth state not yet consumed and not expired), `account` (§4.6). |
 | `playlists` | yes | `loaded` when the `saved_playlist_list` row exists (ADR-039), else `not_loaded`. Fields: `count` (length of `playlists`), `error` (`null` or the last failed load's code, §4.5, cleared by a successful load). |
 | `route` | no | `some` (`count` > 0 routes with `deleted_at IS NULL`) or `none`. |
 | `lookback` | no | `set` when the `settings` key `initial_upload_lookback` exists, else `not_set`. |
@@ -160,6 +160,15 @@ The HTTP answer is `409 {"error":"setup_incomplete","next_step":"<id>"}`. The sc
 
 The existing playlist refresh endpoint (`POST /api/playlists/refresh`, ADR-039) records its last failure code for `playlists.error`, in memory, cleared on success. Its HTTP responses are unchanged, except that a body `{"error": <code>}` uses these codes where its current body is generic.
 
+### 4.6 Connected account name (added 2026-12-12 for the design's "Connected as {account}")
+
+`GET /api/account` returns connection state, scopes and times, but no account identity. YuHaul's scopes (`youtube.readonly`, `youtube`) do not include the Google e-mail address. Adding `userinfo.email` would change what the owner consents to, so it is not added. The name shown is the **YouTube channel title** instead. It is the more useful name here, and it shows directly which channel a Brand-Account choice connected (ADR-049).
+
+- **Fetch.** After a successful callback has stored the token, and after each successful playlist load (`POST /api/playlists/refresh`), the server makes one `channels.list?part=snippet&mine=true` request through the normal guarded, ledger-recorded path (1 unit, no run). A failure never fails the connection or the load; the name is then simply unknown.
+- **Storage.** One `settings` row, `connected_channel`, holding JSON `{authorization_id, channel_title, has_channel, fetched_at}`. It is used only while `authorization_id` equals the current authorization. It is treated as absent, and deleted, once `fetched_at` is older than 30 days (the same limit as the saved playlist list, ADR-039), and it is deleted on disconnect.
+- **Response.** `connection.account` in `GET /api/setup`, and a new `account` field in `GET /api/account` (`ConnectionStatus`), with the same value from the same row. It is `null` when unknown, `{"channel_title": "<title>", "has_channel": true}` normally, and `{"channel_title": null, "has_channel": false}` when Google returns no channel for the account. The web shows "Connected as {channel_title}", "Connected." when `null`, and a note that the account has no YouTube channel when `has_channel` is false.
+- **Logging.** The title is never logged.
+
 ## 5. Setup script `scripts/setup-google.sh` (BR-050 AC3–AC5)
 
 - **Inputs:** `--project <id>` (create, or use if it exists), `--url <YuHaul base URL>` (required; used for the redirect URI), `--no-open`.
@@ -172,6 +181,18 @@ The existing playlist refresh endpoint (`POST /api/playlists/refresh`, ADR-039) 
   6. **Manual step:** state that the OAuth client cannot be created from the command line (removed from `gcloud` in March 2026) and must be created on the opened page, then downloaded into YuHaul's data folder.
 - **Never:** prints or asks for a secret; writes files, env files or Kubernetes Secrets; starts YuHaul.
 - **Exit codes:** `0` success, `1` a named step failed, `2` prerequisites missing.
+
+### 5.1 Where things live (for the install guide)
+
+- **Script:** `scripts/setup-google.sh` in the repository, next to the existing `scripts/` tools. The guide links to it at the release tag. It is not part of the container image, because it runs on the owner's computer where `gcloud` is signed in.
+- **Install guide:** a new user document, `docs/user-docs/installation.md`, with Personal mode as the main route (BR-050). It is listed in `docs/user-docs/index.md`. `docs/user-docs/deployment.md` stays the Kubernetes and operations reference and links to it.
+- **The data folder** is the directory of `YUHAUL_DB_PATH`: `/data` inside the container (default `/data/yuhaul.db`). `credentials.file.expected_dir` reports that container path; the server cannot know the host-side name.
+  - **Docker (supported alternative, `deployment.md` "Docker run"):** the documented command mounts a named volume (`-v yuhaul-data:/data`), which has no folder the owner can open. For the guided route, the guide should use a bind mount instead, for example `-v "$HOME/yuhaul:/data"`; the folder must be writable by UID 1000, as `deployment.md` already requires. The owner then saves Google's file into `~/yuhaul`. With a named volume, `docker cp <file> yuhaul:/data/` works instead. The guide's command also publishes the port on `127.0.0.1` only (ADR-049), and still needs `YUHAUL_ENCRYPTION_KEY`, but no longer needs the three OAuth variables.
+  - **Kubernetes (supported):** `/data` is the PVC `yuhaul-data` (`k8s/deployment.yaml:79, 125`). Two routes:
+    - copy the file in with `kubectl cp <file> <pod>:/data/`;
+    - preferably, keep the downloaded file in a Secret mounted read-only (for example at `/etc/yuhaul/google-client.json`) and set `YUHAUL_OAUTH_CLIENT_FILE` to that path.
+
+    Existing installs keep `yuhaul-oauth` and the env variables.
 
 ## 6. Conformance tests
 
@@ -191,6 +212,7 @@ The existing playlist refresh endpoint (`POST /api/playlists/refresh`, ADR-039) 
 | S12 | **Concurrency:** 10 concurrent Checks on a valid file activate once (`-race`). |
 | S13 | **Script:** `shellcheck`-clean, against a stub `gcloud` on `PATH`: a new project; a rerun reporting everything already in place; project creation refused (exit 1, step named); API enable refused (exit 1); no `gcloud` or no login (exit 2); `--no-open` prints the Personal-mode link. No file is written and no secret is printed. |
 | S14 | **Manual Personal-mode run (recorded):** from an empty data folder: script, terms, file Check, connect, playlist load, then skip the optional steps. Record whether Personal mode's downloaded file is a `web` client. **Brand-Account check:** consent while choosing a channel owned by a Brand Account; record whether Google answers `client_user_mismatch` (and whether it redirects back with it), and whether `channels.list?mine=true` returns that channel. |
+| S15 | **Account name:** after a fake successful callback, the fake YouTube serves one `channels.list?mine=true` (one ledger row, no run). Then `connection.account.channel_title` and `GET /api/account` `account` hold the title. A failing `channels.list` still yields `connected`, with `account: null`. Zero items give `has_channel: false`. A different authorization does not show the old title; a row older than 30 days is deleted and not shown; disconnect deletes the row. The title appears in no log line. |
 
 ## Derived from
 

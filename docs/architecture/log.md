@@ -10,6 +10,14 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-12
 
+**ARS-027 checked against the first-run design (`94d61b8`).**
+
+- **Connected account name.** "Connected as {account}" needs a new field, because `GET /api/account` has no account identity and YuHaul's scopes include no e-mail. ARS-027 §4.6 adds the YouTube channel title: one `channels.list?mine=true` after connect and after each playlist load, kept in `settings` for at most 30 days, bound to the authorization and deleted on disconnect. It is served as `connection.account` and in `GET /api/account`. Test S15.
+- **Where things live.** §5.1 records the script and install-guide locations and the data folder: `/data`; for Docker, a bind mount for the guided route; for Kubernetes, the PVC or, preferably, a mounted Secret with `YUHAUL_OAUTH_CLIENT_FILE`.
+- **Confirmed without change.** The route step works with today's `POST /api/routes` (one `contains` title condition, one playlist action). `/setup/{step}` is already served by the SPA fallback (`isNavigationRoute`). The design's redirect-until-complete rule matches the completion mark and the `409 setup_incomplete` run gate.
+
+This branch now also contains the design commit.
+
 **First-run setup reconciled with BR-049/BR-050, owner decision recorded, Personal mode corrected ([ADR-049](decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md), [ARS-027](spec/ars-027-first-run-setup-api.md); now accepted).**
 
 - **Steps.** They follow BR-049 AC2: terms, Google client, credentials, connection and playlists are required; route, lookback and schedule are optional. The rule "complete if client, connection and route", the user-written `setup_finished_at` mark and `POST /api/setup/finish` are removed.
