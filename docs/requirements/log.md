@@ -3,10 +3,14 @@ type: Log
 title: YuHaul Requirements Change Log
 description: Chronological record of changes to the YuHaul behavioral requirement bundle.
 tags: [changelog, log, okf, requirements, yuhaul]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 # YuHaul Requirements Update Log
+
+## 2026-12-12
+
+**Guided first-run setup and installation aids (owner decisions 2026-12-12).** New [BR-049](requirements/br-049-guided-first-run-setup.md) *Guided First-Run Setup*: Yu guides a fresh install through terms (BR-047), the Google project and client (Personal mode first, fallback with 7-day expiry), Google's client JSON, connecting YouTube, loading playlists, and optional first route, lookback and schedule; no haul before setup, scheduled hauls off until turned on; progress read from real state; resume, re-entry and failure messages. New [BR-050](requirements/br-050-installation-guide-and-setup-script.md) *Installation Guide and Setup Script*. [Index](index.md): two rows and two open questions (credential entry and storage, architect; Personal mode with YouTube scopes, owner).
 
 ## 2026-12-11
 
