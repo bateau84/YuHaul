@@ -396,7 +396,7 @@ export function BacktestView() {
           Backtest & Replay
         </h1>
       </div>
-      <YuStage prop="mirror" offline={mode === 'hypothetical' && routesState === 'error'} />
+      <YuStage prop="clipboard" offline={mode === 'hypothetical' && routesState === 'error'} />
 
       <div className="u-flex u-gap-8 u-mb-16" role="tablist" aria-label="Backtest mode">
         <button

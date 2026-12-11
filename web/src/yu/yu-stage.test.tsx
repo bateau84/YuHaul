@@ -7,6 +7,7 @@ import { YuStage } from '../components/ui'
 import { Yu } from './Yu'
 import { YuLooksSettings } from './YuLooksSettings'
 import { todaysLook } from './wardrobe'
+import { propBoxes } from './stageLayout'
 import { moods } from './mood'
 import { outfits } from './calendar'
 import { setYuPrefs } from './prefs'
@@ -524,6 +525,10 @@ describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
       // Lively is still visible: the outfit and scene move more.
       expect(svg()).toHaveClass('yu--lively')
       unmount()
+      // Settings' wrench turn belongs to Ready only.
+      const ws = renderStage(<YuStage mood={mood} prop="workshop" greet={false} />)
+      expect(watch(30_000, 500).size, `${mood} in the workshop`).toBe(0)
+      ws.unmount()
     }
     setYuPrefs({ motion: 'cozy' })
     renderStage(<YuStage mood="ready" greet={false} />)
@@ -636,11 +641,11 @@ describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
     expect(stage().querySelector('.yu-scene-slot [data-extra="pumpkin"]')).not.toBeNull()
   })
 
-  it('a set piece gives the talk column its right margin so bubbles never cover it', () => {
+  it('a set piece gives the bubbles their right margin on phones so they never cover it (desktop keeps 152 px always)', () => {
     at(new Date(2026, 11, 9, 12, 0))
     renderStage(<YuStage mood="ready" />)
     expect(stage()).toHaveClass('yu-stage--slot')
-    expect(css).toMatch(/\.yu-stage--slot \.yu-stage__talk \{[^}]*padding-right: var\(--yu-talk-margin\)/)
+    expect(css).toMatch(/\.yu-stage--slot \.yu-stage__bubbles \{[^}]*padding-right: var\(--yu-talk-margin\)/)
     expect(css).toMatch(/\.yu-scene-slot \{[^}]*z-index/)
   })
 
@@ -782,18 +787,34 @@ describe('Lucia day, the witch hat and night-readable extras (design §6.3, §6.
     expect(witch.container.querySelector('.yu-witch-tip')).not.toBeNull()
   })
 
-  it('the witch hat (25–31 Oct) has a light rim at dusk and night and a darker rim by day', () => {
-    const rim = (sky: Parameters<typeof Yu>[0]['sky']) => {
+  // Revised 2026-12-11 after the PR #29 review: one outlined treatment on
+  // every sky (contrast.test.ts checks the colours at the glyphs' real rows).
+  const everySky = [
+    { sky: 'morning', lightNight: false },
+    { sky: 'day', lightNight: false },
+    { sky: 'dusk', lightNight: false },
+    { sky: 'night', lightNight: false },
+    { sky: 'night', lightNight: true },
+  ] as const
+
+  it('the witch hat has a light rim over a dark edge on every sky, the edge drawn first', () => {
+    for (const sky of everySky) {
       const r = render(<Yu mood="ready" outfit="halloween" sky={sky} />)
-      const strokes = [...r.container.querySelectorAll('[data-outfit="halloween"] [data-rim]')].map((e) => e.getAttribute('stroke'))
+      const hat = r.container.querySelector('[data-outfit="halloween"]')!
+      const rims = [...hat.querySelectorAll('[data-rim]')]
+      const edges = [...hat.querySelectorAll('[data-rim-edge]')]
+      expect(rims).toHaveLength(3)
+      expect(edges).toHaveLength(3)
+      expect(new Set(rims.map((e) => e.getAttribute('stroke')))).toEqual(new Set(['#d9c8ff']))
+      expect(new Set(edges.map((e) => e.getAttribute('stroke')))).toEqual(new Set(['#2b1a05']))
+      // Brim and cone: 1.8 units over a 5.8-unit edge.
+      expect(rims.filter((e) => e.getAttribute('stroke-width') === '1.8')).toHaveLength(2)
+      expect(edges.filter((e) => e.getAttribute('stroke-width') === '5.8')).toHaveLength(2)
+      // Every edge comes before every rim in drawing order.
+      const all = [...hat.querySelectorAll('[data-rim], [data-rim-edge]')]
+      expect(all.slice(0, 3).every((e) => e.hasAttribute('data-rim-edge')), JSON.stringify(sky)).toBe(true)
       r.unmount()
-      return [...new Set(strokes)]
     }
-    expect(rim({ sky: 'night', lightNight: false })).toEqual(['#b69cff'])
-    expect(rim({ sky: 'night', lightNight: true })).toEqual(['#b69cff'])
-    expect(rim({ sky: 'dusk', lightNight: false })).toEqual(['#b69cff'])
-    expect(rim({ sky: 'day', lightNight: false })).toEqual(['#8b5cf6'])
-    expect(rim({ sky: 'morning', lightNight: false })).toEqual(['#8b5cf6'])
     // The pumpkin stays in the scenery slot; nothing is held.
     at(new Date(2026, 9, 31, 22, 0))
     renderStage(<YuStage mood="ready" prop="magnifier" />)
@@ -801,33 +822,148 @@ describe('Lucia day, the witch hat and night-readable extras (design §6.3, §6.
     expect(stage().querySelector('.yu-scene-slot [data-extra="pumpkin"]')).not.toBeNull()
   })
 
-  it('"z z" and "?" follow the sky actually shown: ink on light skies, light on dusk and night', () => {
-    const fill = (mood: 'out-of-fuel' | 'stuck', sky: Parameters<typeof Yu>[0]['sky']) => {
-      const r = render(<Yu mood={mood} sky={sky} />)
-      const f = r.container.querySelector('[data-extra-mood]')!.getAttribute('fill')
-      r.unmount()
-      return f
-    }
+  it('"z z" and "?" are a light fill over an ink outline painted under it, on every sky', () => {
     for (const mood of ['out-of-fuel', 'stuck'] as const) {
-      expect(fill(mood, { sky: 'morning', lightNight: false })).toBe('#2b1a05')
-      expect(fill(mood, { sky: 'day', lightNight: false })).toBe('#2b1a05')
-      expect(fill(mood, { sky: 'night', lightNight: true })).toBe('#2b1a05')
-      expect(fill(mood, { sky: 'dusk', lightNight: false })).toBe('#fff3e0')
-      expect(fill(mood, { sky: 'night', lightNight: false })).toBe('#fff3e0')
+      for (const sky of everySky) {
+        const r = render(<Yu mood={mood} sky={sky} />)
+        const g = r.container.querySelector('[data-extra-mood]')!
+        expect(g).toHaveAttribute('fill', '#fff3e0')
+        expect(g).toHaveAttribute('stroke', '#2b1a05')
+        expect(g).toHaveAttribute('stroke-width', '4')
+        expect(g).toHaveAttribute('paint-order', 'stroke')
+        expect(g).toHaveAttribute('stroke-linejoin', 'round')
+        r.unmount()
+      }
     }
   })
 
-  it('the Settings sky preview decides the colours, not the clock', () => {
+  it('a Settings sky preview needs nothing special: the same treatment on any previewed sky', () => {
     at(new Date(2026, 9, 28, 12, 0)) // a Halloween day
     const r = renderStage(<YuStage mood="out-of-fuel" previewSky={{ sky: 'night', lightNight: false }} />)
     expect(stage().querySelector('[data-extra-mood="zz"]')).toHaveAttribute('fill', '#fff3e0')
-    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#b69cff')
+    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#d9c8ff')
     expect(stage().querySelector('[data-extra="bats"] path')).toHaveAttribute('stroke', '#cbbfe6')
     r.unmount()
     at(new Date(2026, 9, 28, 23, 0)) // a Halloween night, previewing day
     renderStage(<YuStage mood="out-of-fuel" previewSky={{ sky: 'day', lightNight: false }} />)
-    expect(stage().querySelector('[data-extra-mood="zz"]')).toHaveAttribute('fill', '#2b1a05')
-    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#8b5cf6')
+    expect(stage().querySelector('[data-extra-mood="zz"]')).toHaveAttribute('stroke', '#2b1a05')
+    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#d9c8ff')
     expect(stage().querySelector('[data-extra="bats"]')).toBeNull()
+  })
+})
+
+describe("Yu's workshop on Settings (design §7 workshop props, §8)", () => {
+  const svg = () => stage().querySelector('svg.yu')!
+  const flourish = () => svg().getAttribute('data-flourish')
+  const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+  function at(date: Date) {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(date)
+  }
+  const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+  function watch(ms: number, step = 100): Set<string> {
+    const seen = new Set<string>()
+    for (let t = 0; t < ms; t += step) {
+      advance(step)
+      const f = flourish()
+      if (f) seen.add(f)
+    }
+    return seen
+  }
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('draws a wrench and an open toolbox in front of the mood extras, with every mood', () => {
+    for (const mood of moods) {
+      const { container, unmount } = render(<Yu mood={mood} prop="workshop" outfit="christmas" />)
+      const ws = container.querySelector('g[data-prop="workshop"]')!
+      expect(ws, mood).not.toBeNull()
+      expect(ws.querySelector('.yu-wrench')).not.toBeNull()
+      expect(ws.querySelector('[data-toolbox]')).not.toBeNull()
+      // Drawn after the mood extras: Hauling's speed lines pass behind the toolbox.
+      const extras = container.querySelector('[data-extra-mood], .yu-speed, .yu-twinkle')
+      if (extras) expect(extras.compareDocumentPosition(ws) & Node.DOCUMENT_POSITION_FOLLOWING, mood).toBeTruthy()
+      unmount()
+    }
+  })
+
+  it("the model's wrench boxes match the drawn wrench (head, handle and ring with their ink outline)", () => {
+    const { container } = render(<Yu mood="ready" prop="workshop" />)
+    const outline = container.querySelector('.yu-wrench path')!
+    const ring = container.querySelector('.yu-wrench circle')!
+    const n = outline.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number)
+    // M x0 y0 L x1 y1 M ax ay a r r 0 1 0 dx dy
+    const [x0, y0, x1, y1, ax, ay, r, , , , , dx, dy] = n
+    const half = Number(outline.getAttribute('stroke-width')) / 2
+    // The open-jaw arc: large arc, counter-clockwise, from (ax, ay) to (bx, by).
+    const [bx, by] = [ax + dx, ay + dy]
+    const [mx, my, d] = [(ax + bx) / 2, (ay + by) / 2, Math.hypot(dx, dy)]
+    const h = Math.sqrt(r * r - (d * d) / 4)
+    const centres = [[mx - (h * dy) / d, my + (h * dx) / d], [mx + (h * dy) / d, my - (h * dx) / d]]
+    const pts: number[][] = []
+    for (const [cx, cy] of centres) {
+      const a1 = Math.atan2(ay - cy, ax - cx)
+      let span = a1 - Math.atan2(by - cy, bx - cx)
+      while (span < 0) span += 2 * Math.PI
+      if (span <= Math.PI) continue
+      for (let i = 0; i <= 200; i++) pts.push([cx + r * Math.cos(a1 - (span * i) / 200), cy + r * Math.sin(a1 - (span * i) / 200)])
+    }
+    const extent = (ps: number[][], pad: number) => ({
+      x: Math.min(...ps.map((p) => p[0])) - pad,
+      y: Math.min(...ps.map((p) => p[1])) - pad,
+      r: Math.max(...ps.map((p) => p[0])) + pad,
+      b: Math.max(...ps.map((p) => p[1])) + pad,
+    })
+    const [cx, cy, rr] = ['cx', 'cy', 'r'].map((a) => Number(ring.getAttribute(a)))
+    const ringPad = rr + Number(ring.getAttribute('stroke-width')) / 2
+    const headE = extent(pts, half)
+    const handleE = extent([[x0, y0], [x1, y1]], half)
+    const handleWithRing = { x: Math.min(handleE.x, cx - ringPad), y: handleE.y, r: handleE.r, b: Math.max(handleE.b, cy + ringPad) }
+    const [head, handle] = propBoxes('workshop')
+    const near = (box: { x: number; y: number; w: number; h: number }, e: typeof headE, what: string) => {
+      for (const [k, got, want] of [['x', box.x, e.x], ['y', box.y, e.y], ['right', box.x + box.w, e.r], ['bottom', box.y + box.h, e.b]] as const)
+        expect(Math.abs(got - want), `${what} ${k}: model ${got} drawing ${want.toFixed(2)}`).toBeLessThanOrEqual(0.6)
+    }
+    near(head, headE, 'head')
+    near(handle, handleWithRing, 'handle')
+  })
+
+  it('Lively adds a wrench turn to Ready on Settings only', () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 3, 14, 12, 0))
+    // Math.random 0.99 picks the last flourish of the set: the wrench turn.
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    const ws = renderStage(<YuStage mood="ready" prop="workshop" greet={false} />)
+    expect(watch(14_100)).toEqual(new Set(['wrench-turn']))
+    ws.unmount()
+    renderStage(<YuStage mood="ready" prop="mirror" greet={false} />)
+    expect(watch(14_100)).not.toContain('wrench-turn')
+  })
+
+  it('the wrench turn lasts 0.8 s, rotates to −15° about the ring and back, and plays only when animated', () => {
+    expect(css).toMatch(/@keyframes yu-flourish-wrench \{ 0%, 100% \{ transform: rotate\(0\); \} 50% \{ transform: rotate\(-15deg\); \} \}/)
+    expect(css).toMatch(/\.yu--animated\[data-flourish='wrench-turn'\] \.yu-wrench \{ animation: yu-flourish-wrench 0\.8s ease-in-out 1; transform-box: view-box; transform-origin: 8\.7px 74px; \}/)
+  })
+
+  it('no wrench turn under Cozy, Still, reduced motion or Pause', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+    at(new Date(2026, 3, 14, 12, 0))
+    for (const motion of ['cozy', 'still'] as const) {
+      setYuPrefs({ motion })
+      const r = renderStage(<YuStage mood="ready" prop="workshop" greet={false} />)
+      expect(watch(30_000, 500).size, motion).toBe(0)
+      r.unmount()
+    }
+    setYuPrefs({ motion: 'lively' })
+    mockReducedMotion(true)
+    const reduced = renderStage(<YuStage mood="ready" prop="workshop" greet={false} />)
+    expect(watch(30_000, 500).size).toBe(0)
+    expect(svg()).not.toHaveClass('yu--animated')
+    reduced.unmount()
+    mockReducedMotion(false)
+    renderStage(<YuStage mood="ready" prop="workshop" greet={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Pause animation' }))
+    expect(watch(30_000, 500).size).toBe(0)
   })
 })

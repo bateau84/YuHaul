@@ -4,7 +4,8 @@
 //      right hand x 117–140, mood extras above the right hand.
 //   2. The scenery slot: bottom right, standing on the ground line.
 //   3. The sky corner: Pause in the corner, moon or sun to its left, bats left
-//      of the moon.
+//      of the moon. On phones the moon, sun and bats move into the strip
+//      above Yu's box (§7 part 2), so labels and bubbles never cover them.
 //   4. Sky and ground textures behind everything.
 // The stage passes the scenery slot and the talk margin to yu.css as CSS
 // variables, so the drawing and the zone test share those numbers. The sky
@@ -39,7 +40,9 @@ interface Metrics {
   yuWidth: number
   // Scenery slot, measured from the stage's right and bottom edges.
   slot: { w: number; h: number; right: number; bottom: number; scale: number; gap: number }
-  // The talk column's right margin while a set piece is shown.
+  // The talk column's right margin: on desktop always (it clears Pause, the
+  // moon, the bats and the slot); on phones only for the bubbles, and only
+  // while a set piece is shown.
   talkMargin: number
 }
 
@@ -49,7 +52,7 @@ export const desktopMetrics: Metrics = {
   minHeight: 140,
   yuWidth: 120,
   slot: { w: 48, h: 56, right: 16, bottom: 20, scale: 1, gap: 4 },
-  talkMargin: 64,
+  talkMargin: 152,
 }
 
 export const phoneMetrics: Metrics = {
@@ -62,14 +65,22 @@ export const phoneMetrics: Metrics = {
   talkMargin: 36,
 }
 
-// Sky corner (yu.css .yu-celestial, .yu-stage__pause, .yu-bats).
+// Sky corner (yu.css .yu-celestial, .yu-stage__pause, .yu-bats). Phones
+// place the moon or sun and the bats above Yu's box, from the stage's
+// top-left corner.
 export const skyCorner = {
   pause: 28,
   celestial: 28,
   celestialRight: 64,
   celestialTop: 0.12,
   bats: { w: 40, h: 16, top: 8, clearance: 8 },
+  phone: {
+    celestial: { x: 52, y: 6, w: 20, h: 20 },
+    bats: { x: 12, y: 10, w: 28, h: 11 },
+  },
 } as const
+// The label row keeps clear of Pause on phones (yu.css .yu-stage__top).
+const PAUSE_ROOM = 36
 const PAUSE = skyCorner.pause
 const CELESTIAL = skyCorner.celestial
 const CELESTIAL_RIGHT = skyCorner.celestialRight
@@ -116,23 +127,40 @@ export function setPiecesFor(outfit: Outfit | null, sky: SkyState, solstice: boo
 
 // ---- Yu's box (drawing coordinates, 140 × 110) ----------------------------
 
-// One page prop per page (§7): left hand clipboard … map, right hand
-// magnifier and binoculars.
-export const yuProps = ['clipboard', 'clipboard-pencil', 'parcels', 'magnifier', 'binoculars', 'mirror', 'map'] as const
+// One page prop per page (§7): left hand clipboard … map and the workshop's
+// wrench and toolbox, right hand magnifier and binoculars.
+export const yuProps = ['clipboard', 'clipboard-pencil', 'parcels', 'magnifier', 'binoculars', 'mirror', 'map', 'workshop'] as const
 export type YuProp = (typeof yuProps)[number]
 
-const propBoxes: Record<YuProp, Box> = {
-  clipboard: { x: 2, y: 41, w: 20, h: 31 },
-  'clipboard-pencil': { x: 2, y: 41, w: 22, h: 37 },
-  parcels: { x: 2, y: 46, w: 22, h: 38 },
-  mirror: { x: 1.5, y: 41.5, w: 21, h: 44 },
-  map: { x: 0, y: 44, w: 24, h: 31 },
-  magnifier: { x: 115.5, y: 37.5, w: 24.5, h: 28.5 },
-  binoculars: { x: 118, y: 40, w: 20, h: 16 },
+const propBoxTable: Record<YuProp, Box[]> = {
+  clipboard: [{ x: 2, y: 41, w: 20, h: 31 }],
+  'clipboard-pencil': [{ x: 2, y: 41, w: 22, h: 37 }],
+  parcels: [{ x: 2, y: 46, w: 22, h: 38 }],
+  mirror: [{ x: 1.5, y: 41.5, w: 21, h: 44 }],
+  map: [{ x: 0, y: 44, w: 24, h: 31 }],
+  // Wrench head (with its ink outline), handle and ring, then the toolbox
+  // with its open lid standing on the ground. The lid's top corner tucks
+  // under the bumper (x 24), which is drawn after it.
+  workshop: [
+    { x: 8, y: 40.1, w: 18.5, h: 17.8 },
+    { x: 2.6, y: 48.9, w: 18.5, h: 31.2 },
+    { x: 0, y: 76.5, w: 24, h: 26 },
+  ],
+  magnifier: [{ x: 115.5, y: 37.5, w: 24.5, h: 28.5 }],
+  binoculars: [{ x: 118, y: 40, w: 20, h: 16 }],
 }
 
-export function propBox(prop: YuProp): Box {
-  return propBoxes[prop]
+export function propBoxes(prop: YuProp): Box[] {
+  return propBoxTable[prop]
+}
+
+// The wrench's head and handle through Lively's wrench turn (to −15° about
+// the ring at 8.7, 74): the head moves up and left.
+export function wrenchTurnBoxes(): Box[] {
+  return [
+    { x: 1.1, y: 39.6, w: 25.4, h: 18.3 },
+    { x: 2.6, y: 47.2, w: 18.5, h: 32.9 },
+  ]
 }
 
 // Including the room each part moves through when animated.
@@ -200,7 +228,9 @@ const CHROME = { phone: 48, desktop: 96 }
 export interface StageLayout {
   width: number
   yu: Box
+  // The bubbles (the talk column below the label row) and the label row.
   talk: Box
+  labelRow: Box
   pause: Box
   celestial: Box | null
   bats: Box | null
@@ -218,16 +248,24 @@ export function layoutStage(viewport: number, pieces: SetPiece[], sky: SkyState,
   const yuH = (m.yuWidth * 110) / 140
   const yu = { x: m.pad, y: H - m.pad - yuH, w: m.yuWidth, h: yuH }
   const talkX = m.pad + m.yuWidth + m.gap
-  const margin = pieces.length > 0 ? m.talkMargin : 0
-  const talk = { x: talkX, y: m.pad, w: W - m.pad - margin - talkX, h: H - 2 * m.pad }
+  const bubbleMargin = phone ? (pieces.length > 0 ? m.talkMargin : 0) : m.talkMargin
+  const labelMargin = phone ? PAUSE_ROOM : m.talkMargin
+  const talk = { x: talkX, y: m.pad, w: W - m.pad - bubbleMargin - talkX, h: H - 2 * m.pad }
+  const labelRow = { x: talkX, y: m.pad, w: W - m.pad - labelMargin - talkX, h: PAUSE }
   const pause = { x: W - m.pad - PAUSE, y: m.pad, w: PAUSE, h: PAUSE }
   const darkNight = sky.sky === 'night' && !sky.lightNight
   const sunUp = sky.sky === 'morning' || sky.sky === 'day'
-  const celestial = darkNight || sunUp ? { x: W - CELESTIAL_RIGHT - CELESTIAL, y: CELESTIAL_TOP * H, w: CELESTIAL, h: CELESTIAL } : null
-  const bats =
-    outfit === 'halloween' && sky.sky === 'night'
-      ? { x: W - CELESTIAL_RIGHT - CELESTIAL - BATS.clearance - BATS.w, y: BATS.top, w: BATS.w, h: BATS.h }
-      : null
+  const showBats = outfit === 'halloween' && sky.sky === 'night'
+  const celestial = !(darkNight || sunUp)
+    ? null
+    : phone
+      ? { ...skyCorner.phone.celestial }
+      : { x: W - CELESTIAL_RIGHT - CELESTIAL, y: CELESTIAL_TOP * H, w: CELESTIAL, h: CELESTIAL }
+  const bats = !showBats
+    ? null
+    : phone
+      ? { ...skyCorner.phone.bats }
+      : { x: W - CELESTIAL_RIGHT - CELESTIAL - BATS.clearance - BATS.w, y: BATS.top, w: BATS.w, h: BATS.h }
   const s = m.slot
   const slot = { x: W - s.right - s.w, y: H - s.bottom - s.h, w: s.w, h: s.h }
   // Right-aligned, standing on the slot's floor.
@@ -240,7 +278,7 @@ export function layoutStage(viewport: number, pieces: SetPiece[], sky: SkyState,
     placed.unshift({ id: p.id, box: { x: right - w, y: slot.y + slot.h - h, w, h } })
     right -= w + s.gap
   }
-  return { width: W, yu, talk, pause, celestial, bats, slot, pieces: placed }
+  return { width: W, yu, talk, labelRow, pause, celestial, bats, slot, pieces: placed }
 }
 
 // CSS variables the stage sets so yu.css draws the zones from these numbers.
