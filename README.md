@@ -14,7 +14,7 @@ Every decision is recorded, so YuHaul can always answer *why was this video adde
 
 ## The Depot Board
 
-YuHaul is run from a web interface that works on desktop and phone. Its home page is a departures board for your routes, with **Yu** beside it telling you, in plain words, how things stand.
+YuHaul is run from a web interface that works on desktop and phone. Its home page is a departures board for your routes, with **Yu** beside it telling you, in plain words, how things stand. Under the board, **Just delivered** is a stack of postcards you flip through, one per delivered video, each with its own Yu cover art: Yu posing for the video's genre, drawn in your browser (no YouTube images).
 
 ![The Board on a desktop: Yu is proud of four deliveries in haul 42; the departures board shows three routes on time, three videos in the holding bay, no errors, and 26 turned away and 4 with no entry; Just delivered lists four videos.](docs/assets/screenshot-board-desktop.png)
 

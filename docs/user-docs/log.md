@@ -11,6 +11,8 @@ timestamp: 2026-12-11T00:00:00Z
 ## 2026-12-11
 
 - **YouTube attribution (branch `feat/youtube-attribution-impl`, unreleased).** [Using YuHaul](/docs/user-docs/user-guide.md), Finding your way: the "from YouTube ⓘ" / "names from YouTube ⓘ" label, its popover, and **Watch on YouTube ↗** (BR-048).
+- **Just delivered is a postcard stack with Yu cover art (branch `feat/just-delivered-postcards`):** [Using YuHaul](/docs/user-docs/user-guide.md) describes the stack, flipping, the postmark and stamp, and how the cover art is chosen; the [README](/README.md) mentions it. The Board screenshots still show the earlier list.
+
 - **Yu is a TV on a cart (branch `feat/yu-tv-cart`):** the [README](/README.md) hero and moods picture are redrawn from the new look and the text names it and the **Classic** option; [Using YuHaul](/docs/user-docs/user-guide.md) describes Yu as a TV on a rolling cart, the screen glow at night, the dimmed screen when out of fuel, the shelf, and **Settings → Yu & looks → Yu's look**. The Board screenshots still show the Classic van.
 
 - **Updated for `v1.12.0`:** [Using YuHaul](/docs/user-docs/user-guide.md) now describes `v1.12.0`. It covers the schedule's time zone and **Next haul** on the Board as released (PR #35), the compact haul video list (PR #36, `v1.11.0`), and the Lucia crown, witch hat and outlined extras as shipped (PR #31, `v1.9.0`). Both items left the Coming list. [Upgrade notes](/docs/user-docs/upgrade-notes.md) has table rows for `v1.9.0` to `v1.12.0` (no migration since 35, read from each tag), and the schedule time zone section heading now ends `(v1.12.0)` instead of "(unreleased)".
