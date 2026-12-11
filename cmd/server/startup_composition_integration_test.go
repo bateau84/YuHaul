@@ -34,6 +34,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/config"
 	"github.com/bateau84/YuHaul/internal/pipeline"
 	"github.com/bateau84/YuHaul/internal/router"
+	"github.com/bateau84/YuHaul/internal/scheduler"
 	"github.com/bateau84/YuHaul/internal/server"
 	"github.com/bateau84/YuHaul/internal/state"
 	"github.com/bateau84/YuHaul/internal/store"
@@ -62,6 +63,16 @@ func TestMain(m *testing.M) {
 		}
 		if v := os.Getenv(childOverviewEnv); v != "" {
 			testServerOptions = append(testServerOptions, server.WithOverviewProvider(stuckOverview{mode: v}))
+		}
+		if v := os.Getenv(childScheduleClockEnv); v != "" {
+			scheduleClock = fileClock(v)
+		}
+		if v := os.Getenv(childSchedulerTickEnv); v != "" {
+			d, err := time.ParseDuration(v)
+			if err != nil {
+				panic(err)
+			}
+			testSchedulerOptions = append(testSchedulerOptions, scheduler.WithTickInterval(d))
 		}
 		main()
 		os.Exit(0)
