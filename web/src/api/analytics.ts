@@ -1,4 +1,4 @@
-import type { ChannelsReport, ChannelDetail, TrendBucket, RouteMatchRate, RetentionPlaylist } from '../types'
+import type { ChannelsReport, ChannelDetail, TrendBucket, RouteMatchRate, RetentionPlaylist, QuotaBudget, QuotaBreakdown } from '../types'
 import { api } from './core'
 
 /** An inclusive range of UTC days (YYYY-MM-DD); omitted means all time. */
@@ -54,15 +54,7 @@ export async function getRouteMatchRates(
   return { ...data, routes: data.routes ?? [] }
 }
 
-export async function getQuota(): Promise<{
-  budget: {
-    daily_limit: number
-    consumed_today: number
-    remaining: number
-    reset_at?: string
-  }
-  breakdown: { operation_type: string; units_consumed: number; call_count: number }[]
-}> {
+export async function getQuota(): Promise<{ budget: QuotaBudget; breakdown: QuotaBreakdown[] }> {
   return api('/api/analytics/quota')
 }
 

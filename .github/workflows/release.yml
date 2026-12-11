@@ -53,6 +53,8 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm test
+      - name: Type-check the API contract tests
+        run: npx tsc --noEmit -p tsconfig.contract.json
       - run: npm run build
 
   verify-release:

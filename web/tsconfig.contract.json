@@ -1,0 +1,6 @@
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": { "tsBuildInfoFile": null, "types": ["vite/client", "@testing-library/jest-dom/vitest"] },
+  "include": ["src/vite-env.d.ts", "src/api/analytics-quota.contract.test.tsx"],
+  "exclude": []
+}

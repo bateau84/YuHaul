@@ -8,8 +8,11 @@ import type { QuotaBreakdown, QuotaBudget } from '../types'
 import golden from './contracts/analytics-quota.golden.json'
 
 // The same golden is decoded from the real server handler by
-// internal/stats/quota_contract_test.go. If either side renames a field,
-// one of the two tests fails.
+// internal/stats/quota_contract_test.go. getQuota (and so QuotaView) is typed
+// with QuotaBudget/QuotaBreakdown, the types named below; `npm run lint`
+// type-checks this file through tsconfig.contract.json, so renaming a field in
+// those types fails here, and the render test fails if the view stops showing
+// a golden value.
 
 const budgetKeys: (keyof QuotaBudget)[] = ['daily_limit', 'consumed_today', 'remaining', 'reset_at']
 const breakdownKeys: (keyof QuotaBreakdown)[] = ['operation_type', 'units_consumed', 'call_count']
@@ -42,6 +45,7 @@ describe('GET /api/analytics/quota wire contract', () => {
     expect(strip).toHaveTextContent('Daily limit1000')
     expect(strip).toHaveTextContent('Used today151')
     expect(strip).toHaveTextContent('Left849')
+    expect(screen.getByText(/^Resets at /)).toHaveTextContent(new Date(golden.budget.reset_at).toLocaleString())
     expect(errors.mock.calls.flat().join(' ')).not.toMatch(/unique "key"/)
   })
 })
