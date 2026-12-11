@@ -8,6 +8,23 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **The phone fold, second round: chosen from the measurements** (coder's WIP `e28e23d`, 8 cases at 360 × 740, all failing: no zone 6 px below the bar, named zone 24 px below). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 “The phone fold (US-101)”, rules 1, 3 and 7 and a new fold budget.
+  - **Measured:**
+    - the Christmas countdown costs 0 px, and every board row is one line, 32–34 px;
+    - a named zone wraps the Next haul line, 17–18 px, because the US locale uses a 12-hour clock;
+    - the stage is 124 px, and the heading plus label take about 50 px;
+    - the counter ends 21 px above the first title line.
+  - **Chosen:**
+    - board rows at 28 px (≥ 28 px over 7 rows; targets stay ≥ 24 px);
+    - "Postcard {i} of {n}" on the source label's line (21 px, measured).
+
+    Expected: named zone ≥ 25 px above the bar, no zone ≥ 43 px above, against the 4 px required.
+  - **Not chosen:**
+    - a shorter clock format at ≤ 480 px: it breaks the locale format and "Next haul today at 9 AM · New York time" still wraps at 360 px;
+    - tighter margins: not needed.
+  - **Corrected:** rule 3 said the named-zone line doesn't wrap at 360 px. With a 12-hour clock it does, and the budget now includes it.
+  - **For the coder:** apply rules 1 and 7 as written and measure the 8 cases again. The PR records the numbers.
+
 - **The phone fold (US-101) with the postcard stack, Christmas and named zones** (PR #40 rebased on #39 and #41, `feb6cd0`; designer's ruling). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md): new §9.1 “The phone fold (US-101)”, the Next haul bullet, §6.4 Christmas row, the postcard stack's Board context and attribution notes, §11 item 10. [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) “Phone fold (US-101)” now points there. Also [US-101](/docs/design/user-stories/us-101-glance-at-the-depot.md) and [SC-101](/docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md) step 3.
   - **Measured at 360 × 740** (coder, with the art label on its own line, "Next haul today at 03:00 PM" and the 128 × 72 picture):
     - 14 Apr: picture bottom 686, first title line 641.

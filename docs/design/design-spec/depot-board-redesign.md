@@ -398,7 +398,7 @@ The first item in Just delivered is identified by its title. The card's picture 
 Each extra route row costs one line, and the fold moves by that much; a board with more routes is expected to scroll.
 
 **Layout at 480 px and narrower.** These rules always apply at those widths; they are not fallbacks.
-1. **One line per board row** (§11 item 10), with compact status words:
+1. **One line per board row** (§11 item 10), **28 px high**: one text line with 5 px above and below it. That is still at least 24 px of target, with the §10.2 focus ring drawn in the gap between rows. Compact status words:
    - "● ON TIME", "○ QUIET", "▲ {d} DAYS" and "▲ 30+ DAYS", whose words "NOTHING IN" are visually hidden but read;
    - "PARKED";
    - the last-stop tag reads "LAST" (accessible text "last stop");
@@ -406,7 +406,8 @@ Each extra route row costs one line, and the fold moves by that much; a board wi
 
    A route name longer than the space left wraps (it is never cut off). The reference names fit on one line.
 2. **The board header** drops its visible "Departures · " prefix; the visually hidden caption still names the board.
-3. **The Next haul line names a zone by its place:** the IANA zone's last part, with underscores read as spaces. "· New York time" stands for "· America/New_York time" and "· Oslo time" for "· Europe/Oslo time". The time element's accessible text says the same. `Etc/…` zones keep their short name ("· UTC time"). With this, the line doesn't wrap at 360 px.
+3. **The Next haul line names a zone by its place:** the IANA zone's last part, with underscores read as spaces. "· New York time" stands for "· America/New_York time" and "· Oslo time" for "· Europe/Oslo time". The time element's accessible text says the same. `Etc/…` zones keep their short name ("· UTC time").
+   - With a 12-hour clock and a named zone, the line wraps to two lines at 360 px ("Next haul today at 09:00 AM · New York time"), about 18 px. The fold budget below includes that line; the clock keeps the viewer's locale format.
 4. **The Christmas countdown** moves into the header line, right-aligned, as "🎄 {n} DAYS". Its accessible text is "{n} days to Christmas Eve", and the tree is hidden. If the header line can't hold it at that width, the countdown isn't shown on the Board. The haul's numbers always win.
 5. **Seasonal board decoration adds no height:**
    - the string lights sit on the board panel's top border;
@@ -417,7 +418,19 @@ Each extra route row costs one line, and the fold moves by that much; a board wi
    - 10 px top padding in the Just delivered panel;
    - no extra gap between the heading and the source label's line.
 7. **The source label** "from YouTube · art by YuHaul ⓘ" keeps its own line under the heading: it doesn't fit beside "Just delivered" at 360 px. It is never shortened or hidden to save space.
+   - **"Postcard {i} of {n}" shares that line,** at its left, with the label at its right. It leaves the text column beside the card, so the title starts level with the top of the card.
+   - Reading order: the heading, then the counter, then the label, then the card and title. The label still comes before the YouTube data, and the counter is YuHaul's own text.
+   - With one delivery there is no counter, and the line holds only the label.
 8. **Below 400 px** the card's picture is 128 × 72 (“Just delivered — the postcard stack”, Board context).
+
+**Fold budget at 360 × 740** (from the measurement of rules 1–8 before the two changes above; reference state):
+
+| Case | First title line before the changes | Rule 1, 32–34 px rows → 28 px (7 rows) | Rule 7, counter on the label line | Expected after |
+|---|---|---|---|---|
+| No zone | 6 px below the bar | ≥ 28 px | 21 px (the measured gap between the counter and the first title line) | ≥ 43 px above |
+| Named zone (12-hour clock, line wraps) | 24 px below the bar | ≥ 28 px | 21 px | ≥ 25 px above |
+
+Both clear the pass condition (≥ 4 px above) by at least 21 px. The stage, the heading and the margins are unchanged. Not used: a shorter clock format (it would break the locale format used everywhere else and still not stop the zone line wrapping) and tighter margins.
 
 **Check:**
 - **Pass condition:** in the reference state, at 360 × 740, the bottom of the first title line is at least 4 px above the bottom bar's top edge.
