@@ -8,7 +8,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 # Using YuHaul
 
-This guide describes the web interface as released in `v1.8.2`. Where something is planned but not released yet, it says **coming**.
+This guide describes the web interface as released in `v1.12.0`. Where something is planned but not released yet, it says **coming**.
 
 YuHaul checks the channels you subscribe to on a schedule, tests each new video against your routes, and adds the videos that pass to YouTube playlists. Each check is called a **haul**. The home page, the **Board**, shows the latest haul like a departures board, with **Yu**, a small orange moving van, telling you in words how things stand.
 
@@ -64,7 +64,7 @@ From top to bottom:
 3. **Just delivered**: up to six videos from that haul, each linking to its journey. While a haul is running, this place shows the haul's phases and a stop control instead.
 4. **Haul Now** and **Test drive (dry run)**, the latest haul's status line and today's quota.
 
-Under the board's header, **Next haul** says when the next scheduled haul is due, in your browser's time zone, for example "Next haul today at 12:00". When your browser's clock differs from the schedule's zone at that time it adds the zone ("Next haul tomorrow at 00:00 · America/New_York time"). It says "Scheduling is off." when there is no schedule, and "▲ Scheduled hauls stopped: …" when the schedule can't start hauls. The line links to Settings → Schedule. *(Unreleased: branch `feat/schedule-browser-timezone-impl`.)*
+Under the board's header, **Next haul** says when the next scheduled haul is due, in your browser's time zone, for example "Next haul today at 12:00". When your browser's clock differs from the schedule's zone at that time it adds the zone ("Next haul tomorrow at 00:00 · America/New_York time"). It says "Scheduling is off." when there is no schedule, and "▲ Scheduled hauls stopped: …" when the schedule can't start hauls. The line links to Settings → Schedule. *(Since `v1.12.0`.)*
 
 ![The Board on a phone: the same haul in a single column, with the bottom bar for Board, Routes, Hauls, Videos and More.](../assets/screenshot-board-phone.png)
 
@@ -89,7 +89,7 @@ When several apply, the first one in this list wins:
 
 Yu says only what the data shows: no guessed causes, counts or promises.
 
-**Outfits follow the calendar** (New Year, deep winter, spring, Easter, 17 May, summer, Midsummer's Eve, autumn, Halloween and Christmas, with a lantern and a greeting on the winter solstice), using your device's date. **The sky follows the time of day** (morning, day, dusk, night, and the light summer night) using a fixed light table for southern Norway; no location is asked for. At night Yu turns the headlights on but is not asleep.
+**Outfits follow the calendar** (New Year, deep winter, spring, Easter, 17 May, summer, Midsummer's Eve, autumn, Halloween (a witch hat, since `v1.9.0`), Christmas, and Lucia day on 13 December (a candle crown in place of the Santa hat, since `v1.9.0`), with a lantern and a greeting on the winter solstice), using your device's date. Small extras such as "z z", "?" and the bats are outlined so they stay readable on every sky. **The sky follows the time of day** (morning, day, dusk, night, and the light summer night) using a fixed light table for southern Norway; no location is asked for. At night Yu turns the headlights on but is not asleep.
 
 Each page gives Yu a small prop (a clipboard on Routes, Backtest and History, binoculars on Insights, and so on). On Settings Yu is in the workshop with a wrench and an open toolbox; while you preview an outfit or a sky, Yu holds a mirror instead.
 
@@ -115,7 +115,7 @@ In **Settings → Yu & looks**. These are saved in this browser only and apply a
 
 ## Hauls and journeys
 
-The **Hauls** page lists every haul with its type (scheduled, manual, test drive, replay, backtest), start time, status and number delivered. A haul's page shows a count strip (Picked up, Delivered, Turned away, No entry, Holding bay, Returned), its videos with an outcome filter, and the controls to stop, discard or mark a haul as ended where that is allowed. A count that is not known reads "Unknown", never 0.
+The **Hauls** page lists every haul with its type (scheduled, manual, test drive, replay, backtest), start time, status and number delivered. A haul's page shows a count strip (Picked up, Delivered, Turned away, No entry, Holding bay, Returned), its videos with an outcome filter (since `v1.11.0`, one compact row per video: the title, which links to the journey, the outcome and one short reason from the recorded facts; the per-route details are on the journey), and the controls to stop, discard or mark a haul as ended where that is allowed. A count that is not known reads "Unknown", never 0.
 
 A **journey** shows one video's path: one stop per route, in evaluation order, each with the conditions checked and the recorded value ("Title contains "live" → no ("Slow Tide - Ambient Mix")"), then the outcome. Opening a journey never uses YouTube quota, so it names the route that added the video rather than the playlist's name.
 
@@ -127,7 +127,7 @@ A **journey** shows one video's path: one stop per route, in evaluation order, e
 
 Hauls run on the schedule set in **Settings → Schedule**. The schedule is either a 5-field cron expression (`minute hour day-of-month month day-of-week`, with exact values, `*` and `*/n`; for example `0 6 * * *`) or `@every <duration>` (for example `@every 6h`). Edit the field and press **Save schedule**; an empty field turns scheduling off.
 
-**Time zone** *(unreleased: branch `feat/schedule-browser-timezone-impl`)*. Cron times are read in the **schedule's time zone**. Until you choose one it is the server's zone, UTC in the published image, so `0 6 * * *` means 06:00 UTC. To use your own zone, tick **Use this browser's time zone ({zone})** and press **Save schedule**. The card then says, for example, "Times are in Europe/Oslo (UTC+01:00 now)" and when the next haul is. Saving never starts a haul: when you change the schedule or its zone, times that have already passed are skipped. On clock-change nights a time in the skipped hour runs once at the end of the gap, and a time in the repeated hour runs once. `@every` schedules don't depend on the zone. In released versions up to `v1.8.2`, cron times are always read in the server's time zone.
+**Time zone** *(since `v1.12.0`)*. Cron times are read in the **schedule's time zone**: the zone you chose in Settings. Until you choose one it is the server's zone, UTC in the published image, so `0 6 * * *` means 06:00 UTC. To use your own zone, tick **Use this browser's time zone ({zone})** and press **Save schedule**. The card then says, for example, "Times are in Europe/Oslo (UTC+01:00 now)" and when the next haul is. Saving never starts a haul: when you change the schedule or its zone, times that have already passed are skipped. On clock-change nights a time in the skipped hour runs once at the end of the gap, and a time in the repeated hour runs once. `@every` schedules don't depend on the zone. Before `v1.12.0`, cron times were always read in the server's time zone.
 
 Since `v1.7.2`, restarting YuHaul does not start a haul by itself:
 
@@ -156,12 +156,10 @@ These are figures, not advice: since `v1.8.0` YuHaul no longer flags channels as
 
 ## Coming
 
-Planned and designed, but not in `v1.8.2`:
+Planned and designed, but not in `v1.12.0`:
 
 - **Keeper playlists** and measured *Kept* figures on Insights.
-- Setting the schedule in **your browser's time zone** instead of the server's (implemented on branch `feat/schedule-browser-timezone-impl`, not yet released).
 - **Terms of use and privacy policy** pages with an agreement screen.
-- More seasonal details, for example a Lucia day crown and a Halloween witch hat.
 
 ## Related
 

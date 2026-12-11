@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Status line updated (2026-12-11):** BR-016's AC4 note now says it was released in `v1.7.2` (PR #22) instead of naming its branch. No requirement changed.
+
 **BR-016 AC7 implemented (branch `feat/schedule-browser-timezone-impl`, not yet merged).** [BR-016](requirements/br-016-configurable-scheduled-runs.md) *Implementation status* now says AC7.1–AC7.8 and the AC4a/e/f and AC6 amendments are implemented there, with evidence in ARS-025 §9.1. No requirement text changed.
 
 **Schedule time zone: critic review wording (2026-12-11).** [BR-016](requirements/br-016-configurable-scheduled-runs.md): dated notes say that a "save" in AC4a and AC7.6 is one that changes the expression, the on/off state or the zone (an unchanged resend moves nothing), and that AC7.3's existing installations keep the server zone but follow AC7.4's clock-change rules; new AC7.8: when the saved zone cannot be loaded or the expression has no upcoming time, Settings and the Board say scheduled hauls are stopped and why, with no automatic fallback. Verification cases and the [index](index.md) row updated.

@@ -6,7 +6,7 @@ tags: [architecture, decision, yuhaul, playlists, quota, api, route-editor, sett
 timestamp: 2026-12-10T00:00:00Z
 ---
 
-**Status:** accepted technical decision (owner direction, 2026-12-10: fix after the Depot Board redesign). Implemented on branch `fix/playlist-list-quota` (migration `033_saved_playlist_list`). Independent review of `c46bcc6` accepted it with minor findings, which were fixed on the same branch (focus kept through the follow-up read after an unconfirmed refresh, focus to the connect link after `409`, a `dailyLimitExceeded` test). Not merged. P1–P14, W1–W5 and the composition check below passed (results in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md) Implementation record). The API contract is in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists); the picker's wording follows the designer's answers to D1–D5 (see [Designer questions](#designer-questions)).
+**Status:** accepted technical decision (owner direction, 2026-12-10: fix after the Depot Board redesign). Implemented in PR #17 (migration `033_saved_playlist_list`) and released in `v1.5.2` (`e8b84be`). Independent review of `c46bcc6` accepted it with minor findings, which were fixed on the same branch before merge (focus kept through the follow-up read after an unconfirmed refresh, focus to the connect link after `409`, a `dailyLimitExceeded` test). P1–P14, W1–W5 and the composition check below passed (results in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md) Implementation record). The API contract is in [ARS-001](../spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists); the picker's wording follows the designer's answers to D1–D5 (see [Designer questions](#designer-questions)).
 
 ## Decision
 
