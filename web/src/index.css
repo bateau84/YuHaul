@@ -161,6 +161,14 @@ a {
   padding: 16px;
 }
 
+/* Anchored targets (/settings#schedule and the like) keep the scroll area's
+   padding above them when scrolled into view, instead of sitting flush
+   against the header. */
+.main-scroll [id][tabindex='-1'],
+.main-scroll [tabindex='-1'].section-title {
+  scroll-margin-top: 16px;
+}
+
 /* One column for every page; page children keep their own margins. */
 .page-column {
   max-width: 1200px;

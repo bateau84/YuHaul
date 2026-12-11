@@ -93,6 +93,19 @@ describe('ScheduleSettings', () => {
     await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ schedule: '0 7 * * *' }))
   })
 
+  it('sends only the expression when the box is offered but left unticked', async () => {
+    setBrowserZone('America/New_York')
+    checkScheduleZone.mockResolvedValue(check('America/New_York', { equivalent_to_schedule_zone: false, utc_offset_seconds: -18000 }))
+    renderCard(savedOslo)
+    const box = await screen.findByRole('checkbox', { name: "Use this browser's time zone (America/New_York)" })
+    expect(box).not.toBeChecked()
+    updateSettings.mockResolvedValue({ schedule: '0 7 * * *', schedule_status: savedOslo } as Settings)
+    fireEvent.change(field(), { target: { value: '0 7 * * *' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(updateSettings).toHaveBeenCalledTimes(1))
+    expect(updateSettings.mock.calls[0][0]).toStrictEqual({ schedule: '0 7 * * *' })
+  })
+
   it('offers nothing for the same zone, and explains an equivalent one', async () => {
     renderCard(savedOslo)
     await waitFor(() => expect(checkScheduleZone).toHaveBeenCalled())

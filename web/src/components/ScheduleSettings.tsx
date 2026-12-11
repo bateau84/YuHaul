@@ -52,6 +52,8 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
   const [check, setCheck] = useState<ZoneCheck | undefined>(undefined)
   // The server refused this browser's zone on save: it is not offered again.
   const [refusedZone, setRefusedZone] = useState<string | null>(null)
+  // Where focus goes once a save has ended and its message has rendered.
+  const focusAfterSave = useRef<'field' | 'message' | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const warningRef = useRef<HTMLDivElement>(null)
@@ -101,6 +103,15 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
     focusedHash.current = true
     ;(warningRef.current ?? headingRef.current)?.focus()
   }, [location.hash])
+
+  // Runs after the render that ends the busy state, so the refusal message
+  // exists (and the field is editable) when it takes focus.
+  useEffect(() => {
+    const target = focusAfterSave.current
+    if (target === null || saving) return
+    focusAfterSave.current = null
+    ;(target === 'message' ? messageRef.current : inputRef.current)?.focus()
+  }, [saving, message])
 
   const now = new Date()
   const tickedZone = boxTicked && control.kind === 'checkbox'
@@ -152,8 +163,7 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
     } finally {
       savingRef.current = false
       setSaving(false)
-      // Focus after the re-render that ends the busy state.
-      setTimeout(() => (focus === 'message' ? messageRef.current : inputRef.current)?.focus(), 0)
+      focusAfterSave.current = focus
     }
   }
 
