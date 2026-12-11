@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**BR-044 and BR-045 status: release gate met (no criterion changed).** The owner's production timing passed on 2026-12-11; WP1 ships with PR #25 as `v1.8.0`.
+
 **BR-044 and BR-045 status lines made explicit (no criterion changed).** They now say WP1 is not merged or released and that the release gate (the owner's channel-figures timing on a production copy) is not yet met. BR-045 AC11's statement placement was decided by General as directly under the page title, before Yu (recorded in the design).
 
 **BR-016 layout and test line (review follow-up; no criterion changed).** The Implementation status section now follows the Verified-by list instead of splitting it, and the AC4 test line adds that a catch-up dropped for quota stays dropped after a restart.

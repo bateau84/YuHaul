@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md), database version 34: release `v1.8.0`; the release gate passed on the production database (table slowest 861 ms).
+
 **Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md), database version 34: `figurestiming` exits 0 on PASS, 3 on FAIL and 1 when it could not run.
 
 **Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md), database version 34: the timing command now ends with a PASS/FAIL verdict line; the section says it must not be merged, tagged or deployed until that gate has passed on a production copy, and that the gate has not been run yet.
