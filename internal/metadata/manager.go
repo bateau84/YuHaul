@@ -172,9 +172,11 @@ func (m *Manager) CleanupExpired(ctx context.Context) (int, error) {
 // ExpireStale marks active records past expires_at as expired, clearing raw
 // metadata fields. It lists up to 10,000 IDs and expires them in chunks of at
 // most IndexWriteBatch, one transaction per chunk, so no write lock is held
-// for long (ARS-020 §10.10). It returns the number of records expired. If a
-// chunk fails it returns the count of the chunks already committed with the
-// error; those stay committed and the next sweep continues.
+// for long, and leaves the lock free between chunks so other writers get it
+// (yieldWriteLock, ARS-020 §10.10). It returns the number of records expired.
+// If a chunk fails, or ctx ends during a yield, it returns the count of the
+// chunks already committed with the error; those stay committed and the next
+// sweep continues.
 func (m *Manager) ExpireStale(ctx context.Context) (int, error) {
 	now := m.now().UTC()
 	ids, err := m.store.ListActivePastExpiry(ctx, now, 10000)
@@ -184,11 +186,18 @@ func (m *Manager) ExpireStale(ctx context.Context) (int, error) {
 	expired := 0
 	for len(ids) > 0 {
 		n := min(IndexWriteBatch, len(ids))
-		if err := m.store.Expire(ctx, ids[:n], now); err != nil {
+		held, err := m.store.expire(ctx, ids[:n], now)
+		if err != nil {
 			return expired, err
 		}
 		expired += n
 		ids = ids[n:]
+		if len(ids) == 0 {
+			break
+		}
+		if err := yieldWriteLock(ctx, held); err != nil {
+			return expired, fmt.Errorf("metadata: expire stale: yield: %w", err)
+		}
 	}
 	return expired, nil
 }
