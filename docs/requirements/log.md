@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Simplified haul list: two specifier rulings (owner decision 2026-12-11, "simplify the list; details on the Journey"; no guarantee or criterion text changed except one verification case).** [OC-005](obligation-contracts/oc-005-decision-evidence-attribution-and-availability.md) Guarantee 8 gains dated rulings: (a) a No entry row may show the first excluded route with its rule and configured value, a visible exact "(+n more routes)" and an in-row disclosure of the rest, under five stated conditions; (b) an overall-rejected row may summarise without naming causes, but `no route matched` is allowed only when every recorded route decision is a condition non-match; with any exclusion skip the row reads `no route took it` or names the exclusions. Verification case 8 amended accordingly (superseded wording kept). [BR-015](requirements/br-015-explainable-route-decisions.md) AC11 and AC13 carry pointer notes. ARS-008's citation of this ruling should point to OC-005 Guarantee 8.
+
 **BR-044 and BR-045 status: release gate met (no criterion changed).** The owner's production timing passed on 2026-12-11; WP1 ships with PR #25 as `v1.8.0`.
 
 **BR-044 and BR-045 status lines made explicit (no criterion changed).** They now say WP1 is not merged or released and that the release gate (the owner's channel-figures timing on a production copy) is not yet met. BR-045 AC11's statement placement was decided by General as directly under the page title, before Yu (recorded in the design).
