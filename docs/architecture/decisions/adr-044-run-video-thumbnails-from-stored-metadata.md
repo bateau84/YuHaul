@@ -6,7 +6,24 @@ tags: [architecture, decision, metadata, thumbnails, youtube-compliance, privacy
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** proposed 2026-12-11 (architecture). Not implemented. An independent critic review is recommended before implementation. It is an additive amendment of [ARS-007 — Current-Local Run-Video Metadata](../spec/ars-007-current-local-run-video-metadata.md), whose producer currently emits no thumbnail. Two conditions sit outside this decision and are recorded below: YouTube attribution on pages that show YouTube content, and the privacy-policy sentence about image loading.
+**Status:** not adopted (parked), 2026-12-11, by owner decision. Not implemented and not to be implemented. The rest of this record is kept unchanged as the analysis to reuse if real thumbnails are wanted later.
+
+## Parked: owner decision, 2026-12-11
+
+**What was decided.** YuHaul shows **no YouTube thumbnails**. The Board's "Just delivered" postcard stack and the Journey header use generated Yu cover art instead, which needs no YouTube data. That design is in the Depot Board experience design §9.1 (design commit `549ec81` on `feat/yu-tv-cart-and-cover-art`). The [ARS-007](../spec/ars-007-current-local-run-video-metadata.md) contract therefore stays at eight keys, and no `thumbnail_url` field is added to the API.
+
+**What does not change.** Store A keeps its existing `thumbnail_url` column, which discovery fills and the 30-day lifecycle refreshes or clears as before ([ARD-002](../design/ard-002-yuhaul-youtube-compliance.md)). This decision neither removes nor exposes it.
+
+**Revisit if** the owner later wants real thumbnails. The design below is then the starting point, and two conditions must be met before any thumbnail is shown:
+
+1. the privacy policy (BR-047) says the browser loads images from YouTube's image servers and what that sends to Google (§III.A.2.e, §III.A.2.g);
+2. pages showing thumbnails carry YouTube attribution under §III.F.2.a and the Branding Guidelines.
+
+The §III.F.2.a attribution gap for the YouTube titles YuHaul already shows remains open and is routed to design and requirements, independent of this parked decision.
+
+---
+
+*Original record (proposed 2026-12-11, `c89ee9b`):* An additive amendment of [ARS-007 — Current-Local Run-Video Metadata](../spec/ars-007-current-local-run-video-metadata.md), whose producer emits no thumbnail. Two conditions sat outside the decision and are recorded below: YouTube attribution on pages that show YouTube content, and the privacy-policy sentence about image loading.
 
 ## Decision
 
