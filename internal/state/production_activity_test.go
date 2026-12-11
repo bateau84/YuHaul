@@ -15,7 +15,6 @@ func TestProductionRunActivity(t *testing.T) {
 	act, err := m.store.ProductionRunActivity(ctx)
 	require.NoError(t, err)
 	require.Nil(t, act.LastInitiatedStart, "no run yet")
-	require.False(t, act.Active)
 
 	base := time.Date(2026, 12, 10, 6, 0, 0, 0, time.UTC)
 	schedule, runNow, retry := InitiatedBySchedule, InitiatedByRunNow, InitiatedByQueueRetry
@@ -36,11 +35,5 @@ func TestProductionRunActivity(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, act.LastInitiatedStart)
 	require.True(t, act.LastInitiatedStart.Equal(base.Add(90*time.Minute)), "got %s", act.LastInitiatedStart)
-	require.False(t, act.Active)
 
-	// Any running production run, including a queue retry, is active.
-	create(base.Add(4*time.Hour), RunTypeManual, RunStatusRunning, &retry)
-	act, err = m.store.ProductionRunActivity(ctx)
-	require.NoError(t, err)
-	require.True(t, act.Active)
 }

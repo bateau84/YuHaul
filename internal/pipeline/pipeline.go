@@ -285,6 +285,18 @@ func (p *Pipeline) createClaimedRunLocked(ctx context.Context, run *state.Run) e
 	return nil
 }
 
+// ProductionRunActive reports whether a production run is executing in this
+// process: productionMu is held for the whole of Execute, the same signal Run
+// Now refuses on (ErrProductionRunActive). A run row left 'running' by an
+// earlier process (a stranded legacy run) is not active.
+func (p *Pipeline) ProductionRunActive() bool {
+	if p.productionMu.TryLock() {
+		p.productionMu.Unlock()
+		return false
+	}
+	return true
+}
+
 // CanAffordMinimum reports whether one provider unit can be spent now. Without
 // a ledger there is no local quota knowledge, so work is claimed as before.
 func (p *Pipeline) CanAffordMinimum(ctx context.Context) (bool, error) {

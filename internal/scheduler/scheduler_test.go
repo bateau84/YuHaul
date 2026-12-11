@@ -96,14 +96,6 @@ func (s *fakeStateStore) add(startedAt time.Time, status state.RunStatus) {
 	s.runs = append(s.runs, state.Run{ID: int64(len(s.runs) + 1), StartedAt: startedAt, Status: status})
 }
 
-func (s *fakeStateStore) setAllStatus(status state.RunStatus) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for i := range s.runs {
-		s.runs[i].Status = status
-	}
-}
-
 func (s *fakeStateStore) ProductionRunActivity(ctx context.Context) (state.ProductionRunActivity, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -112,9 +104,6 @@ func (s *fakeStateStore) ProductionRunActivity(ctx context.Context) (state.Produ
 		if act.LastInitiatedStart == nil || r.StartedAt.After(*act.LastInitiatedStart) {
 			at := r.StartedAt
 			act.LastInitiatedStart = &at
-		}
-		if r.Status == state.RunStatusRunning {
-			act.Active = true
 		}
 	}
 	return act, nil
@@ -127,6 +116,7 @@ type fakePipeline struct {
 	store    *fakeStateStore
 	clock    func() time.Time
 	quotaOK  bool
+	active   bool
 	started  []*state.Run
 	executed []int64
 }
@@ -157,6 +147,18 @@ func (p *fakePipeline) CanAffordMinimum(ctx context.Context) (bool, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.quotaOK, nil
+}
+
+func (p *fakePipeline) ProductionRunActive() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.active
+}
+
+func (p *fakePipeline) setActive(v bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.active = v
 }
 
 func (p *fakePipeline) StartedRuns() []*state.Run {
@@ -386,13 +388,20 @@ func TestScheduler_NoCatchUpWithoutPriorRun(t *testing.T) {
 }
 
 func TestScheduler_NoCatchUpWhileRunActive(t *testing.T) {
-	e := newClockEnv(t, daily6, "2026-12-11 10:00:00")
-	e.state.add(at("2026-12-10 06:00:05"), state.RunStatusRunning)
+	// A row still marked running in the table (a stranded legacy run) is not
+	// an active run and does not block a catch-up.
+	stale := newClockEnv(t, daily6, "2026-12-11 10:00:00")
+	stale.state.add(at("2026-12-10 06:00:05"), state.RunStatusRunning)
+	stale.tickAt("2026-12-11 10:01:00")
+	assert.Equal(t, 1, stale.started(), "a stale running row does not block the catch-up")
+
+	e := newClockEnv(t, daily6, "2026-12-11 10:00:00", "2026-12-10 06:00:05")
+	e.pipeline.setActive(true)
 	e.tickAt("2026-12-11 10:01:00")
 	assert.Equal(t, 0, e.started())
 
 	// The active run finishing does not revive the skipped catch-up.
-	e.state.setAllStatus(state.RunStatusCompleted)
+	e.pipeline.setActive(false)
 	e.tickAt("2026-12-11 10:02:00")
 	assert.Equal(t, 0, e.started())
 

@@ -16,9 +16,6 @@ type ProductionRunActivity struct {
 	// recorded). Queue retries and simulations are excluded. Nil when no such
 	// run exists.
 	LastInitiatedStart *time.Time
-	// Active reports whether any production run, including a queue retry, is
-	// currently running.
-	Active bool
 }
 
 // ProductionRunActivity reads the scheduler's view of production runs.
@@ -37,12 +34,6 @@ func (s *Store) ProductionRunActivity(ctx context.Context) (ProductionRunActivit
 		return act, fmt.Errorf("reading last production run start: %w", err)
 	default:
 		act.LastInitiatedStart = &last
-	}
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT EXISTS (SELECT 1 FROM run
-		 WHERE run_type IN ('manual','scheduled') AND status = ?);`,
-		RunStatusRunning).Scan(&act.Active); err != nil {
-		return act, fmt.Errorf("checking for an active production run: %w", err)
 	}
 	return act, nil
 }

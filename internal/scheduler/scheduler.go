@@ -21,6 +21,7 @@ type Pipeline interface {
 	StartRun(ctx context.Context, runType state.RunType) (*state.Run, error)
 	Execute(ctx context.Context, runID int64)
 	CanAffordMinimum(ctx context.Context) (bool, error)
+	ProductionRunActive() bool
 }
 
 // StateStore provides the durable production-run history the scheduler
@@ -234,7 +235,7 @@ func (s *Scheduler) tick(ctx context.Context, now time.Time) {
 	cause := causeSlot
 	if slot.Before(startedAt) {
 		cause = causeCatchUp
-		if act.Active {
+		if s.pipeline.ProductionRunActive() {
 			s.logger.InfoContext(ctx, "scheduler: catch-up skipped, production run already active", "cause", cause, "slot", slot)
 			return
 		}
