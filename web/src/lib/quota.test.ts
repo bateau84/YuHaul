@@ -46,15 +46,34 @@ describe('the fit states (§9.7)', () => {
     expect(none.lines).toEqual(["It can't scan channels or check videos before then. The first haul after the reset picks up the videos in the holding bay and scans your channels."])
   })
 
-  it('after the reset, and compared with the limit when the limit is below the largest haul', () => {
+  it('after the reset, and may not fit or won\'t fit when the full limit is below the largest haul', () => {
     const after = forecast({ state: 'after_reset', next_haul_at: '2026-12-12T10:00:00+01:00', next_haul_after_reset: true, compared_with: 'limit' })
     const t = fitText(after, 10000, now, fmt)
-    expect(t.first).toBe('The next haul is after the reset.')
-    expect(t.lines[0]).toBe('It starts at Sat 12 Dec 10:00, after the reset at 09:00, with the full 10,000 units.')
+    expect(t).toMatchObject({ symbol: '✓', first: 'The next haul is after the reset.', lines: ['It starts at 10:00 tomorrow, after the reset at 09:00, with the full 10,000 units.'] })
     const tight = fitText({ ...after, state: 'tight' }, 600, now, fmt)
-    expect(tight.first).toBe('The 10:00 tomorrow haul may not fit.')
-    expect(tight.lines[1]).toContain('A later haul picks them up')
-    expect(fitText({ ...after, state: 'not_enough' }, 200, now, fmt).symbol).toBe('▲')
+    expect(tight).toMatchObject({ symbol: '◷', first: 'The 10:00 tomorrow haul may not fit.' })
+    expect(tight.lines).toEqual([
+      "It starts at 10:00 tomorrow, after the reset at 09:00, with the full 600 units. A haul has needed about 400 units, but the biggest of your last 7 hauls that weren't cut short by quota needed 905.",
+      "If it runs out, videos it has found but can't check or deliver wait in the holding bay. A later haul picks them up and scans the channels this one didn't reach.",
+    ])
+    const wont = fitText({ ...after, state: 'not_enough' }, 200, now, fmt)
+    expect(wont).toMatchObject({ symbol: '▲', first: "The 10:00 tomorrow haul probably won't fit." })
+    expect(wont.lines).toEqual([
+      "It starts at 10:00 tomorrow, after the reset at 09:00, with the full 200 units, and each of your last 7 hauls that weren't cut short by quota needed at least 288.",
+      "If it runs out, videos it has found but can't check or deliver wait in the holding bay. A later haul picks them up and scans the channels this one didn't reach.",
+    ])
+  })
+
+  it('no daily limit: says so, quotes the estimate and links to Settings', () => {
+    const t = fitText(forecast({ remaining: 0 }), 0, now, fmt)
+    expect(t).toMatchObject({ symbol: '', first: 'No daily limit is set.', settingsLink: true })
+    expect(t.lines).toEqual([
+      "A haul has needed about 400 units, based on your last 7 hauls that weren't cut short by quota (they used 288 to 905). Without a limit, YuHaul can't tell how much of YouTube's quota is left.",
+    ])
+    expect(fitText(forecast({ state: 'no_estimate', estimate: null, remaining: 0 }), 0, now, fmt).lines).toEqual([
+      "Without a limit, YuHaul can't tell how much of YouTube's quota is left.",
+    ])
+    expect(fitText(forecast({}), 10000, now, fmt).settingsLink).toBeFalsy()
   })
 
   it('no estimate yet', () => {
@@ -90,6 +109,7 @@ describe('the fit states (§9.7)', () => {
   })
 
   it("Yu's bubble follows the state and gives way to Out of fuel at 0", () => {
+    expect(quotaBubble(forecast({ remaining: 0 }), 0, 0, now, fmt, 792)).toBe("792 units used today. No daily limit is set, so I can't tell how much quota is left.")
     expect(quotaBubble(forecast({}), 9208, 10000, now, fmt)).toBe('Plenty of quota left: 9,208 units until 09:00. The 18:00 haul usually needs about 400.')
     expect(quotaBubble(forecast({ state: 'tight', remaining: 610 }), 610, 10000, now, fmt)).toBe('Quota is getting low: 610 units left until 09:00. The 18:00 haul may not fit.')
     expect(quotaBubble(forecast({ state: 'not_enough', remaining: 120 }), 120, 10000, now, fmt)).toBe("I'm nearly out of quota: 120 units left until 09:00.")
@@ -164,12 +184,13 @@ describe('"result not recorded" is never counted as failed', () => {
   })
   it('never says "none" when results are unknown', () => {
     expect(didntSucceedText({ failed: { units: 0, calls: 0 }, not_recorded: { units: 0, calls: 0 } })).toBe('none')
-    expect(didntSucceedText({ failed: { units: 0, calls: 0 }, not_recorded: { units: 69, calls: 69 } })).toBe('none recorded')
+    expect(didntSucceedText({ failed: { units: 0, calls: 0 }, not_recorded: { units: 69, calls: 69 } })).toBe('none known')
     expect(didntSucceedText({ failed: { units: 54, calls: 5 }, not_recorded: { units: 68, calls: 68 } }, fmt)).toBe('◷ 5 calls · 54 units')
   })
   it('only claims every call succeeded when every call has a result', () => {
     const onlyUnrecorded = { ...day, outcomes: day.outcomes.filter((o) => o.outcome === 'success' || o.outcome === 'not_recorded') }
     expect(failedLead(onlyUnrecorded, fmt)).toBe('No call with a recorded result failed today.')
+    expect(failedLead(onlyUnrecorded, fmt)).not.toContain('✓')
     const allRecorded = { ...day, outcomes: day.outcomes.filter((o) => o.outcome === 'success') }
     expect(failedLead(allRecorded, fmt)).toBe('✓ Every call today succeeded.')
   })

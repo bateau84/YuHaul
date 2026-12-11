@@ -69,9 +69,11 @@ describe('Insights sections', () => {
     for (const [path, h1] of [['/analytics?tab=quota', 'Insights · Quota'], ['/analytics', 'Insights · Trends']]) {
       const { unmount } = renderAt(path)
       await screen.findByRole('heading', { level: 1, name: h1 })
-      await waitFor(() => expect(screen.queryByText(/^Loading/)).toBeNull())
+      // The loading indicators, not §9.7's "Loading playlists and keeper checks …" line.
+      await waitFor(() => expect(screen.queryByText(/^Loading (quota|trends|analytics)/i)).toBeNull())
       expect(screen.queryByRole('button', { name: 'About the sources' })).toBeNull()
-      expect(screen.queryByText(/from YouTube/)).toBeNull()
+      // Quota's own copy says "Load or Refresh from YouTube"; that is not a source label.
+      expect(document.querySelector('.source-label')).toBeNull()
       unmount()
     }
   })
@@ -102,7 +104,7 @@ describe('Insights · Quota', () => {
     expect(within(who).getByRole('link', { name: 'Haul 112 (manual)' })).toHaveAttribute('href', '/runs/112')
     const haulRow = within(who).getByRole('link', { name: 'Haul 112 (manual)' }).closest('tr') as HTMLElement
     expect(within(haulRow).getByText('◷ 5 calls · 54 units')).toBeInTheDocument()
-    expect(within(who).getByText('none recorded')).toBeInTheDocument()
+    expect(within(who).getByText('none known')).toBeInTheDocument()
     expect(within(who).getByText(/^Next haul \(scheduled\) · about 400 · estimate$/)).toBeInTheDocument()
     expect(within(who).getByText('Total so far')).toBeInTheDocument()
 
@@ -194,6 +196,21 @@ describe('Insights · Quota', () => {
     renderAt('/analytics?tab=quota')
     expect(await screen.findByText(/haul won't get any quota until /)).toBeInTheDocument()
     expect(screen.queryByText(/Plenty of quota left/)).toBeNull()
+  })
+
+  it('no daily limit: tiles, bar, fit panel and bubble say so', async () => {
+    quotaFrom({ limit: 0, forecast: { remaining: 0 } })
+    renderAt('/analytics?tab=quota')
+    const tiles = (await screen.findByRole('heading', { name: "Today's quota" })).closest('section')!.querySelector('.quota-tiles') as HTMLElement
+    expect(tiles).toHaveTextContent('Daily limitNo limit')
+    expect(tiles).toHaveTextContent('Left—no limit set')
+    expect(tiles).toHaveTextContent(/Used792(?!.*of the limit)/)
+    expect(tiles).not.toHaveTextContent('% of the limit')
+    expect(document.querySelector('.quota-today .quota-seg--left')).toBeNull()
+    expect(screen.getByText('Discovery 140 · Delivery 650 · Playlist list 2')).toBeInTheDocument()
+    expect(screen.getByText('No daily limit is set.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Set a limit in Settings ›' })).toHaveAttribute('href', expect.stringMatching(/^\/settings/))
+    expect(screen.getByText(/792 units used today\. No daily limit is set, so I can't tell how much quota is left\./)).toBeInTheDocument()
   })
 
   it('reset time unknown', async () => {

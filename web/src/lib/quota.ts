@@ -158,7 +158,7 @@ export function mixText(acts: Array<{ activity: string; units: number }>, f: Quo
  */
 export function didntSucceedText(s: Pick<QuotaSpender, 'failed' | 'not_recorded'>, f: QuotaFormat = {}): string {
   if (s.failed.calls > 0) return `◷ ${num(s.failed.calls, f)} ${s.failed.calls === 1 ? 'call' : 'calls'} · ${num(s.failed.units, f)} units`
-  if (s.not_recorded.calls > 0) return 'none recorded'
+  if (s.not_recorded.calls > 0) return 'none known'
   return 'none'
 }
 
@@ -233,6 +233,8 @@ export interface FitText {
   tone: FitTone
   first: string | null
   lines: string[]
+  // No daily limit: the panel ends with "Set a limit in Settings ›".
+  settingsLink?: boolean
 }
 
 const holdingBay =
@@ -262,19 +264,27 @@ export function fitText(f: QuotaForecast, limit: number, now: Date, fmt: QuotaFo
   const min = est ? num(est.min, fmt) : ''
   const max = est ? num(est.max, fmt) : ''
 
+  const startsFull = `It starts at ${time}, after ${reset.at}, with the full ${num(limit, fmt)} units`
+  const basedOn = est ? `A haul has needed about ${typ} units, based on your last ${n} hauls that weren't cut short by quota (they used ${min} to ${max}).` : ''
+
+  if (limit <= 0) {
+    const without = "Without a limit, YuHaul can't tell how much of YouTube's quota is left."
+    return { symbol: '', tone: 'muted', first: 'No daily limit is set.', lines: [est ? `${basedOn} ${without}` : without], settingsLink: true }
+  }
+
   switch (f.state) {
     case 'fits':
       if (!est) break
       return {
         symbol: '✓', tone: 'ok', first: `Yes. The ${time} haul should fit.`,
-        lines: [`A haul has needed about ${typ} units, based on your last ${n} hauls that weren't cut short by quota (they used ${min} to ${max}). ${limit <= 0 ? 'There is no daily limit.' : `${left} are left until ${reset.at}.`}`],
+        lines: [`${basedOn} ${left} are left until ${reset.at}.`],
       }
     case 'tight':
       if (!est) break
       if (f.compared_with === 'limit') {
         return {
           symbol: '◷', tone: 'warn', first: `The ${time} haul may not fit.`,
-          lines: [`It starts after ${reset.at}, with the full ${num(limit, fmt)} units. A haul has needed about ${typ} units, but the biggest of your last ${n} hauls that weren't cut short by quota needed ${max}.`, holdingBayLater],
+          lines: [`${startsFull}. A haul has needed about ${typ} units, but the biggest of your last ${n} hauls that weren't cut short by quota needed ${max}.`, holdingBayLater],
         }
       }
       return {
@@ -286,7 +296,7 @@ export function fitText(f: QuotaForecast, limit: number, now: Date, fmt: QuotaFo
       if (f.compared_with === 'limit') {
         return {
           symbol: '▲', tone: 'warn', first: `The ${time} haul probably won't fit.`,
-          lines: [`It starts after ${reset.at}, with the full ${num(limit, fmt)} units, and each of your last ${n} hauls that weren't cut short by quota needed at least ${min}.`, holdingBayLater],
+          lines: [`${startsFull}, and each of your last ${n} hauls that weren't cut short by quota needed at least ${min}.`, holdingBayLater],
         }
       }
       if (f.remaining === 0) {
@@ -299,14 +309,8 @@ export function fitText(f: QuotaForecast, limit: number, now: Date, fmt: QuotaFo
         symbol: '▲', tone: 'warn', first: `The ${time} haul probably won't fit.`,
         lines: [`${left} units are left until ${reset.until}, and each of your last ${n} hauls that weren't cut short by quota needed at least ${min}.`, holdingBay],
       }
-    case 'after_reset': {
-      const at = f.next_haul_at ? new Date(f.next_haul_at) : now
-      const starts = f.next_haul_at ? `${dateWords(at, fmt)} ${clock(f.next_haul_at, fmt)}` : 'later'
-      return {
-        symbol: '✓', tone: 'ok', first: 'The next haul is after the reset.',
-        lines: [`It starts at ${starts}, after ${reset.at}, with the full ${limit > 0 ? `${num(limit, fmt)} units` : 'quota'}.`],
-      }
-    }
+    case 'after_reset':
+      return { symbol: '✓', tone: 'ok', first: 'The next haul is after the reset.', lines: [`${startsFull}.`] }
     case 'no_estimate':
       return {
         symbol: '', tone: 'muted', first: 'Not enough hauls to estimate yet.',
@@ -327,8 +331,9 @@ export function fitText(f: QuotaForecast, limit: number, now: Date, fmt: QuotaFo
 }
 
 /** Yu's page bubble about the current quota day; null when Out of fuel speaks. */
-export function quotaBubble(f: QuotaForecast | null, remaining: number, limit: number, now: Date, fmt: QuotaFormat = {}): string | null {
-  if (limit > 0 && remaining === 0) return null
+export function quotaBubble(f: QuotaForecast | null, remaining: number, limit: number, now: Date, fmt: QuotaFormat = {}, used = 0): string | null {
+  if (limit <= 0) return `${num(used, fmt)} units used today. No daily limit is set, so I can't tell how much quota is left.`
+  if (remaining === 0) return null
   const until = f?.reset_at ? clock(f.reset_at, fmt) : 'the reset'
   const left = num(remaining, fmt)
   if (!f) return `${left} units of today's quota left until ${until}.`

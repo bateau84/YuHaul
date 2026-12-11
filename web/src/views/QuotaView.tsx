@@ -158,7 +158,7 @@ export function QuotaView() {
 
   const limit = today.day.limit
   const left = today.forecast?.remaining ?? Math.max(0, limit - today.day.units)
-  const bubble = quotaBubble(today.forecast, left, limit, now)
+  const bubble = quotaBubble(today.forecast, left, limit, now, {}, today.day.units)
   const shown: QuotaDay | null = chosen ? (chosen.state === 'loaded' ? chosen.data!.day : null) : today.day
   const shownDate = chosen?.date ?? today.day.date
   const past = shown !== null && !shown.is_today
@@ -341,11 +341,11 @@ function TodayQuota({ day, forecast, now }: { day: QuotaDay; forecast: QuotaFore
         <dl className="quota-tiles">
           <Tile label="Daily limit" value={limit > 0 ? num(limit) : 'No limit'} />
           <Tile label="Used" value={num(day.units)} sub={limit > 0 ? `${pct(day.units)} of the limit` : undefined} />
-          <Tile label="Left" value={num(left)} sub={limit > 0 ? pct(left) : undefined} />
+          <Tile label="Left" value={limit > 0 ? num(left) : '—'} sub={limit > 0 ? pct(left) : 'no limit set'} />
           <Tile label="Resets" value={reset ? clock(reset) : 'Unknown'} sub={reset ? `${dayWord(reset, now)} · ${untilText(reset, now)}` : undefined} />
         </dl>
-        <ActivityBar activities={acts} total={Math.max(limit, day.units)} left={left} />
-        <p className="quota-legend">{[...legend, `Left ${num(left)}`].join(' · ')}</p>
+        <ActivityBar activities={acts} total={limit > 0 ? Math.max(limit, day.units) : day.units} left={limit > 0 ? left : 0} />
+        <p className="quota-legend">{(limit > 0 ? [...legend, `Left ${num(left)}`] : legend).join(' · ')}</p>
       </Panel>
     )
   }
@@ -374,6 +374,7 @@ function FitPanel({ forecast, limit, now }: { forecast: QuotaForecast; limit: nu
         </p>
       )}
       {t.lines.map((l) => <p key={l}>{l}</p>)}
+      {t.settingsLink && <p><Link to="/settings#quota-limit">Set a limit in Settings ›</Link></p>}
       <p className="page-muted">
         Loading playlists and keeper checks use the same quota. Only the next haul is checked. <Link to="/runs">Hauls ›</Link>
       </p>
