@@ -73,6 +73,8 @@ describe('Depot Board token contrast (§10.2)', () => {
     ['switch-on', 'paper', 3],
     ['ink-faint', 'panel', 3],
     ['ink', 'paper', 3], // focus outline
+    ['focus-on-dark', 'board', 3], // focus outline on the board surfaces
+    ['focus-on-dark', 'board-cell', 3],
   ])('light: %s on %s ≥ %s:1', (fg, bg, min) => {
     expect(ratio(T(fg), T(bg))).toBeGreaterThanOrEqual(min)
   })

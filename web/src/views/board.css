@@ -275,8 +275,8 @@
     background: var(--board-cell);
     border-radius: 4px;
   }
-  /* Rule 1: 28 px rows, one 18 px line with 5 px above and below; the 3 px
-     gap between rows holds the focus ring. */
+  /* Rule 1: 28 px rows, one 18 px line with 5 px above and below; the focus
+     ring is drawn inside the row (index.css, focus-on-dark). */
   .board-wrap .ui-board__row th,
   .board-wrap .ui-board__row td { padding: 5px 6px; line-height: 18px; background: transparent; border-top: 0; }
   .board-wrap .ui-board__row--separator { border-top: 2px dashed var(--board-muted); margin-top: 6px; }
