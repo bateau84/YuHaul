@@ -223,6 +223,23 @@ type clockEnv struct {
 	state    *fakeStateStore
 	pipeline *fakePipeline
 	logs     *syncBuffer
+	store    *Store
+}
+
+// restart stops the scheduler and starts a new one at startAt on the same
+// database and run history, as a process restart would.
+func (e *clockEnv) restart(startAt string) {
+	e.t.Helper()
+	e.sch.Stop()
+	e.mu.Lock()
+	e.now = at(startAt)
+	e.mu.Unlock()
+	e.sch = NewScheduler(e.store, e.pipeline, e.state,
+		WithLogger(slog.New(slog.NewJSONHandler(e.logs, nil))),
+		WithTickInterval(time.Hour),
+		WithClock(e.clockNow))
+	require.NoError(e.t, e.sch.Start(context.Background()))
+	e.t.Cleanup(e.sch.Stop)
 }
 
 type syncBuffer struct {
@@ -261,7 +278,7 @@ func newClockEnv(t *testing.T, expr, startAt string, priorRuns ...string) *clock
 	require.NoError(t, err)
 	require.NoError(t, store.SetSchedule(ctx, &Schedule{Expression: expr, Enabled: true}))
 
-	e := &clockEnv{t: t, now: at(startAt), state: &fakeStateStore{}, logs: &syncBuffer{}}
+	e := &clockEnv{t: t, now: at(startAt), state: &fakeStateStore{}, logs: &syncBuffer{}, store: store}
 	for _, r := range priorRuns {
 		e.state.add(at(r), state.RunStatusCompleted)
 	}
@@ -397,6 +414,34 @@ func TestScheduler_NoCatchUpWhenQuotaExhausted(t *testing.T) {
 	// A regular slot is not gated here; existing quota rules defer its work.
 	e.tickAt("2026-12-12 06:00:30")
 	assert.Equal(t, 1, e.started())
+}
+
+func TestScheduler_SkippedCatchUpStaysDroppedAcrossRestart(t *testing.T) {
+	e := newClockEnv(t, daily6, "2026-12-11 10:00:00", "2026-12-10 06:00:05")
+	e.pipeline.mu.Lock()
+	e.pipeline.quotaOK = false
+	e.pipeline.mu.Unlock()
+	e.tickAt("2026-12-11 10:01:00")
+	require.Equal(t, 0, e.started())
+
+	// Quota is restored and YuHaul restarts: the dropped time stays dropped.
+	e.pipeline.mu.Lock()
+	e.pipeline.quotaOK = true
+	e.pipeline.mu.Unlock()
+	e.restart("2026-12-11 11:00:00")
+	e.tickAt("2026-12-11 11:01:00")
+	assert.Equal(t, 0, e.started())
+
+	e.tickAt("2026-12-12 06:00:30")
+	assert.Equal(t, 1, e.started(), "the next slot still runs")
+}
+
+func TestScheduler_WarnsWhenLastRunIsInTheFuture(t *testing.T) {
+	e := newClockEnv(t, daily6, "2026-12-11 10:00:00", "2026-12-13 06:00:05")
+	e.tickAt("2026-12-11 10:01:00")
+	assert.Equal(t, 0, e.started())
+	assert.Contains(t, e.logs.String(), `"level":"WARN"`)
+	assert.Contains(t, e.logs.String(), "newest production run starts in the future")
 }
 
 func TestScheduler_EverySchedule(t *testing.T) {

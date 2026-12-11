@@ -26,6 +26,8 @@ func TestProductionRunActivity(t *testing.T) {
 	}
 	create(base, RunTypeScheduled, RunStatusCompleted, &schedule)
 	create(base.Add(time.Hour), RunTypeManual, RunStatusCompleted, &runNow)
+	// A legacy production run recorded before initiated_by existed counts.
+	create(base.Add(90*time.Minute), RunTypeScheduled, RunStatusCompleted, nil)
 	// Neither a queue retry nor a simulation is a scheduler or Run Now start.
 	create(base.Add(2*time.Hour), RunTypeManual, RunStatusCompleted, &retry)
 	create(base.Add(3*time.Hour), RunTypeDryRun, RunStatusCompleted, nil)
@@ -33,7 +35,7 @@ func TestProductionRunActivity(t *testing.T) {
 	act, err = m.store.ProductionRunActivity(ctx)
 	require.NoError(t, err)
 	require.NotNil(t, act.LastInitiatedStart)
-	require.True(t, act.LastInitiatedStart.Equal(base.Add(time.Hour)), "got %s", act.LastInitiatedStart)
+	require.True(t, act.LastInitiatedStart.Equal(base.Add(90*time.Minute)), "got %s", act.LastInitiatedStart)
 	require.False(t, act.Active)
 
 	// Any running production run, including a queue retry, is active.

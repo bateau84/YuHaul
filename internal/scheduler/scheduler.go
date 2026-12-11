@@ -53,9 +53,6 @@ type Scheduler struct {
 	// startedAt is when Start ran. Slots at or before it were missed while
 	// YuHaul was down; with no prior production run it anchors the schedule.
 	startedAt time.Time
-	// handledSlot is the newest slot already acted on (started, skipped or
-	// failed to start), so one slot is never acted on twice.
-	handledSlot time.Time
 }
 
 // Option configures a Scheduler.
@@ -190,16 +187,29 @@ func (s *Scheduler) tick(ctx context.Context, now time.Time) {
 		return
 	}
 
+	// The newest slot already acted on is durable, so one slot is never acted
+	// on twice, including a skipped catch-up after a restart.
+	handled, _, err := s.store.HandledSlot(ctx)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "scheduler: failed to read handled slot", "diagnostic", diag.Encode(err, "unknown", "load_run"))
+		return
+	}
+
 	s.mu.Lock()
 	anchor := s.startedAt
-	if act.LastInitiatedStart != nil {
-		anchor = *act.LastInitiatedStart
-	}
-	if s.handledSlot.After(anchor) {
-		anchor = s.handledSlot
-	}
 	startedAt := s.startedAt
 	s.mu.Unlock()
+	if act.LastInitiatedStart != nil {
+		anchor = *act.LastInitiatedStart
+		if anchor.After(now) {
+			// Clock skew: no slot can be due until now passes this start.
+			s.logger.WarnContext(ctx, "scheduler: newest production run starts in the future; check the system clock",
+				"run_started_at", anchor, "now", now)
+		}
+	}
+	if handled.After(anchor) {
+		anchor = handled
+	}
 	if anchor.IsZero() {
 		// Unreachable after Start; never compute slots from year 1 again.
 		s.logger.ErrorContext(ctx, "scheduler: no schedule anchor; not started")
@@ -215,9 +225,11 @@ func (s *Scheduler) tick(ctx context.Context, now time.Time) {
 	if !due {
 		return
 	}
-	s.mu.Lock()
-	s.handledSlot = slot
-	s.mu.Unlock()
+	if err := s.store.SetHandledSlot(ctx, slot); err != nil {
+		// Without the record this slot could be acted on again; do nothing now.
+		s.logger.ErrorContext(ctx, "scheduler: failed to record handled slot", "diagnostic", diag.Encode(err, "unknown", "start_run"))
+		return
+	}
 
 	cause := causeSlot
 	if slot.Before(startedAt) {

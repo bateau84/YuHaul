@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 )
 
 // Store persists scheduler configuration in SQLite.
@@ -26,7 +27,36 @@ func NewStore(db *sql.DB) (*Store, error) {
 const (
 	keyScheduleExpression = "schedule_expression"
 	keyScheduleEnabled    = "schedule_enabled"
+	keyHandledSlot        = "handled_slot"
 )
+
+// HandledSlot returns the newest scheduled time already acted on (started,
+// skipped or failed to start), and whether one is recorded. It is durable so a
+// dropped catch-up stays dropped across restarts (BR-016 AC4.d).
+func (s *Store) HandledSlot(ctx context.Context) (time.Time, bool, error) {
+	v, ok, err := s.get(ctx, keyHandledSlot)
+	if err != nil || !ok {
+		return time.Time{}, false, err
+	}
+	t, err := time.Parse(time.RFC3339Nano, v)
+	if err != nil {
+		return time.Time{}, false, fmt.Errorf("scheduler: parse setting %q: %w", keyHandledSlot, err)
+	}
+	return t, true, nil
+}
+
+// SetHandledSlot records slot as acted on.
+func (s *Store) SetHandledSlot(ctx context.Context, slot time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("scheduler: begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+	if err := s.setTx(ctx, tx, keyHandledSlot, slot.UTC().Format(time.RFC3339Nano)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
 
 // Schedule holds the user-configured schedule.
 type Schedule struct {
