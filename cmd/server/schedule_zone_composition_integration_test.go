@@ -74,8 +74,12 @@ func (z *zoneServer) restart(at string) {
 	z.start()
 }
 
+// setClock replaces the clock file atomically, so the child never reads a
+// half-written instant.
 func (z *zoneServer) setClock(at string) {
-	require.NoError(z.t, os.WriteFile(z.clock, []byte(at), 0o600))
+	tmp := z.clock + ".tmp"
+	require.NoError(z.t, os.WriteFile(tmp, []byte(at), 0o600))
+	require.NoError(z.t, os.Rename(tmp, z.clock))
 }
 
 // settle lets the minute check run several times at the current clock.
