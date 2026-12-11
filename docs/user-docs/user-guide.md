@@ -1,0 +1,161 @@
+---
+type: guide
+title: Using YuHaul
+description: How to read the Depot Board, what Yu's moods mean, the depot words used on screen, where each page is, and how hauls, the holding bay, Insights and Settings behave in the current release.
+tags: [user-guide, web-ui, depot-board, yu, operations]
+timestamp: 2026-12-11T00:00:00Z
+---
+
+# Using YuHaul
+
+This guide describes the web interface as released in `v1.8.1`. Where something is planned but not released yet, it says **coming**.
+
+YuHaul checks the channels you subscribe to on a schedule, tests each new video against your routes, and adds the videos that pass to YouTube playlists. Each check is called a **haul**. The home page, the **Board**, shows the latest haul like a departures board, with **Yu**, a small orange moving van, telling you in words how things stand.
+
+![The Board on a desktop: Yu is proud of four deliveries in haul 42, the departures board lists three routes on time, three videos in the holding bay and no errors, and Just delivered shows four videos.](../assets/screenshot-board-desktop.png)
+
+## The words on screen
+
+YuHaul uses a few moving-company words for places and counts. Precise wording (errors, confirmations, reasons) stays plain.
+
+| On screen | Meaning |
+|---|---|
+| **Haul** | One processing run: pick up new videos, check them against the routes, add the ones that pass to playlists. "Haul 42" is run 42. |
+| **Haul Now** | Start a production haul now instead of waiting for the schedule. |
+| **Test drive (dry run)** | Evaluate the routes without changing anything on YouTube. Replay and backtest keep their names. |
+| **Picked up** | Videos discovered in a haul. |
+| **Delivered** | Added to a route's playlist. |
+| **Turned away** | No route matched. |
+| **No entry** | Excluded by a no-entry list (ignored channel, word, video and so on). |
+| **Holding bay (deferred)** | Videos waiting for a later haul, usually because today's YouTube quota ran out. Waiting is never the same as turned away. |
+| **Returned (failed)** | A playlist action that failed. These are listed on the Errors page. |
+| **Last stop** | A route marked final: if it adds a video, later routes are skipped. |
+| **On the road / Parked** | A route that is switched on / off. |
+| **Journey** | The page that explains one video's path through the routes in one haul. |
+| **Fuel** | The gauge in the top bar: how much of today's YouTube quota is left. |
+
+## Finding your way
+
+| Item | What is there |
+|---|---|
+| **Board** | Yu, the departures board, Just delivered, **Haul Now** and **Test drive**. |
+| **Routes** | The route order and each route's delivery sheet (conditions, no-entry list, playlist). |
+| **Hauls** | Every haul, each haul's counts and videos, and each video's journey. |
+| **Videos** | Search by title, video ID or YouTube link. |
+| **Insights** | Tabs: **Channels** (default), **Trends** and **Quota**. |
+| **⚙ Settings** | Account, schedule, discovery, quota, duplicate detection, retention playlists, Yu & looks, and links to Test drives & backtest and Change history. |
+
+On a phone the bottom bar holds Board, Routes, Hauls, Videos and **More**; More opens Insights and Settings. The fuel gauge moves into the page header.
+
+**Errors** has no menu item. Open it from the board's **Holding bay**, **Errors** or **Returned** rows, or from Yu's **Open errors** button. Its tabs are "Errors" and "Holding bay (deferred)".
+
+## The Board
+
+From top to bottom:
+
+1. **Yu** with a mood label and one or two speech bubbles (see [Yu](#yu)).
+2. **The departures board** for the latest finished production haul (scheduled or Haul Now; test drives never count). One row per route in evaluation order, with the number of videos it delivered in that haul and a status:
+   - **● ON TIME**: it delivered in that haul.
+   - **○ QUIET**: it delivered nothing this time but matched something in the last 14 days.
+   - **▲ NOTHING IN {d} DAYS**: its last match was 14 or more days ago.
+   - **PARKED**: switched off; listed last and dimmed.
+
+   Below the routes: **Holding bay**, **Errors** (● CLEAR or ▲ NEEDS YOU) and **Turned away / No entry** with "see why →". Every row is a link.
+3. **Just delivered**: up to six videos from that haul, each linking to its journey. While a haul is running, this place shows the haul's phases and a stop control instead.
+4. **Haul Now** and **Test drive (dry run)**, the latest haul's status line and today's quota.
+
+The board does not show the time of the next scheduled haul. The browser cannot work it out correctly, so it is left out until the server can report it.
+
+![The Board on a phone: the same haul in a single column, with the bottom bar for Board, Routes, Hauls, Videos and More.](../assets/screenshot-board-phone.png)
+
+## Yu
+
+![Yu's seven everyday moods, each captioned with its label: ready, hauling, proud, out of fuel, needs you, stuck and ill.](../assets/yu-moods.svg)
+
+Yu's mood is **never decoration**. It summarizes real state, and the label next to Yu ("Yu · out of fuel") always says it in words. The drawing itself is hidden from screen readers; the label and bubbles are ordinary text.
+
+When several apply, the first one in this list wins:
+
+| Mood | Means |
+|---|---|
+| **Can't reach the depot** (offline) | The page could not load its data. Yu offers **Try again**. |
+| **Needs you** | The YouTube account must be connected or reconnected, or something is waiting in Errors. The bubble has one button that takes you to the fix. |
+| **Stuck** | The latest haul stopped and cannot be picked up again safely. |
+| **Hauling** | A production haul is running. |
+| **Ill** | The haul this page is about failed. Only the failed haul's own pages, its journeys, the Board (while the latest haul failed) and the Hauls list use it. Yu says where it failed and, on the haul's page, why, when that is known. |
+| **Out of fuel** | Today's YouTube quota is used up. Yu sleeps only in this mood, and says how many videos wait in the holding bay and when quota returns. |
+| **Proud** | The latest finished production haul delivered at least one video that this browser has not celebrated yet. |
+| **Ready** | Nothing above applies. |
+
+Yu says only what the data shows: no guessed causes, counts or promises.
+
+**Outfits follow the calendar** (New Year, deep winter, spring, Easter, 17 May, summer, Midsummer's Eve, autumn, Halloween and Christmas, with a lantern and a greeting on the winter solstice), using your device's date. **The sky follows the time of day** (morning, day, dusk, night, and the light summer night) using a fixed light table for southern Norway; no location is asked for. At night Yu turns the headlights on but is not asleep.
+
+Each page gives Yu a small prop (a clipboard on Routes, binoculars on Insights, a mirror on Settings, and so on).
+
+### Yu & looks settings
+
+In **Settings → Yu & looks**. These are saved in this browser only and apply at once, with no save button.
+
+- **Seasonal outfits**: on by default. Off removes outfits and seasonal scene extras.
+- **Time-of-day sky**: on by default. Off always shows the day sky.
+- **Motion**:
+  - **Still**: Yu holds a still pose; nothing moves.
+  - **Cozy** (default): Yu breathes, blinks and moves with its mood; small seasonal extras (snow, leaves) move inside Yu's scene.
+  - **Lively**: as Cozy, plus a few extras such as New Year confetti. More Lively effects are **coming**.
+  - If your device asks for **reduced motion**, Yu stays still whatever you choose here.
+- **Pause animation**: the small ⏸ button in the corner of Yu's scene pauses all motion for the current browser session. It is not shown when nothing moves.
+- **Yu's chattiness**: **Chatty** (default) adds a greeting such as "Morning!"; **Brief** gives only the facts.
+- **Wardrobe**: preview any outfit or sky on the Settings page. A preview saves nothing.
+
+## Hauls and journeys
+
+The **Hauls** page lists every haul with its type (scheduled, manual, test drive, replay, backtest), start time, status and number delivered. A haul's page shows a count strip (Picked up, Delivered, Turned away, No entry, Holding bay, Returned), its videos with an outcome filter, and the controls to stop, discard or mark a haul as ended where that is allowed. A count that is not known reads "Unknown", never 0.
+
+A **journey** shows one video's path: one stop per route, in evaluation order, each with the conditions checked and the recorded value ("Title contains "live" → no ("Slow Tide - Ambient Mix")"), then the outcome. Opening a journey never uses YouTube quota, so it names the route that added the video rather than the playlist's name.
+
+![The journey of the video "Slow Tide - Ambient Mix": route 01 did not match because the title does not contain "live", and route 02 matched.](../assets/screenshot-journey.png)
+
+**When a haul fails part-way through discovery** (since `v1.8.1`), the videos it had already found are kept and put in the holding bay as **Picked up, not yet routed**; the next haul routes them. A channel that keeps failing for a temporary reason is skipped for that haul and shows as **Channel skipped (temporary problem)** on the haul's page.
+
+## Schedule and restarts
+
+Hauls run on the schedule set in **Settings → Schedule**. Since `v1.7.2`, restarting YuHaul does not start a haul by itself:
+
+- If a scheduled time passed while YuHaul was down, it runs **one** catch-up haul after starting (several missed times still mean one haul). The catch-up is skipped when a production haul is already running or today's quota is used up; the next scheduled time still runs.
+- Otherwise it waits for the next scheduled time. A fresh installation also waits.
+
+## Playlists: load once, then every 30 days
+
+YuHaul keeps a saved copy of your YouTube playlist list, so opening Settings, a delivery sheet or the Backtest editor uses no quota. YouTube is asked only when you press a button:
+
+- After first deploying `v1.5.2` or later, press **Load playlists from YouTube** once (on any of those pages). Until then, pickers say the list isn't loaded and existing routes show their playlist as "Playlist {id}". Deliveries are not affected.
+- The copy is used for 30 days and is cleared when you reconnect the YouTube account. Press **Load playlists from YouTube** again then.
+- A playlist you created on YouTube appears after **Refresh from YouTube**.
+
+Each load costs one quota unit per 50 playlists. It is refused while today's quota is used up.
+
+## Insights
+
+**Insights · Channels** shows, for each channel and a chosen period, YuHaul's own figures: videos **picked up**, **delivered** and **kept**, the two keep rates, **duplicates** and the duplicate share, and a **trend**. Click a column header to sort (Picked up, highest first, by default). Open a channel for its detail.
+
+These are figures, not advice: since `v1.8.0` YuHaul no longer flags channels as "low usefulness", "declining yield" or "high duplicate rate" (see [upgrade notes, database version 34](upgrade-notes.md#database-version-34-channel-advisories-retired-v180)).
+
+**Kept** and both keep rates read **not measured**. YuHaul cannot yet tell which delivered videos you kept. Choosing **keeper playlists** and counting a video as kept when it reaches one is **coming**; until then the Settings section is still called "Retention playlists" and does not feed these figures.
+
+**Trends** shows discovery and routing over time; **Quota** shows today's quota budget and what it was spent on.
+
+## Coming
+
+Planned and designed, but not in `v1.8.1`:
+
+- **Keeper playlists** and measured *Kept* figures on Insights.
+- More visible **Lively** motion, and the props drawn clear of Yu's scenery.
+- **Terms of use and privacy policy** pages with an agreement screen.
+- Seasonal details beyond the current outfits (for example a Lucia outfit).
+
+## Related
+
+- [Upgrade notes](upgrade-notes.md): what to do before deploying a release that changes the database.
+- [Deploying YuHaul](deployment.md): container, Kubernetes manifests, probes, ingress and TLS.
+- [Depot Board design specification](../design/design-spec/depot-board-redesign.md): the accepted design this interface follows, including parts still to be built.
