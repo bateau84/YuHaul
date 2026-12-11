@@ -3,7 +3,7 @@ type: specification
 title: ARS-021 — Authorization State, Dispatch and Send Guard
 description: Exact single-writer contracts for durable renewal, authority fencing, safe account status and uncertainty-preserving playlist dispatch.
 tags: [architecture, specification, authentication, token-refresh, idempotency, compatibility]
-timestamp: 2026-11-20T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 **Status:** accepted technical contract; implementation and conformance proof outstanding.
@@ -324,6 +324,8 @@ Durable receiving membership prevents repeated claims and prevents released fore
 **How likely it is.** The admission bound (5 s) equals SQLite `busy_timeout` (5000 ms). After commit `455de74` made the search-index reconcile yield, observed writer waits are about 1 s at worst. A wait over 5 s needs a Store B writer that holds the lock longer than that, or busy-handler starvation: SQLite's busy handler polls and is not first-come-first-served. Neither is demonstrated, and nothing bounds every Store B writer. The chance is low, but there is no recovery path, so the existing release path is reused.
 
 **What qualifies.** `queue.WithAdmissionTx` returns a distinct typed error (Go spelling is free, for example `queue.ErrAdmissionWriterUnavailable`) only in this case: it failed to begin the transaction or to take the write lock, through `SQLITE_BUSY` after `busy_timeout` or because the admission bound ran out during that wait, and the request context is still live. In that case the scope ran none of its checks and never called `transition`. The hold stays provisional and auth cancels it, transport is not entered, and the result has no admission receipt. The scope tags this failure itself. Do not infer it from `context.DeadlineExceeded` or from error text, because the bound's deadline must stay distinguishable from the request's. These cases do **not** qualify and keep their existing rows: request cancellation during the wait, any failure after the writer is held (a read error, guard mismatch or receipt refusal), and a commit failure.
+
+*Amended 2026-12-11 ([ADR-046](../decisions/adr-046-cancellable-sqlite-writer-wait.md), not implemented):* a debugger probe showed that the wait honoured neither request cancellation nor `bound` until SQLite's 5 s `busy_timeout` expired (cancel at 300 ms returned at 5.01 s; a 100 ms bound returned at 5.03 s), because SQLite's busy handler does not see the driver's interrupt. The scope now takes the writer through `store.BeginWriterTx` with `Bound = bound`, which ends the wait within 25 ms of cancellation or of the bound. Its `ErrWriterWaitBound` and `ErrWriterBusy` (request still live) qualify here; its context outcome is request cancellation and does not. The qualifying cases and the resolution below are unchanged.
 
 **Resolution, in order:**
 

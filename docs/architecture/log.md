@@ -10,6 +10,16 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**SQLite writer waits honour cancellation and bounds ([ADR-046](decisions/adr-046-cancellable-sqlite-writer-wait.md); accepted, not implemented; branch `fix/write-lock-honours-cancel`).**
+
+*Why.* A debugger probe confirmed that `queue.WithAdmissionTx` honoured neither a cancelled request nor its `bound` while another connection held the writer: cancel at 300 ms returned at 5.01 s, and a 100 ms bound returned at 5.03 s. The modernc driver cancels by `sqlite3_interrupt`, which SQLite's busy-handler sleep does not check, so every write-lock-first wait ignored its context until `busy_timeout` (5 s) expired. Stop and shutdown could be delayed by up to 5 s per contended wait.
+
+*Decision.* One `internal/store` helper (`BeginWriterTx` for `*sql.Tx` callers, `BeginImmediate` for raw-connection callers) takes the writer by polling with `busy_timeout = 0` on a dedicated connection and pausing in Go between attempts (1, 2, 5, 10, 15, 20, then 25 ms) while watching the context. The total wait stays limited by `store.BusyTimeout` (ADR-027 Decision 11 unchanged). The connection's `busy_timeout` is restored and read back after acquisition and on every other exit, or the connection is discarded. New errors `ErrWriterWaitBound` and `ErrWriterBusy`; one log record per contended or ended wait. All eight write-lock-first sites move onto it; the two startup migration steps do not.
+
+*Amended.* [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.5 (take `BEGIN IMMEDIATE` through the helper) and [ARS-021](spec/ars-021-authorization-state-dispatch-and-send-guard.md) *Writer not acquired at final admission* (the admission wait uses the helper; which outcomes qualify). Index: new section *SQLite writer waits*.
+
+*Rejected.* Per-attempt short `busy_timeout` with SQLite sleeping, abandoning the wait in a goroutine, an in-process writer mutex, lowering `busy_timeout`, a custom busy handler, and a second writer pool. No requirement changes.
+
 - **Status lines updated to the released versions (2026-12-11):** ADR-043, ARS-025, ARD-001 and the index (schedule time zone: PR #35, `v1.12.0`); ADR-039, ADR-005, ARS-001, ARD-001 and the index (saved playlist list: PR #17, `v1.5.2`). They had said "implemented on branch …, not merged". No decision or contract changed. ARS-025 §9.1 keeps its branch name, because it records evidence gathered on that branch.
 
 **Schedule time zone implemented (branch `feat/schedule-browser-timezone-impl`, not yet merged).** [ADR-043](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md), [ARS-025](spec/ars-025-schedule-zone-settings-and-next-run-api.md), [ARD-001](design/ard-001-yuhaul-system-architecture.md) (reference list, BR-016 row, API rows, §Scheduling and Recovery) and the [index](index.md) summary now say implemented. ARS-025 gains §9.1 *Conformance evidence*, mapping tests 1–24 and 13a–13e to their files, including the real-binary integration tests. Implementation choices within the contract: the scheduler is built before the config handler and wired into both endpoints through one `Status`; the zone check is `Scheduler.CheckZone`; `main.go` uses a package-level `scheduleClock` (`time.Now`) shared by saves and the scheduler, replaced only by the child-process test harness.
