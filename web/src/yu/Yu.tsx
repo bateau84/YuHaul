@@ -370,7 +370,7 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
         {roofLights && <RoofLights />}
       </g>
       {[45, 95].map((cx) => (
-        <g key={cx} className={mood === 'hauling' ? 'yu-spin' : undefined}>
+        <g key={cx} className={mood === 'hauling' ? 'yu-wheel yu-spin' : 'yu-wheel'}>
           <circle cx={cx} cy={92} r={9} fill={INK} stroke="#c9b79a" strokeWidth={4} />
           <path d={`M${cx - 5} 92 h10 M${cx} 87 v10`} stroke="#c9b79a" strokeWidth={1.5} />
         </g>

@@ -644,6 +644,59 @@ describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
     expect(css).toMatch(/\.yu-scene-slot \{[^}]*z-index/)
   })
 
+  // Lift (px, upward) of the stylesheet's translateY in one keyframes block.
+  const keyframes = (name: string) => css.match(new RegExp(`@keyframes ${name} \\{(.*)\\}\\s*\\n`))?.[1] ?? ''
+  const maxLift = (name: string) => Math.max(0, ...[...keyframes(name).matchAll(/translateY\((-?[\d.]+)px\)/g)].map((m) => -Number(m[1])))
+  const yuSource = readFileSync(join(process.cwd(), 'src/yu/Yu.tsx'), 'utf8')
+  const bodyClass = (mood: string) => yuSource.match(new RegExp(`'?${mood}'?: '(yu-[\\w-]+)'`))![1]
+  const animationOf = (selectorEnd: string) => css.match(new RegExp(`\\.yu--animated ${selectorEnd.replace('.', '\\.')} \\{ animation: ([\\w-]+)`))?.[1]
+
+  it('a flourish never lifts Yu more than 6 px, counting the mood\'s own body motion', () => {
+    for (const [mood, flourishes] of [['ready', ['hop', 'look']], ['proud', ['double-hop']], ['hauling', ['bump']]] as const) {
+      const body = bodyClass(mood)
+      const bodyAnim = animationOf(`.${body}`)!
+      expect(bodyAnim, mood).toBeTruthy()
+      for (const f of flourishes) {
+        const flourishAnim = css.match(new RegExp(`\\[data-flourish='${f}'\\] [^{]*\\{ animation: (yu-flourish-[\\w-]+)`))![1]
+        const suppressed = new RegExp(`\\[data-flourish='${f}'\\][^{]*\\.${body}[^{]*\\{ animation: none`).test(css)
+        const lift = maxLift(flourishAnim) + (suppressed ? 0 : maxLift(bodyAnim))
+        expect(lift, `${mood} ${f}`).toBeLessThanOrEqual(6)
+      }
+    }
+  })
+
+  it("Ready's hop turns the wheels once", () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 3, 14, 12, 0))
+    renderStage(<YuStage mood="ready" greet={false} />)
+    expect(svg().querySelectorAll('.yu-wheel')).toHaveLength(2)
+    const rule = css.match(/\[data-flourish='hop'\] \.yu-wheel \{ animation: ([\w-]+) ([\d.]+)s \w+ 1;/)
+    expect(rule).not.toBeNull()
+    expect(keyframes(rule![1])).toMatch(/rotate\(360deg\)/)
+    expect(Number(rule![2])).toBeLessThanOrEqual(0.5)
+  })
+
+  it('Lively New Year confetti falls a finite number of times', () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 11, 30, 12, 0))
+    renderStage(<YuStage mood="ready" greet={false} />)
+    const confetti = [...stage().querySelectorAll('.yu-particle--confetti')]
+    expect(confetti.length).toBeGreaterThan(0)
+    // No endless particle rule may win over the finite confetti rule: one
+    // that matches and is more specific, or as specific and later.
+    const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m, i) => ({ sel: m[1].trim(), body: m[2], i }))
+    const own = rules.find((r) => r.sel === '.yu-scene--animated .yu-particle--confetti')!
+    const classes = (sel: string) => (sel.match(/\./g) ?? []).length
+    for (const el of confetti) {
+      const winning = rules
+        .filter((r) => /animation:[^;]*infinite/.test(r.body) && r.sel.startsWith('.yu-scene--animated ') && el.matches(r.sel.replace('.yu-scene--animated ', '')))
+        .filter((r) => classes(r.sel) > classes(own.sel) || (classes(r.sel) === classes(own.sel) && r.i > own.i))
+        .map((r) => r.sel)
+      expect(winning, el.className).toEqual([])
+    }
+    expect(css).toMatch(/\.yu-scene--animated \.yu-particle--confetti \{ animation: yu-fall 5s linear 2; \}/)
+  })
+
   it('Settings describes each Motion option before choosing (§9.5)', () => {
     render(<MemoryRouter><YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} /></MemoryRouter>)
     const group = screen.getByRole('group', { name: 'Motion' })
