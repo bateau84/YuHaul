@@ -920,8 +920,12 @@ button.bottom-nav-link:focus-visible {
   }
 }
 
-.spinner {
-  animation: spin 1s linear infinite;
+/* BusySpinner: rotates only when the owner allows motion (design §8, SC-103);
+   the component also drops the class under Still. */
+@media (prefers-reduced-motion: no-preference) {
+  .spinner {
+    animation: spin 1s linear infinite;
+  }
 }
 
 /* Route drag-to-reorder (ADR-008): the grip starts the drag. */
@@ -1469,7 +1473,4 @@ button.bottom-nav-link:focus-visible {
 }
 @media (max-width: 479px) {
   .playlist-line__actions { flex-basis: 100%; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .playlist-line__button .spinner { animation: none; }
 }

@@ -3,11 +3,10 @@
 // depend on the saved list.
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertCircle, ExternalLink, Loader2 } from 'lucide-react'
-import { Button } from './ui'
+import { AlertCircle, ExternalLink } from 'lucide-react'
+import { BusySpinner, Button } from './ui'
 import type { PlaylistListState } from '../hooks/usePlaylistList'
 import { listTime } from '../lib/playlist-list'
-import { useEffectiveMotion } from '../yu/prefs'
 
 function ListTime({ iso }: { iso: string }) {
   return <time dateTime={iso}>{listTime(iso)}</time>
@@ -30,8 +29,6 @@ interface PlaylistListLineProps {
 
 export function PlaylistListLine({ state, connectLink = true }: PlaylistListLineProps) {
   const base = useId()
-  // Under Still (or reduced motion, or Pause) the busy spinner does not rotate.
-  const motion = useEffectiveMotion()
   const connectRef = useRef<HTMLAnchorElement>(null)
   const focusConnect = state.message?.focusConnect
   useEffect(() => {
@@ -130,7 +127,7 @@ export function PlaylistListLine({ state, connectLink = true }: PlaylistListLine
             aria-describedby={textId}
             onClick={() => state.refresh()}
           >
-            {busy && <Loader2 size={14} className={motion === 'still' ? undefined : 'spinner'} aria-hidden="true" />}
+            {busy && <BusySpinner size={14} />}
             {label}
           </Button>
         )}
