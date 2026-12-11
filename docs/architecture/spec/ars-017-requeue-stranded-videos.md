@@ -8,6 +8,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 **Status:** accepted — exact implementation contract, partly implemented: the run dispatch stop (§6.1.3), the receiving precondition (§6.2), the unavailable outcome and its readers (§6.3, §6.4), the §5.2 claim loop with its resumed-execution boundary, the stranded scan (§3, `scanStrandedTx`), and `PreviewStranded`, `RequeueStranded` and `queue.Store.InsertRequeuedTx` (§4), and the two HTTP routes (§8, `internal/server/stranded_handlers.go`; the SPA is not part of this specification's built record) are built, with the corrections and limits recorded in §12 and §16; the rest is not built unless those sections say so. Revised 2026-11-11 for the amended BR-037, BR-035 AC14 and BR-032 AC1, then corrected after critic review `ses_e33a11010ffe4XP0Rmw0ZVtQBs` (see §13). It realizes [ADR-027](../decisions/adr-027-requeue-stranded-videos.md). Reconciled 2026-11-11 (Plan revision 19): F3 is decided as **variant K** (user decision; BR-035 AC14 unchanged), so the body is the contract and Appendix A is kept only as a rejected alternative. F4 does not apply to production data. §7 gains page jumps, positions and a reason filter. **Amended 2026-11-12 for BR-039:** see §15. **Corrected 2026-11-24 (D7):** an element with an explicit empty-string ID no longer withholds its identified peers (§6.1, §12). **Corrected 2026-11-24 (F4):** a saved receiving decision is not hydrated (§6.2, §12). **Corrected 2026-11-24 (review `d8d611d7` blockers 1 and 2):** a blocked send under an authorization stop settles the exact claim locally, for a receipt with no binding and for a saved decision (§12); the other findings of that review stay open (§12). **Corrected 2026-11-23 (F7):** only the creating execution claims, and a resumed execution settles only its held claims (§5.2, §5.3, B3, B8; see §16). **Reconciled 2026-11-24 (`rq-docs`):** V2 follows BR-039 (§11.2), P1 and J1 are recorded as synthetic run-14-shaped fixtures, and J1 and G2 are the `cmd/server` fixtures and are run by CI, in one invocation with the final-outcomes K18 journey (§11.9, §12). This records no acceptance of any gate and no upgrade or rollback rehearsal.
 
+**2026-12-11 timing semantics ([ADR-027 Decision 11](../decisions/adr-027-requeue-stranded-videos.md#decision-11--what-the-re-queue-timing-figures-mean-2026-12-11)):** the phase B (2 s), preview (30 s) and Deferred page (200 ms) figures are now quiet-host targets that tests report, not gates. `busy_timeout` (5 s) is the limit that protects other writers. §4 step 8 adds the lock wait and hold to the log line. §10 adds invariant 8. §11.9 test 38 now specifies the P1 checks, and test 38a adds a deterministic plan check. §12 records the diagnosis. **Not built yet:** the code and tests still have the earlier hard assertions and the earlier log line.
+
 **2026-11-22 dispatch stop (`rq-stop-arch`):** §6.1.3 pins the run dispatch stop. The `quota` level is derived from the run's `quota` ledger rows (PR #9, [quota-stop ARS-012](ars-012-provider-quota-stop-pacific-reset.md) §1) and is never stored. The `authorization` and `accounting_or_integrity` levels are stored in the raise-only column `run.dispatch_stop`, added by migration `032`. One read function and an admission choke point before token renewal enforce it. Implemented (migration `032` by `rq-stop-schema`; the read function, choke point, writers and readers by `rq-receiving-readiness`, §12).
 
 **2026-11-18 receiving clarification:** §§5–6 also constrain the shared receiver used by [Discovery ARS-009](ars-009-durable-discovery-page-handoff.md). This does not specify new BR-037 admin controls or change the guarded send/result contract.
@@ -390,6 +392,22 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 6. If `plan` is empty, return `Requeued: 0` with nothing written.
 7. **Phase B:** `qs.WithRetryTx(ctx, func(tx) error { n, err = qs.InsertRequeuedTx(ctx, tx, plan, now) })`. `WithRetryTx` begins a deferred transaction (`BeginTx(ctx, nil)`). Its first statement is the no-op write `UPDATE run SET id = id WHERE id = -1`, which takes SQLite's writer lock before `fn` runs. The wait for that lock is bounded by `busy_timeout`, and nothing retries the transaction. An error → `ErrRequeueNotApplied`. `queue.ErrCommit` → `ErrRequeueOutcomeUnknown`.
 8. Log `stranded videos requeued` with `requeued`, `planned` and the counts (no video IDs).
+
+   *Amended 2026-12-11 (ADR-027 Decision 11).* The line also carries three timings, each as an integer number of milliseconds (`Duration.Milliseconds()`, the repository's `_ms` convention):
+
+   | Field | Measured from | To |
+   |---|---|---|
+   | `phase_a_ms` | just before the read-only `BeginTx` | after its `Rollback` |
+   | `lock_wait_ms` | the call to `runTx` | the first statement of the phase B body. `WithRetryTx` runs the no-op write before the body, so this is the time spent waiting for the writer lock. |
+   | `writer_lock_held_ms` | the first statement of the phase B body | `runTx` returning, so the commit is included. This is the same interval P1's seam measures. |
+
+   With an empty plan there is no phase B. The line then carries `phase_a_ms` only and omits the other two.
+
+   The line is logged at **WARN** instead of INFO when `writer_lock_held_ms ≥ 5000`, the store's `busy_timeout`. At that point a concurrent writer may have failed with `SQLITE_BUSY`. Take the threshold from the same constant or source as the DSN's `_busy_timeout`, not from a second literal.
+
+   The two phase B failure lines (`stranded videos requeue not applied` when it comes from phase B, and `stranded videos requeue commit failed`) carry `lock_wait_ms` and `writer_lock_held_ms` when the body was entered. A phase A failure line carries `phase_a_ms`.
+
+   No other field changes, and the line never carries video IDs. The log line itself is not part of the HTTP contract.
 
 Lock order: `initiationMu` → `productionMu` → `runsMu`.
 
@@ -1002,6 +1020,7 @@ Body: `{"expected_requeue": <int ≥ 0>}`, or empty. Handler order:
    - a pending item;
    - still claimed by an `interrupted` run.
 7. No HTTP response lists more than 200 deferred items.
+8. *(Added 2026-12-11.)* Every table access in the phase B insert's query plan is an index or primary-key search. The only `SCAN` steps are the JSON decode (`SCAN j VIRTUAL TABLE`), the materialized pairs (`SCAN subject`) and the per-video co-routine of the removed-by-user recheck (`SCAN q`, bounded to one video's queue rows). Test 38a.
 
 ## 11. Verification — the test list
 
@@ -1177,13 +1196,41 @@ The run dispatch stop tests S1–S8 are listed in §6.1.3 *Required evidence*. S
 
 ### 11.9 Performance, HTTP and composition
 
-38. **P1 scale:** 100,000 stranded videos, 30 version-0 runs with evidence on 1,000 videos, and 10,000 other queue rows. Measure phase A, phase B's writer-lock duration, the preview and a `GET /api/deferred` page. Targets:
-    - phase B ≤ 2 s;
-    - preview ≤ 30 s;
-    - a deferred page ≤ 200 ms, measured for the first page, `page=last` and `page=last&reason=quota_exhausted`;
-    - a concurrent writer succeeds within `busy_timeout` during phase B.
+38. **P1 scale:** 100,000 stranded videos, 30 version-0 runs with evidence on 1,000 videos, and 10,000 other queue rows. Measure phase A, phase B's writer-lock duration, the preview and a `GET /api/deferred` page (the first page, `page=last` and `page=last&reason=quota_exhausted`, five reads each). A concurrent writer (the real Deferred Discard of an unrelated item) starts while phase B holds the lock.
 
-    Record the numbers in §12.
+    **What P1 asserts (amended 2026-12-11, [ADR-027 Decision 11](../decisions/adr-027-requeue-stranded-videos.md#decision-11--what-the-re-queue-timing-figures-mean-2026-12-11)).** Timing on a shared host depends on its load, so P1 separates three kinds of check:
+
+    1. **Counts and behavior, on every run** (unchanged): the report and preview counts, the rows written, no run row, no ledger row, no provider request, a repeat finding nothing, and the page contents.
+    2. **The concurrent writer, on every run, including `-race`.** These checks replace the earlier `-race`-only branch and the `waited < busy_timeout` assertion:
+       - The writer started before phase B released the lock and waited at least `min(hold, busy_timeout)/2` (unchanged; this shows that it overlapped phase B).
+       - If the writer returned an error, the error is `SQLITE_BUSY` (SQLite result code 5, primary code). Any other error fails the test.
+       - If `hold ≤ busy_timeout − 1 s` (4 s), the writer must have succeeded. SQLite's busy handler gives up only after it has slept for `busy_timeout`, and a thread never sleeps for less wall time than it asked for. A writer that started after the lock was taken and was released within 4 s therefore cannot have timed out.
+       - If the hold is longer, either outcome is accepted and the test logs it. The discard bookkeeping (`discarded`) follows the actual outcome, as it already does.
+    3. **Ceilings, only on a quiet host and never under `-race`:**
+       - phase B hold ≤ 4 s;
+       - preview ≤ 30 s;
+       - for each page shape, the **median** of the five reads ≤ 400 ms.
+
+       *Quiet* means that two samples of the 1-minute load average from `/proc/loadavg` are both ≤ `0.5 × runtime.NumCPU() + 1`. Take the first just before phase A and the second after the page reads. If the file cannot be read or parsed, the host is not quiet. These ceilings are about 2× the quiet-host measurements, so they catch gross regressions without failing on noise.
+
+    **Report, on every run.** Keep the existing `P1 RESULT` lines and add the following:
+    - each figure beside its quiet-host **target** (phase B 2 s, preview 30 s, page 200 ms) and its **ceiling**;
+    - `over_target=true|false` for each figure;
+    - `ceilings_asserted=true|false`, with the reason: `quiet`, `loaded`, `race` or `load_unreadable`;
+    - both load samples and `NumCPU`;
+    - the writer's outcome (`ok` or `SQLITE_BUSY`) and its wait.
+
+    A figure over its target is reported, not failed. No environment variable or flag changes these rules.
+
+    Record measurements that matter for a decision in §12, together with their host conditions.
+
+    *Before 2026-12-11*, P1 asserted phase B ≤ 2 s, preview ≤ 30 s, every page read's maximum ≤ 200 ms and the writer's success on every non-race run. That failed on any busy host (§12, *P1 timing semantics*).
+
+38a. **P1-plan (unit, no build tag; added 2026-12-11).** This test extends `TestInsertRequeuedSQLWalksThePairsThenLooksUpEachVideo` (`internal/queue/requeue_test.go`). It keeps every existing check: `MATERIALIZE subject` first, `SCAN subject` before `SEARCH v USING INTEGER PRIMARY KEY`, one JSON decode, no video scan, and the pinned `CROSS JOIN` text. It adds invariant 8 (§10): every plan line that starts with `SCAN ` is one of `SCAN j VIRTUAL TABLE…`, `SCAN subject` or `SCAN q`. Every line that names `deferred_item`, `error_entry`, `playlist_send_guard` or `executed_action` (aliases `d`, `e`, `g`, `s`) is a `SEARCH … USING [COVERING] INDEX …`. The plan on the migrated schema at `origin/main` `736d934` was read on 2026-12-11 and meets this. Two mutation checks are required:
+     - dropping `deferred_item_video_status` (or `error_entry_video_status`) in the test's database fails the test;
+     - a recheck that scans a table fails the test.
+
+     The existing plan test does not inspect these lines, so today only P1's timing would notice either mutation.
 
     **What the fixture is (reconciled 2026-11-24).** The data is generated in bulk by the test (`TestStrandedP1Scale`, `internal/pipeline/stranded_perf_integration_test.go`, `-tags integration`) in a freshly migrated SQLite file, in the shape of run 14. It is a **synthetic run-14-shaped fixture**, not a sanitized or restored copy of the production database, and no production data was read. The targets above are unchanged and were not relaxed. The numbers in §12 were measured on one development host, with the other limits stated there. They show that the shape and the targets are met on that host and that fixture. They are not a measurement of other hosts, of the production database, or of latency through the HTTP socket. A run on a production-shaped copy has not been done; if one is wanted, it is a release-check item, not part of this test.
 39. **X1 contract:** every row of §7.2, §8.1 and §8.2 through the registered handlers. `runWG` stays balanced. No raw text in bodies.
@@ -1255,6 +1302,34 @@ The run dispatch stop tests S1–S8 are listed in §6.1.3 *Required evidence*. S
 - **J1 and G2 fixtures (2026-11-24, Plan node `rq-requeue-scale`; source commit `d9f5e9e`, Action `b820f6ca`).** J1 (§11.9 test 42) and G2 (§11.8 test 35) are kept as `TestJ1_RequeueStrandedScheduledRunRestartOldestFirst` and `TestG2_DeferredPagingWhileARunClaimsAndTheConfirmInserts` in `cmd/server/requeue_stranded_journey_integration_test.go`. Each re-executes the test binary into the real `main()`, so the migrated SQLite store, the registered routes, the production pipeline, the scheduler and the guarded YouTube adapter are the shipped ones; only YouTube is a loopback fake. Prerequisites written before the process starts are what production already holds (a token, the Jazz route, a schedule and legacy version 0 runs that are still `running`); the run's end, the preview, the confirm, the Deferred view, both scheduled runs, their claims, receipts, outcomes, quota entries and inserts, and a restart on the same database file are produced by the product. **J1** seeds run 14 with 200 unfinished videos and a second legacy run with two younger ones. The provider matches four of run 14's videos and cleanly leaves two out. The daily budget of 54 units pays the four metadata reads and one 50-unit insertion. J1 then ends run 14, previews, confirms, pages the Deferred view, runs a real scheduled run, restarts on the same database with a raised configured budget (a budget change, not a day boundary), and the next run sends the three older matches before the later witnesses. The two absent videos are `unavailable_on_youtube` with no Errors entry. **G2** pages the Deferred view while a real run claims 1,000 of 1,500 items (two batches of 500) and the real confirm then inserts 500; the confirm is refused with `409` while the run is held and applied after it releases its producer slot. **Placement.** The plan and §11.9 named `./e2e`. The harness is in `package main`, which `./e2e` cannot import, so the fixtures stay beside it. The invocation is the one in §11.9 test 42, and the `verify-go` job of `.github/workflows/release.yml` now runs it as its own step after the `./e2e` step (the step and the verification floor in release-automation ADR-016 were added in this reconciliation, and the pattern was widened to `^Test(J1|G2|K18)_` when K18 was integrated, so that one invocation covers the three journeys; before the step, no CI job ran these tests). The CI step has not run in real CI: nothing is pushed. The combined invocation was run once locally on the assembled tree (non-race, one host, task-local caches): K18 PASS 60.20 s, J1 PASS 121.14 s, G2 PASS 6.09 s, package 187.44 s, exit 0. **Evidence.** (1) Run on 2026-11-24 at the tree of `0d468e5` for this reconciliation, with task-local caches, by the documented command with `-timeout 15m -v` and `-p 2`: J1 PASS 121.18 s, G2 PASS 6.11 s, package 127.29 s, exit 0. (2) Reported in Loom reviewer assessment `8e50732a`, which cites record `3b8b4858` for exact-code `d9f5e9e` runs (not rerun by this reconciliation, and agent-reported, not independently validated by Loom): non-race J1 121.11 s and G2 6.10 s, and `-race` J1 144.39 s and G2 174.05 s. The same assessment inspected the fixtures independently. **Limits.** Quota-day rollover is not exercised (§11.6 test 19 owns it); there is no browser; the data is a synthetic run-14-shaped fixture, not a production copy; a single host. A source-level synchronization gap is known and has not been seen to fail: the terminal run row can appear before the producer lock is released, so the test must wait for the confirm to become available before it expects `200`. ARS-018 test 28 (K18) names `./e2e` in the same way; it is outside this reconciliation and is for the K18 work and the final integration to settle.
   - *Note 2026-12-11 (BR-016 AC4).* J1's scheduled runs are no longer started by the first scheduler check after each start: under the owner's decision a start runs nothing unless a scheduled time was missed while the process was down. The first run is a catch-up because the newest production starts are the 2026-10 legacy runs; before the restart the test moves run 16's start, and the recorded handled scheduled time, 48 hours back (`backdateForCatchUp`), so the restart's first check is also a catch-up. `waitScheduledRun` asserts the logged cause `catch_up`. The product behavior J1 exercises is unchanged. Because the legacy runs stay `running`, this journey also shows that a stranded `running` row does not count as an active run for the catch-up rule.
 - **Docs reconciliation (2026-11-24, Plan node `rq-docs`, Action `b820f6ca`; base `0d468e5`).** (1) **V2.** §11.2 test 5 is rewritten to BR-039: the two seeds with a recorded success are partly done, so a run claims them, does not route them and sends nothing, and they are retained with `original_decision_unavailable`. The previous *Deviation from the §11.2 V2 text* in the *Preview and confirm* bullet is therefore resolved in the text, not only recorded. One end-to-end witness is not shown by V2 and is open for the architect and specifier: a branch 4 video with a readable original decision whose missing target `ClaimPlaylistSend` refuses. (2) **P1.** §11.9 test 38 and §0 step 7 now say the fixture is synthetic and run-14 shaped, with the targets unchanged and the host limits stated. The Plan r31 wording "production-shaped database copy" is not met by a copy; no sanitized copy was run. (3) **§4 insert SQL.** The earlier concern that §4 wrote `JOIN` where the code needs `CROSS JOIN` is closed: §4 already carries the materialized pairs and `CROSS JOIN` text. (4) **Design text** of the Mark as ended confirmation, the held-run lines, the control description, link targets and the preview read-failure copy follow the designer's settled handoff `566422b5` and the focused browser result `4569478a` (M1 and M2 passed on the linear tip `cbd171a`; M3 link contrast and the minor findings were not rechecked). The web files are unchanged since that tip. (5) **Upgrade notes.** `docs/user-docs/upgrade-notes.md` gains a version 32 section (migration `032`, no down file, backup, rollback expectation, ending run 14 before the first use of Re-queue). Migrations `026`–`029` are already on `main` (PR #4, `eed90f1`); the plan's old "back up before `026`–`029`" notes belong to that earlier deployment, and the upgrade notes cover it. **Not claimed:** no upgrade or rollback rehearsal, no production-schema acceptance, no gate acceptance, and the `retry_after` count (ADR-027 decision 5) has no recorded result.
+- **P1 timing semantics (2026-12-11, ADR-027 Decision 11; specified, not built).**
+
+  **Why the test changed.** `TestStrandedP1Scale` kept failing on its hard 2 s phase B assertion, and once on its 200 ms page assertion. A debugger diagnosis on `origin/main` (confirmed; it compared main with the PR #26 branch, which had no causal effect) found:
+
+  - Phase B is CPU work inside SQLite's statement engine (98.8 %), with no disk, fsync or lock waiting.
+  - On a quiet host, phase B took 1.68–2.13 s in 24 runs (1-minute load average 2.1–3.3 on 8 CPUs). That matches the 1.5–2.0 s of the *P1 phase B* bullet above.
+  - On the same host shared with other agent sessions (24 alternating runs, load samples between pairs of 2.8–12.7), 22 runs held the lock for 1.82–3.22 s. 20 of those 22 runs failed the 2 s assertion, and one failed a page read at 409 ms.
+  - In the other 2 runs, both next to load samples of about 12, the concurrent Discard got `SQLITE_BUSY` (`database is locked (5)`), because the hold outlasted `busy_timeout`.
+  - With added busy loops (loads 7–36), wall time was 2.6–31.8 s and CPU time 2.6–5.3 s.
+  - In one run at a load of 6.84, phase B passed at 1.91 s, but the slowest of five reads of each page shape (the largest single read, not a median) was 265–478 ms.
+
+  CPU time therefore varies with load almost as much as wall time does, which is why ADR-027 Decision 11 rejects a CPU-time ceiling.
+
+  **Source.** The numbers come from the debugger's session scratch files (`ambient.txt`, `probe.txt`, `quiet.txt`, `matrix.txt`, `matrix2.txt`), which are not kept. One host, a synthetic fixture, not the production host.
+
+  **Spec changes.** §4 step 8 (log fields and level), §10 invariant 8, §11.9 tests 38 and 38a. The *P1 phase B* bullet's "no assertion or target was relaxed" remains true of that change. Decision 11 changes what the targets mean, not the SQL.
+
+  **Insert plan.** The plan was read on 2026-12-11 on the migrated schema at `736d934` with a throwaway test, not kept. In it, every correlated recheck is an index search:
+
+  - `SEARCH d USING COVERING INDEX deferred_item_video_status`;
+  - `SEARCH e USING COVERING INDEX error_entry_video_status`;
+  - the removed-by-user co-routine `q` over `SEARCH d|e USING INDEX …_video_status (video_id=?)`;
+  - `SEARCH g USING INDEX sqlite_autoindex_playlist_send_guard_1`;
+  - `SEARCH s USING INDEX idx_executed_action_video_id`.
+
+  The only `SCAN`s are `j`, `subject` and `q`.
+
+  **Open for the coder:** the §4 log fields, test 38's checks and report, and test 38a with its two mutation checks. **Open for the operator:** `writer_lock_held_ms` from a production re-queue.
 
 **Not implemented:** everything else in this document.
 

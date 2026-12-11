@@ -10,6 +10,26 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Re-queue timing figures are quiet-host targets; `busy_timeout` is the limit ([ADR-027](decisions/adr-027-requeue-stranded-videos.md) Decision 11; branch `fix/requeue-budget-semantics`).**
+
+*Why.* `TestStrandedP1Scale` failed spuriously. A debugger diagnosis found phase B is CPU-bound. It costs 1.7–2.1 s on a quiet laptop against a hard 2 s assertion, and up to 3.2 s on a shared host. In 2 of 24 shared-host runs, the hold outlasted `busy_timeout` and the concurrent writer got `SQLITE_BUSY`. Its CPU time also rises up to about 3× under contention.
+
+*Decision.* The 2 s, 30 s and 200 ms figures are design targets, not gates. `busy_timeout` (5 s) is the limit that protects other writers.
+
+*[ARS-017](spec/ars-017-requeue-stranded-videos.md) changes:*
+
+- §4 step 8 logs `phase_a_ms`, `lock_wait_ms` and `writer_lock_held_ms`, at WARN when the hold reaches `busy_timeout`.
+- §10 gains invariant 8: phase B's rechecks are index searches only.
+- §11.9 test 38 (P1) separates three kinds of check:
+  - counts and behavior;
+  - a writer check that depends on the measured hold (the writer must succeed when the hold is ≤ 4 s, and any error must be `SQLITE_BUSY`; this replaces the `-race` special case);
+  - ceilings asserted only on a quiet host (phase B ≤ 4 s, preview ≤ 30 s, page median ≤ 400 ms; quiet means 1-minute load ≤ `0.5 × NumCPU + 1`, sampled twice).
+- Every figure is reported against its target.
+- New test 38a checks the insert's query plan.
+- §12 records the diagnosis and the plan as read at `736d934`.
+
+CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the hold and raising `busy_timeout` were considered. The last one is a product trade-off and is left open, to be raised only if production logs show the hold approaching the limit. No requirement changes. The code is not built.
+
 **Scheduler clock-skew and write-failure wording (PR #22 follow-up review).** [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery also states that a WARN is logged when the saved `handled_slot` is after now, and that a failed `handled_slot` write starts nothing on that check.
 
 **Scheduler catch-up: "active run" meaning and journey triggers (PR #22 CI follow-up).** [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery: a catch-up is skipped only while a production run is executing in this process (the pipeline's execution lock), not when a `run` row says `running`, because stranded legacy runs keep that status indefinitely and would otherwise block every catch-up. [ARS-017](spec/ars-017-requeue-stranded-videos.md) (J1) and [ARS-018](spec/ars-018-final-outcomes-are-never-reprocessed.md) (K18) gain dated notes: their scheduled runs are now triggered as BR-016 AC4 catch-ups by moving the newest production start 48 hours back before the restart, and they assert the `catch_up` cause.
