@@ -148,6 +148,26 @@ timestamp: 2026-12-11T00:00:00Z
   - `img` with `alt=""`, `referrerpolicy="no-referrer"`, eager for the top card and lazy behind, `object-fit: cover`; parcel on `null` or `error` (once). The Journey header uses the same rules.
   - Phones: card left with text beside it, buttons and "All" on one line under them; US-101 fold check, with a smaller card as the fallback.
   - **Open for others:** YouTube attribution (§III.F.2.a) has no requirement yet; the place is reserved at the right of the "Just delivered" heading (and the Journey header); asset and wording wait for the specifier and the Branding Guidelines. The BR-047 privacy policy must disclose thumbnail loading from `i.ytimg.com` before thumbnails ship.
+- **Insights · Quota: where the quota went, by day, haul, activity and call, and whether the next haul fits** (owner request and approval of 2026-12-11, "OK, yes, B": everything in one version; design only, not implemented).
+  - [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md):
+    - **New §9.7.** Quota day defined; friendly names and activity mapping for every `operation_type`; result wording for every `outcome_category` (batched rows: "result not recorded", never a failure). It also covers:
+      - reading order;
+      - the seven fit states with their copy;
+      - the 14-day picker (`&day=` in the URL);
+      - the hour chart, Who spent it, Where it went and Calls that didn't succeed;
+      - every state, including the quota day boundary while the page is open;
+      - the 360 px layout, accessibility with screen-reader summaries, and the data needed.
+    - **Other sections:** §5 Insights row; §7 Quota gets a page bubble (owner); §10.3 mock-ups; §12 data row; §14 `DayPicker` and `StackBar`.
+  - [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md): "Quota Ledger" points to §9.7 and maps its categories to the activities; the Analytics view's quota region points there.
+  - New [US-027](/docs/design/user-stories/us-027-know-where-my-quota-went.md) and [SC-014](/docs/design/scenarios/sc-014-why-did-the-quota-run-out-on-tuesday.md). US-026 and SC-013 are taken by the YouTube attribution design on `feat/youtube-attribution`. Index updated.
+  - Mock-ups `depot-board-redesign-mockups/insights-quota-1280.html`, `-360.html` and `-fit-states.html`.
+  - **Changed from the draft the owner saw, by design rules:**
+    - On phones the day picker is two rows of 7, because one row of 14 gave 21 px targets (SC 2.5.8).
+    - "Fuel today" became "Today's quota", and Yu says "quota", not "fuel" (§4: fuel only names the gauge).
+    - The failure lead no longer says a failed addition was retried and succeeded: the ledger doesn't link attempts.
+    - The binoculars are in Yu's right hand (§7 zones).
+    - The draft's weekdays were wrong (11 Dec 2026 is a Friday).
+  - **Pending the architect** (same branch): the estimate rules (the last 7 ended production hauls, not discarded; median rounded to 10; min and max; at least 3; what to do with hauls cut short by the quota) and the holding-bay sentence of the Tight and Won't-fit states. Also needed: the per-day and per-hour aggregation and the 14-day list (§9.7 "Data this needs"), and, for Insights WP4, a ledger purpose marker so keeper checks can be their own activity.
 
 - **Status lines updated to the released versions (2026-12-11):** depot-board-redesign §9.1 Next haul and the admin UI design's Schedule section (PR #35, `v1.12.0`), the playlist pickers section (PR #17, `v1.5.2`) and the failed-haul region (PR #23, `v1.7.0`); the design index's Settings → Schedule entry. No design changed.
 - **Implemented: Settings → Schedule and the Board's "Next haul"** (branch `feat/schedule-browser-timezone-impl`, not yet merged). Status lines in the [admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) “Settings → Schedule and Its Time Zone” and [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 and §6.3 updated. Implementation notes: all wording lives in `web/src/lib/schedule.ts`; the Board's Next haul link is `inline-block` (a flex link dropped the spaces around its `time` element, found in the 360 px check); a browser that reports no IANA zone gets "· local time" on the Board and "In this browser's local time" on Settings; a save that ends in a `state` this page doesn't know answers "Saved, but scheduled hauls are stopped. The reason is unknown." (an alert), which the design did not word. Checked in headless Chrome at 1280 and 360 px (Settings and the Board in the UTC, Oslo, New York, zone-unavailable and no-upcoming-time states; the 360 × 740 Board keeps the US-101 fold); not checked with a screen reader or at 200 % zoom.

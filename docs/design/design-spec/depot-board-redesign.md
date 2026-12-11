@@ -18,11 +18,13 @@ relationships:
   stories:
     - docs/design/user-stories/us-101-glance-at-the-depot.md
     - docs/design/user-stories/us-102-control-yus-liveliness.md
+    - docs/design/user-stories/us-027-know-where-my-quota-went.md
   scenarios:
     - docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md
     - docs/design/scenarios/sc-102-why-was-this-video-turned-away.md
     - docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md
     - docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md
+    - docs/design/scenarios/sc-014-why-did-the-quota-run-out-on-tuesday.md
 ---
 
 # Depot Board Redesign — Experience Design
@@ -93,7 +95,7 @@ The number of top-level items goes from 9 to 5 plus Settings. All paths are unch
 | **Routes** | `/routes`, `/routes/new`, `/routes/:id` | Route order and delivery sheets |
 | **Hauls** | `/runs`, `/runs/:id`, `/runs/:id/video/:videoId` | Haul list, haul detail, journey |
 | **Videos** | `/videos`, `/videos/:videoId` | Video search and video view |
-| **Insights** | `/analytics`, `/analytics/channels[/:id]` | Tabs: Channels (default, `/analytics/channels`, where the Insights item leads), Trends (`/analytics`), Quota (`/analytics?tab=quota`, today's budget and breakdown from `GET /api/analytics/quota`) |
+| **Insights** | `/analytics`, `/analytics/channels[/:id]` | Tabs: Channels (default, `/analytics/channels`, where the Insights item leads), Trends (`/analytics`), Quota (`/analytics?tab=quota`, with `&day=YYYY-MM-DD` for a past quota day; today's quota, the next haul's fit, the last 14 quota days, hour by hour, who spent it, where it went and calls that didn't succeed, §9.7, 2026-12-11) |
 | **⚙ Settings** | `/settings`, `/backtest`, `/history` | Settings sections, plus "Test drives & backtest" and "Change history" as Settings sections that link to the existing pages |
 
 - **Errors** (`/errors`, `/errors/deferred/requeue`) is no longer a navigation item. Its entry points are the board's **Holding bay** row (opens `/errors` on the Holding bay tab), its **Returned** and **Errors** rows (open the Errors tab), and Yu's "needs you" button. Its page title stays "Errors" and its tabs become "Errors" and "Holding bay (deferred)".
@@ -274,7 +276,8 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 | Videos | Magnifying glass | "Search by title, video ID or YouTube link." |
 | Insights · Channels | Binoculars | "{Period}: I picked up {P} videos from {c} channels, delivered {D}, and you kept {K}." While kept is not measured: "{Period}: I picked up {P} videos from {c} channels and delivered {D}. I don't know yet which ones you kept." with [Choose keeper playlists] when no keeper playlist is chosen. With no channels: "Nothing picked up yet." *(2026-12-11: replaces "Your most useful channel over 90 days is …", which ranked channels, used a false 90-day period and the retired retained count; BR-044 AC1 and AC5.)* |
 | Insights · Channel {name} | Binoculars | "{name}, {period}: {P} picked up, {D} delivered, {K} kept." While kept is not measured: "…{D} delivered. I don't know yet which you kept." |
-| Insights · Trends and Quota | Binoculars | No page bubble. |
+| Insights · Trends | Binoculars | No page bubble. |
+| Insights · Quota | Binoculars | *(2026-12-11, owner approval)* About the current quota day, from §9.7: "Plenty of quota left: {left} units until {reset}. The {time} haul usually needs about {typical}.", "Quota is getting low: …", "I'm nearly out of quota: …", or "{left} units of today's quota left until {reset}." without an estimate or schedule. When Left is 0 the Out of fuel sentence is the bubble. |
 | Errors | Mood from §6.2 | "Needs you" or "all clear" sentence from the counts |
 | Settings | **A wrench and an open toolbox** (Yu in its workshop; on the TV cart the toolbox stands on the shelf at 62 % and the wrench stays in the left hand; owner decision 2026-12-11). **The mirror only while a wardrobe preview is active** ("Preview outfit" or "Preview sky" not on "Today's"); [Back to today] or leaving Settings brings the toolbox back. While Settings is offline, the toolbox. Drawing below the table. **Settings has exactly one Yu: this stage** (decision by General, 2026-12-10). The "Yu & looks" **wardrobe** controls, "Preview outfit" and "Preview sky", dress this stage in any outfit and sky (§9.5). | "This is how I look today." While a preview is chosen: "Preview only. Nothing is saved." [Back to today]. |
 | Not found (404) | Unfolded map, confused face (the Stuck face) | "I can't find that address." [Back to the board] |
@@ -703,6 +706,218 @@ Same content and behavior as today, restyled with shared components, with the Yu
 - *(owner)* It works at 320 px with targets of at least 24 px.
 - *(review)* On phones (below 1024 px since the *figures* change; 768 px before), where the table becomes cards, a visible "Sort by" label introduces a wrapped row of the same sort buttons above the cards. The buttons are chips in the Insights tab styling (§10.2 tokens, both themes), at least 36 px high; the active one is filled (ink background, paper text) as well as showing its arrow. The label is hidden from screen readers because the caption already says it.
 
+### 9.7 Insights · Quota (`/analytics?tab=quota`)
+
+*Accepted design, 2026-12-11 (owner: "OK, yes, B"); design only, not implemented.* It replaces the page's two panels ("Today's YouTube quota" and "What used it"). The owner approved the draft's content, Yu's page bubble, and building everything in one version. That covers the hour-by-hour chart, the 14-day picker and past days. Keeper checks get their own activity line only once they exist (Insights WP4).
+
+Two pieces of copy are **pending the architect's confirmation** on this branch and are marked *(pending)* below:
+- the estimate rules behind "Will the next haul fit?";
+- the holding-bay sentence in its Tight and Won't-fit states.
+
+Story and scenario: [US-027](/docs/design/user-stories/us-027-know-where-my-quota-went.md) and [SC-014](/docs/design/scenarios/sc-014-why-did-the-quota-run-out-on-tuesday.md). Mock-ups: [desktop](depot-board-redesign-mockups/insights-quota-1280.html), [phone](depot-board-redesign-mockups/insights-quota-360.html) and [the fit states](depot-board-redesign-mockups/insights-quota-fit-states.html). Where they differ from this text, this text wins.
+
+**Walkthrough.** At 15:40 Mats opens Insights · Quota on his phone.
+- Yu says *"Plenty of quota left: 9,208 units until 09:00. The 18:00 haul usually needs about 400."* Below, four tiles read Daily limit 10,000, Used 792, Left 9,208 and Resets 09:00 tomorrow. Then: *"✓ Yes. The 18:00 haul should fit."*
+- Scrolling down, he sees that today's quota day runs from 09:00 to 09:00 his time. Haul 112 used 471 units and haul 113 used 319.
+- "Where it went" says *"Adding videos to playlists costs 50 units each, so today's 13 additions used 82 % of what was spent."* "Calls that didn't succeed" shows 54 units on 5 failed calls.
+- He taps **Tu 8** (marked "used up"). The page shows that day: YouTube refused the first call at 15:12, during haul 105.
+
+**The person and what matters.** The owner, now and then: after Yu says it's out of quota, when tuning routes, or when wondering whether a change will cost too much. They need four answers in their own words:
+1. Where did today's quota go?
+2. Which haul or activity spent it?
+3. Was any of it spent on calls that failed?
+4. Will the next haul fit?
+
+They need no YouTube API vocabulary, and are never shown a figure YuHaul doesn't have.
+
+#### Words and mapping
+
+**Quota day.** YouTube's quota resets at midnight Pacific Time, unless the server stores another reset schedule. A **quota day** is one such bucket: the ledger's `date`.
+- Every quota day is named by that date ("Fri 11 Dec").
+- It always shows its start and end in the viewer's time: "09:00 today to 09:00 tomorrow, your time" or "8 Dec 09:00 to 9 Dec 09:00, your time".
+- "Today" is the quota day in progress, never the calendar day.
+
+**Calls.** Each call is named by its `operation_type`. "Units per call" is the documented cost. The **Units** column always shows the units recorded, which differ for refused calls (below).
+
+| `operation_type` | Name on screen | Units per call | Activity |
+|---|---|---|---|
+| `subscriptions_list` | Reading your subscriptions | 1 | Discovery |
+| `channels_list` | Reading channel details | 1 | Discovery |
+| `playlist_items_list` | Reading channel uploads | 1 | Discovery (Keeper checks once keeper rows are marked, below) |
+| `videos_list` | Reading video details | 1 | Discovery |
+| `playlist_items_insert` | Adding a video to a playlist | 50 | Delivery |
+| `playlists_list` | Reading your playlist list | 1 | Playlist list |
+| `search_list` | Searching YouTube | 100 | Other (YuHaul doesn't use it today; shown only if recorded) |
+| any other value | Other YouTube call, followed by the code in muted monospace | the recorded units ÷ calls | Other |
+| a keeper-check read *(once Insights WP4 exists)* | Reading a keeper playlist | 1 | Keeper checks |
+
+**Activities**, in this order. An activity with no units on the chosen day is left out, except as noted.
+
+| Activity | Description shown | Notes |
+|---|---|---|
+| **Discovery** | finding and checking new videos | |
+| **Delivery** | adding videos to route playlists | |
+| **Playlist list** | loading your playlists when you press Load or Refresh from YouTube | |
+| **Keeper checks** | reading your keeper playlists | **Appears only once keeper checks exist.** Insights WP4 needs a ledger purpose marker for it: a keeper read uses `playlist_items_list` with no haul, like discovery's call. Once keeper checks exist, the line is shown even on a day with 0 units, with "own limit {n} a day" and "{u} of {n} used", because keeper checks have their own daily limit (BR-046 AC9). |
+| **Other** | calls YuHaul doesn't name | Only if any were recorded. |
+
+**Results**, from `outcome_category`:
+
+| Value | Shown as |
+|---|---|
+| `success` | succeeded |
+| `transient` | ◷ "YouTube couldn't answer at the time" |
+| `permanent` | ▲ "YouTube refused it for good" |
+| `auth` | ▲ "Refused because of account access" |
+| `quota` | ◷ "Refused because the quota was used up (counted as 1 unit each)" |
+| none (rows counted in batches, which carry no result) | "result not recorded" |
+
+Batched rows count in every total and never as a failure. The page never says a failed call was retried or later succeeded: the ledger doesn't link attempts.
+
+**Who** spent it:
+- A row with a `run_id` belongs to that haul, named by its type: "Haul 112 (manual)", "Haul 113 (scheduled)", "Test drive 114", "Replay 115", "Backtest 116".
+- A row without one belongs to its activity: "Playlist list loaded (you pressed Load or Refresh from YouTube)", "Keeper check" (once it exists), or "Other calls outside hauls".
+
+#### Reading order and regions
+
+1. **`h1` "Insights · Quota".** On phones the fuel gauge chip "⛽ 92 %" sits at the right of the header row, as on every page (§5). The page shows no YouTube data, so it has no "from YouTube" label.
+2. **Yu stage, binoculars:** binoculars in the right hand, per the §7 zones. The mock-up places them there. The page bubble always describes the current quota day, whichever day is selected:
+
+   | When | Yu's page bubble |
+   |---|---|
+   | Fits, or the next haul is after the reset | "Plenty of quota left: {left} units until {reset}. The {time} haul usually needs about {typical}." |
+   | No estimate, or scheduling off or stopped | "{left} units of today's quota left until {reset}." |
+   | Tight | "Quota is getting low: {left} units left until {reset}. The {time} haul may not fit." |
+   | Won't fit, with units left | "I'm nearly out of quota: {left} units left until {reset}." |
+   | Left is 0 | The mood is Out of fuel, and its §6.3 sentence is the bubble |
+
+   Chatty adds its greeting as usual. "Fuel" stays only in the gauge's name (§4); sentences say "quota".
+3. **Insights tabs.**
+4. **"Today's quota"** (`h2`; on a past day "Quota on {Fri 11 Dec}"):
+   - **Tiles:** Daily limit, Used ({n} % of the limit) and Left ({n} %). Today also shows "Resets {clock}" with "today", "tomorrow" or a date, and "in {h} h {m} min".
+   - **Past day:** the tiles are Used and "Today's limit {limit}". The note "The limit on that day isn't recorded." follows. There is no Left or Resets tile.
+   - **One bar** split by activity, with the unused part as "Left". It is `aria-hidden`; the legend after it is text: "Discovery 140 · Delivery 650 · Playlist list 2 · Left 9,208".
+5. **"Will the next haul fit?"** (`h2`; today only; on a past day the past-day line takes its place). See *The fit states* below.
+6. **"Quota day"** (`h2`) with "Last 14 days · bar height = share of today's daily limit":
+   - **The picker:** 14 day buttons, oldest first. Each shows the weekday and day number over a bar. A day whose quota was used up shows its bar in `bad-chip` red, with the words **"used up"** under the date (never colour alone).
+   - **Under the picker:** the chosen day's name, its start and end in the viewer's time, "YouTube's quota day starts at midnight Pacific Time." (or "…starts at {clock} {zone}." when a stored reset schedule differs), "As of {clock}." and a **Refresh** button.
+   - **Order:** on desktop the picker comes before the tiles. On phones it comes after the fit panel (owner decision B: phones put the answer first). The reading order follows the visual order on each: each layout renders its regions in its own order, never by moving them with CSS (SC 1.3.2).
+7. **"Today, hour by hour"** (`h2`; "{Fri 11 Dec}, hour by hour" for a past day):
+   - **The chart:** a stacked bar per hour of the quota day, in the viewer's time from its start (23 or 25 bars on a daylight-saving change day), split by activity. Discovery is at the bottom.
+   - **Scale:** the y axis runs to the day's busiest hour rounded up to a round number, with that number and its half shown.
+   - **Markers:** today, hours after now are a paler band and "now" is a solid line. The next scheduled haul is a dashed line labelled "next haul {clock} · ~{typical}", shortened to "next ~{typical}" below 480 px, and only when it falls within the quota day and an estimate exists.
+   - **Hidden from assistive technology**, and replaced by the text summary below.
+8. **"Who spent it"** (`h3`), in time order:
+   - **Each row:** the time span (first to last recorded call, "10:12–10:15", or one time); what (a haul as a link to its haul page, or an activity); the activity mix ("Discovery 71 · Delivery 400"); units, with a small bar for the haul's mix; calls; and "Didn't succeed" ("◷ 5 calls · 54 units" or "none").
+   - **Today's last row** is the estimate for the next haul: "Next haul (scheduled) · about {typical} · estimate", in italic muted text, only when an estimate exists and the haul is before the reset.
+   - **Footer row:** "Total so far" on today, "Total" on a past day.
+9. **"Where it went"** (`h2`):
+   - **A lead sentence:**
+     - When one call type has at least half the units: "{Call name in plain words} costs {u} units each, so {day's} {n} {call noun plural} used {p} % of what was spent. Everything else costs 1 unit a call." For example, "Adding videos to playlists costs 50 units each, so today's 13 additions used 82 % of what was spent." The second sentence is shown only when it's true.
+     - Otherwise: "Most of {day's} quota went on {activity}: {u} units ({p} %)."
+   - **Then a table grouped by activity** (an activity row, then its calls indented), with the columns Units per call, Calls, Units and Share of the day's used units. Shares have one decimal; shares under 0.1 % show "<0.1 %".
+10. **"Calls that didn't succeed"** (`h2`):
+    - **Lead sentence:**
+      - "{u} units ({p} %) went on {c} calls that didn't succeed."
+      - When one call type has at least half of those units, add: "Most of them ({x} units) were {n} call(s) of “{call name}”."
+      - With none: "✓ Every call {today | on Fri 11 Dec} succeeded."
+    - **Table:** one row per failure result, in the order transient, permanent, quota, auth. Rows with 0 calls stay, muted, so the person sees what was checked. Each row lists the calls it covers: "Reading channel uploads: 3 calls, 3 units".
+    - **When batched rows exist:** "{u} units were counted without a recorded result. They're in the totals, not in this list."
+    - **Closing note:** "YuHaul counts a failed call at its normal cost, except a call refused because the quota was used up, which it counts as 1 unit."
+11. **Closing note** (muted): "These are YuHaul's own counts of what it asked YouTube for. The quota page in Google Cloud Console may differ slightly."
+
+#### The fit states (today only)
+
+Inputs:
+- the next scheduled haul's start (`schedule_status.next_run_at`);
+- today's Left and reset;
+- the **estimate** *(pending: rules to be confirmed by the architect)*:
+  - **The hauls counted:** the last 7 production hauls (scheduled or manual) that ended as completed, failed or stopped, not discarded, with their `quota_cost`.
+  - **{typical}:** their median, rounded to the nearest 10.
+  - **{min} and {max}:** their smallest and largest costs.
+  - **{n}:** how many hauls were counted.
+
+  A haul cut short by the quota under-reports what it needed. That is the architect's to resolve, for example by leaving such hauls out.
+- **Only the next haul is checked.**
+
+| State | When | Text (first line bold, with symbol) |
+|---|---|---|
+| **Fits** | next haul before the reset and Left ≥ {max} | "✓ Yes. The {time} haul should fit." "A production haul has needed about {typical} units (median of your last {n}; they used {min} to {max}). {left} are left until the reset at {reset}." |
+| **Tight** | {min} ≤ Left < {max} | "◷ The {time} haul may not fit." "A production haul has needed about {typical} units, but the biggest of your last {n} needed {max}, and {left} are left until {reset}." *(pending)* "Videos it can't check or deliver wait in the holding bay until the reset." |
+| **Won't fit** | Left < {min} | "▲ The {time} haul probably won't fit." "{left} units are left until {reset}, and each of your last {n} hauls needed at least {min}." *(pending)* "Videos it can't check or deliver wait in the holding bay until the reset." When Left is 0, the first line is "▲ The {time} haul won't get any quota until {reset}." |
+| **After the reset** | next haul at or after the reset | "✓ The next haul is after the reset." "It starts at {day} {time}, after the reset at {reset}, with the full {limit} units." If {limit} < {max}, the Tight or Won't-fit wording applies, compared with {limit}. |
+| **No estimate yet** | fewer than 3 hauls counted | "Not enough hauls to estimate yet." "Fewer than 3 production hauls have ended. {left} units are left until {reset}." |
+| **Scheduling off** | scheduling is off, or `schedule_status.state` is not `on`, or the next start is unknown | "Scheduling is off." (or "Scheduled hauls are stopped." for a stopped state, or no first line when unknown) "A haul you start yourself has needed about {typical} units. {left} are left until {reset}." Without an estimate, only the second sentence's last part. |
+| **Past day** (replaces the panel) | a past day is chosen | Used up: "{Tue 8 Dec}: the quota was used up at {clock}." "YouTube refused the first call at {clock}, during haul {id}." (from the day's first `quota` row; "…, outside a haul." without a `run_id`). Not used up: "{Tue 8 Dec}: {used} units used." No forecast. |
+
+- **Wording rules:** {time} is "18:00", or "18:00 tomorrow" when the haul falls on the next calendar day, in the viewer's time and the schedule wording of the admin design's “Settings → Schedule and Its Time Zone”. Every state ends with the muted line "Loading playlists and keeper checks use the same quota. Only the next haul is checked." and a **Hauls ›** link, except Past day.
+- **Not colour alone:** ✓, ◷ and ▲ carry the meaning together with the words, in `ok-text` / `warn-text`.
+
+#### Choosing a day
+
+- **The day buttons** are native `button`s in a group labelled "Quota day", with `aria-pressed`. Accessible names:
+  - "Today, Fri 11 Dec: 792 units used"
+  - "Yesterday, Thu 10 Dec: 905 units used"
+  - "Tue 8 Dec: 10,000 units used, quota used up"
+  - "Sat 28 Nov: nothing used"
+- **Choosing a day:**
+  - Keeps focus on the button and stores the day in the URL as `&day=YYYY-MM-DD`, replacing the history entry, as the Insights sort does. Today has no `day`.
+  - The regions below show "Loading {Tue 8 Dec}…" and are then replaced.
+  - A polite status says once: "Showing {Tue 8 Dec}: {used} units used."
+  - An invalid or out-of-range `day` shows today.
+- **Bar height:** the day's used units as a share of **today's** limit, capped at the full height. Past limits aren't recorded, which the panel heading says.
+
+#### States
+
+| State | What shows |
+|---|---|
+| Loading the page | "Loading quota…" with Yu small (existing). |
+| Page read failed | Yu Offline; the existing fetch-error region "Failed to load quota. Check your connection and try again." with **Retry** (existing). |
+| Recent days failed, today loaded | The picker is replaced by "The last 14 days couldn't be loaded." with **Try again**; the rest of today shows. |
+| A chosen day failed | The picker stays; below it, "Failed to load {Tue 8 Dec}. Check your connection and try again." with **Retry**, which gets focus. |
+| Nothing used yet today | Tiles: Used 0, Left = limit. Chart: "Nothing has used quota today yet." instead of bars. Who spent it: only the next-haul estimate row, if any. Where it went: "Nothing has used quota today." Calls that didn't succeed: left out. The fit panel as usual. |
+| Nothing used on a past day | "Nothing used quota on {Tue 8 Dec}." under the picker; the other regions are left out. |
+| Out of quota now | Left 0. Yu Out of fuel. Fit: Won't fit (Left 0 wording). The chart's last bars show the `quota` refusals at 1 unit each, like any other units. |
+| Reset time unknown | The Resets tile reads "Unknown" and the bubbles and fit text say "until the reset" without a time. |
+| **Quota day boundary while the page is open** | About a minute after the reset, the page reads again. If today was shown, it shows the new quota day: Used 0 and a new picker with the old day as "Yesterday". A polite status says "A new quota day started at {clock}." If a past day was chosen, it stays chosen and only the labels change. Data is never mixed across days. |
+| Freshness | Read when the page opens, on **Refresh**, at the boundary and when a haul ends while the page is open. "As of {clock}." shows the time of the last read. There is no polling. |
+
+#### Phones and narrow windows (< 1024 px)
+
+Reading order: `h1` with the gauge chip, Yu stage, tabs, Today's quota, Will the next haul fit?, Quota day, hour by hour, Who spent it, Where it went, Calls that didn't succeed, and the closing note. At 360 × 740 the first screen shows the tiles and the whole fit answer (mock-up checked).
+
+- **Tiles:** 2 × 2.
+- **Day picker:** **two rows of 7** (one group, wrapping). Each button is at least 40 px wide and 44 px high, with every weekday and date shown. A single row of 14 would give 21 px targets, below the 24 px minimum (SC 2.5.8).
+- **Chart:** 110 px high, with x labels every 6 hours, y labels at the top and the half, and "next ~{typical}".
+- **Who spent it:** cards. First line: time and what. Then "{u} units · {c} calls", the mix, "Didn't succeed: …", and the mix bar.
+- **Where it went:** activity cards. A header with name, units and share, the description, then one line per call: "{name} … {calls} × {cost} = **{units}**".
+- **Calls that didn't succeed:** one card per result, with its calls listed.
+- **Reflow:** usable at 320 px and 200 % text with no horizontal scroll. Numbers use tabular figures.
+
+#### Accessibility (WCAG 2.2 AA)
+
+- **Text alternatives (1.1.1):**
+  - The day bars, activity bars, mix bars and the hour chart are `aria-hidden`. Their facts are in text: tile values and the legend; button names; the tables.
+  - The hour chart's summary is visually hidden text before it: "Units by hour {today so far | on Tue 8 Dec}: 10:00 471, 12:00 319, …; nothing in the other hours." It lists hours with units in time order. With more than 8 such hours: "{n} hours had spending; the busiest was {clock} with {u} units. Who spent it lists every haul and activity."
+- **Structure (1.3.1):**
+  - Who spent it, Where it went and Calls that didn't succeed are tables on desktop, with captions "What spent quota {today | on Tue 8 Dec}, in time order", "Quota used {today | on …} by activity and call" and "Calls that didn't succeed {today | on …}". Where it went uses row groups with `th scope="rowgroup"`.
+  - On phones the cards keep explicit table roles, as Insights · Channels does.
+- **Colour (1.4.1, 1.4.11):**
+  - Activities always come with their names (legend, table, card header). "Used up", ✓, ◷ and ▲ come with words.
+  - The activity colours are Discovery `info-text`, Delivery `orange-text`, Playlist list `ok-text`, Keeper checks `warn-text` and Other `neutral-text`. Each is at least 4.5:1 on panel. Segments are separated by a 1 px panel-coloured gap.
+- **Keyboard (2.1.1, 2.4.3):** the day buttons, Refresh, the haul links and Hauls › are the page's only additions to tab order, in reading order.
+- **Status messages (4.1.3):** the day change and the boundary each announce once, politely. Yu's bubble is not live (§6.3).
+- **Targets and reflow (1.4.10, 2.5.8):** as in the phone layout above.
+
+#### Data this needs (architect owns the realization)
+
+All of it comes from `quota_ledger` (`date`, `operation_type`, `units_consumed`, `call_count`, `run_id`, `recorded_at`, `outcome_category`, `http_status`), the runs list and `schedule_status`. No schema change is needed until keeper checks.
+
+- **For a chosen quota day:** its start and end instants; today's limit, used, left and reset (as now); totals by haul (or no haul), operation and result, with the first and last recorded time of each; totals by hour of the day by operation; and the time and `run_id` of the day's first `quota` row.
+- **The last 14 quota days:** each day's date, units used and whether a `quota` refusal was recorded.
+- **Hauls:** type, so names can be shown, and `quota_cost` for the estimate. Both are already in `GET /api/runs`.
+- **Keeper checks:** a purpose marker on ledger rows (Insights WP4), before their activity line can appear.
+
 ## 10. Visual system
 
 ### 10.1 Character
@@ -750,6 +965,7 @@ These correct the mock-ups, which used white text on orange and a pale switch-of
 - [Christmas Yu by time of day, the decorated board, Yu's year](depot-board-redesign-mockups/yu-seasons-and-time-of-day.html)
 - [Delivery sheet, haul, journey, Settings, Midsummer and solstice scenes](depot-board-redesign-mockups/depot-board-screens-v1.html)
 - [Just delivered: the postcard stack](depot-board-redesign-mockups/just-delivered-postcards.html) (2026-12-11)
+- Insights · Quota (2026-12-11): [desktop](depot-board-redesign-mockups/insights-quota-1280.html), [phone](depot-board-redesign-mockups/insights-quota-360.html) and [the fit states](depot-board-redesign-mockups/insights-quota-fit-states.html). Illustrative data: "Keeper checks" shows what the line will look like once keeper checks exist.
 - [Lucia day crown and gown, Halloween witch hat, night colours for "z z" and bats](depot-board-redesign-mockups/yu-lucia-and-halloween.html) (2026-12-11)
 
 These are HTML fragments made for the design companion. Opened directly they render without its frame styles. Where they disagree with this document (contrast tokens, Yu's prominence, the "8 would match" claim, the "duplicate 6" breakdown), this document wins.
@@ -800,6 +1016,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 | Next haul, schedule zone, scheduling off, schedule problems (2026-12-11) | `schedule_status` in `GET /api/overview` and `GET /api/settings` ([ARS-025](/docs/architecture/spec/ars-025-schedule-zone-settings-and-next-run-api.md) §2): `enabled`, `next_run_at`, the zone, and `state` (`on`, `off`, `zone_unavailable`, `expression_invalid`, `no_upcoming_time`; in ARS-025's 2026-12-11 revision). Pages that don't read it never show the schedule Needs you reason. The viewer's zone is the zone the browser reports |
 | Proud "seen" marker, Yu & looks settings | Browser local storage |
 | Source labels and Watch on YouTube (2026-12-11) | No new data: the label's wording depends only on which fields the section shows, and the link uses each video's ID, which every video response already carries |
+| Insights · Quota (2026-12-11, §9.7) | `quota_ledger` per quota day: totals by haul, operation and result with first and last times; totals by hour; the day's first `quota` refusal; the last 14 days' totals. Reading these by day and hour is a new aggregation, owned by the architect. The runs list (`quota_cost`, type) gives the estimate and haul names; `schedule_status` gives the next haul. No schema change until keeper checks need a purpose marker (Insights WP4) |
 | Outfit and sky | Device local date and time, the §6.4 calendar, the §6.5 table, computed Easter |
 
 ## 13. Suggested future capabilities (not part of this redesign)
@@ -815,7 +1032,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 ## 14. Engineering economy
 
 - Build Yu once as a single SVG component taking `mood`, `outfit`, `prop`, `size`, `motion` and *(2026-12-11)* `look` (`tv-cart` | `classic`) props; the body and wheel layers switch on `look`, everything else is shared. Outfits and props are small separate SVG groups. A new season is one new group and one calendar row.
-- Move all colours, radii, shadows and type into CSS custom properties (§10.2). Replace per-view inline styles with a small set of shared components: `YuStage`, `Bubble`, `Board` and `BoardRow`, `Panel`, `Chip`, `Switch`, `SegmentedControl`, `Button`, `CountStrip`, `JourneyStop`, and *(2026-12-11)* `SourceLabel` (visible text plus the ⓘ button and popover) and `WatchOnYouTube`.
+- Move all colours, radii, shadows and type into CSS custom properties (§10.2). Replace per-view inline styles with a small set of shared components: `YuStage`, `Bubble`, `Board` and `BoardRow`, `Panel`, `Chip`, `Switch`, `SegmentedControl`, `Button`, `CountStrip`, `JourneyStop`, and *(2026-12-11)* `SourceLabel` (visible text plus the ⓘ button and popover) `WatchOnYouTube`, and *(2026-12-11, §9.7)* `DayPicker` and `StackBar` (the activity bars and the hour chart).
 - Keep the existing views' logic, API calls, tests and accessible-name rules. Most of the work is layout and component replacement, plus the §4 text substitutions (updating test expectations for "run" → "haul").
 - No route path, API or schema change.
 
