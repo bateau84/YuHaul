@@ -286,7 +286,7 @@ func (c *importedComposition) assertImportedAssociationEarnsNoCredit(t *testing.
 	assert.Equal(t, stats.DuplicateProvenanceBreakdown{}, breakdown,
 		"the imported channel association must earn no discovery or relevance credit")
 
-	_, err = svc.ChannelDetail(ctx, importedChannelID)
+	_, err = svc.ChannelDetail(ctx, importedChannelID, stats.AllTime, time.Now())
 	assert.ErrorIs(t, err, state.ErrNotFound,
 		"import must not fabricate a channel-discovery record for the imported association")
 }
@@ -304,10 +304,16 @@ func (c *importedComposition) assertChronologyCredit(t *testing.T) {
 	// imported channel association.
 	c.assertImportedAssociationEarnsNoCredit(t)
 
-	detail, err := svc.ChannelDetail(ctx, nativeChannelID)
+	detail, err := svc.ChannelDetail(ctx, nativeChannelID, stats.AllTime, time.Now())
 	require.NoError(t, err)
-	assert.Equal(t, 2, detail.TotalDiscovered, "both native observations belong to the native channel")
-	assert.Equal(t, 2, detail.TotalRouted, "route completion belongs to the natively observed channel")
+	// The channel counters are no longer on the channel API (ARS-022 §5.1);
+	// they are read from the channel row they live in.
+	var discovered, routed int
+	require.NoError(t, c.env.db.QueryRowContext(ctx,
+		`SELECT total_discovered, total_routed FROM channel WHERE channel_id = ?`, nativeChannelID).Scan(&discovered, &routed))
+	assert.Equal(t, 2, discovered, "both native observations belong to the native channel")
+	assert.Equal(t, 2, routed, "route completion belongs to the natively observed channel")
+	assert.Equal(t, 2, detail.Figures.PickedUp, "both native observations are picked up for the native channel")
 	assert.Equal(t, stats.DuplicateProvenanceBreakdown{DiscoveryCredit: 1, RelevanceCredit: 1},
 		detail.DuplicateProvenance, "pairwise credit follows native chronology")
 
@@ -347,7 +353,7 @@ func (c *importedComposition) assertNoChronologyCredit(t *testing.T) {
 	// native channel nor the imported channel association may be credited.
 	c.assertImportedAssociationEarnsNoCredit(t)
 
-	detail, err := svc.ChannelDetail(ctx, nativeChannelID)
+	detail, err := svc.ChannelDetail(ctx, nativeChannelID, stats.AllTime, time.Now())
 	require.NoError(t, err)
 	assert.Equal(t, stats.DuplicateProvenanceBreakdown{}, detail.DuplicateProvenance,
 		"no chronology-based discovery or relevance credit may be awarded")
