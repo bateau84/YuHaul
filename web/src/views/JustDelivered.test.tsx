@@ -73,8 +73,9 @@ describe('states by count', () => {
     renderStack({ videos: many(n) })
     expect(region().querySelectorAll('.postcard--behind')).toHaveLength(3)
     expect(within(region()).getByText(`Postcard 1 of ${n}`)).toBeInTheDocument()
-    const next = within(region()).getByRole('list', { name: 'Next postcards' })
-    expect(within(next).getAllByRole('link').map((a) => a.textContent)).toEqual(['Video 2', 'Video 3', 'Video 4'])
+    const next = within(region()).getByRole('list', { name: 'Up next' })
+    expect(within(next).getAllByRole('button').map((b) => b.textContent)).toEqual(['Video 2', 'Video 3', 'Video 4'])
+    expect(within(next).queryAllByRole('link')).toHaveLength(0)
     expect(within(region()).getByRole('link', { name: `All ${n} in haul 112 ›` })).toBeInTheDocument()
     // Only the shown cards are drawn.
     expect(region().querySelectorAll('svg.cover-art')).toHaveLength(4)
@@ -125,6 +126,51 @@ describe('the top postcard', () => {
   it('an unavailable title says so, with the video ID', () => {
     renderStack({ videos: [video(1, { current_local_metadata: { attribution: 'current_local_not_necessarily_evaluated', title_availability: 'known_expired', channel_name_availability: 'withheld', duration_availability: 'unavailable' } as VideoOutcome['current_local_metadata'] })] })
     expect(within(region()).getByRole('link', { name: 'Video title unavailable — local metadata expired · Video ID v1' })).toBeInTheDocument()
+  })
+})
+
+describe('Up next and the cards behind (BR-048 AC4)', () => {
+  it('an Up next title brings its card to the top, focuses its title link and announces only the position', () => {
+    renderStack({ videos: many(6) })
+    const jump = within(region()).getByRole('button', { name: 'Show postcard 3: Video 3' })
+    fireEvent.click(jump)
+    expect(region().querySelector('.postcards__counter')).toHaveTextContent('Postcard 3 of 6')
+    const title = within(region()).getByRole('link', { name: 'Video 3' })
+    expect(document.activeElement).toBe(title)
+    expect(within(region()).getByRole('status')).toHaveTextContent(/^Postcard 3 of 6$/)
+    // The list now shows the three cards after the new top card.
+    expect(within(within(region()).getByRole('list', { name: 'Up next' })).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual([
+      'Show postcard 4: Video 4', 'Show postcard 5: Video 5', 'Show postcard 6: Video 6',
+    ])
+  })
+
+  it('Cozy slides like Next; Still changes at once', () => {
+    const { unmount } = renderStack({ motion: 'cozy' })
+    fireEvent.click(within(region()).getByRole('button', { name: 'Show postcard 2: Video 2' }))
+    expect(region().querySelector('.postcard--leaving-next')).not.toBeNull()
+    unmount()
+    renderStack({ motion: 'still' })
+    fireEvent.click(within(region()).getByRole('button', { name: 'Show postcard 2: Video 2' }))
+    expect(region().querySelector('.postcard--leaving')).toBeNull()
+  })
+
+  it('the cards behind are inert: hidden, not focusable, no link, a click does nothing', () => {
+    renderStack({ videos: many(6) })
+    const behind = [...region().querySelectorAll('.postcard--behind')]
+    expect(behind).toHaveLength(3)
+    for (const b of behind) {
+      expect(b).toHaveAttribute('aria-hidden', 'true')
+      expect(b.tagName).toBe('SPAN')
+      expect(b.querySelector('a, button, [tabindex]')).toBeNull()
+      fireEvent.click(b)
+    }
+    expect(within(region()).getByText('Postcard 1 of 6')).toBeInTheDocument()
+  })
+
+  it('keyboard order: title, Previous, Next, Up next, All', () => {
+    renderStack({ videos: many(6) })
+    const order = [...region().querySelectorAll('a:not([tabindex="-1"]), button')].map((el) => el.getAttribute('aria-label') ?? el.textContent)
+    expect(order).toEqual(['Video 1', '‹ Previous', 'Next ›', 'Show postcard 2: Video 2', 'Show postcard 3: Video 3', 'Show postcard 4: Video 4', 'All 6 in haul 112 ›'])
   })
 })
 

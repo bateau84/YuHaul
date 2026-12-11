@@ -276,8 +276,8 @@ describe('Just delivered', () => {
     expect(panel.querySelectorAll('img')).toHaveLength(0)
     expect(panel.querySelector('.postcard--top svg.cover-art')).not.toBeNull()
     // The next titles include one the depot no longer holds; the video ID is never passed off as a title.
-    const next = within(panel).getByRole('list', { name: 'Next postcards' })
-    expect(within(next).getByRole('link', { name: 'Video title unavailable — local metadata expired · Video ID b' })).toHaveAttribute('href', '/runs/42/video/b')
+    const next = within(panel).getByRole('list', { name: 'Up next' })
+    expect(within(next).getByRole('button', { name: 'Show postcard 2: Video title unavailable — local metadata expired · Video ID b' })).toBeInTheDocument()
     expect(within(panel).getByRole('link', { name: 'All 3 in haul 42 ›' })).toHaveAttribute('href', '/runs/42?outcome=accepted')
   })
 

@@ -128,16 +128,27 @@
   align-items: start;
   column-gap: 26px;
 }
-.postcards__stack { grid-area: stack; position: relative; width: 318px; height: 210px; }
-.postcards__info { grid-area: info; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
-.postcards__controls { grid-area: controls; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+/* The stack box holds the whole fan (the rotated cards behind included), so
+   nothing in it reaches the text or the buttons; those also sit above it. */
+.postcards__stack { grid-area: stack; position: relative; width: 330px; height: 228px; }
+.postcards__info { grid-area: info; position: relative; z-index: 4; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: break-word; }
+.postcards__controls { grid-area: controls; position: relative; z-index: 4; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .postcards__counter, .postcards__meta, .postcards__route { margin: 0; }
 .postcards__route { font-size: 0.875rem; }
 .postcards__title { font: 700 1rem/1.3 ui-rounded, system-ui, sans-serif; }
 .postcards__buttons { display: flex; gap: 8px; }
 .postcards__button { min-height: 36px; }
 .postcards__button[aria-disabled='true'] { opacity: 0.55; cursor: default; }
-.postcards__next { margin: 0; padding-left: 18px; color: var(--ink-muted); font-size: 0.875rem; }
+.postcards__next-label { margin: 4px 0 0; }
+.postcards__next ul { margin: 0; padding: 0; list-style: none; }
+/* Up next titles: a short list, not links (ink, underline only on hover and focus). */
+.postcards__next-button {
+  min-height: 24px; padding: 2px 0; border: 0; background: none; color: var(--ink);
+  font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer;
+}
+.postcards__next-button:hover, .postcards__next-button:focus-visible { text-decoration: underline; }
+/* The cards behind are inert (§9.1): no link, no focus, a click does nothing. */
+.postcard--behind { pointer-events: none; }
 .postcards__all { font-weight: 700; }
 
 .postcard {
@@ -179,7 +190,7 @@
      text beside it; buttons and the "All" link on one full-width line under
      them; no next-titles list. */
   .postcards { grid-template-areas: 'stack info' 'controls controls'; column-gap: 12px; }
-  .postcards__stack { width: 178px; height: 124px; }
+  .postcards__stack { width: 192px; height: 142px; }
   .postcard { left: 4px; top: 10px; width: 160px; height: 104px; }
   .postcard__paper { inset: 5px; }
   .postcard__picture { height: 80px; }
@@ -188,6 +199,20 @@
   .postcards__controls { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
   .postcards__button { min-height: 44px; }
   .postcards__next { display: none; }
+}
+
+@media (max-width: 399px) {
+  /* Narrow phones (§9.1): a 128 × 72 picture and a tighter fan, so the stack
+     takes at most 150 px and the text column keeps at least 120 px at 320 px;
+     "All n in haul" on its own line under the buttons. */
+  .postcards { column-gap: 8px; }
+  .postcards__stack { width: 150px; height: 124px; }
+  .postcard { left: 2px; top: 8px; width: 140px; height: 98px; }
+  .postcard__picture { height: 72px; }
+  .postcard--behind-1 { transform: rotate(4deg) translate(4px, 3px); }
+  .postcard--behind-2 { transform: rotate(-3deg) translate(-1px, 4px); }
+  .postcard--behind-3 { transform: rotate(6deg) translate(2px, 6px); }
+  .postcards__all { flex-basis: 100%; }
 }
 
 /* Flipping (§9.1 "Flipping"): only on a press, only in Cozy and Lively. The

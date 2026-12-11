@@ -60,6 +60,22 @@ export interface Background {
   night: boolean
 }
 
+// The objects each part shows (§9.1 "No doubled objects"): a headwear that
+// shows something the item or the face already shows moves to the theme's
+// next headwear.
+const objects: Partial<Record<Item | Headwear | Expression, readonly string[]>> = {
+  headphones: ['headphones'],
+  shades: ['shades'],
+  cool: ['shades'],
+  mic: ['microphone'],
+  'star-mic': ['microphone', 'star'],
+  star: ['star'],
+  'star-crown': ['star'],
+  'pixel-heart': ['pixel'],
+  'pixel-cap': ['pixel'],
+}
+export const objectsOf = (part: Item | Headwear | Expression): readonly string[] => objects[part] ?? []
+
 export interface ThemeLibrary {
   expressions: readonly Expression[]
   items: readonly Item[]
@@ -193,12 +209,12 @@ export interface Cover {
 const index = (rnd: () => number, n: number) => Math.min(n - 1, Math.floor(rnd() * n))
 
 /**
- * One card. Draws, in this fixed order: the tie-break among top themes, pose,
- * expression, theme item, headwear, background, palette. `previous` applies
- * the stack rule: a card that would repeat the previous card's background and
- * item moves its item to the next one.
+ * One card, from its own inputs only (no neighbour depends on another, so the
+ * Journey header shows exactly the postcard's art). Draws, in this fixed
+ * order: the tie-break among top themes, pose, expression, theme item,
+ * headwear (then the no-doubled-objects rule), background, palette.
  */
-export function composeCover(input: CoverInput, previous?: Cover): Cover {
+export function composeCover(input: CoverInput): Cover {
   const rnd = mulberry32(fnv1a32(input.videoId))
   const scores = scoreThemes(input.title, input.channel, input.routes)
   const top = Math.max(0, ...Object.values(scores))
@@ -208,19 +224,13 @@ export function composeCover(input: CoverInput, previous?: Cover): Cover {
   const lib = coverLibrary[theme]
   const pose = index(rnd, poses.length)
   const expression = lib.expressions[index(rnd, lib.expressions.length)]
-  let itemIndex = index(rnd, lib.items.length)
-  const hat = lib.headwear[index(rnd, lib.headwear.length)]
+  const item = lib.items[index(rnd, lib.items.length)]
+  let hatIndex = index(rnd, lib.headwear.length)
+  const shown = new Set([...objectsOf(item), ...objectsOf(expression)])
+  for (let n = 0; n < lib.headwear.length && objectsOf(lib.headwear[hatIndex]).some((o) => shown.has(o)); n++) {
+    hatIndex = (hatIndex + 1) % lib.headwear.length
+  }
   const background = index(rnd, lib.backgrounds.length)
   const palette = index(rnd, lib.palettes.length)
-  if (previous && previous.theme === theme && previous.background === background && previous.item === lib.items[itemIndex]) {
-    itemIndex = (itemIndex + 1) % lib.items.length
-  }
-  return { theme, pose, expression, item: lib.items[itemIndex], headwear: hat, background, palette }
-}
-
-/** The cards of a stack, in order, with the no-repeat rule between neighbours. */
-export function composeStack(inputs: readonly CoverInput[]): Cover[] {
-  const out: Cover[] = []
-  for (const input of inputs) out.push(composeCover(input, out[out.length - 1]))
-  return out
+  return { theme, pose, expression, item, headwear: lib.headwear[hatIndex], background, palette }
 }

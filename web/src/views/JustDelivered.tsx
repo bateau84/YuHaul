@@ -1,7 +1,7 @@
 // Just delivered: the postcard stack (Depot Board design §9.1, owner's
 // choice 2026-12-11). One postcard at a time with Yu cover art, flipped with
 // Previous and Next; the section's height never depends on the count.
-import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Panel } from '../components/ui'
 import { currentLocalText, heldText } from '../lib/current-local-metadata'
@@ -10,7 +10,7 @@ import { shortRouteId } from '../lib/route-line'
 import type { Outfit } from '../yu/calendar'
 import type { MotionLevel, YuLook } from '../yu/prefs'
 import { CoverArt } from '../yu/cover/CoverArt'
-import { composeStack } from '../yu/cover/compose'
+import { composeCover } from '../yu/cover/compose'
 import { coverInputFor, succeededRoutes } from '../yu/cover/input'
 import type { RouteDecisionSummary, VideoOutcome } from '../types'
 
@@ -130,7 +130,6 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
     const t = window.setTimeout(() => setLeaving(null), 300)
     return () => window.clearTimeout(t)
   }, [leaving])
-  const covers = useMemo(() => composeStack(list.map((v) => coverInputFor(v))), [list])
   const at = Math.min(index, Math.max(0, n - 1))
   const animated = motion !== 'still'
 
@@ -141,6 +140,22 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
     setIndex(next)
     setAnnouncement(`Postcard ${next + 1} of ${n}: ${titleOf(list[next])}`)
   }
+  // Up next (desktop): bring a later card to the top. Focus goes to its title
+  // link, and the status names only the position (the title is focused).
+  const titleRef = useRef<HTMLAnchorElement>(null)
+  const focusTitle = useRef(false)
+  useEffect(() => {
+    if (!focusTitle.current) return
+    focusTitle.current = false
+    titleRef.current?.focus()
+  }, [at])
+  const show = (i: number) => {
+    if (animated) setLeaving({ from: at, dir: 1 })
+    setIndex(i)
+    setAnnouncement(`Postcard ${i + 1} of ${n}`)
+    focusTitle.current = true
+  }
+  const upNextId = useId()
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
       e.preventDefault()
@@ -151,10 +166,12 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
   const date = finishedAt ? new Date(finishedAt) : null
   const dateText = date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).toUpperCase() : ''
 
+  // Art is chosen only for the cards drawn: the top card, up to three behind
+  // it and the one sliding away (§9.1 "Performance").
   const card = (i: number, className: string) => (
     <span className="postcard__paper">
       <span className="postcard__picture">
-        <CoverArt cover={covers[i]} look={look} outfit={outfit} />
+        <CoverArt cover={composeCover(coverInputFor(list[i]))} look={look} outfit={outfit} />
       </span>
       {className === 'postcard--top' && (
         <>
@@ -212,7 +229,7 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
           info={
             <>
               {n > 1 && <p className="postcards__counter board-muted">Postcard {at + 1} of {n}</p>}
-              <Link className="postcards__title" to={journey(runId, list[at])}>{titleOf(list[at])}</Link>
+              <Link ref={titleRef} className="postcards__title" to={journey(runId, list[at])}>{titleOf(list[at])}</Link>
               <p className="board-muted postcards__meta">
                 {[heldText(list[at].current_local_metadata, 'channel_name') ?? currentLocalText(list[at].current_local_metadata, 'channel_name'), duration(list[at])].filter(Boolean).join(' · ')}
               </p>
@@ -234,13 +251,19 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
                   </button>
                 </div>
                 {at + 1 < n && (
-                  <ul className="postcards__next" aria-label="Next postcards">
-                    {list.slice(at + 1, at + 4).map((v) => (
-                      <li key={v.video_id}>
-                        <Link to={journey(runId, v)}>{titleOf(v)}</Link>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="postcards__next">
+                    <p id={upNextId} className="board-muted postcards__next-label">Up next</p>
+                    {/* Buttons, not links: an Up next title brings its card to the top and never opens the Journey (BR-048 AC4). */}
+                    <ul aria-labelledby={upNextId}>
+                      {list.slice(at + 1, at + 4).map((v, k) => (
+                        <li key={v.video_id}>
+                          <button type="button" className="postcards__next-button" aria-label={`Show postcard ${at + k + 2}: ${titleOf(v)}`} onClick={() => show(at + k + 1)}>
+                            {titleOf(v)}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
                 <Link className="postcards__all" to={`/runs/${runId}?outcome=accepted`}>All {n} in haul {runId} ›</Link>
               </>

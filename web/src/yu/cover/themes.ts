@@ -42,19 +42,38 @@ export function normalise(text: string): string {
   return ` ${words.join(' ')} `
 }
 
-function distinctHits(text: string, keywords: readonly string[]): number {
-  const t = normalise(text)
-  return keywords.filter((k) => t.includes(` ${k} `)).length
+// Every keyword of every theme, longest (in words) first, so a field's words
+// are claimed by the longest match: "chill nation" before "chill" (§9.1
+// "Matching"). Built once.
+const byLength: ReadonlyArray<{ theme: Theme; words: string[] }> = themes
+  .flatMap((theme) => themeKeywords[theme].map((k) => ({ theme, words: k.split(' ') })))
+  .sort((a, b) => b.words.length - a.words.length)
+
+// The distinct keywords found per theme in one normalised field. Each word
+// counts towards at most one keyword.
+function hits(field: string): Map<Theme, number> {
+  const words = field.trim().split(' ').filter(Boolean)
+  const used = new Array<boolean>(words.length).fill(false)
+  const out = new Map<Theme, number>()
+  for (const { theme, words: kw } of byLength) {
+    let found = false
+    for (let i = 0; i + kw.length <= words.length; i++) {
+      if (kw.every((w, j) => words[i + j] === w && !used[i + j])) {
+        for (let j = 0; j < kw.length; j++) used[i + j] = true
+        found = true
+      }
+    }
+    if (found) out.set(theme, (out.get(theme) ?? 0) + 1)
+  }
+  return out
 }
 
-/** 3 points per distinct keyword in the title, 2 in each route name, 1 in the channel. */
+/** 3 points per distinct keyword in the title, 2 in each route name, 1 in the channel. Each text is normalised once. */
 export function scoreThemes(title: string, channel: string, routes: readonly string[]): Partial<Record<Theme, number>> {
   const out: Partial<Record<Theme, number>> = {}
-  for (const theme of themes) {
-    const kws = themeKeywords[theme]
-    if (kws.length === 0) continue
-    const score = 3 * distinctHits(title, kws) + routes.reduce((n, r) => n + 2 * distinctHits(r, kws), 0) + distinctHits(channel, kws)
-    if (score > 0) out[theme] = score
+  const fields: Array<[string, number]> = [[title, 3], ...routes.map((r): [string, number] => [r, 2]), [channel, 1]]
+  for (const [text, weight] of fields) {
+    for (const [theme, n] of hits(normalise(text))) out[theme] = (out[theme] ?? 0) + weight * n
   }
   return out
 }

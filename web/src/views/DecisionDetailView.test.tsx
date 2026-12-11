@@ -4,9 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
 import { DecisionDetailView } from './DecisionDetailView'
-import { CoverArt } from '../yu/cover/CoverArt'
-import { composeCover } from '../yu/cover/compose'
-import { coverInputFor } from '../yu/cover/input'
+import { JustDelivered } from './JustDelivered'
 import { outfitForDate } from '../yu/calendar'
 import { ToastProvider } from '../components/ToastProvider'
 import type { DecisionDetail } from '../types'
@@ -875,8 +873,22 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
     expect(header.querySelector('img')).toBeNull()
     const art = header.querySelector('svg.cover-art')!
     expect(art).not.toBeNull()
-    const expected = render(<CoverArt cover={composeCover(coverInputFor(baseDetail.video, baseDetail.route_decisions))} look="tv-cart" outfit={outfitForDate(new Date())} />)
-    expect(art.outerHTML).toBe(expected.container.querySelector('svg.cover-art')!.outerHTML)
+    // The postcard for the same video, as the Board's list read gives it
+    // (route decisions with action counts), drawn by the stack itself.
+    const listForm = {
+      ...baseDetail.video,
+      continued_decision_run_ids: [],
+      route_decisions: baseDetail.route_decisions.map(({ actions, condition_audits: _audits, ...d }) => ({
+        ...d,
+        action_counts: { succeeded: actions.filter((x) => x.outcome === 'succeeded').length, failed: 0, deferred: 0, not_attempted: 0 },
+      })),
+    }
+    const postcard = render(
+      <MemoryRouter>
+        <JustDelivered runId={1} videos={[listForm]} routeNumbers={new Map()} motion="still" look="tv-cart" outfit={outfitForDate(new Date())} />
+      </MemoryRouter>,
+    )
+    expect(art.outerHTML).toBe(postcard.container.querySelector('.postcard--top svg.cover-art')!.outerHTML)
   })
 
   it('hides the road\'s Yu from assistive technology and drives it in at Cozy', async () => {

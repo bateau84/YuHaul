@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { normalise, scoreThemes, themes, themeKeywords } from './themes'
 import { fnv1a32, mulberry32 } from './seed'
-import { composeCover, composeStack, coverLibrary, expressions, poses } from './compose'
+import { composeCover, coverLibrary, expressions, objectsOf, poses } from './compose'
 import { CoverArt } from './CoverArt'
+import { coverInputFor } from './input'
+import type { RouteDecision, VideoOutcome } from '../../types'
 import { moods } from '../mood'
 
 const card = (videoId: string, title: string, channel = '', routes: string[] = []) => ({ videoId, title, channel, routes })
@@ -16,6 +18,15 @@ describe('normalising and keywords', () => {
     // Locale-independent: dotted capital I and sharp s don't depend on the browser language.
     expect(normalise('İSTANBUL Jazz')).toBe(' istanbul jazz ')
     expect(normalise('Straße Lo-Fi')).toBe(' straße lo fi ')
+  })
+
+  it('keywords match longest first and never overlap: each word counts once', () => {
+    expect(scoreThemes('', 'Chill Nation', [])).toEqual({ lofi: 1 })
+    expect(scoreThemes('Nu Disco Night', '', [])).toEqual({ house: 3 })
+    expect(scoreThemes('', 'Vital EDM', [])).toEqual({ electronic: 1 })
+    expect(scoreThemes('K-Pop Party', '', [])).toEqual({ pop: 3, house: 3 })
+    // A word left over still counts: "chill" twice is one keyword, plus "chill nation".
+    expect(scoreThemes('', 'Chill Nation chill', [])).toEqual({ lofi: 2 })
   })
 
   it('keywords match whole words or word sequences only', () => {
@@ -50,12 +61,11 @@ describe('theme choice (check 2)', () => {
   })
 
   it('a route name decides when the title says nothing, and outweighs the channel', () => {
-    expect(composeCover(card('x1', 'Angrybaby - WALK INTO MY MEMORIES', 'Chill Out', ['Drum & Bass'])).theme).toBe('dnb')
     expect(composeCover(card('x2', 'Untitled', 'Lofi Girl', ['Jazz'])).theme).toBe('jazz')
-    // The design's walkthrough card: "Chill Nation" holds two lo-fi words
-    // ("chill", "chill nation": 1 + 1), the route two points for drum & bass,
-    // so the seed decides between them.
-    expect(scoreThemes('Angrybaby - WALK INTO MY MEMORIES', 'Chill Nation', ['Drum & Bass'])).toEqual({ lofi: 2, dnb: 2 })
+    // The design's walkthrough card: "Chill Nation" is one lo-fi keyword (1),
+    // the route "Drum & Bass" scores 2.
+    expect(scoreThemes('Angrybaby - WALK INTO MY MEMORIES', 'Chill Nation', ['Drum & Bass'])).toEqual({ lofi: 1, dnb: 2 })
+    for (let i = 0; i < 20; i++) expect(composeCover(card(`w${i}`, 'Angrybaby - WALK INTO MY MEMORIES', 'Chill Nation', ['Drum & Bass'])).theme).toBe('dnb')
   })
 
   it('a tie is broken by the seed: the same video always gets the same theme, and both themes occur', () => {
@@ -141,15 +151,19 @@ describe('parts library (targets) and even use (check 3)', () => {
     }
   })
 
-  it('no two adjacent cards in a stack share background and item', () => {
-    const videos = Array.from({ length: 1000 }, (_, i) => card(`s${i}`, 'Late Night Jazz Mix'))
-    const stack = composeStack(videos)
-    for (let i = 1; i < stack.length; i++) {
-      const same = stack[i].background === stack[i - 1].background && stack[i].item === stack[i - 1].item
-      expect(same, `cards ${i - 1} and ${i}`).toBe(false)
-    }
-    // Moving the item is deterministic for that order.
-    expect(composeStack(videos)).toEqual(stack)
+  it('no card shows the same object twice (check 6): headphones, shades, microphones, stars', () => {
+    for (const t of ['dnb', 'electronic', 'lofi', 'jazz', 'pop', 'games', 'house', 'live'])
+      for (let i = 0; i < 400; i++) {
+        const c = composeCover(card(`o${t}${i}`, t === 'dnb' ? 'dnb' : t === 'electronic' ? 'techno' : t === 'lofi' ? 'lofi' : t === 'jazz' ? 'jazz' : t === 'pop' ? 'pop' : t === 'games' ? 'chiptune' : t === 'house' ? 'disco' : 'concert'))
+        const held = new Set([...objectsOf(c.item), ...objectsOf(c.expression)])
+        for (const o of objectsOf(c.headwear)) expect(held.has(o), `${t} ${c.item}/${c.expression} with ${c.headwear}`).toBe(false)
+      }
+  })
+
+  it('a card depends only on its own inputs: no neighbour changes it', () => {
+    const v = card('solo', 'Late Night Jazz Mix')
+    expect(composeCover(v)).toEqual(composeCover({ ...v }))
+    expect(composeCover.length).toBe(1)
   })
 })
 
@@ -218,5 +232,20 @@ describe('the drawing (checks 4 and 5)', () => {
     const { container } = render(<CoverArt cover={broken} look="tv-cart" outfit={null} />)
     expect(container.querySelector('[data-cover-fallback]')).toHaveTextContent('📦')
     expect(container.querySelector('svg')).toBeNull()
+  })
+})
+
+describe('Journey header = postcard (check 7)', () => {
+  it('in a 100-card haul of one theme, the Journey input (detail decisions) gives every card the postcard input (list facts) gives', () => {
+    for (let i = 0; i < 100; i++) {
+      const decision = { id: 'r', route_id: 'r', route_name: 'Jazz', route_name_source: 'run_snapshot', evaluation_order: 1, decision: 'matched' as const }
+      const meta = { attribution: 'current_local_not_necessarily_evaluated', title: `Late Night Jazz ${i}`, title_availability: 'current_local', channel_name: 'Smooth', channel_name_availability: 'current_local' }
+      const listForm = { video_id: `j${i}`, current_local_metadata: meta, continued_decision_run_ids: [], route_decisions: [{ ...decision, action_counts: { succeeded: 1, failed: 0, deferred: 0, not_attempted: 0 } }] } as unknown as VideoOutcome
+      const detailVideo = { video_id: `j${i}`, current_local_metadata: meta } as unknown as VideoOutcome
+      const detailDecisions = [{ ...decision, condition_audits: [], actions: [{ id: 1, action_type: 'add_to_playlist', target_playlist_id: 'P', outcome: 'succeeded' }] }] as unknown as RouteDecision[]
+      const postcard = composeCover(coverInputFor(listForm))
+      expect(postcard.theme).toBe('jazz')
+      expect(composeCover(coverInputFor(detailVideo, detailDecisions)), `card ${i}`).toEqual(postcard)
+    }
   })
 })
