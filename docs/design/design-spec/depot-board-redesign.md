@@ -447,9 +447,7 @@ Same content and behavior as today, restyled with shared components, with the Yu
 
 *Accepted design, 2026-12-11 (owner: "OK, yes, B"); design only, not implemented.* It replaces the page's two panels ("Today's YouTube quota" and "What used it"). The owner approved the draft's content, Yu's page bubble, and building everything in one version. That covers the hour-by-hour chart, the 14-day picker and past days. Keeper checks get their own activity line only once they exist (Insights WP4).
 
-Two pieces of copy are **pending the architect's confirmation** on this branch and are marked *(pending)* below:
-- the estimate rules behind "Will the next haul fit?";
-- the holding-bay sentence in its Tight and Won't-fit states.
+The estimate rules and the holding-bay sentence of "Will the next haul fit?" were confirmed against the code by the architect on 2026-12-11 ([ADR-047](/docs/architecture/decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) and [ARS-026](/docs/architecture/spec/ars-026-quota-insights-api.md) §4.7–4.8). The copy below follows them.
 
 Story and scenario: [US-027](/docs/design/user-stories/us-027-know-where-my-quota-went.md) and [SC-014](/docs/design/scenarios/sc-014-why-did-the-quota-run-out-on-tuesday.md). Mock-ups: [desktop](depot-board-redesign-mockups/insights-quota-1280.html), [phone](depot-board-redesign-mockups/insights-quota-360.html) and [the fit states](depot-board-redesign-mockups/insights-quota-fit-states.html). Where they differ from this text, this text wins.
 
@@ -568,26 +566,37 @@ Batched rows count in every total and never as a failure. The page never says a 
 Inputs:
 - the next scheduled haul's start (`schedule_status.next_run_at`);
 - today's Left and reset;
-- the **estimate** *(pending: rules to be confirmed by the architect)*:
-  - **The hauls counted:** the last 7 production hauls (scheduled or manual) that ended as completed, failed or stopped, not discarded, with their `quota_cost`.
-  - **{typical}:** their median, rounded to the nearest 10.
-  - **{min} and {max}:** their smallest and largest costs.
-  - **{n}:** how many hauls were counted.
+- the **estimate** (ARS-026 §4.8):
+  - **The hauls counted:** among the 20 most recent production hauls (scheduled or manual) that ended as completed, failed or stopped, the newest 7 that remain after these are left out:
+    - queue retries;
+    - hauls discarded or ended from outside (`discard_run`, `end_legacy_run`);
+    - hauls **cut short**: discovery `cut_short` for any reason, any `quota` refusal, or any video deferred as `quota_exhausted`;
+    - hauls that cost 0 units.
 
-  A haul cut short by the quota under-reports what it needed. That is the architect's to resolve, for example by leaving such hauls out.
+    A haul cut short reports less than it needed, and the others say nothing about what a haul needs.
+  - **{typical}:** the median, rounded to the nearest 10 for display.
+  - **{min} and {max}:** the smallest and largest costs.
+  - **{n}:** how many hauls were counted (3 to 7). With fewer than 3 there is no estimate.
+  - **On screen:** the copy names only the main rule, "hauls that weren't cut short by quota", because it is the one that matters to the owner. The other exclusions aren't spelled out. The number left out (`left_out`) isn't shown.
 - **Only the next haul is checked.**
 
 | State | When | Text (first line bold, with symbol) |
 |---|---|---|
-| **Fits** | next haul before the reset and Left ≥ {max} | "✓ Yes. The {time} haul should fit." "A production haul has needed about {typical} units (median of your last {n}; they used {min} to {max}). {left} are left until the reset at {reset}." |
-| **Tight** | {min} ≤ Left < {max} | "◷ The {time} haul may not fit." "A production haul has needed about {typical} units, but the biggest of your last {n} needed {max}, and {left} are left until {reset}." *(pending)* "Videos it can't check or deliver wait in the holding bay until the reset." |
-| **Won't fit** | Left < {min} | "▲ The {time} haul probably won't fit." "{left} units are left until {reset}, and each of your last {n} hauls needed at least {min}." *(pending)* "Videos it can't check or deliver wait in the holding bay until the reset." When Left is 0, the first line is "▲ The {time} haul won't get any quota until {reset}." |
-| **After the reset** | next haul at or after the reset | "✓ The next haul is after the reset." "It starts at {day} {time}, after the reset at {reset}, with the full {limit} units." If {limit} < {max}, the Tight or Won't-fit wording applies, compared with {limit}. |
-| **No estimate yet** | fewer than 3 hauls counted | "Not enough hauls to estimate yet." "Fewer than 3 production hauls have ended. {left} units are left until {reset}." |
+| **Fits** | next haul before the reset and Left ≥ {max} | "✓ Yes. The {time} haul should fit." "A haul has needed about {typical} units, based on your last {n} hauls that weren't cut short by quota (they used {min} to {max}). {left} are left until the reset at {reset}." |
+| **Tight** | {min} ≤ Left < {max} | "◷ The {time} haul may not fit." "A haul has needed about {typical} units, but the biggest of your last {n} hauls that weren't cut short by quota needed {max}, and {left} are left until {reset}." "If it runs out, videos it has found but can't check or deliver wait in the holding bay. The first haul after the reset picks them up and scans the channels this one didn't reach." |
+| **Won't fit** | Left < {min} | "▲ The {time} haul probably won't fit." "{left} units are left until {reset}, and each of your last {n} hauls that weren't cut short by quota needed at least {min}." "If it runs out, videos it has found but can't check or deliver wait in the holding bay. The first haul after the reset picks them up and scans the channels this one didn't reach." **When Left is 0:** "▲ The {time} haul won't get any quota until {reset}." "It can't scan channels or check videos before then. The first haul after the reset picks up the videos in the holding bay and scans your channels." |
+| **After the reset** | next haul at or after the reset | "✓ The next haul is after the reset." "It starts at {day} {time}, after the reset at {reset}, with the full {limit} units." If {limit} < {max}, the Tight or Won't-fit wording applies, compared with {limit} instead of Left. Its last sentence then reads "If it runs out, videos it has found but can't check or deliver wait in the holding bay. A later haul picks them up and scans the channels this one didn't reach." |
+| **No estimate yet** | fewer than 3 hauls counted | "Not enough hauls to estimate yet." "Fewer than 3 of your recent hauls ran without being cut short by quota. {left} units are left until {reset}." |
 | **Scheduling off** | scheduling is off, or `schedule_status.state` is not `on`, or the next start is unknown | "Scheduling is off." (or "Scheduled hauls are stopped." for a stopped state, or no first line when unknown) "A haul you start yourself has needed about {typical} units. {left} are left until {reset}." Without an estimate, only the second sentence's last part. |
 | **Past day** (replaces the panel) | a past day is chosen | Used up: "{Tue 8 Dec}: the quota was used up at {clock}." "YouTube refused the first call at {clock}, during haul {id}." (from the day's first `quota` row; "…, outside a haul." without a `run_id`). Not used up: "{Tue 8 Dec}: {used} units used." No forecast. |
 
-- **Wording rules:** {time} is "18:00", or "18:00 tomorrow" when the haul falls on the next calendar day, in the viewer's time and the schedule wording of the admin design's “Settings → Schedule and Its Time Zone”. Every state ends with the muted line "Loading playlists and keeper checks use the same quota. Only the next haul is checked." and a **Hauls ›** link, except Past day.
+- **Wording rules:** {time} is "18:00", or "18:00 tomorrow" when the haul falls on the next calendar day, in the viewer's time and the schedule wording of the admin design's “Settings → Schedule and Its Time Zone”. **The holding-bay sentence says only what the code does** (ADR-047):
+  - Videos a haul has found but can't check or deliver are deferred as `quota_exhausted`; that is the holding bay.
+  - Videos it hasn't found yet are not in the holding bay; a later haul scans the channels this one didn't reach.
+  - Nothing happens at the reset itself; the first haul after it does the work.
+
+  Yu's Tight and Won't-fit bubbles don't repeat the sentence. The Board's Out of fuel bubble ("…I'll take them after {reset_time}.", §6.3) says "after", not "at", so it stays as it is.
+- Every state ends with the muted line "Loading playlists and keeper checks use the same quota. Only the next haul is checked." and a **Hauls ›** link, except Past day.
 - **Not colour alone:** ✓, ◷ and ▲ carry the meaning together with the words, in `ok-text` / `warn-text`.
 
 #### Choosing a day

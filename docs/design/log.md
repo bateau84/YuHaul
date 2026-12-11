@@ -8,6 +8,12 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Insights · Quota: fit copy settled against ADR-047 and ARS-026** (architect, `ea42804` and `6a5bcec` on `feat/quota-insights`). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.7. The "pending" marks are removed.
+  - **Holding-bay sentence**, corrected (the draft said videos "wait in the holding bay until the reset"; videos not yet found aren't in it, and nothing happens at the reset itself): "If it runs out, videos it has found but can't check or deliver wait in the holding bay. The first haul after the reset picks them up and scans the channels this one didn't reach." After the reset, compared with the full limit: "…A later haul picks them up…". With 0 left: "It can't scan channels or check videos before then. The first haul after the reset picks up the videos in the holding bay and scans your channels." SC-014 follows. Yu's Quota bubbles never used the sentence. The Board's Out of fuel bubble says "after {reset_time}", which stays true, so the implemented text is unchanged.
+  - **Estimate:** the architect's exclusions match the design's intent: queue retries, hauls discarded or ended from outside, zero-cost hauls, and hauls cut short (a quota refusal, a `quota_exhausted` deferral, or discovery `cut_short`). The copy now reads "based on your last {n} hauls that weren't cut short by quota", and "No estimate yet" reads "Fewer than 3 of your recent hauls ran without being cut short by quota."
+  - **For the architect (non-blocking):** hauls the owner **stopped** (`status = stopped`) are still counted. They can report less than they needed, just as cut-short ones do. The designer suggests leaving them out too. The on-screen copy stays true either way, because it names only the quota rule.
+  - Mock-ups `depot-board-redesign-mockups/insights-quota-fit-states.html`, `insights-quota-1280.html` and `insights-quota-360.html` regenerated with the new copy.
+
 - **Insights · Quota: where the quota went, by day, haul, activity and call, and whether the next haul fits** (owner request and approval of 2026-12-11, "OK, yes, B": everything in one version; design only, not implemented).
   - [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md):
     - **New §9.7.** Quota day defined; friendly names and activity mapping for every `operation_type`; result wording for every `outcome_category` (batched rows: "result not recorded", never a failure). It also covers:
