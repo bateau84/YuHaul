@@ -10,6 +10,21 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Haul Now no longer refused right after a haul ends ([ADR-044](decisions/adr-044-admission-waits-briefly-for-an-ended-haul.md); branch `fix/run-now-after-ending`).** Not implemented.
+
+*Why.* The debugger confirmed that a press made 10–25 µs after a haul's terminal commit (longer under load) got `409 production_run_active`. The lock is released only after the broadcast, `finishRun` and the deferred unlock, and `AdmitRunNow` uses `TryLock`. The owner's rule, relayed in the assignment: once a haul reads terminal, Haul Now must not be refused because of it.
+
+*Decision.* Admissions refuse only while a haul genuinely works. When the holder is a production run whose terminal state is committed, they wait up to 2 s, or until their context ends, for the gate's release. The mechanisms:
+
+- `productionGate` replaces `productionMu` and records the holder run, its ended mark and a release channel under one mutex.
+- `markRunEnded` is called after the terminal commit in each of the five funnels: `completeRun`, `retainThenFail`, `finalizeFailedRun`, `interruptRunWithCause` and `settleStopProtecting`.
+- Discard, Mark as ended and Requeue use the same helper.
+- `ProductionRunActive` and the registered-run checks ignore ended runs.
+
+The lock still covers the terminal commit and stop settlement (ADR-025 AC14, ADR-027). Logs distinguish *waited*, *timed out*, *refused* and *abandoned*. Rejected alternatives: the polling prototype, unlocking before the broadcast, waiting on every press, retrying on 409, and a channel semaphore with a separate holder record.
+
+*Documents.* New ADR-044. [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) gets §2.2 step 2 amended, the new §2.2.1 (gate, ended mark, helper, logs, coder work list), an invariant 2 note, tests A12–A21 and end-to-end load runs (§8.3), and a §9 finding. ADR-022, ARS-014, ARS-016 and ARS-017 get dated pointers. Open and non-blocking: the specifier should record the owner's rule in BR-017.
+
 - **Status lines updated to the released versions (2026-12-11):** ADR-043, ARS-025, ARD-001 and the index (schedule time zone: PR #35, `v1.12.0`); ADR-039, ADR-005, ARS-001, ARD-001 and the index (saved playlist list: PR #17, `v1.5.2`). They had said "implemented on branch …, not merged". No decision or contract changed. ARS-025 §9.1 keeps its branch name, because it records evidence gathered on that branch.
 
 **Schedule time zone implemented (branch `feat/schedule-browser-timezone-impl`, not yet merged).** [ADR-043](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md), [ARS-025](spec/ars-025-schedule-zone-settings-and-next-run-api.md), [ARD-001](design/ard-001-yuhaul-system-architecture.md) (reference list, BR-016 row, API rows, §Scheduling and Recovery) and the [index](index.md) summary now say implemented. ARS-025 gains §9.1 *Conformance evidence*, mapping tests 1–24 and 13a–13e to their files, including the real-binary integration tests. Implementation choices within the contract: the scheduler is built before the config handler and wired into both endpoints through one `Status`; the zone check is `Scheduler.CheckZone`; `main.go` uses a package-level `scheduleClock` (`time.Now`) shared by saves and the scheduler, replaced only by the child-process test harness.

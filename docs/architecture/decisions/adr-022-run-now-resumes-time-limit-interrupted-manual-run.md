@@ -3,10 +3,12 @@ type: decision
 title: ADR-022 — Run Now Resumes the Oldest Time-Limit-Interrupted Manual Run
 description: Identify a time-limit interruption and a Run Now origin with explicit durable run fields, and admit a resume or a new run atomically under the production execution lock, refusing instead of waiting when production is active.
 tags: [architecture, decision, runs, manual, recovery, time-limit, concurrency]
-timestamp: 2026-11-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 **Status:** accepted — technical realization of BR-017 AC7–12. Implemented 2026-11-10 in commit `2476375`; independent review pending. Realization deviations (validator order, migration split, quota test stub) are in [ARS-013 §10](../spec/ars-013-run-initiation-schema-and-api.md#10-implementation-record-and-deviations). The exact schema, API and test contract is [ARS-013](../spec/ars-013-run-initiation-schema-and-api.md).
+
+**Refined 2026-12-11 by [ADR-044](adr-044-admission-waits-briefly-for-an-ended-haul.md) (not implemented):** the press is still refused at once while a haul is working. If the lock is held by a production run whose terminal state is already committed, the press waits up to 2 seconds for the lock instead of refusing. This fixes a confirmed 10–25 µs `409` window after a haul ends. Decision 2's step 2 and its table are kept below as written; the refined rule is in ADR-044 and [ARS-013 §2.2.1](../spec/ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-044).
 
 **Extended 2026-11-10 by [ADR-024](adr-024-discard-unusable-time-limit-run.md) (not implemented):** the user can discard the candidate this admission refuses as `resume_unavailable`. `AdmitRunNow` takes a short `initiationMu` before `TryLock` so it serializes with a discard; its refusals and acknowledgements are otherwise unchanged.
 
@@ -95,3 +97,4 @@ ARS-013 §Verification lists the tests. The load-bearing ones are: the registere
 - More than one process or writer becomes supported (the in-memory lock stops being authoritative).
 - The coordinator proposal is accepted, and dispatch moves to a shared owner ([coordinator ARD-005](../design/ard-005-discovery-processing-budget-coordinator.md)).
 - Users need Run Now to queue behind an active run rather than be refused.
+- *(2026-12-11)* A refusal observed after the haul already reads terminal: addressed by [ADR-044](adr-044-admission-waits-briefly-for-an-ended-haul.md).

@@ -3,7 +3,7 @@ type: specification
 title: ARS-016 — Mark Legacy Run as Ended — Endpoint, Interfaces, Saved Shape and Tests
 description: Exact HTTP contract, pipeline and store interfaces, lock order, guarded status-and-reason write, end_legacy_run diagnostic, endable run-read field, refusal codes, idempotency and conformance tests for marking a stuck version-0 production run as ended.
 tags: [architecture, specification, runs, legacy, run-14, end-run, api, concurrency, startup]
-timestamp: 2026-11-11T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 **Status:** accepted — exact implementation contract. Implemented 2026-11-11, review pending (see §9). It realizes [ADR-026](../decisions/adr-026-mark-legacy-run-as-ended.md). It reuses [ARS-014](ars-014-discard-unusable-time-limit-run.md) §2.3 (`initiationMu`) and §2.4 step 6 (commit uncertainty), and [ARS-015](ars-015-stop-run-and-deferred-handoff.md) §3.1 (run control) and §4.2 (run-read projection). Nothing in those specifications changes, except that §4.2 gains one field.
@@ -116,7 +116,7 @@ It does one `SELECT run_type, status, mutation_safety_version FROM run WHERE id=
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
 2. `p.initiationMu.Lock(); defer p.initiationMu.Unlock()`.
-3. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`; `defer p.productionMu.Unlock()`.
+3. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`; `defer p.productionMu.Unlock()`. *(Amended 2026-12-11 by [ADR-044](../decisions/adr-044-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "end_legacy")`, which waits up to 2 s for a holder that has already ended. `registeredRunIDs()` skips controls whose terminal state is committed (`hasEnded`). See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-044).)*
 4. `stored := diag.Facts{Phase:"unknown", Operation:"end_legacy_run", Code:"ended_by_user"}.String()`.
 5. `runTx(ctx, func(tx) error { … })` (`endTx` or `qs.WithRetryTx`). In order:
    1. `SELECT run_type, status, mutation_safety_version FROM run WHERE id=?`. Apply `classifyEndRow` and return any refusal. Remember `status` as `prior`.

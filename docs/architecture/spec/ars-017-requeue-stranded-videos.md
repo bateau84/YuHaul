@@ -386,7 +386,7 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
 2. `initiationMu.Lock()`; deferred unlock.
-3. `productionMu.TryLock()`, or `ErrProductionRunActive`; deferred unlock.
+3. `productionMu.TryLock()`, or `ErrProductionRunActive`; deferred unlock. *(Amended 2026-12-11 by [ADR-044](../decisions/adr-044-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "requeue")`, which waits up to 2 s for a holder that has already ended. `productionRegistered` here and in `PreviewStranded` skips registered runs whose terminal state is committed. See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-044).)*
 4. `productionRegistered(…)` → `ErrProductionRunActive`.
 5. **Phase A:** a `ReadOnly` transaction runs `scanStrandedTx` and returns `report` and `plan`. A read error → `ErrRequeueNotApplied`.
 6. If `plan` is empty, return `Requeued: 0` with nothing written.
