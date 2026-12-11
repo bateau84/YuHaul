@@ -79,7 +79,7 @@ describe('failureSentence', () => {
     ['stopped_by_user', 'Stopped by you before it finished.'],
     ['ended_by_user', 'Marked as ended by you.'],
     ['panic', 'YuHaul hit an unexpected internal fault.'],
-    ['unknown_error', 'The cause of this failure is not available.'],
+    ['unknown_error', "YuHaul didn't identify the cause of this failure."],
   ])('code %s', (code, sentence) => {
     expect(failureSentence(diag(code))).toBe(sentence)
   })
@@ -139,7 +139,7 @@ describe('failureSentence', () => {
     for (const code of ['retry_claim_unverifiable', 'stop_settlement_blocked', 'retry_work_removed']) {
       expect(DIAG_CODES.has(code)).toBe(true)
       const text = diag(code)
-      expect(parseDiag(text)).toEqual({ code, status: undefined, reason: undefined })
+      expect(parseDiag(text)).toEqual({ phase: expect.any(String), operation: expect.any(String), code, status: undefined, reason: undefined })
       expect(parseDiag(`${text} status=500`)).toBeNull()
       expect(parseDiag(`${text} reason=backendError`)).toBeNull()
       expect(offersAccountStatus(text)).toBe(false)

@@ -32,6 +32,8 @@ export const DIAG_CODES = set(
 const DISCARD_CODES = new Set(['snapshot_unavailable', 'snapshot_unreadable', 'checkpoint_unrecognized'])
 
 export interface DiagFacts {
+  phase: string
+  operation: string
   code: string
   status?: string
   reason?: string
@@ -44,21 +46,22 @@ export function parseDiag(message: string | null | undefined): DiagFacts | null 
   if (!m) return null
   const [, phase, operation, code, status, reason, sqlite] = m
   if (!DIAG_PHASES.has(phase) || !DIAG_OPERATIONS.has(operation) || !DIAG_CODES.has(code)) return null
+  const only = { phase, operation, code }
   if (code === 'original_decision_unavailable') {
-    return phase === 'action_execution' && operation === 'load_run' && !status && !reason && !sqlite ? { code } : null
+    return phase === 'action_execution' && operation === 'load_run' && !status && !reason && !sqlite ? only : null
   }
   if (code === 'no_source_scanned') {
-    return phase === 'discovery' && operation === 'discover' && !status && !reason && !sqlite ? { code } : null
+    return phase === 'discovery' && operation === 'discover' && !status && !reason && !sqlite ? only : null
   }
   if (code === 'video_unavailable') {
-    return phase === 'routing' && operation === 'load_metadata' && !status && !reason && !sqlite ? { code } : null
+    return phase === 'routing' && operation === 'load_metadata' && !status && !reason && !sqlite ? only : null
   }
   if (['discard_run', 'stop_run', 'end_legacy_run'].includes(operation) || DISCARD_CODES.has(code) || code === 'stopped_by_user' || code === 'ended_by_user') {
     const ok =
       (operation === 'discard_run' && DISCARD_CODES.has(code)) ||
       (operation === 'stop_run' && code === 'stopped_by_user') ||
       (operation === 'end_legacy_run' && code === 'ended_by_user')
-    return ok && !status && !reason && !sqlite ? { code } : null
+    return ok && !status && !reason && !sqlite ? only : null
   }
   if (status) {
     const n = Number(status)
@@ -68,7 +71,7 @@ export function parseDiag(message: string | null | undefined): DiagFacts | null 
   if (['credential_persistence_failed', 'authorization_changed', 'mutation_application_uncertain', 'retry_claim_unverifiable', 'stop_settlement_blocked', 'retry_work_removed'].includes(code) && (status || reason || sqlite)) return null
   if (reason && !((code === 'provider_error' && DIAG_PROVIDER_REASONS.has(reason)) || (code === 'oauth_error' && DIAG_OAUTH_REASONS.has(reason)))) return null
   if (sqlite && !(code === 'sqlite_error' && DIAG_SQLITE.has(sqlite))) return null
-  return { code, status, reason }
+  return { phase, operation, code, status, reason }
 }
 
 // Codes whose cause the person can act on in Settings > Account. Errors rows
@@ -122,7 +125,9 @@ const BY_CODE: Record<string, string> = {
   stopped_by_user: 'Stopped by you before it finished.',
   ended_by_user: 'Marked as ended by you.',
   panic: 'YuHaul hit an unexpected internal fault.',
-  unknown_error: 'The cause of this failure is not available.',
+  // Design 2026-12-11: unknown_error means no specific cause was identified,
+  // not that a known cause is withheld.
+  unknown_error: "YuHaul didn't identify the cause of this failure.",
 }
 
 // The run a reason describes, for the two retry-run codes (design, "Added

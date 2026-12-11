@@ -13,6 +13,10 @@ interface FailureReasonProps {
    * (an Errors row has no durable last-retry-run id) leave it out.
    */
   run?: ReasonRun
+  /** Replaces the code's sentence when the page words it for its context. */
+  sentence?: string
+  /** A sentence shown after the reason, before Technical details. */
+  then?: string
 }
 
 /**
@@ -20,12 +24,12 @@ interface FailureReasonProps {
  * collapsed "Technical details" disclosure with the exact stored string as
  * selectable Support code text. Opening it moves no focus and announces nothing.
  */
-export function FailureReason({ message, subject, run = { kind: 'unknown' } }: FailureReasonProps) {
+export function FailureReason({ message, subject, run = { kind: 'unknown' }, sentence, then }: FailureReasonProps) {
   const supported = parseDiag(message) !== null
   const runId = reasonRunLink(message, run)
   return (
     <>
-      <span>{failureSentence(message, run)}</span>
+      <span>{sentence ?? failureSentence(message, run)}{then && ` ${then}`}</span>
       {runId !== null && (
         <>
           {' '}
