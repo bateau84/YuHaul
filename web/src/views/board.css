@@ -118,40 +118,92 @@
 .board-phase__mark--pulse { animation: board-pulse 1.6s ease-in-out infinite; color: var(--orange-text); }
 
 .board-delivered { position: relative; overflow: hidden; }
-.board-delivered__list {
+/* Just delivered: the postcard stack (§9.1). The section's height never
+   depends on the count. Cards: cream paper, 6 px border, the top one at -2deg,
+   up to three behind fanned at +6, -5 and +10 deg. */
+.postcards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'stack info' 'stack controls';
+  align-items: start;
+  column-gap: 26px;
 }
-.board-delivered__item {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
+.postcards__stack { grid-area: stack; position: relative; width: 318px; height: 210px; }
+.postcards__info { grid-area: info; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.postcards__controls { grid-area: controls; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.postcards__counter, .postcards__meta, .postcards__route { margin: 0; }
+.postcards__route { font-size: 0.875rem; }
+.postcards__title { font: 700 1rem/1.3 ui-rounded, system-ui, sans-serif; }
+.postcards__buttons { display: flex; gap: 8px; }
+.postcards__button { min-height: 36px; }
+.postcards__button[aria-disabled='true'] { opacity: 0.55; cursor: default; }
+.postcards__next { margin: 0; padding-left: 18px; color: var(--ink-muted); font-size: 0.875rem; }
+.postcards__all { font-weight: 700; }
+
+.postcard {
+  position: absolute;
+  left: 8px;
+  top: 12px;
+  width: 288px;
+  height: 176px;
+  display: block;
+  background: #fffaf2;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  color: #2b1a05;
+  line-height: 0;
 }
-.board-delivered__thumb {
-  flex: none;
-  width: 96px;
-  height: 54px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: var(--panel);
+.postcard__paper { position: absolute; inset: 6px; display: block; }
+.postcard__picture { display: block; width: 100%; height: 150px; overflow: hidden; border-radius: 2px; background: var(--board-cell, #2c2a25); }
+.postcard__picture .cover-art { display: block; width: 100%; height: 100%; }
+.cover-art--fallback { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 2rem; line-height: 1; background: #2c2a25; }
+.postcard--top { transform: rotate(-2deg); z-index: 3; }
+.postcard--behind-1 { transform: rotate(6deg) translate(14px, 4px); z-index: 2; }
+.postcard--behind-2 { transform: rotate(-5deg) translate(-4px, 6px); z-index: 1; }
+.postcard--behind-3 { transform: rotate(10deg) translate(20px, 10px); z-index: 0; }
+.postcard__duration { position: absolute; right: 2px; bottom: 0; font: 600 10px/1 ui-monospace, monospace; color: #7a5523; }
+.postcard__stamp {
+  position: absolute; left: 0; bottom: -2px; width: 18px; height: 14px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1.5px dotted #b42318; background: #fffaf2; font-size: 10px; line-height: 1;
 }
-.board-delivered__thumb--placeholder {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper);
-  border: 1px solid var(--ink-faint);
-  font-size: 1.5rem;
+.postcard__postmark {
+  position: absolute; right: -16px; top: -18px; width: 58px; height: 58px; border-radius: 50%;
+  border: 2px solid #b42318; color: #b42318; background: rgba(255, 250, 242, 0.8);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  font: 700 9px/1.2 ui-monospace, monospace; transform: rotate(14deg);
 }
-.board-delivered__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
+
+@media (max-width: 1023px) {
+  /* Phones (§9.1 "Board context"): the 160 × 90 card on the left with its
+     text beside it; buttons and the "All" link on one full-width line under
+     them; no next-titles list. */
+  .postcards { grid-template-areas: 'stack info' 'controls controls'; column-gap: 12px; }
+  .postcards__stack { width: 178px; height: 124px; }
+  .postcard { left: 4px; top: 10px; width: 160px; height: 104px; }
+  .postcard__paper { inset: 5px; }
+  .postcard__picture { height: 80px; }
+  .postcard__postmark { width: 44px; height: 44px; font-size: 7px; right: -10px; top: -14px; }
+  .postcards__title { font-size: 0.875rem; }
+  .postcards__controls { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .postcards__button { min-height: 44px; }
+  .postcards__next { display: none; }
+}
+
+/* Flipping (§9.1 "Flipping"): only on a press, only in Cozy and Lively. The
+   top card slides 24 px aside and fades in about 200 ms while the next one
+   settles from its fanned angle. Still, reduced motion and Pause swap at once
+   (the leaving copy is never rendered). */
+@keyframes postcard-leave-next { to { transform: rotate(-2deg) translateX(-24px); opacity: 0; } }
+@keyframes postcard-leave-previous { to { transform: rotate(-2deg) translateX(24px); opacity: 0; } }
+@keyframes postcard-arrive { from { transform: rotate(6deg) translate(14px, 4px); } to { transform: rotate(-2deg); } }
+.postcard--leaving { z-index: 4; transform: rotate(-2deg); pointer-events: none; }
+.postcards:not([data-motion='still']) .postcard--leaving-next { animation: postcard-leave-next 0.2s ease-out 1 forwards; }
+.postcards:not([data-motion='still']) .postcard--leaving-previous { animation: postcard-leave-previous 0.2s ease-out 1 forwards; }
+.postcards:not([data-motion='still']) .postcard--arriving { animation: postcard-arrive 0.2s ease-out 1; }
+@media (prefers-reduced-motion: reduce) {
+  .postcard--leaving, .postcard--arriving { animation: none !important; }
+  .postcard--leaving { display: none; }
 }
 
 .board-muted { color: var(--ink-muted); font-size: 0.875rem; }
@@ -209,9 +261,6 @@
   /* With the source label the heading sits in a row: keep the same 8 px gap (US-101 fold). */
   .board-delivered .source-row { margin-bottom: 8px; }
   .board-delivered .source-row > .ui-panel__title { margin-bottom: 0; }
-  .board-delivered__thumb { width: 64px; height: 36px; }
-  .board-delivered__text { flex-direction: row; flex-wrap: wrap; column-gap: 6px; }
-  .board-delivered__text > a { flex-basis: 100%; }
   .board-wrap .ui-board__row td { text-align: right; white-space: nowrap; }
   .board-wrap .ui-board__row td:nth-child(3) { font-size: 0.6875rem; }
   .board-wrap .board-tag { font-size: 0.625rem; }

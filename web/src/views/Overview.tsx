@@ -23,6 +23,7 @@ import {
   type AccountNeed,
 } from '../yu/board'
 import './board.css'
+import { JustDelivered } from './JustDelivered'
 import { useToast } from '../hooks/useToast'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
@@ -32,7 +33,6 @@ import { StopRunControl, StopRunMessage, type StopOutcome } from '../components/
 import { DiscardRunControl } from '../components/DiscardRunControl'
 import { canOfferStop, isStopping } from '../types'
 import { unavailableSummary } from '../lib/outcome'
-import { currentLocalText, heldText } from '../lib/current-local-metadata'
 import { YuStage } from '../components/ui'
 import { moodInputFromOverview, selectMood, type Mood } from '../yu/mood'
 import { boardNextHaul, viewerOptions, type ScheduleStatus } from '../lib/schedule'
@@ -568,7 +568,15 @@ export function Overview() {
       {/* Directly under the board (§9.1): what was delivered, or the phases of
           the haul on the road, so a phone shows it right after the board. */}
       {boardRun && !activeRun && (
-        <JustDelivered runId={boardRun.id} videos={extras.delivered} routes={extras.routes} motion={motion} />
+        <JustDelivered
+          runId={boardRun.id}
+          videos={extras.delivered}
+          routeNumbers={boardRouteNumbers(extras.routes)}
+          finishedAt={boardRun.completed_at}
+          motion={motion}
+          look={prefs.look}
+          outfit={outfit}
+        />
       )}
       {(activeRun || startingRun) && latestHaul}
       {actions}
@@ -781,88 +789,12 @@ function PhaseList({ phase, motion }: { phase?: string; motion: MotionLevel }) {
   )
 }
 
-const CONFETTI_KEY = 'yuhaul.yu.confetti-run'
-
-// Lively only: confetti once when a haul's deliveries are first shown (§8).
-function useConfettiOnce(runId: number, show: boolean): boolean {
-  // Decided once per haul while shown (like useProud): remembered at once so
-  // the next visit does not repeat it.
-  const [decidedFor, setDecidedFor] = useState<number | null>(null)
-  const [burstFor, setBurstFor] = useState<number | null>(null)
-  if (show && decidedFor !== runId) {
-    setDecidedFor(runId)
-    let seen = true
-    try {
-      seen = localStorage.getItem(CONFETTI_KEY) === String(runId)
-    } catch {
-      // Storage unavailable: no confetti.
-    }
-    setBurstFor(seen ? null : runId)
-  }
-  useEffect(() => {
-    if (burstFor === null) return
-    try {
-      localStorage.setItem(CONFETTI_KEY, String(burstFor))
-    } catch {
-      // Storage unavailable: nothing to remember.
-    }
-  }, [burstFor])
-  return show && burstFor === runId
-}
-
-// Just delivered (§9.1): up to 6 delivered videos of the latest haul.
-function JustDelivered({ runId, videos, routes, motion }: {
-  runId: number
-  videos: VideoOutcome[] | null
-  routes: Route[] | null
-  motion: MotionLevel
-}) {
-  const shown = (videos ?? []).slice(0, 6)
-  const confetti = useConfettiOnce(runId, motion === 'lively' && shown.length > 0)
+// Route id → its number on today's departures board (enabled routes in
+// evaluation order), as the postcards' route line and postmark use it.
+function boardRouteNumbers(routes: Route[] | null): Map<string, string> {
   const numbers = new Map<string, string>()
   if (routes) boardRouteOrder(routes).filter((r) => r.is_enabled).forEach((r, i) => numbers.set(r.id, routeNumber(i)))
-  return (
-    <Panel
-      title="Just delivered"
-      className="board-delivered"
-      label={videos !== null && shown.length > 0 && <SourceLabel text="from YouTube" details="Titles and channel names come from YouTube." />}
-    >
-      {confetti && (
-        <div className="board-confetti" aria-hidden="true" data-testid="board-confetti">
-          {Array.from({ length: 8 }, (_, i) => (
-            <span key={i} className="board-particle board-particle--confetti" style={{ left: `${8 + i * 11}%`, animationDelay: `${i * 0.1}s` }} />
-          ))}
-        </div>
-      )}
-      {videos === null ? (
-        <p className="board-muted">The delivered videos of haul {runId} could not be read.</p>
-      ) : shown.length === 0 ? (
-        <p className="board-muted">Nothing delivered in haul {runId}.</p>
-      ) : (
-        <ul className="board-delivered__list">
-          {shown.map((v) => {
-            const routeId = v.route_decisions?.find((d) => d.decision === 'matched')?.route_id
-            const num = routeId ? numbers.get(routeId) : undefined
-            // Same source as haul detail and Journey: the current/local metadata.
-            const title = currentLocalText(v.current_local_metadata, 'title')
-            const channel = heldText(v.current_local_metadata, 'channel_name')
-            return (
-              <li key={v.video_id} className="board-delivered__item">
-                {/* The run-videos API sends no thumbnail (§13): always the parcel. */}
-                <span className="board-delivered__thumb board-delivered__thumb--placeholder" aria-hidden="true">📦</span>
-                <span className="board-delivered__text">
-                  <Link to={`/runs/${runId}/video/${encodeURIComponent(v.video_id)}`}>{title}</Link>
-                  {channel && <span className="board-muted">{channel}</span>}
-                  {num && <span className="board-muted">→ route {num}</span>}
-                  <WatchOnYouTube videoId={v.video_id} title={heldText(v.current_local_metadata, 'title')} />
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </Panel>
-  )
+  return numbers
 }
 
 // The Board's Next haul line (§9.1): a link to Settings → Schedule in the

@@ -1,0 +1,188 @@
+// Just delivered — the postcard stack (Depot Board design §9.1).
+import { describe, expect, it } from 'vitest'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { JustDelivered, type JustDeliveredProps } from './JustDelivered'
+import type { VideoOutcome } from '../types'
+
+function video(i: number, extra: Partial<VideoOutcome> = {}): VideoOutcome {
+  return {
+    id: i, video_id: `v${i}`, channel_id: 'c', processing_state: 'completed', final_outcome: 'accepted',
+    current_local_metadata: {
+      attribution: 'current_local_not_necessarily_evaluated',
+      title: `Video ${i}`, title_availability: 'current_local',
+      channel_name: 'Chill Nation', channel_name_availability: 'current_local',
+      duration_seconds: 252, duration_availability: 'current_local',
+    },
+    route_decisions: [{
+      route_id: 'r3-0000-0000', route_name: 'Drum & Bass', route_name_source: 'run_snapshot', evaluation_order: 1, decision: 'matched',
+      action_counts: { succeeded: 1, failed: 0, deferred: 0, not_attempted: 0 },
+    }],
+    continued_decision_run_ids: [],
+    ...extra,
+  } as VideoOutcome
+}
+
+const many = (n: number) => Array.from({ length: n }, (_, i) => video(i + 1))
+
+function renderStack(props: Partial<JustDeliveredProps> = {}) {
+  return render(
+    <MemoryRouter>
+      <JustDelivered
+        runId={112}
+        videos={many(6)}
+        routeNumbers={new Map([['r3-0000-0000', '03']])}
+        finishedAt={new Date(2026, 11, 11, 7, 0).toISOString()}
+        motion="still"
+        look="tv-cart"
+        outfit={null}
+        {...props}
+      />
+    </MemoryRouter>,
+  )
+}
+const region = () => screen.getByRole('region', { name: 'Just delivered' })
+
+describe('states by count', () => {
+  it('0: "Nothing delivered in haul {id}." and no card', () => {
+    renderStack({ videos: [] })
+    expect(within(region()).getByText('Nothing delivered in haul 112.')).toBeInTheDocument()
+    expect(region().querySelector('.postcard')).toBeNull()
+  })
+
+  it('1: one card, nothing behind, no counter, buttons or All link', () => {
+    renderStack({ videos: many(1) })
+    expect(region().querySelectorAll('.postcard--top')).toHaveLength(1)
+    expect(region().querySelectorAll('.postcard--behind')).toHaveLength(0)
+    expect(within(region()).queryByText(/Postcard 1 of/)).toBeNull()
+    expect(within(region()).queryByRole('button')).toBeNull()
+    expect(within(region()).queryByRole('link', { name: /^All / })).toBeNull()
+    expect(within(region()).getByRole('link', { name: 'Video 1' })).toHaveAttribute('href', '/runs/112/video/v1')
+    expect(within(region()).getByText('Chill Nation · 4:12')).toBeInTheDocument()
+    expect(within(region()).getByText('→ route 03 · Drum & Bass')).toBeInTheDocument()
+  })
+
+  it('3: n − 1 cards behind, the counter, buttons, next titles and "All 3"', () => {
+    renderStack({ videos: many(3) })
+    expect(region().querySelectorAll('.postcard--behind')).toHaveLength(2)
+    expect(within(region()).getByText('Postcard 1 of 3')).toBeInTheDocument()
+    expect(within(region()).getByRole('link', { name: 'All 3 in haul 112 ›' })).toHaveAttribute('href', '/runs/112?outcome=accepted')
+  })
+
+  it.each([6, 100])('%i: the top card and three behind, three next titles, the same section', (n) => {
+    renderStack({ videos: many(n) })
+    expect(region().querySelectorAll('.postcard--behind')).toHaveLength(3)
+    expect(within(region()).getByText(`Postcard 1 of ${n}`)).toBeInTheDocument()
+    const next = within(region()).getByRole('list', { name: 'Next postcards' })
+    expect(within(next).getAllByRole('link').map((a) => a.textContent)).toEqual(['Video 2', 'Video 3', 'Video 4'])
+    expect(within(region()).getByRole('link', { name: `All ${n} in haul 112 ›` })).toBeInTheDocument()
+    // Only the shown cards are drawn.
+    expect(region().querySelectorAll('svg.cover-art')).toHaveLength(4)
+  })
+
+  it('could-not-read keeps its message', () => {
+    renderStack({ videos: null })
+    expect(within(region()).getByText('The delivered videos of haul 112 could not be read.')).toBeInTheDocument()
+  })
+})
+
+describe('the top postcard', () => {
+  it('card and title are one link (one tab stop), the art and postmark hidden from assistive technology', () => {
+    renderStack()
+    const top = region().querySelector('.postcard--top')!
+    expect(top.tagName).toBe('A')
+    expect(top).toHaveAttribute('href', '/runs/112/video/v1')
+    expect(top).toHaveAttribute('tabindex', '-1')
+    expect(top).toHaveAttribute('aria-hidden', 'true')
+    expect(top.querySelector('svg.cover-art')).toHaveAttribute('aria-hidden', 'true')
+    expect(top.querySelector('.postcard__postmark')).toHaveTextContent(/^ROUTE 03/)
+    expect(top.querySelector('.postcard__postmark')).toHaveTextContent(/11 DEC|DEC 11/)
+    expect(top.querySelector('.postcard__duration')).toHaveTextContent('4:12')
+  })
+
+  it('postmark: the short ID when the route is gone, HAUL {N} for a continued decision, DELIVERED otherwise', () => {
+    const { unmount } = renderStack({ videos: [video(1)], routeNumbers: new Map() })
+    expect(region().querySelector('.postcard__postmark')).toHaveTextContent(/^ROUTE r3-0000-/)
+    expect(within(region()).getByText('→ route r3-0000- · Drum & Bass')).toBeInTheDocument()
+    unmount()
+    const second = renderStack({ videos: [video(1, { continued_decision_run_ids: [97] })] })
+    expect(region().querySelector('.postcard__postmark')).toHaveTextContent(/^HAUL 97/)
+    expect(within(region()).getByText("continues haul 97's decision")).toBeInTheDocument()
+    second.unmount()
+    renderStack({ videos: [video(1, { route_decisions: [] })] })
+    expect(region().querySelector('.postcard__postmark')).toHaveTextContent(/^DELIVERED/)
+    expect(within(region()).getByText('no playlist addition recorded in this haul')).toBeInTheDocument()
+  })
+
+  it('a seasonal stamp on the paper margin only while an outfit applies', () => {
+    const { unmount } = renderStack({ outfit: 'christmas' })
+    expect(region().querySelector('.postcard__stamp')).toHaveTextContent('🎄')
+    unmount()
+    renderStack({ outfit: null })
+    expect(region().querySelector('.postcard__stamp')).toBeNull()
+  })
+
+  it('an unavailable title says so, with the video ID', () => {
+    renderStack({ videos: [video(1, { current_local_metadata: { attribution: 'current_local_not_necessarily_evaluated', title_availability: 'known_expired', channel_name_availability: 'withheld', duration_availability: 'unavailable' } as VideoOutcome['current_local_metadata'] })] })
+    expect(within(region()).getByRole('link', { name: 'Video title unavailable — local metadata expired · Video ID v1' })).toBeInTheDocument()
+  })
+})
+
+describe('flipping', () => {
+  it('Next and Previous move one card, never wrap, and announce politely', () => {
+    renderStack({ videos: many(3) })
+    const prev = within(region()).getByRole('button', { name: '‹ Previous' })
+    const next = within(region()).getByRole('button', { name: 'Next ›' })
+    const status = within(region()).getByRole('status')
+    expect(prev).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(prev)
+    expect(within(region()).getByText('Postcard 1 of 3')).toBeInTheDocument()
+    expect(status).toHaveTextContent('')
+    fireEvent.click(next)
+    expect(within(region()).getByText('Postcard 2 of 3')).toBeInTheDocument()
+    expect(status).toHaveTextContent('Postcard 2 of 3: Video 2')
+    expect(region().querySelector('.postcard--top')).toHaveAttribute('href', '/runs/112/video/v2')
+    fireEvent.click(next)
+    expect(next).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(next)
+    expect(within(region()).getByText('Postcard 3 of 3')).toBeInTheDocument()
+    expect(region().querySelectorAll('.postcard--behind')).toHaveLength(0)
+    fireEvent.click(prev)
+    expect(status).toHaveTextContent('Postcard 2 of 3: Video 2')
+  })
+
+  it('← and → flip while focus is on either button; focus stays on it', () => {
+    renderStack({ videos: many(6) })
+    const next = within(region()).getByRole('button', { name: 'Next ›' })
+    next.focus()
+    fireEvent.keyDown(next, { key: 'ArrowRight' })
+    fireEvent.keyDown(next, { key: 'ArrowRight' })
+    expect(within(region()).getByText('Postcard 3 of 6')).toBeInTheDocument()
+    fireEvent.keyDown(next, { key: 'ArrowLeft' })
+    expect(within(region()).getByText('Postcard 2 of 6')).toBeInTheDocument()
+    expect(document.activeElement).toBe(next)
+  })
+
+  it('Still swaps at once; Cozy slides the old card aside while the next settles', async () => {
+    const { unmount } = renderStack({ motion: 'still' })
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    expect(region().querySelector('.postcard--leaving')).toBeNull()
+    expect(region().querySelector('.postcard--arriving')).toBeNull()
+    unmount()
+    renderStack({ motion: 'cozy' })
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    const leaving = region().querySelector('.postcard--leaving-next')!
+    expect(leaving).toHaveAttribute('aria-hidden', 'true')
+    expect(region().querySelector('.postcard--arriving')).not.toBeNull()
+    // Gone once the 200 ms slide is over.
+    await waitFor(() => expect(region().querySelector('.postcard--leaving')).toBeNull())
+  })
+
+  it('the same video always gets the same card', () => {
+    const first = renderStack({ videos: many(4) })
+    const art = region().querySelector('.postcard--top svg.cover-art')!.outerHTML
+    first.unmount()
+    renderStack({ videos: many(4) })
+    expect(region().querySelector('.postcard--top svg.cover-art')!.outerHTML).toBe(art)
+  })
+})

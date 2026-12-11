@@ -4,6 +4,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
 import { DecisionDetailView } from './DecisionDetailView'
+import { CoverArt } from '../yu/cover/CoverArt'
+import { composeCover } from '../yu/cover/compose'
+import { coverInputFor } from '../yu/cover/input'
+import { outfitForDate } from '../yu/calendar'
 import { ToastProvider } from '../components/ToastProvider'
 import type { DecisionDetail } from '../types'
 import { DepotContext, type DepotState } from '../yu/depot'
@@ -863,12 +867,16 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
     expect(screen.queryByText(/came closest/)).toBeNull()
   })
 
-  it('shows the parcel placeholder in the header: the API sends no thumbnail', async () => {
+  it('shows the video\'s Yu cover art in the header, the same card as its postcard, never a YouTube image', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderJourney()
-    const placeholder = await screen.findByTestId('journey-thumb')
-    expect(placeholder.tagName).toBe('SPAN')
-    expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+    const header = await screen.findByTestId('journey-thumb')
+    expect(header).toHaveAttribute('aria-hidden', 'true')
+    expect(header.querySelector('img')).toBeNull()
+    const art = header.querySelector('svg.cover-art')!
+    expect(art).not.toBeNull()
+    const expected = render(<CoverArt cover={composeCover(coverInputFor(baseDetail.video, baseDetail.route_decisions))} look="tv-cart" outfit={outfitForDate(new Date())} />)
+    expect(art.outerHTML).toBe(expected.container.querySelector('svg.cover-art')!.outerHTML)
   })
 
   it('hides the road\'s Yu from assistive technology and drives it in at Cozy', async () => {

@@ -16,7 +16,11 @@ import type { Run, DecisionDetail, RouteDecision, ConditionAudit, ActionOutcome,
 import { Journey, JourneyStop, Panel, YuStage } from '../components/ui'
 import { Yu } from '../yu/Yu'
 import { illJourneyLead } from '../yu/hauls'
-import { useEffectiveMotion } from '../yu/prefs'
+import { useEffectiveMotion, useYuPrefs } from '../yu/prefs'
+import { outfitForDate } from '../yu/calendar'
+import { CoverArt } from '../yu/cover/CoverArt'
+import { composeCover } from '../yu/cover/compose'
+import { coverInputFor } from '../yu/cover/input'
 import { continuedHeading, deriveJourney, evidenceRow, journeyBubbles } from '../lib/journey'
 import './journey.css'
 
@@ -231,6 +235,7 @@ export function DecisionDetailView() {
 }
 
 function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string }) {
+  const prefs = useYuPrefs()
   const [detail, setDetail] = useState<DecisionDetail | null>(null)
   const [run, setRun] = useState<Run | null>(null)
   const [contextError, setContextError] = useState(false)
@@ -373,8 +378,10 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
       {mode && <><p>Haul {id}</p><p role="status">{simulationExplanation}</p></>}
 
       <Panel as="div" className="journey-header">
-        {/* The run-videos API sends no thumbnail (§13): always the parcel. */}
-        <span className="journey-thumb journey-thumb--placeholder" aria-hidden="true" data-testid="journey-thumb">📦</span>
+        {/* No YouTube thumbnail (owner decision 2026-12-11): the video's Yu cover art, as on its postcard (§9.4). */}
+        <span className="journey-thumb" aria-hidden="true" data-testid="journey-thumb">
+          <CoverArt cover={composeCover(coverInputFor(video, detail.route_decisions))} look={prefs.look} outfit={prefs.seasonalOutfits ? outfitForDate(new Date()) : null} />
+        </span>
         <h2 className="section-title">{currentField(local?.title, local?.title_availability, currentLocalUnavailableLabel('title', local?.title_availability))}</h2>
         <div className="journey-outcome">
           <Badge state={detail.processing_state} finalOutcome={detail.final_outcome} mode={run.run_type} />

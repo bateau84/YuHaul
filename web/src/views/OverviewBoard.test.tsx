@@ -85,7 +85,8 @@ function video(id: string, routeId: string, titled = true): VideoOutcome {
       channel_name: 'Chan', channel_name_availability: 'current_local',
       duration_seconds: 60, duration_availability: 'current_local',
     },
-    route_decisions: [{ id: routeId, route_id: routeId, route_name: routeId, evaluation_order: 1, decision: 'matched' }],
+    route_decisions: [{ id: routeId, route_id: routeId, route_name: routeId, evaluation_order: 1, decision: 'matched', action_counts: { succeeded: 1, failed: 0, deferred: 0, not_attempted: 0 } }],
+    continued_decision_run_ids: [],
   } as VideoOutcome
 }
 
@@ -239,7 +240,7 @@ describe('Board reading order (§9.1, decision by General 2026-12-10)', () => {
     renderBoard()
     await boardRows()
     const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
-    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    await within(panel).findByText('Postcard 1 of 3')
     const order = [
       screen.getByRole('table', { name: 'Departures for haul 42' }),
       panel,
@@ -263,18 +264,21 @@ describe('Board reading order (§9.1, decision by General 2026-12-10)', () => {
 })
 
 describe('Just delivered', () => {
-  it('lists the delivered videos with thumbnails, a placeholder and journey links', async () => {
+  it('shows the postcard stack of the latest haul, numbered by today\'s board, with Yu cover art', async () => {
     renderBoard()
-    const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
-    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    const panel = (await screen.findByRole('region', { name: 'Just delivered' }))
+    await within(panel).findByText('Postcard 1 of 3')
     expect(within(panel).getByRole('link', { name: 'Video a' })).toHaveAttribute('href', '/runs/42/video/a')
-    expect(within(panel).getAllByText('Chan')).toHaveLength(3)
-    // A title the depot no longer holds says so; the video ID is never passed off as a title.
-    expect(within(panel).getByRole('link', { name: 'Video title unavailable — local metadata expired' })).toHaveAttribute('href', '/runs/42/video/b')
-    // The API sends no thumbnail: every item shows the parcel placeholder.
+    expect(within(panel).getByText('Chan · 1:00')).toBeInTheDocument()
+    expect(within(panel).getByText('→ route 01 · r1')).toBeInTheDocument()
+    expect(panel.querySelector('.postcard__postmark')).toHaveTextContent(/^ROUTE 01/)
+    // No YouTube image anywhere: the picture is YuHaul's own art.
     expect(panel.querySelectorAll('img')).toHaveLength(0)
-    expect(panel.querySelectorAll('.board-delivered__thumb--placeholder')).toHaveLength(3)
-    expect(within(panel).getAllByText('→ route 01')).toHaveLength(2)
+    expect(panel.querySelector('.postcard--top svg.cover-art')).not.toBeNull()
+    // The next titles include one the depot no longer holds; the video ID is never passed off as a title.
+    const next = within(panel).getByRole('list', { name: 'Next postcards' })
+    expect(within(next).getByRole('link', { name: 'Video title unavailable — local metadata expired · Video ID b' })).toHaveAttribute('href', '/runs/42/video/b')
+    expect(within(panel).getByRole('link', { name: 'All 3 in haul 42 ›' })).toHaveAttribute('href', '/runs/42?outcome=accepted')
   })
 
   // BR-048: the label follows the heading, before the data; each video has
