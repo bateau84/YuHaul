@@ -22,6 +22,7 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
 - [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles): current/local run-video metadata and causal exclusion capture.
 - [Discovery, queued processing, and coordination](#discovery-queued-processing-and-coordination): proposed separate discovery and processing jobs.
 - [Discovery source isolation](#discovery-source-isolation): one channel's failed uploads list no longer fails the run, and a transient read fault no longer discards the scan (ADR-042, ARS-024).
+- [First-run setup](#first-run-setup): the guided first run, reading Google's downloaded client file, derived wizard state and the setup script (ADR-049, ARS-027; proposed).
 - [Duplicate continuation](#duplicate-continuation): duplicates continue through routes; runs act only on their own decisions.
 - [Live status](#live-status): live and upcoming videos wait until they have ended.
 - [Playlist capacity](#playlist-capacity): full playlists and bounded waiting work.
@@ -142,6 +143,19 @@ The overall design is **accepted for the amended scope** (2026-11-10), and the c
 - [ADR-020 — Interim Channel-Granular Isolation of Unavailable Uploads Sources](decisions/adr-020-interim-channel-granular-uploads-isolation.md) — No-migration interim: skip a channel on exact `404 playlistNotFound`, keep completed channels and floors, ledger-derived incomplete note, explicit AC8 failure. G2 and G3 accepted, G1 closed by ARS-010; D6 withdrawn.
 
 **Release note (migration `030`):** after `030` is applied, a pre-`030` image fails at startup until a pre-`030` database backup is restored. Take the backup before the first `030` deploy. See [ARS-010 Release notes](spec/ars-010-durable-source-failure-record.md#release-notes). Operators: [Upgrade notes](../user-docs/upgrade-notes.md).
+
+## First-run setup
+
+**Summary (proposed 2026-12-12; not implemented; one owner decision open).** Yu's first-run wizard guides a new user from an empty install to a first haul.
+- **Credentials:** YuHaul reads Google's downloaded web-client JSON from its data folder (or `YUHAUL_OAUTH_CLIENT_FILE`) when the user presses Check, and activates OAuth in the running process the first time. No secret passes through the browser.
+- **Existing installs:** environment variables keep precedence, so they are untouched.
+- **Wizard state:** derived from facts the server has (encryption key, client, connection, playlists, routes, first haul), plus one `setup_finished_at` mark.
+- **Owner decision:** whether the wizard may also accept a pasted secret. File only is recommended.
+- **Setup script:** only the Google project and API steps.
+- **Findings:** cross-site `POST`s are not blocked today; Google's "Testing" status expires tokens after 7 days.
+
+- [ADR-049 — First-Run Setup: Google Client File, In-Process Activation and Derived Wizard State](decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md) — options, security exposure of each, precedence and migration, the owner's decision, findings.
+- [ARS-027 — First-Run Setup API, Google Client File Rules and Setup Script Scope](spec/ars-027-first-run-setup-api.md) — `GET /api/setup`, Check, Finish, file discovery and validation, redirect selection, same-origin rule, script scope, tests S1–S12.
 
 ## Duplicate continuation
 
@@ -438,6 +452,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-041 | [Terms and Privacy Agreement Gate](decisions/adr-041-terms-and-privacy-agreement-gate.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-042 | [Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-042-discovery-survives-transient-read-faults.md) | Decision | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ADR-043 | [Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) | Decision | accepted | [Schedule time zone](#schedule-time-zone) |
+| ADR-049 | [First-Run Setup: Google Client File, In-Process Activation and Derived Wizard State](decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md) | Decision | proposed | [First-run setup](#first-run-setup) |
 | ADR-044 | [Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) | Decision | not adopted (parked) | [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles) |
 | ADR-047 | [Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) | Decision | accepted | [Quota insights](#quota-insights) |
 | ARS-001 | [Route, Playlist, and Run-Outcome API Contracts](spec/ars-001-route-and-playlist-api-contracts.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
@@ -466,3 +481,4 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ARS-024 | [Incremental Discovery Admission and Transient Read Recovery](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) | Specification | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ARS-025 | [Schedule Zone, Save Mark, Cron Slot Resolution and the Next-Run API](spec/ars-025-schedule-zone-settings-and-next-run-api.md) | Specification | accepted | [Schedule time zone](#schedule-time-zone) |
 | ARS-026 | [Quota Insights API](spec/ars-026-quota-insights-api.md) | Specification | accepted | [Quota insights](#quota-insights) |
+| ARS-027 | [First-Run Setup API, Google Client File Rules and Setup Script Scope](spec/ars-027-first-run-setup-api.md) | Specification | proposed | [First-run setup](#first-run-setup) |

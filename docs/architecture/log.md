@@ -8,6 +8,17 @@ timestamp: 2026-12-11T00:00:00Z
 
 # Architecture Update Log
 
+## 2026-12-12
+
+**First-run setup designed ([ADR-049](decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md), [ARS-027](spec/ars-027-first-run-setup-api.md); proposed, not implemented).** For the owner-approved guided first run.
+
+- **Credentials.** YuHaul reads Google's downloaded web-client JSON (`web.client_id`, `client_secret` and `redirect_uris`, verified against `golang.org/x/oauth2/google.ConfigFromJSON`) from its data folder or `YUHAUL_OAUTH_CLIENT_FILE`, on startup and on the wizard's Check. Its own stricter parser rejects desktop clients, ignores the file's endpoints and never takes the redirect from the request. It activates OAuth once in the running process; changing active credentials needs a restart.
+- **Precedence.** `YUHAUL_OAUTH_CLIENT_ID` keeps precedence, so existing installs are unchanged. No migration.
+- **Wizard state.** `GET /api/setup` derives every step from facts; `setup_finished_at` in `settings` records finish or skip. An install with a client, a connection and a route counts as complete.
+- **Owner decision.** Pasting or uploading the secret into the wizard needs a decision: file only (recommended), paste with a printed one-time setup code, or paste without a code (not acceptable without BasicAuth).
+- **Setup script.** It does only the Google project and API steps and prints the console links and redirect URI.
+- **Findings.** No endpoint checks `Origin` today, so a cross-site `POST` can reach a Personal-mode install. Google's "Testing" status expires refresh tokens after 7 days.
+
 ## 2026-12-11
 
 **ARS-020 §10.10 scope narrowed; corpus importer recorded as an exception (PR #43 review, CHANGES REQUIRED).** The yield rule covered "every multi-transaction writer", but the corpus importer commits chunks of up to 1,000 rows back to back inside the server (`internal/migration/migration.go` `RunChunked` → `commitChunk`). [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 now governs only writers of `transient_metadata` and the search index, and states that a network request between commits satisfies the rule. It names the importer as a known exception. The follow-up is in [ARS-002](spec/ars-002-web-corpus-import-api.md) Open questions, item 3. Writers that other specs own were not audited. R7 now names `Store.expire`, the body of `Expire`, which the census keys since the SQL moved there. The two entries below and the index are corrected to match.
