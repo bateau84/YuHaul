@@ -8,6 +8,8 @@ timestamp: 2026-11-10T00:00:00Z
 
 **Status:** accepted — bounded wire contract for the implemented current/local read slice. Not acceptance of full historical evidence, retention permission, complete API safety or shipping.
 
+*Note 2026-12-11 (proposed, not implemented).* [ADR-044](../decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) proposes two more required keys in the nested object, `thumbnail_url` and `thumbnail_url_availability`, released under the same eligibility rules with an added URL validity test. Until it is accepted and implemented, the eight-key contract below describes the producer.
+
 The API and browser agree on a separate current/local metadata object beside the selected run's recorded evidence. For example, an eligible cached video can show its title and a known duration of `0` seconds. If the optional metadata query fails, the same HTTP `200` still contains the mandatory decisions, with `current_local_metadata: null` and `metadata_context_status: "context_read_failed"`. Neither response says what title the historical run evaluated.
 
 This contract specifies existing emitted fields, not a new storage model. It makes missing values, known local-record expiry and current withholding distinguishable without exposing suppressed data. No field repairs generic historical exclusion evidence or authorizes indefinite retention.
