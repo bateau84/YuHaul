@@ -781,6 +781,7 @@ export type RequeueRefusalCode =
   | 'shutting_down'
   | 'startup_recovery_active'
   | 'production_run_active'
+  | 'production_ending_stalled'
   | 'requeue_failed'
   | 'requeue_outcome_unknown'
 
@@ -789,6 +790,7 @@ export const requeueRefusalCodes: readonly RequeueRefusalCode[] = [
   'shutting_down',
   'startup_recovery_active',
   'production_run_active',
+  'production_ending_stalled',
   'requeue_failed',
   'requeue_outcome_unknown',
 ]

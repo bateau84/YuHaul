@@ -534,6 +534,18 @@ describe('Confirmation', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
   })
 
+  // Until the designer supplies copy, the server's message is shown.
+  it('production_ending_stalled keeps the dialog open with the server message', async () => {
+    onPost = () => ({ status: 503, body: { error: 'The previous haul is still finishing. Try again in a moment.', code: 'production_ending_stalled' } })
+    renderAt()
+    await ready()
+    const dialog = openDialog()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Re-queue 69,000 videos' }))
+    const alert = await within(dialog).findByRole('alert')
+    expect(alert).toHaveTextContent('Re-queue did nothing. The previous haul is still finishing. Try again in a moment.')
+    expect(within(dialog).getByRole('button', { name: 'Re-queue 69,000 videos' })).toBeEnabled()
+  })
+
   it.each([
     [
       409,
@@ -616,7 +628,7 @@ describe('Confirmation', () => {
   it('every closed refusal code of the API contract is handled by a message of its own or the check-the-queue message', () => {
     // Guards the table above against a code being added to the contract unhandled.
     expect([...requeueRefusalCodes].sort()).toEqual(
-      ['invalid_body', 'production_run_active', 'requeue_failed', 'requeue_outcome_unknown', 'shutting_down', 'startup_recovery_active'].sort(),
+      ['invalid_body', 'production_ending_stalled', 'production_run_active', 'requeue_failed', 'requeue_outcome_unknown', 'shutting_down', 'startup_recovery_active'].sort(),
     )
   })
 })

@@ -72,6 +72,10 @@ function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
         ),
       }
     }
+    case 'production_ending_stalled':
+      // The previous haul has ended but is still finishing. The server's
+      // message is shown until the designer supplies copy.
+      return { retryable: true, body: <>Discard did nothing. {err instanceof ApiError ? err.message : ''}</> }
     case 'shutting_down':
     case 'startup_recovery_active':
       return {

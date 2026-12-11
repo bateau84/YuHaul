@@ -96,6 +96,7 @@ type RunNowNotice =
   | { kind: 'active' }
   | { kind: 'resume_unavailable'; runId?: number; reason?: string }
   | { kind: 'unavailable' }
+  | { kind: 'ending_stalled'; message: string }
   | { kind: 'unconfirmed' }
 
 // Branches on HTTP status and the machine code only, never on message text.
@@ -103,6 +104,8 @@ function noticeForError(err: unknown): RunNowNotice {
   if (err instanceof ApiError) {
     if (err.status === 409 && err.code === 'production_run_active') return { kind: 'active' }
     if (err.status === 409 && err.code === 'resume_unavailable') return { kind: 'resume_unavailable', runId: err.runId, reason: err.reason }
+    // The server's message is shown until the designer supplies copy.
+    if (err.status === 503 && err.code === 'production_ending_stalled') return { kind: 'ending_stalled', message: err.message }
     if (err.status === 503) return { kind: 'unavailable' }
   }
   return { kind: 'unconfirmed' }
@@ -621,6 +624,9 @@ export function Overview() {
               <p style={{ margin: 0 }}><strong>Haul Now did nothing.</strong> YuHaul can&apos;t accept a haul right now. It may be starting up or shutting down. Nothing was started or resumed. Try again in a minute.</p>
               <p style={{ margin: '8px 0 0' }}><Link to="/runs">View hauls</Link></p>
             </>
+          )}
+          {notice.kind === 'ending_stalled' && (
+            <p style={{ margin: 0 }}><strong>Haul Now did nothing.</strong> {notice.message}</p>
           )}
           {notice.kind === 'unconfirmed' && (
             <>

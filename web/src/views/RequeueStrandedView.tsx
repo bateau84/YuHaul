@@ -63,6 +63,8 @@ function refusalFor(err: unknown): Refusal {
   if (err instanceof ApiError) {
     if (err.status === 409 && err.code === 'production_run_active') return { stay: true, body: refusalBody('production_run_active') }
     if (err.status === 503) {
+      // The server's message is shown until the designer supplies copy.
+      if (err.code === 'production_ending_stalled') return { stay: true, body: <>{PREFIX} {err.message}</> }
       if (err.code === 'startup_recovery_active') return { stay: true, body: refusalBody('startup_recovery_active') }
       if (err.code === 'shutting_down') return { stay: true, body: refusalBody('shutting_down') }
       return { stay: true, body: refusalBody('unspecified') }

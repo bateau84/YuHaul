@@ -184,6 +184,8 @@ describe('DiscardRunControl', () => {
       [409, { error: 'x', code: 'production_run_active', run_id: 41 }, 'Discard did nothing. A production haul is already running. Haul 30 was not discarded and nothing was changed. Wait for it to finish, then try again.', ['View haul 41']],
       [503, { error: 'x', code: 'startup_recovery_active' }, "Discard did nothing. YuHaul can't discard a haul right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.", ['View hauls']],
       [503, { error: 'x', code: 'shutting_down' }, "Discard did nothing. YuHaul can't discard a haul right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.", ['View hauls']],
+      // Until the designer supplies copy, the server's message is shown.
+      [503, { error: 'The previous haul is still finishing. Try again in a moment.', code: 'production_ending_stalled', run_id: 30 }, 'Discard did nothing. The previous haul is still finishing. Try again in a moment.', []],
       [500, { error: 'x', code: 'discard_failed', run_id: 30 }, 'Discard did nothing. Haul 30 could not be saved as discarded, so it is still interrupted and nothing was changed. You can try again.', []],
     ])('%i %j', async (status, body, text, links) => {
       vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(body, status))

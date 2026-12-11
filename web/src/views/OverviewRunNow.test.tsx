@@ -245,6 +245,16 @@ describe('Overview Haul Now acknowledgement and refusals', () => {
   })
 
   describe('503 and unconfirmed outcomes', () => {
+    // Until the designer supplies copy, the server's message is shown.
+    it('503 production_ending_stalled shows the server message', async () => {
+      mockStartRun.mockRejectedValue(refusal(503, { error: 'The previous haul is still finishing. Try again in a moment.', code: 'production_ending_stalled' }))
+      renderApp()
+      await pressRunNow()
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Haul Now did nothing. The previous haul is still finishing. Try again in a moment.')
+      expect(alert).not.toHaveTextContent('starting up or shutting down')
+    })
+
     it('503 says nothing was started or resumed and links to Hauls', async () => {
       mockStartRun.mockRejectedValue(refusal(503, { error: 'startup recovery in progress' }))
       renderApp()
