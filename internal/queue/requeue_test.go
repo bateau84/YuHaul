@@ -186,21 +186,15 @@ func TestInsertRequeuedTxEmptyPlanAndMissingTransaction(t *testing.T) {
 	}
 }
 
-// The insert must decode the pairs once, walk them, and look each video up by
-// primary key. With a plain JOIN the planner drives from the video table
-// instead and rescans the pair list per video: 4,001 pairs took 27 s, and
-// 100,000 would not finish (ARS-017 §11.9 P1 asks for phase B within 2 s).
-// Without MATERIALIZED the pair list is inlined and json_extract runs again at
-// every use of subject.video_id; the plan then scans the virtual table j
-// instead of the materialized subject.
-func TestInsertRequeuedSQLWalksThePairsThenLooksUpEachVideo(t *testing.T) {
-	db := newTestStore(t).db
-	rows, err := db.Query(`EXPLAIN QUERY PLAN `+insertRequeuedSQL, `[[1,1]]`, "x")
+// requeuePlan returns the EXPLAIN QUERY PLAN lines of query on db: the
+// top-level lines and every line.
+func requeuePlan(t *testing.T, db *sql.DB, query string) (top, all []string) {
+	t.Helper()
+	rows, err := db.Query(`EXPLAIN QUERY PLAN `+query, `[[1,1]]`, "x")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	var top, all []string
 	for rows.Next() {
 		var id, parent, unused int
 		var detail string
@@ -215,6 +209,48 @@ func TestInsertRequeuedSQLWalksThePairsThenLooksUpEachVideo(t *testing.T) {
 	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
+	return top, all
+}
+
+// requeuePlanViolations applies ARS-017 §10 invariant 8 to a plan: the only
+// SCAN steps are the JSON decode, the materialized pairs and the per-video
+// co-routine, and every access to a queue, guard or action table (by name or
+// by its alias in the shared predicates) is an index search.
+func requeuePlanViolations(all []string) []string {
+	queueTables := map[string]bool{
+		"deferred_item": true, "error_entry": true, "playlist_send_guard": true, "executed_action": true,
+		"d": true, "e": true, "g": true, "s": true,
+	}
+	var bad []string
+	for _, line := range all {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		verb, table := fields[0], fields[1]
+		switch {
+		case verb == "SCAN" && !(strings.HasPrefix(line, "SCAN j VIRTUAL TABLE") || line == "SCAN subject" || line == "SCAN q"):
+			bad = append(bad, line)
+		case (verb == "SCAN" || verb == "SEARCH") && queueTables[table] &&
+			!(verb == "SEARCH" && (strings.Contains(line, " USING INDEX ") || strings.Contains(line, " USING COVERING INDEX "))):
+			bad = append(bad, line)
+		}
+	}
+	return bad
+}
+
+// The insert must decode the pairs once, walk them, and look each video up by
+// primary key. With a plain JOIN the planner drives from the video table
+// instead and rescans the pair list per video: 4,001 pairs took 27 s, and
+// 100,000 would not finish. Without MATERIALIZED the pair list is inlined and
+// json_extract runs again at every use of subject.video_id; the plan then
+// scans the virtual table j instead of the materialized subject. Every
+// per-row recheck must be an index search (invariant 8): a recheck that scans
+// a table, or a lost (video_id, status) index, makes phase B grow with the
+// table on every row (ARS-017 §11.9 test 38a).
+func TestInsertRequeuedSQLWalksThePairsThenLooksUpEachVideo(t *testing.T) {
+	db := newTestStore(t).db
+	top, all := requeuePlan(t, db, insertRequeuedSQL)
 	joined := strings.Join(top, "\n")
 	scan := slices.Index(top, "SCAN subject")
 	search := slices.Index(top, "SEARCH v USING INTEGER PRIMARY KEY (rowid=?)")
@@ -239,4 +275,36 @@ func TestInsertRequeuedSQLWalksThePairsThenLooksUpEachVideo(t *testing.T) {
 	case strings.Contains(joined, "MULTI-INDEX") || strings.Contains(joined, "SCAN v"):
 		t.Fatalf("video is not a primary-key lookup; top-level plan: %q", top)
 	}
+	if bad := requeuePlanViolations(all); len(bad) > 0 {
+		t.Fatalf("per-row work is not index lookups only: %q; plan: %q", bad, all)
+	}
+}
+
+// The plan check rejects the two regressions it exists for (ARS-017 §11.9
+// test 38a mutation checks), so a green plan test is not vacuous.
+func TestRequeuePlanCheckRejectsScansAndLostIndexes(t *testing.T) {
+	t.Run("dropped (video_id, status) index", func(t *testing.T) {
+		for _, index := range []string{"deferred_item_video_status", "error_entry_video_status"} {
+			db := newTestStore(t).db
+			if _, err := db.Exec(`DROP INDEX ` + index); err != nil {
+				t.Fatal(err)
+			}
+			_, all := requeuePlan(t, db, insertRequeuedSQL)
+			if len(requeuePlanViolations(all)) == 0 {
+				t.Errorf("without %s the plan check passes; plan: %q", index, all)
+			}
+		}
+	})
+	t.Run("recheck that scans a table", func(t *testing.T) {
+		db := newTestStore(t).db
+		scanning := strings.Replace(insertRequeuedSQL, "WHERE v.processing_state",
+			"WHERE NOT EXISTS (SELECT 1 FROM executed_action s WHERE +s.run_id = subject.origin_run_id) AND v.processing_state", 1)
+		if scanning == insertRequeuedSQL {
+			t.Fatal("mutation did not apply")
+		}
+		_, all := requeuePlan(t, db, scanning)
+		if len(requeuePlanViolations(all)) == 0 {
+			t.Errorf("a scanning recheck passes the plan check; plan: %q", all)
+		}
+	})
 }
