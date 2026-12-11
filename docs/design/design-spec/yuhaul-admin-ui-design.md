@@ -1240,7 +1240,7 @@ Reason labels follow the existing deferred-queue copy. The new one is `Re-queued
 | Where | Exact copy |
 |---|---|
 | Badge | `Unavailable on YouTube` (neutral slate, circle-with-slash icon; text and icon always) |
-| Run Detail row, beside the badge | `YouTube did not return this video.` and, in place of route lines, `No routes were evaluated.` |
+| Run Detail row, beside the badge | `YouTube did not return this video.` (2026-12-11: `No routes were evaluated.` is on the Journey only, because the list no longer shows route lines) |
 | Decision Detail, under the badge | `YouTube did not return this video. It may have been deleted or made private. This is final. It is not a rejection or a failure.` |
 | Decision Detail, route decisions region | `No routes were evaluated for this video.` |
 | Decision Detail, action region | `No playlist addition was attempted.` |
@@ -1610,6 +1610,78 @@ For an **interrupted** haul, cases 1 and 2 read "It stopped while {where}." and 
 
 **Checks.** (1) `unknown_error` with phase and operation → case 2 with "It failed while discovering new videos.", never the withheld sentence. (2) The flag with no `interrupt_reason` → case 3 only. (3) A `provider_error`/`quotaExceeded` reason → "YouTube's API quota was used up. It failed while …". (4) An operation not in the table with phase `routing` → "…while evaluating routes."; `phase=unknown operation=unknown` → no where sentence. (5) A discarded haul shows its accepted line and no cause sentence. (6) `videos_failed` 0 → no Errors sentence.
 
+#### Run Detail — Simplified Video Outcomes List
+
+**Status and scope (accepted design, 2026-12-11; design only, not implemented).** Owner request (2026-12-11): "I think this table needs a rework. It's a bit crowded and maybe too much information on this site. Since I can click on the video and get more details there, maybe this can be simplified?" Each row showed a thumbnail placeholder, the title, a "Current/local information" link, the video ID, a raw `Observed at` timestamp, Journey ›, channel name and ID, the outcome chip, "Route results" and one line per route with its own Details button; with three routes one video took about 450 px. Now the haul page answers *what happened to each video* in one compact row, and the Journey (Decision Detail) holds the evidence. This section **overrides** the list-row parts of “Run Video Recognition — Current Local Context”, the per-row lines of “Compact route lines on the Run Detail list” and the Run Detail row of the “Unavailable on YouTube” copy table; everything it doesn't mention there stays. Decision Detail is unchanged except for the `Observed at` format below. Copy is shown after the Depot Board §4 substitutions. Mock-up: [before and after, 1280 and 360 px](depot-board-redesign-mockups/haul-video-outcomes-simplified.html).
+
+**Walkthrough.** Mats opens haul 112. Under the outcome filters, one sentence says that titles and channels are YuHaul's current information and that the Journey has the full record. Each video is one row: "dindee - BIG BIG BIG", "House Nation · 4:12", then ✕ **Turned away** no route matched. "Late Night Jazz Mix" reads ✓ **Delivered** to mixes (6b1e20da). "REACTION: Fireship explains Rust…" reads ⛔ **No entry** Fireship (6f1105be): title contains "reaction" (+2 more routes), with **Show all 3 route exclusions**. He clicks a row and the Journey shows every route, the IDs and when the information was observed.
+
+##### The row
+
+| Part | Content |
+|---|---|
+| **Title** (the row's one link, to the video's Journey) | The display title, or the availability text of “Run Video Recognition” (`Video title unavailable`, `… — local metadata expired`, `Video title not recorded`, `Video title unavailable for display`) followed by `· Video ID {id}`. When two rows on the page have the same title, each adds `· Video ID {id}`. |
+| **Meta line** (muted, under the title) | The source channel's name, or `Channel ID {id}` when no name is held, or the channel availability text; then `· {duration}` when a duration is known (a known zero is `0:00`). A missing duration is left out here; the Journey shows why. |
+| **What happened** | The recorded outcome chip (text and icon, unchanged), then one short reason from the table below, in ordinary text. |
+| Extra line, only when required | `Live status unknown` (simulations, as “Live and Upcoming Videos” requires in the list row); nothing else. |
+
+The whole row is clickable through the title link (a stretched link; the row shows a pointer and a decorative `›` at its end, hidden from assistive technology). Only the No entry disclosure below sits above it and receives its own clicks. There is no separate "Journey ›" link, thumbnail placeholder, "Current/local information" link, video ID, channel ID or `Observed at` on the row.
+
+##### The short reason, by outcome
+
+Reasons come only from recorded values and registered codes, never from message text. `{route}` is the route label of the accepted route-identity rule: `{name} ({id8})`, `{name} (current name, {id8})` or `Route name unavailable ({id8})`.
+
+| Outcome | Reason (production) | Simulation |
+|---|---|---|
+| Delivered | `to {route}` for each route whose playlist action succeeded, in evaluation order; after two, `+{n} more`. A video whose additions continue an earlier haul's decision: `continues haul {N}'s decision` (no route is named, because no route was evaluated in this haul). | Chip `Hypothetical delivered`; reason `would go to {route}`, never "to" |
+| Turned away | `no route matched` | same words |
+| No entry | The **first** excluded route in evaluation order with its rule in the compact vocabulary of “Compact route lines”: `{route}: {rule}`, for example `Fireship (6f1105be): title contains “reaction”`; the incomplete states keep their compact wording (`{route}: rule unavailable (record incomplete)`, etc.). When more routes were excluded: ` (+{n} more routes)` and the disclosure below. | same, under the hypothetical chip |
+| Holding bay | By the recorded deferral reason: `YouTube quota used up` · `Waiting for YouTube access` (required beside the Deferred result) · `playlist full` · `Live now` / `Upcoming` · `YouTube asked YuHaul to slow down` · `picked up, not yet routed` · `stopped by you` · `haul discarded`; any other: `waiting for a later haul` | as recorded |
+| Returned | `Playlist outcome unknown` when the row supplies an unresolved entry or uncertainty reason (required); otherwise `a playlist addition didn't succeed` (a category, not error text; the reason is on the Journey) | — |
+| Unavailable on YouTube | `YouTube did not return this video.` (the accepted copy; "No routes were evaluated." moves to the Journey) | — |
+| Not evaluated | `not reached in this haul` | same words |
+
+**No entry disclosure.** Only on a No entry row with more than one excluded route: the button **Show all {n} route exclusions** (accessible name `Show all {n} route exclusions for {title}`; `aria-expanded`, `aria-controls`). It reveals, in the row, one compact line per excluded route in evaluation order (`{route} — excluded: {rule}`), using the existing compact vocabulary, spoken forms and truthfulness states. It does not show no-match lines, full comparison sentences or per-route Details: those are on the Journey. Opening it doesn't move focus or refetch.
+
+##### Above the list
+
+- The outcome filter, count strip, paging and their behavior are unchanged.
+- One persistent note directly above the list, replacing both earlier list sentences, tied to the list with `aria-describedby`: *"Titles, channels and durations are YuHaul's current information, not necessarily what this haul saw. A rule shown under No entry is the recorded rule, not the value that was compared. Open a video for its journey: every route's result, IDs and when the information was observed."* The No entry sentence appears only when a No entry row is on the page.
+- Simulations keep their mode-qualified heading and persistent simulation explanation above the note.
+
+##### Layout
+
+- **Desktop:** a two-column table, **Video** and **What happened** (about 46 %). About 64 px per row with a one-line title.
+- **Phone:** the existing card layout: title, meta line, then the chip and reason; the disclosure under them. About 100 px per card.
+- Titles wrap; nothing is truncated.
+
+##### What moved to the Journey (Decision Detail)
+
+Route-by-route results (already there in full), the video ID and channel ID (already there), the current/local label for the video's information (already there), "No routes were evaluated." for an unavailable video (already there), and **`Observed at`**, which the Journey now shows in the person's local time and format ("today at 06:03", "3 Dec at 06:03"), as a `time` element carrying the RFC 3339 value, never the raw timestamp with nanoseconds.
+
+##### Obligations checked
+
+| Obligation | What it requires of the list | Kept as |
+|---|---|---|
+| [BR-015](/docs/requirements/requirements/br-015-explainable-route-decisions.md) AC11, AC13; [OC-005](/docs/requirements/obligation-contracts/oc-005-decision-evidence-attribution-and-availability.md) Guarantee 8; ARS-008 browser rules | Whenever the list **presents** an exclusion skip, the route, causal rule and configured value are identifiable without opening detail; legacy skips say "rule unavailable"; a list may abbreviate | The No entry reason names the first excluded route and its rule; the others are counted and revealed by the in-row disclosure. Other outcomes don't present an exclusion, so they name none. *Interpretation to confirm (specifier):* that a counted, in-row disclosure satisfies "SHALL NOT hide other presented routes' available causes behind the first". If not, a No entry row shows every exclusion line, one line each. |
+| OC-005 Guarantees 3 and 7–8 | Current names not presented as historical; the recorded outcome kept separate; a list summary may omit detail, never invent a more specific cause | One page-level current/local note instead of a per-row label (the per-row label was a design choice for partial views, not a contract term; [ARS-007](/docs/architecture/spec/ars-007-current-local-run-video-metadata.md) lets a consumer show `Observed at`, it doesn't require it on the list). Reasons say only what the record holds; "no route matched" and "not reached in this haul" are recorded facts. |
+| “Playlist Action Confirmation” | `Playlist outcome unknown` and `Waiting for YouTube access` beside the result on the row, visible on mobile | Kept as the row's reason |
+| “Live and Upcoming Videos” | `Live now` / `Upcoming` in the row; `Live status unknown` in a simulation row | Kept: reason, and the one extra line |
+| “Unavailable on YouTube” | `YouTube did not return this video.` beside the badge | Kept as the reason |
+| “Final Outcomes Are Never Reprocessed” | No error text in the list; continuations named on the video view | Returned's reason is a category; Delivered says `continues haul {N}'s decision` so the list doesn't claim a route matched in this haul |
+| Simulation labelling (“Simulation Inspection”) | Hypothetical badges and the persistent explanation | Unchanged; Delivered's reason says "would go to" |
+| Route identity | Short ID beside every route name where identity matters | Every named route carries `({id8})` |
+| Accessible names for row controls | Names contain the visible label and the target | Title link: the title, plus `video ID {id}` when the title is unavailable or repeated; disclosure as above |
+| Outcome filter and paging | Unchanged | Unchanged |
+
+##### Accessibility (WCAG 2.2 AA)
+
+- Table semantics on desktop, the existing explicit roles in the card layout (SC 1.3.1). Column headers "Video" and "What happened".
+- Chip and reason are text; icons are never the only signal (SC 1.4.1). Compact rule symbols are hidden and spoken in words, as before.
+- One link per row in reading order; the stretched click area adds no second tab stop (SC 2.4.3). The disclosure is keyboard operable with visible, unobscured focus and ≥ 24 px target (SC 2.1.1, 2.4.7, 2.4.11, 2.5.8).
+- At 320 px and 200 % text, titles and reasons wrap without loss (SC 1.4.10, 1.4.4).
+- *Checks:* a screen reader on a No entry row hears the title, "No entry", the route and the spoken rule, and "Show all 3 route exclusions for {title}"; on an unavailable-title row, "Video title unavailable, video ID …"; a Returned row with uncertainty reads "Playlist outcome unknown"; a 3-route Turned away video takes one row of about 64 px at 1280 px.
+
 #### Run Video Recognition — Current Local Context
 
 **Amendment scope (2026-11-06):** Improve recognition in the Run Detail video list and Decision Detail using permitted local title, source-channel display name and duration. This is the bounded independent read slice in [OC-005](../../requirements/obligation-contracts/oc-005-decision-evidence-attribution-and-availability.md) and the provisional [decision-evidence architecture](../../architecture/design/ard-004-run-attributed-evidence-and-metadata-lifecycles.md), not full historical evidence delivery. Reuse US-013, US-014 and SC-002; the user's Run15 feedback shows that IDs and generic exclusion badges alone do not meet their recognition/explanation goal. No new story capability, subscription-name capability, metadata storage, date meaning, or retention permission is introduced. The full historical comparison/reproduction promise remains blocked, not waived by truthful unavailable copy.
@@ -1619,10 +1691,10 @@ For an **interrupted** haul, cases 1 and 2 read "It stopped while {where}." and 
 **Information hierarchy and exact copy:**
 
 - Run Detail retains its existing outcome filters, pagination, mode-qualified heading and outcome column. Show the title as the video link, `Source channel` as the source label/column, and the recorded outcome independently. IDs are secondary reference text, never unlabeled title/name substitutes. Do not add a wall of topic pills or fetch detail per row to manufacture recognition.
-- Place this persistent explanation directly above the video list: `Video information is current/local display context, not necessarily the information evaluated by this run.` The title/source columns belong to this explanation, not to the recorded evidence region. Each row with available display context also shows `Current/local information` beside/below its recognition text so the attribution survives mobile cards and partial views. When any row has route lines, add directly beneath it the list-level sentence defined in “Compact route lines on the Run Detail list”.
+- *(List parts superseded 2026-12-11 by “Run Detail — Simplified Video Outcomes List”: one page-level note, no per-row label, IDs only as fallbacks, `Observed at` on the Journey only. Kept below as history.)* Place this persistent explanation directly above the video list: `Video information is current/local display context, not necessarily the information evaluated by this run.` The title/source columns belong to this explanation, not to the recorded evidence region. Each row with available display context also shows `Current/local information` beside/below its recognition text so the attribution survives mobile cards and partial views. When any row has route lines, add directly beneath it the list-level sentence defined in “Compact route lines on the Run Detail list”.
 - In Decision Detail, preserve the existing page H1, run identity and Back to run link. The video-info card precedes the outcome and route evidence. Its title is the available display title or `Video title unavailable`. Show `Source channel: {name}` or `Source channel name unavailable`. Below the card heading, show `Current/local information — not necessarily the information evaluated by this run.` Label duration `Duration`; show a known zero as `0 seconds`, never as absent. Other known durations use the existing duration format.
 - Show `Video ID: {id}` and `Channel ID: {id}` as secondary labeled text. In the list, keep the video ID visible when the title is unavailable, so identical unavailable-title links remain distinguishable; show channel ID when the source name is unavailable. In detail both IDs remain available regardless of recognition metadata. Preserve the accepted muted short UUID beside each route name; this amendment does not remove route disambiguation.
-- Where a field has a trustworthy observation/fetch time, label it `Observed at {time}` alongside that field or a clearly associated shared timestamp. Do not label it as run-time input or use run start/discovery time as a substitute. Do not invent a timestamp when unknown. Apply availability independently: missing title does not hide an available duration or source name.
+- Where a field has a trustworthy observation/fetch time, label it `Observed at {time}` (in Decision Detail, in the person's local time and format; never the raw RFC 3339 value, 2026-12-11) alongside that field or a clearly associated shared timestamp. Do not label it as run-time input or use run start/discovery time as a substitute. Do not invent a timestamp when unknown. Apply availability independently: missing title does not hide an available duration or source name.
 - Only title, source-channel display name and duration are added by this slice. Existing publication/thumbnail design is not a request to expose expired rows, load external images, or add those fields here. Do not infer a separate subscription name from channel identity. Current/local metadata may change between list and detail reads without changing the recorded decision.
 
 **Per-field availability:** Use the following text only when supported by the inspection response. The UI does not diagnose absence from a null field, missing database row or empty string. No fingerprint/hash is a title; no fallback to a channel-name store with unestablished provenance/freshness is permitted.
@@ -1675,7 +1747,7 @@ For `configured_value_status: withheld`, replace the value with `value unavailab
 
 **Incomplete and incompatible states:** Preserve the route's recorded skip and the video's recorded overall outcome in every case. For `not_recorded`, including old generic-only rows and a missing causal object from an older response, show `Route exclusion recorded; rule unavailable. This explanation is incomplete.` Do not assert the cause of absence or infer a rule from a single candidate. For `definition_unavailable`, show `Route exclusion recorded; the captured rule definition is unavailable. This explanation is incomplete.` For `unsupported`, show `Route exclusion recorded; the captured rule cannot be interpreted by this version. This explanation is incomplete.` For `invalid_reference`, show `Route exclusion recorded; the captured rule reference is invalid. This explanation is incomplete.` For an unknown status or comparison use the unsupported wording, never echo unknown raw values. Where a valid configuration ID and nonnegative occurrence are supplied for an unresolved reference, show `Captured reference: configuration {id}, exclusion #{index + 1}.` Show only supported scalars and never imply a usable definition or match. All these states also show `Compared input unavailable in this rule-reference record.` in Decision Detail and expanded details (the list uses its one list-level sentence). The first two unavailable situations must not be collapsed: absence of a captured rule and an unresolvable captured definition are different. No actual query/read failure becomes an unavailable-rule success.
 
-**Compact route lines on the Run Detail list (2026-11-11 amendment).** A user report showed that the full explanation takes about eight lines per route, which hides which rule was rejected and why. The list now shows one compact line per route. Decision Detail is unchanged and keeps the full explanation. This changes presentation only; every truthfulness rule above still holds, moved to the expanded details and one list-level sentence.
+**Compact route lines on the Run Detail list (2026-11-11 amendment).** *(2026-12-11: the list no longer shows one line per route; see “Run Detail — Simplified Video Outcomes List”. The compact vocabulary, spoken forms and truthfulness states below still apply to the No entry reason and its disclosure. The rest of this subsection is kept as history.)* A user report showed that the full explanation takes about eight lines per route, which hides which rule was rejected and why. The list now shows one compact line per route. Decision Detail is unchanged and keeps the full explanation. This changes presentation only; every truthfulness rule above still holds, moved to the expanded details and one list-level sentence.
 
 *Walkthrough:* A rejected video's row shows its recorded outcome, then “Route results” with one line per route, in evaluation order: “New Listens (a3f5b2c1) — excluded: duration < 75 s” and “Fireship (6f1105be) — no match: needs channel name = “Fireship””. The person sees at once which route and which rule. Pressing “Details” on a line opens that route's full record in place: the full route ID, configuration and exclusion number, the full comparison sentence, and the compared-input note. Observable success: each route's outcome and key reason are readable without opening anything, and nothing is dropped, only moved.
 

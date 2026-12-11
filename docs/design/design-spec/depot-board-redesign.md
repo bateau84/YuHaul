@@ -337,7 +337,7 @@ The regions, in reading order:
 - **List:** one row per haul with id, type (scheduled, manual, test drive, replay, backtest), start time, status chip, and "delivered {n}".
 - **Detail header:** "Haul {id}", type, times, duration, "used {quota_cost} quota", and the status chip.
 - **Count strip** (dark board style): Picked up, Delivered, Turned away, No entry, Holding bay, Returned, plus Unavailable on YouTube and Not yet evaluated when they are non-zero. Unknown counts read "Unknown", never 0 (as today).
-- **Filter chips** use the existing outcome filter. Below them is the paged video list: thumbnail, title, channel and duration, an outcome chip, and a "Journey ›" link.
+- **Filter chips** use the existing outcome filter. Below them is the paged video list, **one compact row per video** (2026-12-11, owner request; replaces "thumbnail, title, channel and duration, an outcome chip, and a "Journey ›" link"): the title as the row's link to its Journey, a muted line with channel and duration, and the outcome chip with one short reason ("to mixes (6b1e20da)", "no route matched", "Fireship (6f1105be): title contains "reaction" (+2 more routes)", "YouTube quota used up"). Route-by-route results, IDs and the observed time are on the Journey. Defined in the admin interface design, “Run Detail — Simplified Video Outcomes List”.
 - Stop, Discard, Mark as ended, time-limit and other explanations keep their accepted behavior and copy (with the §4 substitutions). They are placed directly under the header.
 
 ### 9.4 Journey (`/runs/:id/video/:videoId`)
