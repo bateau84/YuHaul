@@ -20,11 +20,12 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.2.0` (`d1eba51`) to `v1.2.3` (`487eb7e`) | 31 | [Database version 31](#database-version-31-exact-retry-claims) |
 | `v1.3.0` (`41a1423`) | 32 | [Database version 32](#database-version-32-run-dispatch-stop-and-re-queue-of-stranded-videos-v130) |
 | `v1.4.0` (`7fee2be`) and `v1.4.1` (`d69dfc5`) | 32 (no migration) | [Initial upload lookback](#initial-upload-lookback-no-database-change-v140) |
-| Unreleased: branch `fix/playlist-list-quota` (saved playlist list) | 33 | [Database version 33](#database-version-33-saved-playlist-list-unreleased) |
-| `v1.8.0` (channel figures without advisories, PR #25) | 34 | [Database version 34](#database-version-34-channel-advisories-retired-v180) |
-| Unreleased: branch `feat/discovery-transient-faults` (discovery survives temporary YouTube faults; PR #26, after `v1.8.0`) | 35 | [Database version 35](#database-version-35-discovery-keeps-what-it-found-unreleased) |
+| `v1.5.0` (`197c300`, Depot Board redesign) and `v1.5.1` (`308cee7`) | 32 (no migration) | none: these releases add no migration |
+| `v1.5.2` (`e8b84be`, saved playlist list) to `v1.7.2` (`736d934`) | 33 | [Database version 33](#database-version-33-saved-playlist-list-v152) |
+| `v1.8.0` (`ff9f049`, channel figures without advisories, PR #25) | 34 | [Database version 34](#database-version-34-channel-advisories-retired-v180) |
+| `v1.8.1` (`7e49e1e`, discovery survives temporary YouTube faults, PR #26) | 35 | [Database version 35](#database-version-35-discovery-keeps-what-it-found-v181) |
 
-The release-to-version mapping was read from the migration files in each tag on 2026-12-09. Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
+The release-to-version mapping was read from the migration files in each tag on 2026-12-09, and for `v1.5.0` to `v1.8.1` on 2026-12-11. Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
 **Where these notes come from.** Migration `030` shipped in PR #4 (`2930a2d`; on `main` as `eed90f1`). Release check `6d65f7ef` proved the version 30 steps on real binaries, upgrading over a `debad57` (version 29) database and rolling back to `debad57`. Migration `031` shipped in PR #5; release check `df803f9f` passed for it. The version 32 section was written for the re-queue release candidate on 2026-11-24; that release shipped as `v1.3.0` (tag on `41a1423`, GitHub release published 2026-11-24). A bounded rehearsal of its upgrade and rollback on real binaries and synthetic data passed, and an operator reported a clean version 31 production database; that section states what each of those does and does not show. The initial upload lookback section was written for its release candidate on 2026-12-01; it shipped as `v1.4.0` (tag on `7fee2be`). No production backup, deployment or release approval is recorded on this page.
 
@@ -247,9 +248,9 @@ This release shipped as `v1.4.0` (tag on `7fee2be`, PR #11). This section was wr
 
 **Not established (as of 2026-12-01, before the release).** The behavior is tested against a controlled provider and a migrated SQLite database; it was not run against YouTube. Screen-reader, 200% zoom and 320 px checks of the new Settings card were not run. Independent review, hosted CI and the user's approval to merge and deploy had not been recorded. The release was later merged as PR #11 and tagged `v1.4.0`; this page records no further check.
 
-## Database version 33: saved playlist list (unreleased)
+## Database version 33: saved playlist list (`v1.5.2`)
 
-Written on 2026-12-10 for the change on branch `fix/playlist-list-quota` ([ADR-039](../architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)). It is not merged, tagged or deployed. Start from a version 32 database (`v1.3.0` to `v1.4.1`).
+Written on 2026-12-10 for the change on branch `fix/playlist-list-quota` ([ADR-039](../architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)), before it was merged. It shipped as `v1.5.2` (PR #17, tag on `e8b84be`). Start from a version 32 database (`v1.3.0` to `v1.5.1`).
 
 **What changes.** Migration `033` adds one table, `saved_playlist_list`, that holds at most one saved copy of the connected account's playlist list. Opening Settings, a route's delivery sheet or the Backtest editor now reads that copy and never asks YouTube, so viewing these pages uses no quota. YouTube is asked only when someone presses **Load playlists from YouTube** or **Refresh from YouTube**; that costs one quota unit per 50 playlists. The copy belongs to the connected authorization and is used for at most 30 days.
 
@@ -262,7 +263,7 @@ Written on 2026-12-10 for the change on branch `fix/playlist-list-quota` ([ADR-0
 
 **Upgrade steps.** Stop YuHaul, copy the database as under **Before any upgrade**, deploy the new image. After it starts, open Settings → Retention playlists or any delivery sheet and press **Load playlists from YouTube** once.
 
-**Rollback.** Migration `033` has no down file. An image that does not know version 33 (`v1.4.1` and earlier) refuses to start with `no migration found for version 33`, as older images did for versions 30 to 32. The independent reviewer rehearsed this rollback on 2026-12-10 with real binaries and a disposable database, and it behaved as described here. To roll back, stop YuHaul, restore all three files from the version 32 backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup is not in the restored database. Do not edit `schema_migrations` by hand to make an older image start.
+**Rollback.** Migration `033` has no down file. An image that does not know version 33 (`v1.5.1` and earlier) refuses to start with `no migration found for version 33`, as older images did for versions 30 to 32. The independent reviewer rehearsed this rollback on 2026-12-10 with real binaries and a disposable database, and it behaved as described here. To roll back, stop YuHaul, restore all three files from the version 32 backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup is not in the restored database. Do not edit `schema_migrations` by hand to make an older image start.
 
 **Checked (2026-12-10, before merge).** Go and web test suites passed on the branch. On the real server binary with a local fake YouTube and a disposable database: opening Settings, a delivery sheet and the Backtest editor sent no request to YouTube and recorded no quota; one load sent one request per page (two pages, two ledger rows); with the daily limit used up, a refresh sent no request, answered `429` and wrote no ERROR log line. Not established: an upgrade of a real production version 32 database, and any run against YouTube or real OAuth.
 
@@ -305,9 +306,10 @@ go run ./cmd/figurestiming --db=/path/to/copy/yuhaul.db --runs=10
 ```
 
 It prints the median and the slowest of 10 requests for the channels table (all time, saved trend periods) and for the detail of the channel with the most videos, for example `table (all time): 10 requests, median 1.28s, slowest 1.333s`, and ends with a verdict line: `release gate (ARS-022 §6.4): PASS: the slowest table request, 1.333s, is under 2s`, or `FAIL: … is not under 2s; do not release`. The slowest table request must be under 2 s. The exit status says the same: **0** for PASS, **3** for FAIL, **1** if the timing could not run (for example a wrong path). **Status: met.** The owner ran it on 2026-12-11 on the production database (106,555 videos from 87 channels): table median 482 ms, slowest 861 ms; detail median 84 ms, slowest 92 ms; `PASS`. A request of 2 s or more also logs `channel figures slow` to stderr. Add `--immutable` for a copy whose `-wal` file was checkpointed into the main file; without it SQLite may create empty `-wal`/`-shm` files beside the copy.
-## Database version 35: discovery keeps what it found (unreleased)
 
-Written on 2026-12-11 for PR #26, branch `feat/discovery-transient-faults` ([ADR-042](../architecture/decisions/adr-042-discovery-survives-transient-read-faults.md), [ARS-024](../architecture/spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md)). It is not merged, tagged or deployed.
+## Database version 35: discovery keeps what it found (`v1.8.1`)
+
+Written on 2026-12-11 for PR #26, branch `feat/discovery-transient-faults` ([ADR-042](../architecture/decisions/adr-042-discovery-survives-transient-read-faults.md), [ARS-024](../architecture/spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md)), before it was merged. It shipped as `v1.8.1` (tag on `7e49e1e`). This page records no deployment of it.
 
 **Start from a version 34 database** (`v1.8.0`). Deploy this release only **after** `v1.8.0`. The migration tool never applies a lower version once a higher one is recorded. If version 35 were applied first, a later image carrying `034` would never run it.
 
