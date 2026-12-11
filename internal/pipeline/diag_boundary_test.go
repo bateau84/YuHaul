@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -359,6 +360,76 @@ func TestFailRunLogsCauseShapeOnlyWhenUnclassified(t *testing.T) {
 			}
 			assert.Contains(t, logs.String(), "level=ERROR msg=\"pipeline phase failed\"")
 			assert.Contains(t, logs.String(), c.want)
+		})
+	}
+}
+
+// realSQLiteBusy returns a genuine SQLITE_BUSY from the driver: a second
+// connection writes while the first holds the write lock, with no busy wait.
+func realSQLiteBusy(t *testing.T) error {
+	t.Helper()
+	dsn := "file:" + filepath.Join(t.TempDir(), "busy.db") + "?_pragma=busy_timeout(0)"
+	first, err := sql.Open("sqlite", dsn)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = first.Close() })
+	second, err := sql.Open("sqlite", dsn)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = second.Close() })
+	_, err = first.Exec(`CREATE TABLE t (x INTEGER)`)
+	require.NoError(t, err)
+	tx, err := first.Begin()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = tx.Rollback() })
+	_, err = tx.Exec(`INSERT INTO t VALUES (1)`)
+	require.NoError(t, err)
+	_, err = second.Exec(`INSERT INTO t VALUES (2)`)
+	require.Error(t, err)
+	return err
+}
+
+// ARS-019 (amended 2026-12-11): an accounting error beside a primary read
+// cause is logged as accounting_diagnostic; the stored reason stays the
+// primary's. An accounting-only failure is the reason itself.
+func TestFailRunReportsReadAccountingBesidePrimary(t *testing.T) {
+	busy := fmt.Errorf("quota: record attempt: %w", realSQLiteBusy(t))
+	cases := map[string]struct {
+		err        error
+		stored     string
+		accounting string
+	}{
+		"transport primary with ledger busy": {
+			err:        fmt.Errorf("discovery: %w", &youtube.ReadError{Primary: &youtube.ReadTransportError{}, Accounting: busy}),
+			stored:     "diag:v1 phase=discovery operation=discover code=transport_error",
+			accounting: `accounting_diagnostic="diag:v1 phase=unknown operation=account_quota code=sqlite_error sqlite=SQLITE_BUSY"`,
+		},
+		"accounting only": {
+			err:    fmt.Errorf("discovery: %w", &youtube.ReadError{Accounting: busy}),
+			stored: "diag:v1 phase=discovery operation=discover code=sqlite_error sqlite=SQLITE_BUSY",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			db, stateStore, machine, broadcast, cleanup := setupPipelineTest(t)
+			defer cleanup()
+			runID, err := stateStore.CreateRun(ctx, &state.Run{StartedAt: time.Now().UTC(), RunType: state.RunTypeManual, Status: state.RunStatusRunning})
+			require.NoError(t, err)
+			var logs bytes.Buffer
+			p := NewPipeline(db, machine, stateStore, nil, nil, nil, nil, nil, nil, nil, broadcast,
+				WithLogger(slog.New(slog.NewTextHandler(&logs, nil))))
+
+			p.failRun(ctx, runID, "discovery phase failed", c.err)
+
+			stored, err := stateStore.GetRun(ctx, runID)
+			require.NoError(t, err)
+			require.NotNil(t, stored.InterruptReason)
+			assert.Equal(t, c.stored, *stored.InterruptReason)
+			if c.accounting == "" {
+				assert.NotContains(t, logs.String(), "accounting_diagnostic")
+			} else {
+				assert.Contains(t, logs.String(), c.accounting)
+			}
+			assert.NotContains(t, logs.String(), "cause_shape")
 		})
 	}
 }

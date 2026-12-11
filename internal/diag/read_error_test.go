@@ -93,13 +93,32 @@ func TestFingerprintShowsStructureNeverText(t *testing.T) {
 	}
 }
 
-func TestFingerprintIsBounded(t *testing.T) {
-	err := errors.New("leaf")
-	for range 100 {
+// stringFieldError carries a sentinel in a string field and in its text.
+type stringFieldError struct{ Detail string }
+
+func (e *stringFieldError) Error() string { return "detail: " + e.Detail }
+
+func TestFingerprintNeverReleasesTextOrStringFields(t *testing.T) {
+	err := fmt.Errorf("outer %s: %w", markerFreeSecret, &youtube.ReadError{
+		Primary: &stringFieldError{Detail: markerFreeSecret},
+		Status:  200,
+	})
+	got := Fingerprint(err)
+	if strings.Contains(got, markerFreeSecret) {
+		t.Fatalf("fingerprint leaked a sentinel: %q", got)
+	}
+	if want := "*fmt.wrapError>*youtube.ReadError{Primary=*diag.stringFieldError,Accounting=nil,Renewal=nil,Interruption=nil,Status=200}"; got != want {
+		t.Fatalf("Fingerprint = %q, want %q", got, want)
+	}
+}
+
+func TestFingerprintLongChainEndsInEllipsis(t *testing.T) {
+	err := error(&stringFieldError{Detail: markerFreeSecret})
+	for range maxFingerprintNodes + 1 {
 		err = fmt.Errorf("w: %w", err)
 	}
 	got := Fingerprint(err)
-	if !strings.HasSuffix(got, "…") || strings.Count(got, ">") > maxFingerprintNodes {
-		t.Fatalf("unbounded fingerprint %q", got)
+	if !strings.HasSuffix(got, ">…") || strings.Contains(got, markerFreeSecret) {
+		t.Fatalf("Fingerprint = %q", got)
 	}
 }

@@ -642,6 +642,10 @@ func (p *Pipeline) failRun(ctx context.Context, runID int64, message string, err
 		if mutation.renewal != nil {
 			attrs = append(attrs, "renewal_category", auth.RenewalFailureCategory(mutation.renewal))
 		}
+	} else if read := (*youtube.ReadError)(nil); errors.As(err, &read) && read.Primary != nil && read.Accounting != nil {
+		// The stored reason is the primary cause (ARS-019); the ledger fault
+		// beside it would otherwise go unreported.
+		attrs = append(attrs, "accounting_diagnostic", diag.Encode(read.Accounting, "unknown", "account_quota"))
 	}
 	p.logger.ErrorContext(ctx, "pipeline phase failed", attrs...)
 	var refusal *retryAdmissionRefusal
