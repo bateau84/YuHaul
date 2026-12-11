@@ -3,7 +3,7 @@ type: requirement
 title: BR-037 — Re-queue Stranded Videos
 description: The user can put every stranded known video into the deferred queue so normal runs process it, using daily quota with none reserved; videos whose playlist addition may already have been sent stay blocked and are reported; videos YouTube no longer returns end as "unavailable on YouTube"; no YouTube call by the action; requires a paged deferred queue.
 tags: [requirement, runs, deferred-queue, recovery, run-14, send-guard, stranded, priority:MUST]
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # BR-037 — Re-queue Stranded Videos
@@ -58,6 +58,7 @@ Terms from other requirements: *production run*, *active*, *simulation*, *candid
 
 1. **The user, explicitly.** The user SHALL be able to start the action through the administration interface, with the same access that allows Run Now. No other actor SHALL start it: not the schedule, startup or startup recovery, a run, Stop, Discard or Mark as ended.
 2. **Refusals.** The system SHALL refuse the action, change nothing and make no YouTube call while a production run is active (including a resumed run and a queue-retry receiving run), while startup recovery is in progress, and after shutdown has begun. The refusal SHALL give a safe reason that says which of these applies, with no raw error text, database text, credential or provider payload. An active simulation does not cause a refusal.
+   *Note 2026-12-11 (BR-017 AC23):* a production run whose terminal status has been saved is not active here; Re-queue is never refused because of a run that already reads as ended, even right after it ends. A run still working is refused at once, as before.
 3. **Checked again when it runs.** The system SHALL work out the stranded set and check the AC2 conditions again when it carries out the action, not only when it shows the preview.
 
 ### Preview and confirmation
