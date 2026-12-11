@@ -394,7 +394,7 @@ The regions, in reading order:
 - **Fallback:** if a part can't be drawn, the picture is the parcel 📦 on the `board-cell` colour in the same slot. Nothing else changes.
 - **Postmark:** a red ring, top right, overlapping the card edge: "ROUTE {nn}" and the haul's finish date ("11 DEC"), in the device's locale. {nn} is the route's number on today's departures board for the first route whose addition succeeded (ARS-008 list facts, `action_counts.succeeded ≥ 1`); if that route no longer exists, its short ID. A video that continues an earlier haul's decision shows "HAUL {N}". A delivery with no succeeded addition in this haul shows "DELIVERED". The postmark is decorative (hidden from assistive technology); the text beside the card carries the same facts.
 - **Seasonal stamp** (only while Seasonal outfits is on): a small perforated stamp on the card's **paper margin under the picture, at the left** (the duration is at the right), with the season's motif (Christmas tree, Lucia candle, New Year star, winter snowflake, spring flower, Easter chick, 17 May flag, Midsummer flower, summer sun, autumn leaf, Halloween pumpkin), decorative. It never covers the cover art.
-- **Cards behind:** up to three, the next cards in order, fanned at +6°, −5° and +10°, showing their cover art; decorative and not links. Fewer cards, fewer behind: 2 deliveries show one behind, 1 shows none.
+- **Cards behind:** up to three, the next cards in order, fanned at +6°, −5° and +10°, showing their cover art. They are decorative: hidden from assistive technology, not focusable, and clicking or tapping one does nothing. Fewer cards, fewer behind: 2 deliveries show one behind, 1 shows none.
 
 ##### Yu cover art (owner decision 2026-12-11)
 
@@ -489,7 +489,11 @@ That is up to 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** (a f
 3a. **Watch on YouTube ↗** for the top card (below).
 4. The route line: "→ route {nn} · {name}" for each route whose addition succeeded (after two, "+{n} more"), or "continues haul {N}'s decision", or "no playlist addition recorded in this haul", exactly as the haul list's Delivered reason ("Run Detail — Simplified Video Outcomes List" in the admin design).
 5. **‹ Previous** and **Next ›** (only when n > 1).
-6. Desktop only: the next three titles after the current card, as links to their Journeys (they move as you flip).
+6. Desktop only: **Up next**, the titles of the next three cards (they move as you flip).
+   - **Activation:** each title is a native `button` that **brings its card to the top**, like pressing Next that many times. It never opens the Journey or YouTube; the top card's title is the way to its Journey, and Watch on YouTube is the way to YouTube.
+   - **Accessible name:** "Show postcard {i}: {title}", with the item's own availability text when there is no title.
+   - **After activation:** the stack shows card {i} and the list shows the three cards after it. Focus moves to the new top card's title link. The polite status says "Postcard {i} of {n}", without the title, because the focused link already reads it. In Cozy and Lively the cards slide as for Next; under Still and reduced motion the change is instant.
+   - **Look:** the titles look like a short list, not like links (`ink` text, no underline, underlined on hover and focus, the §10.2 focus ring), under a muted "Up next" label. Each is at least 24 px high.
 7. **All {n} in haul {id} ›** (only when n > 1), to the haul page filtered to Delivered.
 
 ##### States by count
@@ -506,7 +510,7 @@ That is up to 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** (a f
 
 - **Next** shows the next card; **Previous** the one before. No wrap-around: on the first card Previous, and on the last card Next, are `aria-disabled="true"` (visible, dimmed, focusable) and do nothing.
 - **Keyboard:** both are native buttons (Enter and Space). While focus is on either button, ← and → also flip (they don't scroll there). Focus stays on the pressed button. No other element takes arrow keys.
-- **Announcement:** a polite live region (`role="status"`) says "Postcard {i} of {n}: {title}" after each flip, once.
+- **Announcement:** a polite live region (`role="status"`) says "Postcard {i} of {n}: {title}" after each flip, once. After an Up next title is chosen it says "Postcard {i} of {n}" (see item 6 under "Beside the card").
 - **Motion:** only on a press, only in Cozy and Lively: the top card slides 24 px aside and fades (about 200 ms) while the next one settles from its fanned angle. Still, reduced motion and Pause: an instant swap. Cards never flip by themselves, never on hover, and nothing moves over the text column.
 - The current card is page state; reloading or coming back to the Board starts at card 1.
 
@@ -531,8 +535,8 @@ The admin interface design's “YouTube Attribution — Source Label and Watch o
   - The Journey header shows the same art, so its `h1` row carries the same label (§9.4).
 - **Watch on YouTube ↗:** for the **top card only**, as item 3a beside the card, after the channel and duration. Accessible name: "Watch on YouTube: {title} (opens in a new tab)".
   - It changes with the top card when you flip.
-  - The cards behind and the desktop next-titles list don't get one: they preview the following cards, and each gets its link when it is on top.
-  - Keyboard order: card and title link → Watch on YouTube → ‹ Previous → Next › → next titles → All {n} in haul {id} ›.
+  - The cards behind and the Up next titles don't get one (BR-048 AC4). Every preview either brings its video to the top, as the Up next titles do, or does nothing, as the cards behind do. None opens the Journey or YouTube directly.
+  - Keyboard order: card and title link → Watch on YouTube → ‹ Previous → Next › → the Up next titles (desktop) → All {n} in haul {id} ›. The cards behind are never in the keyboard order.
 
 ##### Not part of the stack
 

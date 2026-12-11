@@ -45,6 +45,13 @@ timestamp: 2026-12-11T00:00:00Z
     - (c) **AC6, wording beside YuHaul's own figures:** on Insights · Channels and the channel detail the label reads "names from YouTube ⓘ", with the popover "Channel names come from YouTube. The figures are YuHaul's own.", so the label can't be read as crediting the figures to YouTube. The same form is used where only playlist names are shown. AC6 may want to name this. Also, the design treats today's parcel placeholder as cover art for AC5 until Yu cover art ships, and the ⓘ's accessible name is "About the sources".
   - **For integration:** the postcard-stack and Yu cover-art designs (branches `feat/video-thumbnails` and `feat/yu-tv-cart-and-cover-art`) list YouTube attribution as an open gap. It is now designed here, and their §9.1 follows this entry when merged.
   - **Not verified:** the US-101 fold at 360 × 740 with the label on its own line (about 24 px) is untested, because nothing is implemented. The admin design's check 7 makes it a release check.
+- **Postcard stack: what the previews do** (BR-048 AC4 at `37bb012` allows Watch on YouTube on the top card only if every preview brings its video to the top or does nothing). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1.
+  - **Up next (desktop):** each of the next three titles is a button that brings its card to the top, named "Show postcard {i}: {title}". It never opens the Journey (until now they were links to their Journeys).
+    - Focus moves to the new top card's title link, and the status says "Postcard {i} of {n}".
+    - The titles stay in the keyboard order after Next ›, and are styled as a list, not as links.
+  - **Cards behind:** decorative, not focusable, and clicking one does nothing.
+  - **For the coder (PR #40):** make the Up next titles buttons that jump to their card, with that focus and announcement, and keep the fanned cards inert.
+
 - **Postcard stack and Yu cover art: rulings from the PR #40 review** (designer's decisions). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 “Just delivered — the postcard stack” and “Yu cover art”, §9.4, §13.
   1. **Journey vs stack, option (c):** the neighbour rule is removed. A card depends only on its inputs and the library, so the Journey header shows exactly the postcard's art, with no extra read.
      - Option (a) would have kept a visible mismatch on about 1 card in 12.
