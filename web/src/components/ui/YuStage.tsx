@@ -136,7 +136,7 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
           outfit={outfit}
           prop={prop}
           motion={motion}
-          night={night}
+          sky={sky}
           roofLights={outfit === 'christmas' && dark && motion !== 'still'}
           size={120}
         />

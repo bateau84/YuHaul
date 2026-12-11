@@ -47,10 +47,15 @@ describe('outfitForDate (design §6.4, both ends inclusive)', () => {
     [d(2026, 9, 1), 'autumn'],
     [d(2026, 10, 24), 'autumn'],
     [d(2026, 10, 25), 'halloween'],
+    [d(2026, 10, 28), 'halloween'],
     [d(2026, 10, 31), 'halloween'],
     [d(2026, 11, 1), 'autumn'],
     [d(2026, 11, 30), 'autumn'],
     [d(2026, 12, 1), 'christmas'],
+    [d(2026, 12, 12), 'christmas'],
+    [d(2026, 12, 13), 'lucia'], // Lucia day replaces the Christmas outfit for the day
+    [d(2027, 12, 13), 'lucia'],
+    [d(2026, 12, 14), 'christmas'],
     [d(2026, 12, 21), 'christmas'], // solstice keeps the Christmas outfit
   ])('%s → %s', (date, outfit) => {
     expect(outfitForDate(date)).toBe(outfit)

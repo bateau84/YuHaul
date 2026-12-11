@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { BAT_COLOUR, LIGHT_EXTRA, WITCH } from '../yu/palette'
 
 // jsdom does not apply index.css, so read the stylesheet and check the colours.
 const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8')
@@ -165,5 +166,39 @@ describe('status colour on page surfaces, light and dark', () => {
       }
     }
     expect(offenders).toEqual([])
+  })
+})
+
+// Yu's stage sky (design §6.4 "Holiday outfits", "Mood extras and bats on
+// every sky"). The skies are gradients in yu.css; the drawings sit in their
+// upper part, so the pairs use the top stops of each sky (dusk: the violet
+// band above the sunset glow, where the extras and the hat are drawn).
+describe("Yu's extras and the witch hat on every sky (§6.4)", () => {
+  const yuCss = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+  const stops = (sky: string) => [...yuCss.match(new RegExp(`\\.yu-sky--${sky} \\{ background: linear-gradient\\(([^;]*)\\);`))![1].matchAll(/#[0-9a-fA-F]{6}/g)].map((m) => m[0])
+  const top = (sky: string, n: number) => stops(sky).slice(0, n)
+  const INK = '#2b1a05'
+  const min = (fg: string, bgs: string[]) => Math.min(...bgs.map((bg) => ratio(fg, bg)))
+
+  it('"z z" and "?" in ink reach 5:1 on the morning, day and light-night skies', () => {
+    for (const sky of ['morning', 'day', 'light-night']) expect(min(INK, top(sky, 2)), sky).toBeGreaterThanOrEqual(5)
+  })
+  it('"z z" and "?" in light text reach 4.5:1 through the dusk band and 14:1 at night', () => {
+    expect(LIGHT_EXTRA).toBe('#fff3e0')
+    // The spec rounds this pair to 4.8:1; it measures 4.78:1, above AA's 4.5:1.
+    expect(min(LIGHT_EXTRA, top('dusk', 2))).toBeGreaterThanOrEqual(4.5)
+    expect(min(LIGHT_EXTRA, top('night', 2))).toBeGreaterThanOrEqual(14)
+  })
+  it('the bats reach 9:1 against the night sky', () => {
+    expect(BAT_COLOUR).toBe('#cbbfe6')
+    expect(min(BAT_COLOUR, top('night', 2))).toBeGreaterThanOrEqual(9)
+  })
+  it('the witch hat fill carries the shape by day (10:1) and on the light night (4.5:1)', () => {
+    expect(min(WITCH.fill, top('morning', 2).concat(top('day', 2)))).toBeGreaterThanOrEqual(10)
+    expect(min(WITCH.fill, top('light-night', 2))).toBeGreaterThanOrEqual(4.5)
+  })
+  it('the light rim reaches 6.5:1 against the night sky and 3:1 in the dusk band (SC 1.4.11)', () => {
+    expect(min(WITCH.rimDark, top('night', 2))).toBeGreaterThanOrEqual(6.5)
+    expect(min(WITCH.rimDark, top('dusk', 1))).toBeGreaterThanOrEqual(3)
   })
 })

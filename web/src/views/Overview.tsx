@@ -5,7 +5,7 @@ import * as api from '../api/client'
 import type { Route, Run, VideoOutcome } from '../types'
 import { Board, BoardRow, BoardStatus, FlipNumber, Panel } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
-import { daysToChristmasEve, outfitForDate, type Outfit } from '../yu/calendar'
+import { daysToChristmasEve, isChristmasScene, outfitForDate, type Outfit } from '../yu/calendar'
 import { useEffectiveMotion, useNow, useYuPrefs, type MotionLevel } from '../yu/prefs'
 import {
   accountNeed,
@@ -637,7 +637,7 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
   motion: MotionLevel
 }) {
   const run = haul.run
-  const christmas = outfit === 'christmas'
+  const christmas = isChristmasScene(outfit)
   const countdown = christmas ? daysToChristmasEve(now) : null
   const delivered = extras.delivered ? deliveredByRoute(extras.delivered) : null
   const routes = extras.routes ? boardRouteOrder(extras.routes) : []
@@ -724,7 +724,7 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
 }
 
 function boardParticles(outfit: Outfit) {
-  const kind = outfit === 'christmas' || outfit === 'deep-winter' ? 'snow' : outfit === 'autumn' || outfit === 'halloween' ? 'leaf' : outfit === 'new-year' ? 'confetti' : null
+  const kind = isChristmasScene(outfit) || outfit === 'deep-winter' ? 'snow' : outfit === 'autumn' || outfit === 'halloween' ? 'leaf' : outfit === 'new-year' ? 'confetti' : null
   if (!kind) return null
   // At most about 8 particles (§8).
   return Array.from({ length: 8 }, (_, i) => (
