@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Re-queue timing semantics built ([ADR-027](decisions/adr-027-requeue-stranded-videos.md) Decision 11; branch `fix/requeue-budget-semantics`).** [ARS-017](spec/ars-017-requeue-stranded-videos.md) status and §12 *P1 timing semantics* now record the implementation: the §4 step 8 log fields and WARN level (from `store.BusyTimeout`), the test 38a plan check with its two mutation checks, and the reworked P1. Six P1 runs on a busy development host passed (three loaded, three quiet); confirmation items 2–4 were observed; item 5 waits for a production re-queue.
+
 **Re-queue timing figures are quiet-host targets; `busy_timeout` is the limit ([ADR-027](decisions/adr-027-requeue-stranded-videos.md) Decision 11; branch `fix/requeue-budget-semantics`).**
 
 *Why.* `TestStrandedP1Scale` failed spuriously. A debugger diagnosis found phase B is CPU-bound. It costs 1.7–2.1 s on a quiet laptop against a hard 2 s assertion, and up to 3.2 s on a shared host. In 2 of 24 shared-host runs, the hold outlasted `busy_timeout` and the concurrent writer got `SQLITE_BUSY`. Its CPU time also rises up to about 3× under contention.
