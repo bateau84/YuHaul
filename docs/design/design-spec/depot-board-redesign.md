@@ -174,7 +174,7 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
 
 Holidays override the season they fall in. All ranges include both end dates and use the device's local date.
 
-| Outfit | Dates | Outfit layer | Scene extras (Cozy and Lively only, §8) |
+| Outfit | Dates | Outfit layer | Scene extras (set pieces at every motion level, in the scenery slot, §7; falling particles in Cozy and Lively only, §8) |
 |---|---|---|---|
 | New Year | 29 Dec – 2 Jan | Party hat | Confetti (Lively only) |
 | Deep winter | 3 Jan – end of Feb | Knitted beanie | Snow on the ground, northern-lights band at night |
@@ -184,7 +184,7 @@ Holidays override the season they fall in. All ranges include both end dates and
 | Summer | 1 Jun – 31 Aug | Sunglasses (pushed up on the roof, so the eyes stay visible) | Light nights |
 | Midsummer's Eve | 23 Jun | Flower crown | Bonfire at dusk and night |
 | Autumn | 1 Sep – 30 Nov | Knitted scarf | Falling leaves |
-| Halloween | 25 – 31 Oct | Small pumpkin lantern held beside Yu | Bats at night |
+| Halloween | 25 – 31 Oct | Small pumpkin lantern, standing in the scenery slot (§7; moved there 2026-12-11 because, held beside Yu, it collided with the magnifier and binoculars) | Bats at night, beside the moon |
 | Christmas | 1 – 28 Dec | Santa hat with swinging pompom, striped scarf | Snow, Christmas tree, string lights on Yu's roof at dusk and night, lights and a snow cap around the board, "🎄 {n} days to Christmas Eve" in the board header (1–23 Dec) |
 | Winter solstice | 21 Dec | Keeps the Christmas outfit | A lantern in the scene. Chatty greeting: "Longest night of the year. From tomorrow the light comes back." |
 
@@ -244,19 +244,60 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 | Terms of use, Privacy policy | **No Yu stage** (2026-12-11; the documents stay calm reading pages; owner taste, admin design OQ-6) | — |
 | Loading | Hauling animation at small size | No bubble. The text "Loading {page}…" stays as today. |
 
+**Where everything stands on the stage** (2026-12-11, owner report "There seems to be something covering the Christmas tree": the tree was drawn at the stage's left edge, behind Yu, where the Settings mirror and every left-hand prop sit; in Still it wasn't drawn at all). Four zones that never overlap, at every width:
+
+| Zone | Where | What goes there |
+|---|---|---|
+| **Yu's box** | Yu's own 140 × 110 drawing (about 120 px wide on desktop, 72 px on phones) at the stage's bottom left | Yu, the outfit, the page prop and the mood extras. Inside it, fixed sides: the **left hand** holds clipboard, clipboard and pencil, parcels, mirror and map (drawing x 0–24); the **right hand** holds magnifier and binoculars (x 117–140, y 39–64); **mood extras float above the right hand** ("z z", "?", Ill's thermometer: x 110–130, y 0–34) and Proud's sparkles above both hands. One page prop per page, so the two hands never compete. No scene element is ever drawn inside Yu's box. |
+| **Scenery slot** | Bottom-right corner of the stage, standing on the ground line: desktop 48 × 56 px, 16 px from the right edge; phones 28 × 34 px (the same drawings at 60 %), 8 px from the right edge | The season's ground **set pieces**: the Christmas tree, the solstice lantern (left of the tree, both fit: 30 + 4 + 14 px; on phones 18 + 2 + 8 px), the Midsummer bonfire, the Halloween pumpkin lantern, and any set piece added later. At most two per day, together no wider than the slot. While a set piece is shown, the talk column (label and bubbles) keeps a right margin of 64 px on desktop and 36 px on phones, so a bubble never covers it, however long it wraps. |
+| **Sky corner** | Top right: the Pause animation toggle in the corner, the moon or sun to its left (§7 below) | Nothing else. Halloween **bats** fly just left of the moon (their right edge 8 px left of the moon's left edge), never across it. Clear of the scenery slot by at least 10 px at every width (desktop: the moon ends about 45 px from the top, the slot starts about 64 px down; phones: about 39 and 49 px). |
+| **Sky and ground textures** | The whole stage, behind everything | Falling snow, leaves, petals and confetti, the aurora band, May 17 bunting, stars and Lively's clouds. They are drawn behind Yu, the label, the bubbles, Pause and the scenery slot, never in front, so they never hide anything; they may pass behind the label or a bubble, which are opaque panels. |
+
+- **Set pieces appear at every motion level.** Still shows them in their resting state (tree bulbs lit but not twinkling, flames steady); only falling particles and other moving extras need Cozy or Lively. Seasonal outfits off removes them, as before.
+- **Checks** (implementer, automated where possible): for every page prop (including no prop) × every mood × every outfit and set-piece day (including 21 Dec) × every sky × widths 1280, 1024, 768, 360 and 320 px, the bounding boxes of the scenery slot's set pieces don't intersect Yu's box, the talk column, the moon or sun, or Pause; no two items inside Yu's box intersect; and with Still the tree is visible on a December day. A screenshot of the Settings stage on 21 Dec at night, desktop and 360 px, shows the mirror, the tree and the lantern fully.
+
 Props are a decoration layer. The Yu stage on every page also offers a small **Pause animation** toggle (§8) in its top-right corner, except when there is nothing to pause: the Motion setting is Still or the system asks for reduced motion. The moon and sun sit to its left, and the mood label and bubbles keep clear of it, so it never covers Yu, the label, a bubble or the moon/sun.
 
 ## 8. Motion
 
-| Level | Yu | Scene extras (snow, leaves, lights, bonfire, confetti) | Board number flip | Sky crossfade, journey drive-in |
-|---|---|---|---|---|
-| **Still** | Static pose for the mood | Off | Off | Off |
-| **Cozy** (default) | Idle and mood animations | On, inside the Yu stage only, at most about 8 particles | Once per changed value | On |
-| **Lively** | Same | On, also across the top of the board. Confetti once when new deliveries are first shown | Same | On |
+*Redefined 2026-12-11* (owner report "There is no change in Yu when choosing motion Cozy and Lively": Lively only added particles above the Board and one-time confetti there, so on every other page it looked exactly like Cozy). Lively now differs from Cozy on every page with a Yu stage, every day, in every mood, whether seasonal outfits are on or off. Cozy is unchanged and stays the default.
+
+| Level | Yu | Outfit | Scene | Board | Sky crossfade, journey drive-in |
+|---|---|---|---|---|---|
+| **Still** | Static pose for the mood | Static | Set pieces shown at rest (§7); no particles, clouds or shooting stars | No number flip, no particles | Off |
+| **Cozy** (default) | Idle and mood animations | The Santa-hat pompom swings gently (±8°) | Set pieces with twinkling bulbs and flickering flames; the season's particles inside the stage, at most about 8 (5 on phones) | Numbers flip once per changed value | On |
+| **Lively** | Cozy's animations plus **idle flourishes** (below) | Soft parts move more: the pompom swings ±16°, the May 17 flag and the scarf ends flutter, the spring flower and the Easter chick bob | Two to three times Cozy's particles across the whole stage (about 16 on desktop, 8 on phones), in two sizes and two speeds; an **ambient** layer for days and settings that have no particles (below) | Cozy's flip, plus particles across the top of the board and confetti once when new deliveries are first shown (as before) | On |
+
+**Idle flourishes (Lively only).** A short movement every 8–14 s, at a random point in that window so it doesn't feel mechanical, chosen from the mood's own set:
+- Ready: a small hop (at most 6 px, 0.5 s) with one turn of the wheels, or a look around (the eyes glance left, then right, 1 s).
+- Proud: a double hop in place of every third hop, and its sparkles twinkle twice as often (still at least 1.2 s a cycle).
+- Hauling: a small bump on the road every 3–5 s and longer speed lines.
+- Out of fuel, Ill, Needs you, Stuck and Offline: **no flourish.** A worried, ill or asleep Yu doesn't hop; their mood animation stays as in Cozy, so the mood reads the same. The outfit, scene and ambient layer still make Lively visible.
+
+**Ambient layer (Lively only), so every day has something:**
+
+| Day or setting | Ambient extra |
+|---|---|
+| A season with falling particles (Christmas, New Year, deep winter, autumn) | Their particles, as in the table |
+| Spring and Easter | Pink petals drifting down |
+| 17 May | Confetti in the flag's red, white and blue, drifting slowly (not the New Year burst) |
+| Summer and Midsummer, morning and day | Dandelion seeds floating up |
+| Summer and Midsummer, dusk and light night | Fireflies fading in and out (each fade at least 1.5 s) |
+| Halloween | Falling leaves; at night the bats flap |
+| Seasonal outfits off, morning, day or dusk | Two small clouds drifting slowly across the sky (one crossing takes about 60 s) |
+| Seasonal outfits off, dark night | A shooting star at most once every 20 s (one streak, 0.6 s) |
+
+With Time-of-day sky off, the sky is always day, so the day rows apply.
 
 - **Ill** (2026-12-11): a slow sway of the body, about ±1.5° over a 4 s cycle, with the slow breathing; the eyes don't blink and the thermometer doesn't move. Under Still or reduced motion: the static droopy pose, upright. The entry animation is the usual once-only mood change (at most 1 s). Nothing in it flashes.
+
+**Limits that hold at every level:**
+
+- Nothing that moves is ever in front of text or controls (§7 zones).
+- Movement is small and in place: hops at most 6 px, no zoom, no parallax, no camera movement (vestibular safety, WCAG 2.3.3 practice). Only `transform` and `opacity` animate; at most about 24 moving elements per stage.
+- A flourish never plays while the Yu stage has keyboard focus inside it or while a mood change's entry animation is running.
 - `prefers-reduced-motion: reduce` forces **Still**, whatever the setting says.
-- **Pause animation** on the Yu stage switches to Still for the current browser session. It is not shown while the Motion setting is Still or reduced motion is on, because nothing moves then. **It is a small icon-only toggle** (decision by General, 2026-12-10), the same on every page and at every width: ⏸ while animating, ▶ while paused. Its accessible name is always "Pause animation" and `aria-pressed` reports the paused state, so a screen reader hears "Pause animation, pressed" when paused; the icon is hidden from assistive technology. A visible tooltip with the same text appears on hover and on keyboard focus (not only a `title`), beside the toggle in the stage's top row so it never covers a bubble. While it can show, Escape pressed anywhere hides it, including when it was shown by hover with focus elsewhere, until the pointer and focus have left the toggle (WCAG 1.4.13). The target is 28 × 28 CSS px (≥ 24 × 24, WCAG 2.5.8) with a visible focus ring. It uses fixed colours, a dark fill with a white icon and a white ring, so the icon reaches ≥ 3:1 on its fill and the fill or the ring reaches ≥ 3:1 against every sky (morning, day, dusk, night, light night) in both themes (WCAG 1.4.11). (This satisfies WCAG 2.2 SC 2.2.2 Pause, Stop, Hide for animation longer than 5 s.)
+- **Pause animation** on the Yu stage switches to Still for the current browser session. It is not shown while the Motion setting is Still or reduced motion is on, because nothing moves then. **It is a small icon-only toggle** (decision by General, 2026-12-10), the same on every page and at every width: ⏸ while animating, ▶ while paused. Its accessible name is always "Pause animation" and `aria-pressed` reports the paused state, so a screen reader hears "Pause animation, pressed" when paused; the icon is hidden from assistive technology. A visible tooltip with the same text appears on hover and on keyboard focus (not only a `title`), beside the toggle in the stage's top row so it never covers a bubble. While it can show, Escape pressed anywhere hides it, including when it was shown by hover with focus elsewhere, until the pointer and focus have left the toggle (WCAG 1.4.13). The target is 28 × 28 CSS px (≥ 24 × 24, WCAG 2.5.8) with a visible focus ring. It uses fixed colours, a dark fill with a white icon and a white ring, so the icon reaches ≥ 3:1 on its fill and the fill or the ring reaches ≥ 3:1 against every sky (morning, day, dusk, night, light night) in both themes (WCAG 1.4.11). (This satisfies WCAG 2.2 SC 2.2.2 Pause, Stop, Hide for animation longer than 5 s.) Pausing stops every Lively addition too: pending flourishes don't fire, particles, clouds, fireflies and shooting stars stop (or are removed), and a flourish in progress returns to the resting pose at once.
 - Nothing flashes more than 3 times per second. The twinkle and bulb cycles are ≥ 1.2 s (WCAG 2.3.1).
 - Motion never carries information on its own. Every animated state has a text equivalent (the mood label, the bubble, the phase text).
 
@@ -319,7 +360,7 @@ The regions, in reading order:
 
 There is a section list on the left (desktop) or as stacked sections (phone):
 
-- **Yu & looks:** the wardrobe, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
+- **Yu & looks:** the wardrobe, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group; each option carries a one-line description so the difference is known before choosing (2026-12-11): Still "Yu and the scene stay still." · Cozy "Yu breathes and blinks; a little snow, leaves or sparkle in season." · Lively "Yu hops and looks around now and then, more falls from the sky, and the Board celebrates new deliveries."), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
 - **YouTube account**, **Schedule**, **Discovery** (initial lookback), **Quota**, **Duplicate scanner**, **Import old titles**: existing content, restyled only.
 - **Keeper playlists** (2026-12-11; the implemented heading "Retention playlists" becomes "Keeper playlists"): the keeper list with Counting / Not counting and last-checked lines, the "Add a keeper playlist" picker with its option groups, and the daily limit for keeper checks. Defined in the admin interface design, “Keeper Playlists — Settings, Delivery Sheet and Quota”; its picker's saved-list line in “Playlist Pickers — Saved List and Explicit Refresh”.
 - **Channel trend** (2026-12-11): the recent and earlier period lengths of the Insights trend (same admin design section).
@@ -414,7 +455,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 1. **Text alternatives (1.1.1):** every Yu drawing, scene and prop is `aria-hidden="true"`. The mood label and bubbles are real text. *Check:* a screen reader on the Board reads "Yu · out of fuel" and the bubble text, and nothing for the drawing.
 2. **Use of colour (1.4.1):** every board status has a symbol and words ("▲ NOTHING IN 14 DAYS"). Chips carry a word. *Check:* in a greyscale screenshot every status is still distinguishable.
 3. **Contrast (1.4.3, 1.4.11):** all text and component pairs meet the §10.2 ratios. *Check:* automated contrast test over the token pairs as they are used, in light and dark (`web/src/views/contrast.test.ts`, which also rejects a chip foreground used off its chip), plus a manual check of each sky with its bubbles.
-4. **Pause, Stop, Hide (2.2.2) and Animation from Interactions (2.3.3):** the Pause animation toggle, the Motion setting, and reduced motion forcing Still. *Check:* with reduced motion on, no element has a running CSS animation (computed `animation-name: none` or paused).
+4. **Pause, Stop, Hide (2.2.2) and Animation from Interactions (2.3.3):** the Pause animation toggle, the Motion setting, and reduced motion forcing Still. *Check:* with reduced motion on, no element has a running CSS animation (computed `animation-name: none` or paused), no flourish fires during 60 s, and no Lively-only element is present; with Lively and Pause pressed, the same holds.
 5. **Three flashes (2.3.1):** no cycle is shorter than 1.2 s.
 6. **Info and relationships (1.3.1):** the board is a table, the journey is an ordered list with stop headings, the settings use radio groups and switches with labels.
 7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 outline. The Yu stage's only focusable elements are its reply buttons, Pause animation and, on phones, the mood label when it links to a fix (§7).
