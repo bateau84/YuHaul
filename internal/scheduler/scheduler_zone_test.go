@@ -192,6 +192,10 @@ func TestScheduler_FutureSaveMarkWarnsAndHoldsBack(t *testing.T) {
 	e.tickAt("2027-01-11 06:00:30")
 	assert.Equal(t, 0, e.started())
 	assert.Contains(t, e.logs.String(), "schedule save mark is in the future; check the system clock")
+	// Status reports the first slot after the save mark, not after now.
+	st := e.status()
+	require.NotNil(t, st.NextRunAt)
+	assert.Equal(t, "2027-01-12T18:00:00Z", *st.NextRunAt)
 	e.tickAt("2027-01-12 18:00:30")
 	assert.Equal(t, 1, e.started())
 }
