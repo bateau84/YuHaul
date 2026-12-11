@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -190,6 +191,45 @@ func TestHandler_ChannelFiguresSlowReadWarn(t *testing.T) {
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels", nil))
 	assert.Empty(t, out.String())
+}
+
+// The slow-read WARN reports a failed read as error, and a read the client
+// abandoned as client_aborted, still without any ID.
+func TestHandler_ChannelFiguresSlowReadWarnOutcomes(t *testing.T) {
+	db, _, service, cleanup := setupStatsTest(t)
+	defer cleanup()
+	var out bytes.Buffer
+	h := NewHandler(service, slog.New(slog.NewJSONHandler(&out, nil)))
+	h.slowRead = 0
+	handler := h.Handler()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels/UCaborted", nil).WithContext(ctx))
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	require.NoError(t, db.Close())
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/channels", nil))
+	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+
+	var warns []map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		var e map[string]any
+		require.NoError(t, json.Unmarshal([]byte(line), &e))
+		if e["msg"] == "channel figures slow" {
+			warns = append(warns, e)
+		}
+	}
+	require.Len(t, warns, 2, out.String())
+	assert.Equal(t, "detail", warns[0]["scope"])
+	assert.Equal(t, "client_aborted", warns[0]["outcome"])
+	assert.Equal(t, "table", warns[1]["scope"])
+	assert.Equal(t, "error", warns[1]["outcome"])
+	for _, w := range warns {
+		assert.NotContains(t, fmt.Sprint(w), "UCaborted")
+	}
 }
 
 // F11: the retired advisory and retention-signal endpoints are gone.
