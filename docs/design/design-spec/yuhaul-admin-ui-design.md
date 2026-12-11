@@ -2724,17 +2724,11 @@ The label's text is not focusable; only its ⓘ is. Each view's order:
 
 ##### Phone fold (US-101)
 
-US-101 requires that at 360 × 740 the Board shows the mood label, every board and queue row, and the first Just delivered video above the bottom bar.
-
-- **Cost on the Board:** the label usually takes its own line under "Just delivered", about 24 px. Watch on YouTube adds one line per item, but only below the first title, so the first title is unaffected.
-- **With the plain label** (the parcel icon): "from YouTube ⓘ" fits beside "Just delivered" and costs nothing. At 360 × 740, with four delivered videos and a two-line first title, the first title ends at 675 px and the bottom bar starts at 676 px.
-- **With the art label** (generated cover art): "from YouTube · art by YuHaul ⓘ" takes its own line, about 24 px. The fold must then be measured again and the fallback below applied as needed, in the release that ships the cover art.
-- **If the fold fails**, make up the 24 px in this order:
-  1. Drop the visible "Departures · " prefix of the board header below 480 px (the existing Depot Board §9.1 rule).
-  2. Reduce the gap between the board and the Just delivered heading.
-
-  Never hide or shorten the label to keep the fold. Its words are required.
-- **Haul page and Insights:** the label costs nothing extra on the haul page, Errors, Deferred and Keeper playlists at 360 px (same row). On the Journey, video page, Insights pages and Videos results it costs one short line.
+On the Board, the source label is part of the phone fold defined in the Depot Board redesign §9.1, “The phone fold (US-101)”:
+- With generated cover art, "from YouTube · art by YuHaul ⓘ" takes its own line under "Just delivered", about 24 px.
+- The fold is kept by that section's phone layout, never by hiding or shortening the label.
+- Watch on YouTube adds a line only below the first title, so the first title is unaffected.
+- **Other views:** the label costs nothing extra on the haul page, Errors, Deferred and Keeper playlists at 360 px (same row). On the Journey, video page, Insights pages and Videos results it costs one short line.
 
 ##### Accessibility (WCAG 2.2 AA)
 

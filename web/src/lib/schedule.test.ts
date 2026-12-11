@@ -6,6 +6,8 @@ import {
   offsetText,
   readyText,
   richText,
+  richTextNarrow,
+  zonePlace,
   saveSuccessMessage,
   scheduleZoneLabel,
   stoppedWarning,
@@ -58,6 +60,12 @@ describe('Board next haul line (§9.1)', () => {
     expect(richText(line(oslo('2027-01-11T12:00:00+01:00'), 'Europe/Oslo')!.content)).toBe('Next haul today at 12:00')
     expect(richText(line(oslo('2027-01-11T12:00:00+01:00'), 'Europe/Berlin')!.content)).toBe('Next haul today at 12:00')
     expect(richText(line(oslo('2027-01-12T06:00:00+01:00'), 'America/New_York')!.content)).toBe('Next haul tomorrow at 00:00 · America/New_York time')
+  })
+  it('at 480 px and narrower names the zone by its place (§9.1 "The phone fold")', () => {
+    const l = line(oslo('2027-01-12T06:00:00+01:00'), 'America/New_York')!
+    expect(richText(l.content)).toBe('Next haul tomorrow at 00:00 · America/New_York time')
+    expect(richTextNarrow(l.content)).toBe('Next haul tomorrow at 00:00 · New York time')
+    expect(richTextNarrow(line(oslo('2027-01-11T12:00:00+01:00'), 'Europe/Oslo')!.content)).toBe('Next haul today at 12:00')
   })
   it('says off, the stopped reasons, and nothing when unknown', () => {
     expect(richText(line({ ...oslo(null, 'off'), enabled: false }, 'Europe/Oslo')!.content)).toBe('Scheduling is off.')
@@ -215,4 +223,15 @@ describe('stopped warning and save messages', () => {
     expect(scheduleZoneLabel(oslo(null))).toBe('Europe/Oslo')
     expect(scheduleZoneLabel({ ...serverUTC(null), zone: { source: 'server', name: null, utc_offset_seconds: 0 } })).toBe('server time')
   })
+})
+
+describe('zonePlace (§9.1 "The phone fold", rule 3)', () => {
+  it.each([
+    ['America/New_York', 'New York'],
+    ['Europe/Oslo', 'Oslo'],
+    ['America/Argentina/Buenos_Aires', 'Buenos Aires'],
+    ['Etc/UTC', 'UTC'],
+    ['Etc/GMT+2', 'GMT+2'],
+    ['UTC', 'UTC'],
+  ])('%s → %s', (zone, place) => expect(zonePlace(zone)).toBe(place))
 })

@@ -8,6 +8,48 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Phone fold, rule 7 made to fit** (coder's measurement: "Postcard 1 of 100" (114 px) + 16 px + the label (217 px) = 347 px, more than the 304 px available, so the label wrapped and the named-zone cases missed by 1 px). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 rule 7.
+  - **Chosen:** the counter on the label's line reads "{i} / {n}" at 12.5 px, with tabular figures, no thousands separator and an 8 px gap. Its accessible text is still "Postcard {i} of {n}".
+  - **Worst case "1000 / 1000":** 68 + 8 + 217 = 293 px ≤ 304 px. Widths were measured in headless Chrome with the system font.
+  - **Rejected:**
+    - shrinking counter and label to 12.5 px: "Postcard 1,000 of 1,000" doesn't fit;
+    - a grouped "1,000 / 1,000" at 14 px: 317 px.
+  - The coder's estimate with the label on one line: +44 / +27 px in Still, +40 / +23 px in Cozy and Lively.
+
+- **The phone fold, second round: chosen from the measurements** (coder's WIP `e28e23d`, 8 cases at 360 × 740, all failing: no zone 6 px below the bar, named zone 24 px below). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 “The phone fold (US-101)”, rules 1, 3 and 7 and a new fold budget.
+  - **Measured:**
+    - the Christmas countdown costs 0 px, and every board row is one line, 32–34 px;
+    - a named zone wraps the Next haul line, 17–18 px, because the US locale uses a 12-hour clock;
+    - the stage is 124 px, and the heading plus label take about 50 px;
+    - the counter ends 21 px above the first title line.
+  - **Chosen:**
+    - board rows at 28 px (≥ 28 px over 7 rows; targets stay ≥ 24 px);
+    - "Postcard {i} of {n}" on the source label's line (21 px, measured).
+
+    Expected: named zone ≥ 25 px above the bar, no zone ≥ 43 px above, against the 4 px required.
+  - **Not chosen:**
+    - a shorter clock format at ≤ 480 px: it breaks the locale format and "Next haul today at 9 AM · New York time" still wraps at 360 px;
+    - tighter margins: not needed.
+  - **Corrected:** rule 3 said the named-zone line doesn't wrap at 360 px. With a 12-hour clock it does, and the budget now includes it.
+  - **For the coder:** apply rules 1 and 7 as written and measure the 8 cases again. The PR records the numbers.
+
+- **The phone fold (US-101) with the postcard stack, Christmas and named zones** (PR #40 rebased on #39 and #41, `feb6cd0`; designer's ruling). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md): new §9.1 “The phone fold (US-101)”, the Next haul bullet, §6.4 Christmas row, the postcard stack's Board context and attribution notes, §11 item 10. [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) “Phone fold (US-101)” now points there. Also [US-101](/docs/design/user-stories/us-101-glance-at-the-depot.md) and [SC-101](/docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md) step 3.
+  - **Measured at 360 × 740** (coder, with the art label on its own line, "Next haul today at 03:00 PM" and the 128 × 72 picture):
+    - 14 Apr: picture bottom 686, first title line 641.
+    - 20 Dec: picture bottom 763, first title line 718.
+    - The bottom bar starts at 676.
+    - A named zone wraps the Next haul line, about 17 px more.
+    - The screenshots also show board rows wrapping to two and three lines ("01 Music Discovery LAST STOP … ▲ NOTHING IN 111 DAYS", "Turned away / No entry … see why →"). That breaks §11 item 10's one-line rule and accounts for much of the Christmas loss.
+  - **Ruling:**
+    - **What US-101 guarantees:** the first item is identified by its title. The counter and the first title line must be above the bar; the picture, which is decoration, may continue below it. US-101's wording isn't weakened: "the first item" is defined. Only §9.1's own stricter rule, which included the picture, is relaxed.
+    - **Every day:** seasonal decoration never pushes the fold.
+    - **Named zones:** the variant must pass too.
+    - **Recovered space**, always applied at 480 px and narrower: one line per board row with compact statuses ("▲ {d} DAYS", "LAST", no visible "see why →"); no "Departures · "; the zone named by its place ("· Oslo time"); the Christmas countdown in the header line as "🎄 {n} DAYS" (dropped if it doesn't fit); lights and snow cap with no added height; 8 px between the panels and 10 px top padding.
+    - **Rejected:** the label sharing the heading row (it doesn't fit at 360 px: about 327 px needed, about 306 px available), hiding the label, moving the Next haul line, and hiding the Board's `h1`.
+  - **Estimate, not measured by the designer:** compact rows recover about 40–60 px with the reference data, the countdown line about 24 px, the decoration about 10–14 px and the spacing about 8 px. That is about 80–100 px against the 42 px needed at Christmas, or about 25 px less needed with the shorter zone name. The coder's measurement decides.
+  - **For the coder (PR #40):** implement the eight layout rules and run the check: the reference state at 360 × 740, 14 Apr and 20 Dec, both looks, zone and no zone. Pass when the first title line ends at least 4 px above the bar. If it still fails, report the numbers before changing anything else.
+  - **Owner:** no decision is needed unless the owner wants the picture guaranteed above the fold as well. That would need a smaller or hidden Yu stage on the Board, or moving Just delivered above the board, so it is not recommended.
+
 - **YouTube attribution: the parcel icon is not cover art, and the build's accepted differences become the rules** (review of PR #41, findings 3 and 4; designer's decisions). [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) “YouTube Attribution — Source Label and Watch on YouTube” and DD-30, [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 and §9.4, [SC-013](/docs/design/scenarios/sc-013-where-did-this-title-come-from.md), [US-026](/docs/design/user-stories/us-026-know-what-comes-from-youtube.md).
   - **Finding 3, option (b):** the 📦 parcel in the thumbnail frame (`Overview.tsx`, `DecisionDetailView.tsx`) is an interface icon, not cover art. Just delivered and the Journey read "from YouTube ⓘ", and their popovers leave out "Cover art is drawn by YuHaul." The art label "from YouTube · art by YuHaul ⓘ" applies only with generated Yu cover art (PR #40), in the same release, and the US-101 fold is measured again then. Reasons:
     - a generic icon, the same for every video, can't pass for YouTube content;
@@ -45,6 +87,55 @@ timestamp: 2026-12-11T00:00:00Z
     - (c) **AC6, wording beside YuHaul's own figures:** on Insights · Channels and the channel detail the label reads "names from YouTube ⓘ", with the popover "Channel names come from YouTube. The figures are YuHaul's own.", so the label can't be read as crediting the figures to YouTube. The same form is used where only playlist names are shown. AC6 may want to name this. Also, the design treats today's parcel placeholder as cover art for AC5 until Yu cover art ships, and the ⓘ's accessible name is "About the sources".
   - **For integration:** the postcard-stack and Yu cover-art designs (branches `feat/video-thumbnails` and `feat/yu-tv-cart-and-cover-art`) list YouTube attribution as an open gap. It is now designed here, and their §9.1 follows this entry when merged.
   - **Not verified:** the US-101 fold at 360 × 740 with the label on its own line (about 24 px) is untested, because nothing is implemented. The admin design's check 7 makes it a release check.
+- **Postcard stack below 400 px: the text column is accepted as measured** (PR #40). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 "Phone layout". The rule promised at least 120 px at 320 px, which a 128 × 72 picture and a 150 px stack can't give once the page and panel padding are taken. The measured column is 106 px at 320 px and 146 px at 360 px. The coder reports that nothing is cut off, there is no horizontal scroll, and titles break between words.
+  - §9.1 now states those widths. The card and fan don't shrink further: a smaller picture would no longer read as Yu's art, and 320 px is the narrowest supported width.
+  - The designer didn't view the screenshots; this ruling rests on the measurements in the PR #40 body.
+  - Still open from that PR: the US-101 fold at 360 × 740 must be measured with the Next haul line and the source label shown. The PR's measurement had neither.
+
+- **Postcard stack: what the previews do** (BR-048 AC4 at `37bb012` allows Watch on YouTube on the top card only if every preview brings its video to the top or does nothing). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1.
+  - **Up next (desktop):** each of the next three titles is a button that brings its card to the top, named "Show postcard {i}: {title}". It never opens the Journey (until now they were links to their Journeys).
+    - Focus moves to the new top card's title link, and the status says "Postcard {i} of {n}".
+    - The titles stay in the keyboard order after Next ›, and are styled as a list, not as links.
+  - **Cards behind:** decorative, not focusable, and clicking one does nothing.
+  - **For the coder (PR #40):** make the Up next titles buttons that jump to their card, with that focus and announcement, and keep the fanned cards inert.
+
+- **Postcard stack and Yu cover art: rulings from the PR #40 review** (designer's decisions). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 “Just delivered — the postcard stack” and “Yu cover art”, §9.4, §13.
+  1. **Journey vs stack, option (c):** the neighbour rule is removed. A card depends only on its inputs and the library, so the Journey header shows exactly the postcard's art, with no extra read.
+     - Option (a) would have kept a visible mismatch on about 1 card in 12.
+     - Option (b) would have cost a read on every Journey.
+     - The repeat the rule prevented (the same background and item on neighbouring cards of one theme, about 1 in 12) is mild, because pose, expression, headwear and palette still differ.
+
+     Check 3's adjacency clause is gone; new check 7 compares the Journey with the postcard.
+  2. **"Chill Nation":** the walkthrough was a seeded tie (channel "chill" + "chill nation" = 2 against the route's 2). Keyword matching is now longest-first and non-overlapping, so "Chill Nation" scores 1 and drum & bass wins on the route. The same fix stops "Nu Disco", "Vital EDM" and "K-Pop" from counting twice. The walkthrough no longer names glow sticks, a house item; it says "for example … a mixer". Check 2 adds both cases.
+  3. **No doubled objects:** parts name the objects they show. Headwear that repeats an object of the item or the expression moves to the next headwear, so there are no headphones in the hand and on the head, and no shades face with sunglasses (new check 6).
+  4. **Narrow phones:**
+     - Below 400 px the picture is 128 × 72, the fan is at most 150 px wide, and the text column gets at least 120 px at 320 px.
+     - Titles wrap between words; a single word longer than the column breaks inside the word only as a last resort.
+     - "All {n} in haul {id} ›" gets its own line under the buttons below 400 px.
+     - The buttons start below the fanned stack (the 200 % zoom shot showed a card over ‹ Previous).
+     - The US-101 fold is measured with the source label on its own line. If it fails at 360 px, the picture shrinks to 128 × 72 there too.
+
+     Text under the card was rejected: it would push the first title about 130 px down and break the fold.
+  5. **For PR #41:**
+     - The stack's heading row carries "from YouTube · art by YuHaul ⓘ" (own line on phones; the fold is measured again with it), and the Journey `h1` row carries the same label.
+     - **Watch on YouTube ↗ goes on the top card only**, after channel · duration, and changes on each flip.
+     - The cards behind and the desktop next-titles list get none; each gets its link when on top.
+     - New subsection “YouTube attribution in the stack”. The attribution design on `feat/youtube-attribution-impl` already says the art label arrives with the cover art.
+  6. **User guide** (docs owner): "always gets the same picture" isn't accurate. Suggested: "The same video gets the same picture on any device. It can change if YuHaul no longer holds the video's title (titles are kept for 30 days without a refresh), if a route that delivered it is renamed, or when a new YuHaul version changes the pictures." "While YuHaul holds its title" alone would miss route renames. The design now states the inputs rule the same way.
+  - **Folded in as current truth** (#18 rule): the implementation notes become the rules.
+    - The stack reads the delivered list the Board already has, so a flip reads nothing; the "Loading…" and "Couldn't load the next postcards" states are removed.
+    - The parts are bundled SVG, with the parcel shown when a part can't be drawn.
+    - Items and headwear may be shared between themes, and backgrounds are marked night-themed.
+    - Lucia day adds snow; summer and Midsummer add nothing.
+
+    The "Implemented … notes" list, "Earlier wording" passages and the ADR-044 and attribution open items are removed, and §13 states that ADR-044 is parked.
+  - **Evidence from the coder's check, moved here from the spec:** headless Chrome at 1280 and 360 px with 0, 1, 6 and 100 deliveries, both looks, 20 Dec at dusk and 14 Apr at noon, and after pressing Next. The 360 × 740 fold kept the picture and the first title line. Not checked: a screen reader and 200 % zoom.
+  - **For the coder** (PR #40): remove the neighbour rule, add longest-first matching and the no-doubled-objects rule, and apply the < 400 px layout. Then measure the fold again with and without the source label.
+  - **For the specifier, if needed:** the stack shows Watch on YouTube for the top card only, reading BR-048 AC4's "each video shown … in a list, table, card" as each video shown as a card. Please confirm, or say if the desktop next-titles list needs its own links.
+  - Committed on `feat/just-delivered-postcards`, not `feat/yu-tv-cart`, because the rulings rewrite the §9.1 block that only that branch has.
+
+- **Implemented: the postcard stack and Yu cover art** (branch `feat/just-delivered-postcards`, stacked on `feat/yu-tv-cart`, not yet merged). Status and implementation notes in [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 “Just delivered — the postcard stack” and §9.4.
+
 - **Implemented: Yu as a TV on a cart, Classic selectable** (branch `feat/yu-tv-cart`, not yet merged). Status and implementation notes in [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §6.0. The postcard stack and the cover art are not part of this change.
 
 - **Yu becomes a TV on a cart (Classic kept), and Yu cover art replaces thumbnails** (owner decisions 2026-12-11; [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §1, §4, new §6.0, §6.1, §6.2, §6.5, §7, §8, §9.1, §9.4, §9.5, §11, §12, §13, §14; [SC-101](/docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md) step 5; mock-up `depot-board-redesign-mockups/yu-tv-cart-and-cover-art.html`; design only, not implemented).

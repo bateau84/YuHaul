@@ -29,10 +29,25 @@ export interface ZoneCheck {
 export type ZoneRef = { iana: string } | { offset: number } | { local: true }
 
 // Text with time elements: each time carries its instant.
-export type RichText = Array<string | { dateTime: string; text: string }>
+// A part may read differently at 480 px and narrower (`narrow`), as the
+// Board's Next haul line names its zone by place there (§9.1 "The phone fold").
+export type RichText = Array<string | { dateTime: string; text: string } | { wide: string; narrow: string }>
+
+const partText = (p: RichText[number], narrow: boolean) => (typeof p === 'string' ? p : 'text' in p ? p.text : narrow ? p.narrow : p.wide)
 
 export function richText(r: RichText): string {
-  return r.map((p) => (typeof p === 'string' ? p : p.text)).join('')
+  return r.map((p) => partText(p, false)).join('')
+}
+
+/** The line as it reads at 480 px and narrower. */
+export function richTextNarrow(r: RichText): string {
+  return r.map((p) => partText(p, true)).join('')
+}
+
+/** An IANA zone named by its place: "America/New_York" → "New York"; Etc zones keep their short name. */
+export function zonePlace(zone: string): string {
+  if (zone.startsWith('Etc/')) return zone.slice(4)
+  return (zone.split('/').pop() ?? zone).replace(/_/g, ' ')
 }
 
 const KNOWN_STATES = new Set(['on', 'off', 'zone_unavailable', 'no_upcoming_time', 'expression_invalid'])
@@ -211,7 +226,9 @@ export function boardNextHaul(s: ScheduleStatus | undefined | null, now: Date, o
       const next = nextInstant(s)
       if (!next) return null
       const content: RichText = ['Next haul ', { dateTime: next.iso, text: dayAt(next.at, o.viewerZone, now, o.locale) }]
-      if (viewerClockDiffers(next.iso, next.at, o.viewerZone)) content.push(` · ${o.viewerName ?? 'local'} time`)
+      if (viewerClockDiffers(next.iso, next.at, o.viewerZone)) {
+        content.push(o.viewerName ? { wide: ` · ${o.viewerName} time`, narrow: ` · ${zonePlace(o.viewerName)} time` } : ' · local time')
+      }
       return { content, warn: false }
     }
     default:

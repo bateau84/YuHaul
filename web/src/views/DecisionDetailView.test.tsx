@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
 import { DecisionDetailView } from './DecisionDetailView'
+import { JustDelivered } from './JustDelivered'
+import { outfitForDate } from '../yu/calendar'
 import { ToastProvider } from '../components/ToastProvider'
 import type { DecisionDetail } from '../types'
 import { DepotContext, type DepotState } from '../yu/depot'
@@ -141,13 +143,14 @@ describe('DecisionDetailView', () => {
     expect(mockRefreshPlaylists).not.toHaveBeenCalled()
   })
 
-  it('credits YouTube right after the h1, before Yu, and offers the video on YouTube', async () => {
+  it('credits YouTube and YuHaul\'s cover art right after the h1, before Yu, and offers the video on YouTube', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderView('1', 'dQw4w9WgXcQ')
     const h1 = await screen.findByRole('heading', { level: 1, name: 'Journey of Late Night Jazz Mix' })
     const info = screen.getByRole('button', { name: 'About the sources' })
     expect(h1.nextElementSibling).toBe(info.parentElement)
-    expect(info).toHaveAccessibleDescription('Titles, channel names and durations come from YouTube.')
+    expect(info.parentElement).toHaveTextContent(/^from YouTube · art by YuHaul/)
+    expect(info).toHaveAccessibleDescription('Titles, channel names and durations come from YouTube. Cover art is drawn by YuHaul.')
     expect(screen.getByRole('link', { name: 'Watch on YouTube: Late Night Jazz Mix (opens in a new tab)' }))
       .toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
   })
@@ -863,12 +866,30 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
     expect(screen.queryByText(/came closest/)).toBeNull()
   })
 
-  it('shows the parcel placeholder in the header: the API sends no thumbnail', async () => {
+  it('shows the video\'s Yu cover art in the header, the same card as its postcard, never a YouTube image', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderJourney()
-    const placeholder = await screen.findByTestId('journey-thumb')
-    expect(placeholder.tagName).toBe('SPAN')
-    expect(placeholder).toHaveAttribute('aria-hidden', 'true')
+    const header = await screen.findByTestId('journey-thumb')
+    expect(header).toHaveAttribute('aria-hidden', 'true')
+    expect(header.querySelector('img')).toBeNull()
+    const art = header.querySelector('svg.cover-art')!
+    expect(art).not.toBeNull()
+    // The postcard for the same video, as the Board's list read gives it
+    // (route decisions with action counts), drawn by the stack itself.
+    const listForm = {
+      ...baseDetail.video,
+      continued_decision_run_ids: [],
+      route_decisions: baseDetail.route_decisions.map(({ actions, condition_audits: _audits, ...d }) => ({
+        ...d,
+        action_counts: { succeeded: actions.filter((x) => x.outcome === 'succeeded').length, failed: 0, deferred: 0, not_attempted: 0 },
+      })),
+    }
+    const postcard = render(
+      <MemoryRouter>
+        <JustDelivered runId={1} videos={[listForm]} routeNumbers={new Map()} motion="still" look="tv-cart" outfit={outfitForDate(new Date())} />
+      </MemoryRouter>,
+    )
+    expect(art.outerHTML).toBe(postcard.container.querySelector('.postcard--top svg.cover-art')!.outerHTML)
   })
 
   it('hides the road\'s Yu from assistive technology and drives it in at Cozy', async () => {

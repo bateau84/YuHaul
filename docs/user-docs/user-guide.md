@@ -12,7 +12,7 @@ This guide describes the web interface as released in `v1.12.0`. Where something
 
 YuHaul checks the channels you subscribe to on a schedule, tests each new video against your routes, and adds the videos that pass to YouTube playlists. Each check is called a **haul**. The home page, the **Board**, shows the latest haul like a departures board, with **Yu**, an orange old-school TV on a rolling cart, telling you in words how things stand.
 
-![The Board on a desktop: Yu is proud of four deliveries in haul 42, the departures board lists three routes on time, three videos in the holding bay and no errors, and Just delivered shows four videos.](../assets/screenshot-board-desktop.png)
+![The Board on a desktop: Yu, the TV on a cart, is proud of three deliveries in haul 1; the departures board shows the next haul at 3:00 PM, route 01 on time, one video in the holding bay, no errors, and 23 turned away and 4 with no entry; Just delivered shows postcard 1 of 3 with its Yu cover art, credited "from YouTube · art by YuHaul".](../assets/screenshot-board-desktop.png)
 
 ## The words on screen
 
@@ -47,7 +47,7 @@ YuHaul uses a few moving-company words for places and counts. Precise wording (e
 
 On a phone the bottom bar holds Board, Routes, Hauls, Videos and **More**; More opens Insights and Settings. The fuel gauge moves into the page header.
 
-**What comes from YouTube.** Every list or page that shows video titles, channel names or playlist names says so with a small muted label beside its heading: **from YouTube ⓘ**, or **names from YouTube ⓘ** on Insights and next to playlist names, where the figures are YuHaul's own. Hover, focus, click or tap the **ⓘ** to read exactly which parts come from YouTube; Escape or a tap elsewhere closes it. Each video also has **Watch on YouTube ↗**, which opens the video on YouTube in a new tab. The title still opens the video's journey.
+**What comes from YouTube.** Every list or page that shows video titles, channel names or playlist names says so with a small muted label beside its heading: **from YouTube ⓘ**, or **names from YouTube ⓘ** on Insights and next to playlist names, where the figures are YuHaul's own. Hover, focus, click or tap the **ⓘ** to read exactly which parts come from YouTube; Escape or a tap elsewhere closes it. Each video also has **Watch on YouTube ↗**, which opens the video on YouTube in a new tab. The title still opens the video's journey. Just delivered and the journey page read **from YouTube · art by YuHaul ⓘ**, because their pictures are YuHaul's own cover art; in Just delivered, **Watch on YouTube ↗** is on the top postcard.
 
 **Errors** has no menu item. Open it from the board's **Holding bay**, **Errors** or **Returned** rows, or from Yu's **Open errors** button. Its tabs are "Errors" and "Holding bay (deferred)".
 
@@ -63,12 +63,14 @@ From top to bottom:
    - **PARKED**: switched off; listed last and dimmed.
 
    Below the routes: **Holding bay**, **Errors** (● CLEAR or ▲ NEEDS YOU) and **Turned away / No entry** with "see why →". Every row is a link.
-3. **Just delivered**: up to six videos from that haul, each linking to its journey. While a haul is running, this place shows the haul's phases and a stop control instead.
+3. **Just delivered**: a stack of postcards, one per video that haul delivered, so the Board stays the same size whether the haul delivered 1 video or 100. The top postcard shows the video's title (a link to its journey), channel and length, the route that added it, and a postmark with the route number and the haul's date. **‹ Previous** and **Next ›** flip through the stack (the ← and → keys work while one of them has focus), on a desktop the next three titles are listed under **Up next** (choosing one brings that postcard to the top), and **All {n} in haul {id} ›** opens the haul filtered to Delivered. While a haul is running, this place shows the haul's phases and a stop control instead.
+
+   The picture on each postcard is **Yu cover art**, not a YouTube image: Yu posing as the video's poster boy, with an expression, a prop, headwear and a background chosen from words in the title, the route name and the channel (jazz, lo-fi, drum & bass, and so on), and varied by the video's ID. The theme is a guess from those words. The same video gets the same picture on any device. It can change if YuHaul no longer holds the video's title (titles are kept for 30 days without a refresh), if a route that delivered it is renamed, or when a new YuHaul version changes the pictures. It is drawn in your browser, so it costs no quota and works offline. In a season Yu wears the season's outfit on the cards, and a small stamp shows the season. The journey page shows the same picture in its header.
 4. **Haul Now** and **Test drive (dry run)**, the latest haul's status line and today's quota.
 
 Under the board's header, **Next haul** says when the next scheduled haul is due, in your browser's time zone, for example "Next haul today at 12:00". When your browser's clock differs from the schedule's zone at that time it adds the zone ("Next haul tomorrow at 00:00 · America/New_York time"). It says "Scheduling is off." when there is no schedule, and "▲ Scheduled hauls stopped: …" when the schedule can't start hauls. The line links to Settings → Schedule. *(Since `v1.12.0`.)*
 
-![The Board on a phone: the same haul in a single column, with the bottom bar for Board, Routes, Hauls, Videos and More.](../assets/screenshot-board-phone.png)
+![The Board on a phone: the same haul in a single column, the Just delivered postcard beside its title, and the bottom bar for Board, Routes, Hauls, Videos and More.](../assets/screenshot-board-phone.png)
 
 ## Yu
 

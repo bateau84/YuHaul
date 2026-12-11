@@ -202,7 +202,7 @@ Holidays override the season they fall in. All ranges include both end dates and
 | Midsummer's Eve | 23 Jun | Flower crown | Bonfire at dusk and night |
 | Autumn | 1 Sep – 30 Nov | Knitted scarf | Falling leaves |
 | Halloween | 25 – 31 Oct | **Witch hat** (owner's choice 2026-12-11, option A; see "Holiday outfits" below). The pumpkin lantern stands in the scenery slot (§7; moved there 2026-12-11 because, held beside Yu, it collided with the magnifier and binoculars) | Bats at night, beside the moon |
-| Christmas | 1 – 28 Dec | Santa hat with swinging pompom, striped scarf | Snow, Christmas tree, string lights on Yu's roof at dusk and night, lights and a snow cap around the board, "🎄 {n} days to Christmas Eve" in the board header (1–23 Dec) |
+| Christmas | 1 – 28 Dec | Santa hat with swinging pompom, striped scarf | Snow, Christmas tree, string lights on Yu's roof at dusk and night, lights and a snow cap around the board, "🎄 {n} days to Christmas Eve" in the board header (1–23 Dec; on phones "🎄 {n} DAYS" in the header line, §9.1 “The phone fold (US-101)”) |
 | Lucia day | 13 Dec | **Replaces the Christmas outfit for the day** (owner's choice 2026-12-11, option L2; see "Holiday outfits" below): a candle crown instead of the Santa hat, a white gown band with a red sash and bow instead of the striped scarf | The Christmas scene with a **single candle** beside the tree in the scenery slot. **No string lights on Yu's roof** that day (the crown sits where they hang; the candles are the light). Chatty greeting: "Happy Lucia day!" |
 | Winter solstice | 21 Dec | Keeps the Christmas outfit | A lantern in the scene. Chatty greeting: "Longest night of the year. From tomorrow the light comes back." |
 
@@ -364,48 +364,119 @@ The regions, in reading order:
 1. The page heading **"Board"** (`h1`).
 2. Yu stage.
 3. **Departures board** (dark panel, monospace numbers). Header: "Departures · Haul {id} · {start}–{end}". **"Latest haul" on the Board always means the latest finished production haul** (scheduled or manual): the header, per-route counts, Turned away / No entry, Just delivered, the proud mood and Yu's delivery sentence all use it. `GET /api/overview` `last_run` is the newest haul of any type, so when it is not a finished production haul the Board reads `GET /api/runs` to find one. With no production haul the board reads "No production hauls yet." (or "No hauls yet." when there are no hauls at all).
-   - **Next haul** (2026-12-11, BR-016 AC6 and AC7; released in `v1.12.0` (PR #35): `NextHaulLine` in `web/src/views/Overview.tsx`). One line directly under the header, inside the board panel: "Next haul {day} at {clock}", for example "Next haul today at 12:00", in the viewer's zone, with the day and time format of the admin design's “Settings → Schedule and Its Time Zone”. When the viewer's clock shows a different time from the schedule zone's at that instant (the browser's UTC offset then differs from the offset in `next_run_at`) it adds the zone: "Next haul tomorrow at 00:00 · America/New_York time". With scheduling off: "Scheduling is off." *(2026-12-11)* When the schedule zone can't be loaded (`schedule_status.state = zone_unavailable`): "▲ Scheduled hauls stopped: the time zone can't be loaded" (Yu is then Needs you, §6.2). When the schedule has no time within a year (`no_upcoming_time`): "▲ Scheduled hauls stopped: no time in the coming year". When the saved expression doesn't parse (`expression_invalid`): "▲ Scheduled hauls stopped: the saved schedule isn't valid". Any other `state` value than `on` or `off` that this page doesn't know: "▲ Scheduled hauls stopped: reason unknown" (ARS-025 §2 and §8; admin design). Both use the board's warning colour with the "▲" and the words, never colour alone, and keep the same place and link. When the next time is not known because the read failed, or because an older server reports no `state` and no `next_run_at`: no line. An unknown `state` is never "no line" (AC7.8). *(Corrected 2026-12-11; earlier this sentence included "or an unknown state".)* The line is a link to Settings → Schedule (`/settings#schedule`), like every board row links to its page; its name is its text. It shows whether or not there is a production haul yet, and while a haul is on the road (it is then the next scheduled start after that haul's). It never promises a start: the Holding bay row and Yu already say when quota is used up. When the shown time passes, the Board reads again about a minute later, so a past time is never shown as the next haul for longer than that. The time is a `time` element with the instant in `datetime`. On phones the line must keep the US-101 fold (360 × 740: mood label, every board and queue row and the first Just delivered video); if it does not, the visible "Departures · " prefix of the header is dropped below 480 px, since the visually hidden caption still names the board.
+   - **Next haul** (2026-12-11, BR-016 AC6 and AC7; released in `v1.12.0` (PR #35): `NextHaulLine` in `web/src/views/Overview.tsx`). One line directly under the header, inside the board panel: "Next haul {day} at {clock}", for example "Next haul today at 12:00", in the viewer's zone, with the day and time format of the admin design's “Settings → Schedule and Its Time Zone”. When the viewer's clock shows a different time from the schedule zone's at that instant (the browser's UTC offset then differs from the offset in `next_run_at`) it adds the zone: "Next haul tomorrow at 00:00 · America/New_York time". With scheduling off: "Scheduling is off." *(2026-12-11)* When the schedule zone can't be loaded (`schedule_status.state = zone_unavailable`): "▲ Scheduled hauls stopped: the time zone can't be loaded" (Yu is then Needs you, §6.2). When the schedule has no time within a year (`no_upcoming_time`): "▲ Scheduled hauls stopped: no time in the coming year". When the saved expression doesn't parse (`expression_invalid`): "▲ Scheduled hauls stopped: the saved schedule isn't valid". Any other `state` value than `on` or `off` that this page doesn't know: "▲ Scheduled hauls stopped: reason unknown" (ARS-025 §2 and §8; admin design). Both use the board's warning colour with the "▲" and the words, never colour alone, and keep the same place and link. When the next time is not known because the read failed, or because an older server reports no `state` and no `next_run_at`: no line. An unknown `state` is never "no line" (AC7.8). *(Corrected 2026-12-11; earlier this sentence included "or an unknown state".)* The line is a link to Settings → Schedule (`/settings#schedule`), like every board row links to its page; its name is its text. It shows whether or not there is a production haul yet, and while a haul is on the road (it is then the next scheduled start after that haul's). It never promises a start: the Holding bay row and Yu already say when quota is used up. When the shown time passes, the Board reads again about a minute later, so a past time is never shown as the next haul for longer than that. The time is a `time` element with the instant in `datetime`. On phones it follows “The phone fold (US-101)” below: at 480 px and narrower, the zone is named by its place, "· New York time".
      *Superseded (kept for history):* "Next haul (not shown in the current release). … It is left out because it cannot be derived correctly in the browser: the server matches cron fields against its own process time zone, which no API exposes, and an `@every` schedule counts from the scheduler's in-memory last firing … Showing it needs a server-provided next firing time (a future capability, owner: architect)." BR-016 AC6 and AC7 now require the server to report the next scheduled start in a stored zone.
    - Rows 01…n: enabled routes in evaluation order, showing number, name, a "LAST STOP" tag if final, the count delivered in the latest haul, and a status. The statuses are "● ON TIME" when the route delivered in that haul, "○ QUIET" when it delivered 0 but last matched fewer than 14 days ago, "▲ NOTHING IN {d} DAYS" when its last match is 14 or more days ago (as in §1 and SC-101; "NOTHING IN 30+ DAYS" when it has no match in the 30-day window and is more than 14 days old), and "PARKED" for disabled routes, which are listed last and dimmed. Yu's second bubble (§6.3) keeps its stricter "older than 14 days" rule, so at exactly 14 days the board warns and Yu stays quiet, as SC-101 shows.
    - Separator, then the queue rows: **Holding bay (deferred)** {deferred_count} with "◷ AFTER {quota reset time}" when quota is 0, otherwise "◷ NEXT HAUL". **Errors** {error_count} with "● CLEAR" or "▲ NEEDS YOU". **Turned away / No entry** {rejected} / {excluded} from the latest haul, with "see why →".
    - Every row is a link to its page: the route's sheet, the Holding bay tab, the Errors tab, or the latest haul filtered by outcome.
    - Implemented as a semantic table: caption "Departures for haul {id}", column headers, and status text in the cell, never colour alone.
-4. **Just delivered: the postcard stack** (owner's choice 2026-12-11; replaces "up to 6 cards with a parcel placeholder"). Directly under the board, as before. Defined in "Just delivered — the postcard stack" below. Empty state unchanged: "Nothing delivered in haul {id}." *Earlier wording:* up to 6 accepted videos of the latest finished production haul, each with a parcel placeholder, the title and channel, "→ {route nn}" and a link to its journey.
-   - **Source label and Watch on YouTube** *(2026-12-11, BR-048; admin design, “YouTube Attribution — Source Label and Watch on YouTube”)*:
-     - **Label:** the "Just delivered" heading row carries the muted label **"from YouTube ⓘ"** at its right end, on desktop and phones. Its popover reads "Titles and channel names come from YouTube." The parcel icon is an interface symbol, not cover art, so it gets no art credit. There is no label in the empty state or while the active-haul region is shown. The departures board needs none: nothing on it comes from YouTube.
-     - **Watch on YouTube:** each video's meta line ends with **Watch on YouTube ↗**, which opens the video on YouTube in a new tab. The title still opens the journey.
-     - **Postcard stack:** when it replaces this list (the postcard and Yu cover-art design), its heading row carries **"from YouTube · art by YuHaul ⓘ"**, with the popover "Titles and channel names come from YouTube. Cover art is drawn by YuHaul.". On phones that label takes its own line under the heading, about 24 px, so the US-101 fold is measured again and its fallback applied (admin design, "Phone fold"). Watch on YouTube goes in the info column after the meta line, and the card picture opens the journey. "YouTube" never appears in a stamp or postmark. This label is the only cover-art disclosure; there is no separate disclosure line.
+4. **Just delivered: the postcard stack.** Directly under the board. Defined in "Just delivered — the postcard stack" below. Empty state: "Nothing delivered in haul {id}."
 5. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions. Then the latest haul's status line (any type), then **Quota today**.
 6. The **active-haul region** (phase, stop control, stale status) replaces Just delivered, in the same place directly under the board, while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
 
+##### The phone fold (US-101)
+
+**What must be above the bottom bar** at 360 × 740, without scrolling:
+- the mood label;
+- every board route row and queue row;
+- the Next haul line;
+- the "Just delivered" heading with its source label;
+- "Postcard 1 of {n}";
+- the **first line of the top card's title**.
+
+The first item in Just delivered is identified by its title. The card's picture is decoration (`aria-hidden`) and may continue below the bar.
+
+**It holds whatever else is on screen:** every day of the year, with or without seasonal decoration, in both looks (TV cart and Classic), at every motion level, and with the Next haul line naming a zone. **Seasonal decoration never pushes the fold.**
+
+**Reference state for the check:**
+- three route rows, one of them "▲ NOTHING IN 111 DAYS" and one a last stop with a 15-character name;
+- a parked row;
+- all three queue rows;
+- Yu with a two-line bubble and a button (Needs you);
+- 100 deliveries, with a first title that wraps to two lines.
+
+Each extra route row costs one line, and the fold moves by that much; a board with more routes is expected to scroll.
+
+**Layout at 480 px and narrower.** These rules always apply at those widths; they are not fallbacks.
+1. **One line per board row** (§11 item 10), **28 px high**: one text line with 5 px above and below it. That is still at least 24 px of target, with the §10.2 focus ring drawn in the gap between rows. Compact status words:
+   - "● ON TIME", "○ QUIET", "▲ {d} DAYS" and "▲ 30+ DAYS", whose words "NOTHING IN" are visually hidden but read;
+   - "PARKED";
+   - the last-stop tag reads "LAST" (accessible text "last stop");
+   - the queue rows keep "◷ NEXT HAUL", "◷ AFTER {time}", "● CLEAR" and "▲ NEEDS YOU". Turned away / No entry drops its visible "see why →": the row is already the link, and its accessible name keeps "see why".
+
+   A route name longer than the space left wraps (it is never cut off). The reference names fit on one line.
+2. **The board header** drops its visible "Departures · " prefix; the visually hidden caption still names the board.
+3. **The Next haul line names a zone by its place:** the IANA zone's last part, with underscores read as spaces. "· New York time" stands for "· America/New_York time" and "· Oslo time" for "· Europe/Oslo time". The time element's accessible text says the same. `Etc/…` zones keep their short name ("· UTC time").
+   - With a 12-hour clock and a named zone, the line wraps to two lines at 360 px ("Next haul today at 09:00 AM · New York time"), about 18 px. The fold budget below includes that line; the clock keeps the viewer's locale format.
+4. **The Christmas countdown** moves into the header line, right-aligned, as "🎄 {n} DAYS". Its accessible text is "{n} days to Christmas Eve", and the tree is hidden. If the header line can't hold it at that width, the countdown isn't shown on the Board. The haul's numbers always win.
+5. **Seasonal board decoration adds no height:**
+   - the string lights sit on the board panel's top border;
+   - the snow cap overlaps its top edge;
+   - neither is drawn as its own row or margin.
+6. **Spacing:**
+   - 8 px between the board panel and the Just delivered panel;
+   - 10 px top padding in the Just delivered panel;
+   - no extra gap between the heading and the source label's line.
+7. **The source label** "from YouTube · art by YuHaul ⓘ" keeps its own line under the heading: it doesn't fit beside "Just delivered" at 360 px. It is never shortened or hidden to save space.
+   - **"Postcard {i} of {n}" shares that line,** at its left, with the label at its right. It leaves the text column beside the card, so the title starts level with the top of the card.
+   - **On that line the counter is short:** "{i} / {n}", muted, at 12.5 px with tabular figures and **no thousands separator**, 8 px before the label. Its accessible text stays "Postcard {i} of {n}": the visible short form is hidden from assistive technology, and a visually hidden full form is read.
+   - The label keeps its text and size.
+   - **Width at 360 px** (panel content 304 px):
+     - **Worst case, "1000 / 1000"** (the Board shows at most 1,000 deliveries): about 68 + 8 + 217 = 293 px.
+     - **Typical, "1 / 100":** about 40 + 8 + 217 = 265 px.
+   - **If the line still can't hold both** (larger text settings), the label wraps under the counter. It is never shortened.
+   - Reading order: the heading, then the counter, then the label, then the card and title. The label still comes before the YouTube data, and the counter is YuHaul's own text.
+   - With one delivery there is no counter, and the line holds only the label.
+8. **Below 400 px** the card's picture is 128 × 72 (“Just delivered — the postcard stack”, Board context).
+
+**Fold budget at 360 × 740** (from the measurement of rules 1–8 before the two changes above; reference state):
+
+| Case | First title line before the changes | Rule 1, 32–34 px rows → 28 px (7 rows) | Rule 7, counter on the label line | Expected after |
+|---|---|---|---|---|
+| No zone | 6 px below the bar | ≥ 28 px | 21 px (the measured gap between the counter and the first title line) | ≥ 43 px above |
+| Named zone (12-hour clock, line wraps) | 24 px below the bar | ≥ 28 px | 21 px | ≥ 25 px above |
+
+Both clear the pass condition (≥ 4 px above) by at least 21 px. The stage, the heading and the margins are unchanged. Not used: a shorter clock format (it would break the locale format used everywhere else and still not stop the zone line wrapping) and tighter margins.
+
+**Check:**
+- **Pass condition:** in the reference state, at 360 × 740, the bottom of the first title line is at least 4 px above the bottom bar's top edge.
+- **Runs:**
+  - on 14 Apr and on 20 Dec, with the Christmas board;
+  - in both looks;
+  - with the Next haul line with and without a zone.
+- **Record:** the measurements go in the PR.
+
 #### Just delivered — the postcard stack
 
-**Status and scope (accepted design, 2026-12-11; design only, not implemented).** The owner asked for a "Just delivered" that doesn't clutter the Board with 100 videos and does "interesting things with thumbnails … maybe a hero, just in miniature". From eight rendered directions the owner chose the postcard stack: "Postcard wins, because of how it saves space, and leaves it to the user to actually go through them if the user wants." **Pictures (owner decision 2026-12-11): no YouTube thumbnails; Yu cover art instead**, generated in the browser for each delivered video (“Yu cover art” below). *Earlier wording:* thumbnails from ADR-044's stored thumbnail URL. [Mock-up of the stack](depot-board-redesign-mockups/just-delivered-postcards.html) (0, 1, 6 and 100 deliveries; desktop and 360 px; drawn with placeholder pictures) and [cover-art sheet](depot-board-redesign-mockups/yu-tv-cart-and-cover-art.html).
+**Implementation:** `web/src/views/JustDelivered.tsx` (the stack), `web/src/yu/cover/` (themes, seed, parts library, `CoverArt`) and the Journey header in `DecisionDetailView.tsx`.
 
-**Walkthrough.** Haul 112 delivered 100 videos. Under the departures board, Mats sees one postcard: Yu's cover art for "Angrybaby - WALK INTO MY MEMORIES" (Yu grinning with glow sticks in front of a speaker wall: the drum & bass theme, from its route "Drum & Bass") on a cream card with a red postmark "ROUTE 03 · 11 DEC" and, in December, a little tree stamp; three more cards peek out, fanned behind it. Beside it: "Postcard 1 of 100", the title (a link to its Journey), "Chill Nation · 4:12", "→ route 03 · Drum & Bass", **‹ Previous** and **Next ›**, the next three titles, and **All 100 in haul 112 ›**. He presses Next: the top card slides aside and "Congo Inti - Jah is a DJ" is on top; a screen reader hears "Postcard 2 of 100: Congo Inti - Jah is a DJ". Nothing else on the Board moved.
+**Status and scope (accepted design, 2026-12-11).** The owner asked for a "Just delivered" that doesn't clutter the Board with 100 videos and does "interesting things with thumbnails … maybe a hero, just in miniature". From eight rendered directions the owner chose the postcard stack: "Postcard wins, because of how it saves space, and leaves it to the user to actually go through them if the user wants." **Pictures (owner decision 2026-12-11): no YouTube thumbnails; Yu cover art instead**, generated in the browser for each delivered video (“Yu cover art” below). [Mock-up of the stack](depot-board-redesign-mockups/just-delivered-postcards.html) (0, 1, 6 and 100 deliveries; desktop and 360 px; drawn with placeholder pictures) and [cover-art sheet](depot-board-redesign-mockups/yu-tv-cart-and-cover-art.html).
+
+**Walkthrough.** Haul 112 delivered 100 videos. Under the departures board, Mats sees one postcard: Yu's cover art for "Angrybaby - WALK INTO MY MEMORIES" (for example Yu grinning beside a mixer in front of a speaker wall: the drum & bass theme, which wins because its route "Drum & Bass" scores 2 and the channel "Chill Nation" adds only 1 lo-fi point) on a cream card with a red postmark "ROUTE 03 · 11 DEC" and, in December, a little tree stamp; three more cards peek out, fanned behind it. Beside it: "Postcard 1 of 100", the title (a link to its Journey), "Chill Nation · 4:12", "→ route 03 · Drum & Bass", **‹ Previous** and **Next ›**, the next three titles, and **All 100 in haul 112 ›**. He presses Next: the top card slides aside and "Congo Inti - Jah is a DJ" is on top; a screen reader hears "Postcard 2 of 100: Congo Inti - Jah is a DJ". Nothing else on the Board moved.
 
 ##### Which haul, which cards, in which order
 
 - **Haul:** the latest finished production haul, as everywhere on the Board (§9.1). Simulations (test drive, replay, backtest) are never shown here.
 - **Cards:** the haul's videos with outcome Delivered, read with `GET /api/runs/{id}/videos?outcome=accepted`, in the order that list returns them (the haul's own order). The first row is the top card. The list carries no publication or delivery time, so the design does not call the top card "newest" or "latest"; it is "Postcard 1". If a later contract adds a delivery time, the order may change to newest first without changing anything else here.
-- **Reading:** the first page is read when the Board loads (the page size the list already uses for the Board); the total comes from the list response. Flipping past the last loaded card reads the next page (a local read; no YouTube call, no quota). While that read is in flight, the pressed button reads "Loading…" (`aria-disabled`, keeps focus); if it fails, the stack stays on the current card and a line under the buttons says "Couldn't load the next postcards. Try again." with **Try again**.
+- **Reading:** the stack pages through the delivered list the Board already reads for its per-route counts (up to 10 pages of 100). Flipping reads nothing. A haul with more than 1,000 deliveries shows the Board's existing "could not be read" message instead of the stack.
 
 ##### The top postcard
 
 - **Picture:** the video's **Yu cover art** (below) in a 16:9 slot on a cream `#fffaf2` card with a 6 px border, tilted −2°. Desktop 288 × 162 px card (276 × 150 picture); phones 160 × 90. The duration sits on the card's paper margin under the picture, not over it, so the art never looks like a frame of the video.
-- **Fallback:** if the cover-art parts can't be loaded, the picture is the parcel 📦 on the `board-cell` colour in the same slot. Nothing else changes.
+- **Fallback:** if a part can't be drawn, the picture is the parcel 📦 on the `board-cell` colour in the same slot. Nothing else changes.
 - **Postmark:** a red ring, top right, overlapping the card edge: "ROUTE {nn}" and the haul's finish date ("11 DEC"), in the device's locale. {nn} is the route's number on today's departures board for the first route whose addition succeeded (ARS-008 list facts, `action_counts.succeeded ≥ 1`); if that route no longer exists, its short ID. A video that continues an earlier haul's decision shows "HAUL {N}". A delivery with no succeeded addition in this haul shows "DELIVERED". The postmark is decorative (hidden from assistive technology); the text beside the card carries the same facts.
-- **Seasonal stamp** (only while Seasonal outfits is on): a small perforated stamp on the card's **paper margin under the picture, at the left** (the duration is at the right), with the season's motif (Christmas tree, Lucia candle, New Year star, winter snowflake, spring flower, Easter chick, 17 May flag, Midsummer flower, summer sun, autumn leaf, Halloween pumpkin), decorative. It never covers the cover art (2026-12-11: moved off the picture, where it hid Yu on phones).
-- **Cards behind:** up to three, the next cards in order, fanned at +6°, −5° and +10°, showing their cover art; decorative and not links. Fewer cards, fewer behind: 2 deliveries show one behind, 1 shows none.
+- **Seasonal stamp** (only while Seasonal outfits is on): a small perforated stamp on the card's **paper margin under the picture, at the left** (the duration is at the right), with the season's motif (Christmas tree, Lucia candle, New Year star, winter snowflake, spring flower, Easter chick, 17 May flag, Midsummer flower, summer sun, autumn leaf, Halloween pumpkin), decorative. It never covers the cover art.
+- **Cards behind:** up to three, the next cards in order, fanned at +6°, −5° and +10°, showing their cover art. They are decorative: hidden from assistive technology, not focusable, and clicking or tapping one does nothing. Fewer cards, fewer behind: 2 deliveries show one behind, 1 shows none.
 
 ##### Yu cover art (owner decision 2026-12-11)
 
-The owner: "posing in different outfits maybe related to title, tags … poses, facial expressions, clothes and a somewhat related background … if not dynamic, enough variety not to be repetitive." Each delivered video gets a small illustration of **Yu as the poster boy**: a pose, an expression, a theme prop and headwear, and a background, chosen from the video's words and seeded by its video ID. It is **YuHaul's own art**, made in the browser from a fixed parts library: no network request, no AI, no quota, no YouTube image. The same video always gets the same card; similar videos still look different.
+The owner: "posing in different outfits maybe related to title, tags … poses, facial expressions, clothes and a somewhat related background … if not dynamic, enough variety not to be repetitive." Each delivered video gets a small illustration of **Yu as the poster boy**: a pose, an expression, a theme prop and headwear, and a background, chosen from the video's words and seeded by its video ID. It is **YuHaul's own art**, made in the browser from a fixed parts library: no network request, no AI, no quota, no YouTube image. A card depends only on its inputs (below) and the parts library: the same inputs give the same card on every device and reload, and in the stack and the Journey header alike. Similar videos still look different. A card changes only when an input changes (the title or channel name is no longer held or has changed, a delivering route is renamed) or the library changes.
 
 **Inputs** (all already on the list response): the title and channel name from `current_local_metadata` (an unavailable one counts as empty), the names of the routes whose addition succeeded (ARS-008 list facts), and the `video_id` (the seed). Nothing else is read.
 
 **Theme rules.**
 - *Normalising:* Unicode NFKD, combining marks removed, lower case (locale-independent, so "İ" or "ß" don't change by browser language), "&" read as "and", every other character that is not a letter or digit read as a space. Keywords match whole words or whole word sequences ("drum and bass" matches "Liquid Drum & Bass"; "rap" doesn't match "trap").
+- *Matching:* keywords are matched longest first and never overlap: each word of a field counts towards at most one keyword. "Chill Nation" matches "chill nation" only, not "chill" as well; likewise "Nu Disco" matches only "nu disco", "Vital EDM" only "vital edm", and "K-Pop" only "k pop".
 - *Scoring:* each theme scores 3 points per distinct keyword found in the title, 2 in a route name and 1 in the channel name. The highest score wins. **Ties** between themes are broken by the seed (deterministic). **No match** (score 0): the **neutral** theme.
 - *Themes and keywords* (the starting library; adding a word or theme is a library change, not a design change):
 
@@ -439,31 +510,62 @@ The owner: "posing in different outfits maybe related to title, tags … poses, 
 | Background | 3 | e.g. jazz: smoky bar, night street, brick stage; lo-fi: rainy window, desk lamp, rooftop at dusk; house: disco floor, light beams, club ceiling; ambient: star field, moon, aurora; drum & bass: speaker wall, laser grid, warehouse; live: stage lights, crowd silhouettes, festival tent; neutral: the depot, a parcel shelf, a plain sky |
 | Palette | 4 | colour variants of the background and props within the theme's mood |
 
-That is 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** and over 90,000 across the 14 themes, so even 100 deliveries of one genre rarely repeat a card.
+- Items and headwear may be shared between themes where they fit. Each background is marked night-themed or not (for Halloween's bats).
+- **No doubled objects.** Each item, headwear and expression names the objects it shows (headphones, shades, microphone, and so on). If the drawn headwear shows an object the item or the expression already shows, the headwear moves to the next one in the theme's list, wrapping, until nothing is shared. Examples:
+  - Headphones in Yu's hand never come with headphones on its head.
+  - The cool face (shades on the screen) never comes with sunglasses as headwear.
 
-**Seeded selection.** `seed = FNV-1a 32-bit hash of the video ID`; a small deterministic generator (for example mulberry32) seeded with it draws, in this fixed order: the tie-break among top themes, pose, expression, theme item, headwear, background, palette. The same video ID gives the same card on every device and reload. Within one stack, if a card would repeat the previous card's background **and** theme item, its item index moves to the next one (still deterministic for that order). Changing the library changes the cards; that is acceptable (the art is decoration) and is noted in the release notes.
+  A season's outfit replaces the headwear as usual.
 
-**Seasons.** While Seasonal outfits is on and a season applies (§6.4), Yu on the card wears **the season's outfit instead of the theme headwear** (Santa hat and scarf, Lucia crown and gown, witch hat, …); the theme item and background stay, and the background gains **one** seasonal accent at most (snow for Christmas and deep winter, confetti for New Year, bats for Halloween at night-themed backgrounds, bunting for 17 May, petals for spring and Easter, leaves for autumn). The card's seasonal stamp (above) stays.
+That is up to 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** (a few fewer where doubled objects are skipped) and over 90,000 across the 14 themes, so even 100 deliveries of one genre rarely repeat a card.
+
+**Seeded selection.** `seed = FNV-1a 32-bit hash of the video ID`. A small deterministic generator (for example mulberry32) seeded with it draws, in this fixed order: the tie-break among top themes, pose, expression, theme item, headwear (then the no-doubled-objects rule), background, palette.
+
+- The same video ID gives the same card on every device and reload.
+- **Nothing depends on neighbouring cards**, so the Journey header shows exactly the postcard's art. Two neighbouring cards of one theme share both background and item about 1 time in 12; their pose, expression, headwear and palette still differ in most of those cases.
+- Changing the library changes the cards. That is acceptable, because the art is decoration, and it is noted in the release notes.
+
+**Seasons.** While Seasonal outfits is on and a season applies (§6.4), Yu on the card wears **the season's outfit instead of the theme headwear** (Santa hat and scarf, Lucia crown and gown, witch hat, …); the theme item and background stay, and the background gains **one** seasonal accent at most (snow for Christmas and deep winter, confetti for New Year, bats for Halloween at night-themed backgrounds, bunting for 17 May, petals for spring and Easter, leaves for autumn; snow for Lucia day, like Christmas; nothing for summer and Midsummer). The card's seasonal stamp (above) stays.
 
 **Look and motion.** Yu on the card uses the chosen look (§6.0, TV cart or Classic). The art is **static at every motion level**: no idle animation, no flourish, no confetti inside the card; the card itself slides only when flipped (below).
 
 **Accessibility and honesty.**
 - The art is decorative: the SVG is `aria-hidden="true"` with no title; the adjacent title text carries the meaning (SC 1.1.1). The theme is a guess from words and is never stated as a fact.
 - It never imitates a video frame or YouTube: no play button, no progress bar, no YouTube red or logo, no duration or text over the art, no photo-like images. Yu is always in the picture, so it reads as YuHaul's art.
-- The titles and channel names next to the card are still YouTube data shown on the page; the attribution gap (open items) remains for them.
+- The titles and channel names next to the card are YouTube data. They are credited as described in “YouTube attribution in the stack” below.
 
-**Performance.** All parts are SVG symbols in one sprite loaded once with the Board (budget about 60 KB gzipped); each card is a small `<svg>` of `<use>` references (about 2 KB); selection runs in the browser in well under a millisecond per card and only for the cards shown (the top card, the three behind and the next page as flipped). No request per card; it works offline.
+**Performance.** The parts are SVG drawn from the JavaScript bundle: no request for the library or per card, and it works offline. The library's share of the bundle stays within about 60 KB gzipped. Selection runs in the browser, in well under a millisecond per card, only for the cards shown: the top card, the three behind it and each card flipped to.
 
-**Checks.** (1) The same video ID gives the same parts across reloads and browsers. (2) Keyword cases: "Liquid Drum & Bass | Azure Mirage" → drum & bass; "Late Night Jazz Mix" → jazz; "Pop Hit 2026 (Live)" → pop (two pop words, 6 points, beat one live word, 3); "Ambient Study Session" → a seeded tie between ambient and lo-fi, the same every time; "dindee - BIG BIG BIG" on channel "Dindee" → neutral; "İ"/"ß" titles don't change theme with the browser language. (3) Over 1,000 generated IDs in one theme, no part is used more than twice its fair share, and no two adjacent cards in a stack share background and item. (4) No card shows a mood face. (5) With the sprite blocked, every card shows the parcel.
+**Checks.**
+1. The same video ID gives the same parts across reloads and browsers.
+2. Keyword cases:
+   - "Liquid Drum & Bass | Azure Mirage" → drum & bass.
+   - "Angrybaby - WALK INTO MY MEMORIES" on channel "Chill Nation", delivered by route "Drum & Bass" → drum & bass (route 2, channel 1).
+   - "Late Night Jazz Mix" → jazz.
+   - "Pop Hit 2026 (Live)" → pop (two pop words, 6 points, beat one live word, 3).
+   - "Ambient Study Session" → a seeded tie between ambient and lo-fi, the same every time.
+   - "Nu Disco Night" → house with 3 points, not 6.
+   - "dindee - BIG BIG BIG" on channel "Dindee" → neutral.
+   - Titles with "İ" or "ß" don't change theme with the browser language.
+3. Over 1,000 generated IDs in one theme, no part is used more than twice its fair share.
+4. No card shows a mood face.
+5. When a part can't be drawn, the card shows the parcel.
+6. No card shows the same object twice, for example headphones in the hand and on the head, or the cool face with sunglasses.
+7. In a 100-card haul of one theme, every card's Journey header shows the same art as its postcard.
 
 ##### Beside the card (in reading order)
 
-1. "Postcard {i} of {n}" (only when n > 1), muted.
+1. "Postcard {i} of {n}" (only when n > 1), muted. At 480 px and narrower it sits on the source label's line instead, at its left (§9.1 “The phone fold (US-101)”, rule 7).
 2. The title, as the link to its Journey (the whole card is part of the same link: one tab stop). Titles wrap; nothing is truncated. Unavailable titles use the haul list's availability text plus `· Video ID {id}`.
 3. Channel · duration (muted), from `current_local_metadata`, with the haul list's availability rules.
+3a. **Watch on YouTube ↗** for the top card (below).
 4. The route line: "→ route {nn} · {name}" for each route whose addition succeeded (after two, "+{n} more"), or "continues haul {N}'s decision", or "no playlist addition recorded in this haul", exactly as the haul list's Delivered reason ("Run Detail — Simplified Video Outcomes List" in the admin design).
 5. **‹ Previous** and **Next ›** (only when n > 1).
-6. Desktop only: the next three titles after the current card, as links to their Journeys (they move as you flip).
+6. Desktop only: **Up next**, the titles of the next three cards (they move as you flip).
+   - **Activation:** each title is a native `button` that **brings its card to the top**, like pressing Next that many times. It never opens the Journey or YouTube; the top card's title is the way to its Journey, and Watch on YouTube is the way to YouTube.
+   - **Accessible name:** "Show postcard {i}: {title}", with the item's own availability text when there is no title.
+   - **After activation:** the stack shows card {i} and the list shows the three cards after it. Focus moves to the new top card's title link. The polite status says "Postcard {i} of {n}", without the title, because the focused link already reads it. In Cozy and Lively the cards slide as for Next; under Still and reduced motion the change is instant.
+   - **Look:** the titles look like a short list, not like links (`ink` text, no underline, underlined on hover and focus, the §10.2 focus ring), under a muted "Up next" label. Each is at least 24 px high.
 7. **All {n} in haul {id} ›** (only when n > 1), to the haul page filtered to Delivered.
 
 ##### States by count
@@ -480,22 +582,37 @@ That is 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** and over 9
 
 - **Next** shows the next card; **Previous** the one before. No wrap-around: on the first card Previous, and on the last card Next, are `aria-disabled="true"` (visible, dimmed, focusable) and do nothing.
 - **Keyboard:** both are native buttons (Enter and Space). While focus is on either button, ← and → also flip (they don't scroll there). Focus stays on the pressed button. No other element takes arrow keys.
-- **Announcement:** a polite live region (`role="status"`) says "Postcard {i} of {n}: {title}" after each flip, once.
+- **Announcement:** a polite live region (`role="status"`) says "Postcard {i} of {n}: {title}" after each flip, once. After an Up next title is chosen it says "Postcard {i} of {n}" (see item 6 under "Beside the card").
 - **Motion:** only on a press, only in Cozy and Lively: the top card slides 24 px aside and fades (about 200 ms) while the next one settles from its fanned angle. Still, reduced motion and Pause: an instant swap. Cards never flip by themselves, never on hover, and nothing moves over the text column.
 - The current card is page state; reloading or coming back to the Board starts at card 1.
 
 ##### Board context
 
 - **Lively confetti** when new deliveries are first shown (§8): unchanged; it falls behind the cards and never over the text column.
-- **Christmas** board lights and snow cap: unchanged; the seasonal stamp is the only addition here.
-- **Phone layout (< 1024 px):** the 160 × 90 card on the left with the counter, title, channel and route beside it; the buttons and the "All" link on one full-width line under them; no next-titles list. **US-101 fold** at 360 × 740: the card's picture and the first line of its title must be above the bottom bar, like today's first card (check with the Next haul line shown). If they are not, the card shrinks to 144 × 81.
+- **Christmas** board lights and snow cap: as in §6.4. On phones they add no height, and the countdown moves into the header line (“The phone fold (US-101)”). The seasonal stamp is the only addition here.
+- **Phone layout (< 1024 px):** the card on the left, with the counter, title, channel, Watch on YouTube and route beside it. Under them, **‹ Previous** and **Next ›** on one line. There is no next-titles list.
+  - **400 px and wider:** a 160 × 90 picture, and **All {n} in haul {id} ›** on the buttons' line, at its right end.
+  - **Below 400 px:** a 128 × 72 picture, with the fan of cards behind tightened so the stack takes at most 150 px of width. The text column takes the rest of the width: about 146 px at 360 px and about 106 px at 320 px, after the page and panel padding. That is enough at 320 px, the narrowest supported width, because titles break between words. The card and fan don't shrink further: a smaller picture would no longer read as Yu's art. **All {n} in haul {id} ›** goes on its own line under the buttons.
+  - **Text and spacing:** titles wrap only between words. A single word longer than the column breaks inside the word as a last resort (`overflow-wrap: break-word`, never `anywhere` or `break-all`). The buttons' line starts below the bottom of the fanned stack, so no card overlaps a button at any width or zoom.
+  - **US-101 fold:** the counter and the first line of the top card's title are above the bottom bar at 360 × 740; the picture may continue below it. The rules and the check are in “The phone fold (US-101)” above.
 - **Accessibility:** the section is a region labelled "Just delivered"; the card and title are one link named by the title; the counter is text; buttons ≥ 36 px high (≥ 44 px on phones) with visible, unobscured focus (SC 2.5.8, 2.4.7, 2.4.11); cover art `aria-hidden` (the title is adjacent; SC 1.1.1); postmark and stamp hidden; everything readable at 320 px and 200 % (SC 1.4.10, 1.4.4).
 
-##### Open items for other owners
+##### YouTube attribution in the stack
 
-- **ADR-044 (architect).** With no YouTube thumbnails on any page (owner decision 2026-12-11), the design no longer needs `thumbnail_url` / `thumbnail_url_availability`. The architect decides whether to withdraw or park ADR-044. Its privacy consequence (thumbnail loads from `i.ytimg.com`) no longer applies to the design.
-- **YouTube attribution (§III.F.2.a), requirements and design.** Thumbnails are gone, but the Board and other pages still show YouTube titles and channel names without attribution (an existing gap, ADR-044 "Branding"; no BR covers §III.F.2). The reserved place stays: the right end of the "Just delivered" heading row (under it on phones). Owner: specifier (requirement), then designer.
-- **Haul page rows** stay without thumbnails (the owner-accepted simplified list). Not reopened here.
+The admin interface design's “YouTube Attribution — Source Label and Watch on YouTube” applies, with these placements:
+
+- **Source label:** the "Just delivered" heading row carries **"from YouTube · art by YuHaul ⓘ"**, with the popover "Titles and channel names come from YouTube. Cover art is drawn by YuHaul." The cards show generated cover art, so the art part is always present here.
+  - On desktop it sits at the right end of the heading row.
+  - On phones it takes its own line under the heading, right-aligned, about 24 px. “The phone fold (US-101)” is measured with it.
+  - The Journey header shows the same art, so its `h1` row carries the same label (§9.4).
+- **Watch on YouTube ↗:** for the **top card only**, as item 3a beside the card, after the channel and duration. Accessible name: "Watch on YouTube: {title} (opens in a new tab)".
+  - It changes with the top card when you flip.
+  - The cards behind and the Up next titles don't get one (BR-048 AC4). Every preview either brings its video to the top, as the Up next titles do, or does nothing, as the cards behind do. None opens the Journey or YouTube directly.
+  - Keyboard order: card and title link → Watch on YouTube → ‹ Previous → Next › → the Up next titles (desktop) → All {n} in haul {id} ›. The cards behind are never in the keyboard order.
+
+##### Not part of the stack
+
+- **Haul page rows** stay without pictures (the simplified list).
 
 ### 9.2 Routes (`/routes`) and the delivery sheet (`/routes/:id`)
 
@@ -518,8 +635,8 @@ That is 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** and over 9
 
 ### 9.4 Journey (`/runs/:id/video/:videoId`)
 
-- **Header:** the video's Yu cover art (2026-12-11, owner decision: no YouTube thumbnails; the same art as its postcard, §9.1, at 160 × 90), title, channel, duration, haul, and the final outcome chip. *Earlier wording:* the ADR-044 thumbnail. *(2026-12-11)* The header also has **Watch on YouTube ↗** after its meta line.
-- **Source label:** the `h1` ("Journey of {title}") and Yu's bubble already quote the title, so the label sits in the `h1` row, before the Yu stage. With the parcel icon it reads **"from YouTube ⓘ"**, with the popover "Titles, channel names and durations come from YouTube." When the header shows generated cover art, it reads **"from YouTube · art by YuHaul ⓘ"** and the popover adds "Cover art is drawn by YuHaul.". This happens in the same release as on the Board. Admin design, “YouTube Attribution — Source Label and Watch on YouTube”.
+- **Header:** the video's Yu cover art (no YouTube thumbnails; exactly the same art as its postcard, §9.1, at 160 × 90), title, channel, duration, haul, and the final outcome chip. The header also has **Watch on YouTube ↗** after its meta line.
+- **Source label:** the `h1` ("Journey of {title}") and Yu's bubble already quote the title, so the label sits in the `h1` row, before the Yu stage. It reads **"from YouTube · art by YuHaul ⓘ"**, with the popover "Titles, channel names and durations come from YouTube. Cover art is drawn by YuHaul." Admin design, “YouTube Attribution — Source Label and Watch on YouTube”.
 - **The road:** a vertical dotted line with one **stop** per recorded decision, in evaluation order. Each stop has a heading ("Route 02 · Ambient: didn't match") and its evidence panel, using the existing condition-audit rows ("Duration longer than 10 min → no (6:40)"). The stop kinds are:
   - Picked up. (No published time: the run-videos API does not send one, §13.)
   - Matched, with an action outcome per playlist: added, already there, waiting for quota, returned with its safe reason, or unknown.
@@ -648,10 +765,10 @@ These are HTML fragments made for the design companion. Opened directly they ren
 7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 outline. The Yu stage's only focusable elements are its reply buttons, Pause animation and, on phones, the mood label when it links to a fix (§7).
 8. **Focus not obscured (2.4.11):** the phone bottom bar and Yu stage never cover the focused element. The Yu stage is not sticky. Below 1024 px the layout reserves the bar's height under the scroll area, so no content can scroll beneath the bar.
 9. **Target size (2.5.8):** buttons, chips and nav items are ≥ 24 × 24 CSS px. Primary actions are ≥ 44 px tall on a phone.
-10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below each board row is one compact line: the route, then its count and status (decision by General, 2026-12-10, so that at 360 × 740 the mood label, every board and queue row and the first Just delivered video are visible above the bottom bar). The caption is visually hidden there because the board header already names the haul. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
+10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below each board row is one compact line: the route, then its count and its compact status (§9.1 “The phone fold (US-101)”), so that at 360 × 740 everything US-101 names is above the bottom bar. A route name too long for the line wraps rather than being cut off. The caption is visually hidden there because the board header already names the haul. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
 11. **Status messages (4.1.3):** unchanged from the admin interface design. Yu's bubbles are not live regions.
 12. **Ill (2026-12-11):** "Yu · ill" and the Ill bubbles are text; the face, tint and thermometer are inside the `aria-hidden` drawing and carry no meaning of their own (1.1.1, 1.4.1). The paler body and green face are decorative: no text sits on them, and the face features stay `ink` on the pale face (about 15:1). The bubbles keep the §10.2 bubble colours. [Read why] and [Open haul {id}] are links with visible text and ≥ 24 × 24 px targets (2.5.8); [Read why] moves focus to the "Haul failed" heading (2.4.3). *Check:* on a failed haul a screen reader reads "Yu · ill", "Haul 109 failed while discovering new videos.", "I couldn't tell what went wrong." and "Read why", and nothing for the drawing; with reduced motion Yu has no running animation.
-13. **Next haul (2026-12-11):** the Board's "Next haul …" line and Yu's Ready bubble are text and name the zone whenever it differs from the schedule zone, so the time is never heard or seen without it (1.3.1). The line is a link with its text as name and a target ≥ 24 px tall (2.4.4, 2.5.8). It is not a live region; a re-read that changes it is not announced. *Check:* in a browser set to America/New_York with the schedule in Europe/Oslo, a screen reader reads "Next haul tomorrow at 00:00 · America/New_York time, link"; with scheduling off, "Scheduling is off, link"; with the zone failing, "▲ Scheduled hauls stopped: the time zone can't be loaded, link", and following it puts focus on the Settings warning block.
+13. **Next haul (2026-12-11):** the Board's "Next haul …" line and Yu's Ready bubble are text and name the zone whenever it differs from the schedule zone, so the time is never heard or seen without it (1.3.1). The line is a link with its text as name and a target ≥ 24 px tall (2.4.4, 2.5.8). It is not a live region; a re-read that changes it is not announced. *Check:* in a browser set to America/New_York with the schedule in Europe/Oslo, a screen reader reads "Next haul tomorrow at 00:00 · America/New_York time, link" (at 480 px and narrower, "· New York time", §9.1 “The phone fold (US-101)”); with scheduling off, "Scheduling is off, link"; with the zone failing, "▲ Scheduled hauls stopped: the time zone can't be loaded, link", and following it puts focus on the Settings warning block.
 14. **Source label and Watch on YouTube (2026-12-11, BR-048):** these follow the admin interface design, “YouTube Attribution — Source Label and Watch on YouTube”:
     - The label's words are visible text before the data (1.3.2).
     - The ⓘ popover is dismissible with Escape, can be hovered, and persists (1.4.13).
@@ -689,7 +806,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 
 - **Near-miss summary per route:** for example "all 11 failed duration longer than 10 min". It would let Yu explain *why* a route is quiet. It needs aggregation over decisions that does not exist today. Owner: product owner, then specifier and architect.
 - ~~**Next scheduled haul time**~~ *(moved into the design on 2026-12-11; see §9.1 and §6.3)*: BR-016 AC6 and AC7 now require the server to report the next scheduled start in a stored schedule zone. Earlier text: "the server would report its next firing time (it alone knows its time zone and last firing), so the Board header and Yu's Ready bubble could say "Next haul {time}" (§9.1). Owner: architect." The server-side read is still the architect's.
-- **Thumbnails for run videos:** *not wanted (owner decision 2026-12-11): the Board and the Journey show Yu cover art instead (§9.1).* ADR-044 (proposed) made the stored thumbnail URL available; the design no longer uses it. Earlier: the run-video API sent no `thumbnail_url`, so every surface showed a parcel placeholder.
+- **Thumbnails for run videos:** not wanted (owner decision): the Board and the Journey show Yu cover art (§9.1). ADR-044, which would have provided the stored thumbnail URL, is parked.
 - **Published time for run videos:** the same endpoints send no published time, so the Journey's "Picked up" stop has none. Owner: architect.
 - **Kept videos on the channel detail:** a list of a channel's videos counted as kept, with their counted-at dates (BR-046 stores the marks). Not designed; owner: product owner, then architect.
 - **Duplicate count per haul:** the haul summary has no separate duplicate count, so the board shows only Turned away and No entry.

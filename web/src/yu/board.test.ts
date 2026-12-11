@@ -30,7 +30,7 @@ describe('routeRowStatus (§9.1)', () => {
   })
   it('flags nothing in {d} days from 14 days on', () => {
     expect(routeRowStatus({ route: old, delivered: 0, daysSinceMatch: 14, now })?.text).toBe('▲ NOTHING IN 14 DAYS')
-    expect(routeRowStatus({ route: old, delivered: 0, daysSinceMatch: 22, now })).toEqual({ text: '▲ NOTHING IN 22 DAYS', tone: 'warn' })
+    expect(routeRowStatus({ route: old, delivered: 0, daysSinceMatch: 22, now })).toEqual({ text: '▲ NOTHING IN 22 DAYS', tone: 'warn', narrowHidden: 'NOTHING IN ' })
   })
   it('reads 30+ days for an old route with no match in the window, and quiet for a new one', () => {
     expect(routeRowStatus({ route: old, delivered: 0, daysSinceMatch: null, now })?.text).toBe('▲ NOTHING IN 30+ DAYS')

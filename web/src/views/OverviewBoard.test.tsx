@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Overview } from './Overview'
+import { zonePlace } from '../lib/schedule'
 import { ToastProvider } from '../components/ToastProvider'
 import type { Overview as OverviewData } from '../api/overview'
 import type { Route, RouteMatchRate, Run, VideoOutcome } from '../types'
@@ -85,7 +86,8 @@ function video(id: string, routeId: string, titled = true): VideoOutcome {
       channel_name: 'Chan', channel_name_availability: 'current_local',
       duration_seconds: 60, duration_availability: 'current_local',
     },
-    route_decisions: [{ id: routeId, route_id: routeId, route_name: routeId, evaluation_order: 1, decision: 'matched' }],
+    route_decisions: [{ id: routeId, route_id: routeId, route_name: routeId, evaluation_order: 1, decision: 'matched', action_counts: { succeeded: 1, failed: 0, deferred: 0, not_attempted: 0 } }],
+    continued_decision_run_ids: [],
   } as VideoOutcome
 }
 
@@ -150,11 +152,11 @@ describe('Departures board', () => {
     expect(rowText(table, /Old stuff/)).toBe('– Old stuff0PARKED')
     expect(rowText(table, /Holding bay/)).toMatch(/^Holding bay \(deferred\)12◷ AFTER \S/)
     expect(rowText(table, /^Errors$/)).toBe('Errors0● CLEAR')
-    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry30 / 7see why →')
+    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry, see why30 / 7see why →')
     expect(within(table).getByRole('link', { name: /Ambient/ })).toHaveAttribute('href', '/routes/r2')
     expect(within(table).getByRole('link', { name: 'Holding bay (deferred)' })).toHaveAttribute('href', '/errors?tab=deferred')
     expect(within(table).getByRole('link', { name: 'Errors' })).toHaveAttribute('href', '/errors')
-    expect(within(table).getByRole('link', { name: 'Turned away / No entry' })).toHaveAttribute('href', '/runs/42?outcome=rejected')
+    expect(within(table).getByRole('link', { name: /^Turned away \/ No entry/ })).toHaveAttribute('href', '/runs/42?outcome=rejected')
     expect(getRunVideos).toHaveBeenCalledWith(42, expect.objectContaining({ outcome: 'accepted' }))
   })
 
@@ -198,6 +200,156 @@ describe('Departures board', () => {
   })
 })
 
+// The phone fold (§9.1 "The phone fold (US-101)"): at 480 px and narrower
+// compact words, one line per row; the words left out stay readable. The
+// width switch is CSS, so these check the markup the CSS acts on and the rules.
+describe('Phone fold layout (≤ 480 px)', () => {
+  const css = readFileSync(join(process.cwd(), 'src/views/board.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const narrow = css.split('@media (max-width: 480px) {')[1].split('\n}\n')[0]
+  const rule = (block: string, sel: string) => [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';')
+
+  it('"▲ NOTHING IN {d} DAYS" shows "▲ {d} DAYS" with "NOTHING IN" visually hidden but read', async () => {
+    renderBoard()
+    const table = await boardRows()
+    const status = within(table).getByRole('rowheader', { name: /Ambient/ }).closest('tr')!.querySelector('td:last-child')!
+    expect(status).toHaveTextContent('▲ NOTHING IN 14 DAYS')
+    expect(status.querySelector('.board-narrow-sr')).toHaveTextContent('NOTHING IN')
+  })
+
+  it('the last-stop tag shows "LAST" and still reads "last stop"', async () => {
+    renderBoard()
+    const table = await boardRows()
+    const tag = within(table).getByRole('link', { name: /New Discoveries/ }).querySelector('.board-tag')!
+    expect(tag).toHaveTextContent('LAST STOP')
+    expect(tag.querySelector('.board-narrow-sr')).toHaveTextContent('STOP')
+  })
+
+  it('Turned away / No entry drops the visible "see why →"; the row link keeps "see why" in its name', async () => {
+    renderBoard()
+    const table = await boardRows()
+    const row = within(table).getByRole('rowheader', { name: /Turned away/ }).closest('tr')!
+    const link = within(row).getByRole('link', { name: /^Turned away/ })
+    expect(link.querySelector('.board-narrow-only-sr')).toHaveTextContent('see why')
+    expect(within(row).getByText('see why →')).toHaveClass('board-narrow-none')
+  })
+
+  it('the header drops its visible "Departures · " prefix; the caption still names the board', async () => {
+    renderBoard()
+    const table = await boardRows()
+    const header = document.querySelector('.ui-board__header')!
+    expect(header.querySelector('.board-narrow-sr')).toHaveTextContent('Departures ·')
+    expect(table.querySelector('caption')).toHaveTextContent('Departures for haul 42')
+  })
+
+  it('the Christmas countdown has a compact form "🎄 {n} DAYS" read as "{n} days to Christmas Eve"', async () => {
+    renderBoard()
+    await boardRows()
+    const compact = document.querySelector('.board-countdown--narrow')!
+    expect(compact.querySelector('[aria-hidden="true"]')).toHaveTextContent('🎄 15 DAYS')
+    expect(compact.querySelector('.sr-only')).toHaveTextContent('15 days to Christmas Eve')
+    expect(screen.getByText('🎄 15 days to Christmas Eve')).toHaveClass('board-narrow-none')
+  })
+
+  // The header's own width depends on whether the countdown is in it, as in a
+  // browser: a decision that re-measures the header after hiding the countdown
+  // finds room again and flips back (PR #40 recheck). A ResizeObserver that
+  // reports on observe, as browsers do, exposes that.
+  function narrowHeader(headerWidth: number) {
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query.includes('max-width: 480px'), media: query, addEventListener: () => {}, removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia
+    const HAUL = 200
+    const COUNTDOWN = 80
+    const shown = (h: HTMLElement) => {
+      const c = h.querySelector<HTMLElement>('.board-countdown--narrow')
+      return c !== null && c.style.visibility !== 'hidden'
+    }
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains('ui-board__header')) return HAUL + (shown(this) ? 8 + COUNTDOWN : 0)
+        return this.classList.contains('board-header-haul') ? HAUL : 0
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('ui-board__header') ? headerWidth : 0
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains('board-countdown--narrow')) return COUNTDOWN
+        return this.classList.contains('board-header-haul') ? HAUL : 0
+      }),
+    ]
+    const RO = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(private cb: () => void) {}
+      observe() { queueMicrotask(() => this.cb()) }
+      disconnect() {}
+      unobserve() {}
+    } as unknown as typeof ResizeObserver
+    return () => { spies.forEach((sp) => sp.mockRestore()); globalThis.ResizeObserver = RO }
+  }
+  const countdownState = () => {
+    const c = document.querySelector<HTMLElement>('.board-countdown--narrow')
+    return c === null ? 'absent' : c.style.visibility === 'hidden' ? 'hidden' : 'shown'
+  }
+
+  it('hides the compact countdown when the header line can\'t hold it, and keeps it hidden', async () => {
+    const restore = narrowHeader(260)
+    renderBoard()
+    await boardRows()
+    await waitFor(() => expect(countdownState()).toBe('hidden'))
+    // Stays hidden after the observer's first report and later checks.
+    await new Promise((r) => setTimeout(r, 50))
+    expect(countdownState()).toBe('hidden')
+    // Hidden from assistive technology too while not shown.
+    expect(document.querySelector('.board-countdown--narrow')).toHaveAttribute('aria-hidden', 'true')
+    restore()
+  })
+
+  it('shows the compact countdown when the header line holds it', async () => {
+    const restore = narrowHeader(300)
+    renderBoard()
+    await boardRows()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(countdownState()).toBe('shown')
+    expect(document.querySelector('.board-countdown--narrow')).not.toHaveAttribute('aria-hidden')
+    restore()
+  })
+
+  it('CSS at ≤ 480 px: compact words, one line per row, no seasonal height, tight spacing', () => {
+    // Visually hidden but read; or not shown at all.
+    expect(rule(narrow, '.board-narrow-sr')).toMatch(/clip-path:\s*inset\(50%\)/)
+    expect(rule(narrow, '.board-narrow-only-sr')).toMatch(/clip-path:\s*inset\(50%\)/)
+    expect(rule(narrow, '.board-narrow-none')).toMatch(/display:\s*none/)
+    expect(rule(css, '.board-narrow-only-sr')).toMatch(/display:\s*none/)
+    expect(rule(css, '.board-wide-none')).toMatch(/display:\s*none/)
+    expect(rule(narrow, '.board-wide-none')).toMatch(/display:\s*inline/)
+    // One line per row: route, count and status in one grid row; counts and statuses never wrap.
+    expect(rule(narrow, '.board-wrap .ui-board__row')).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto/)
+    expect(rule(narrow, '.board-wrap .ui-board__row td')).toMatch(/white-space:\s*nowrap/)
+    // The header is one line, the countdown at its right end.
+    expect(rule(narrow, '.board-wrap .ui-board__header')).toMatch(/flex-wrap:\s*nowrap/)
+    expect(rule(narrow, '.board-countdown--narrow')).toMatch(/margin-left:\s*auto/)
+    // Lights on the top border, snow cap over the top edge: no extra height.
+    const xmas = rule(narrow, '.board-wrap--christmas .ui-board')
+    expect(xmas).toMatch(/border-top:\s*0/)
+    expect(xmas).toMatch(/padding-top:\s*8px/)
+    // Spacing.
+    expect(rule(narrow, '.board-wrap .ui-board')).toMatch(/margin-bottom:\s*8px/)
+    expect(rule(narrow, '.board-delivered')).toMatch(/padding:\s*10px 12px 12px/)
+    expect(rule(narrow, '.board-delivered .source-row')).toMatch(/row-gap:\s*0/)
+    // Rule 1: 28 px rows, one 18 px text line with 5 px above and below.
+    expect(rule(narrow, '.board-wrap .ui-board__row th')).toMatch(/padding:\s*5px 6px/)
+    expect(rule(narrow, '.board-wrap .ui-board__row th')).toMatch(/line-height:\s*18px/)
+    // Rule 7: one counter per width; at ≤ 480 px it sits on the label's line, left.
+    expect(rule(narrow, '.postcards__info .postcards__counter')).toMatch(/display:\s*none/)
+    expect(rule(css, '.postcards__counter--phone')).toMatch(/display:\s*none/)
+    expect(rule(narrow, '.postcards__counter--phone')).toMatch(/display:\s*block/)
+    expect(rule(narrow, '.postcards__counter--phone')).toMatch(/font-size:\s*12\.5px/)
+    expect(rule(narrow, '.postcards__counter--phone')).toMatch(/font-variant-numeric:\s*tabular-nums/)
+    expect(rule(narrow, '.board-delivered .source-row')).toMatch(/column-gap:\s*8px/)
+    expect(rule(narrow, '.board-delivered .source-row > .ui-panel__title')).toMatch(/flex-basis:\s*100%/)
+  })
+})
+
 describe('Latest production haul', () => {
   // A simulation is never a delivery (design §9.1, §6.2): the Board reads the
   // latest finished production haul even when a test drive is newer.
@@ -207,7 +359,7 @@ describe('Latest production haul', () => {
     listRuns.mockResolvedValue([drive, run])
     renderBoard()
     const table = await boardRows()
-    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry30 / 7see why →')
+    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry, see why30 / 7see why →')
     expect(getRunVideos).toHaveBeenCalledWith(42, expect.anything())
     expect(getRunVideos).not.toHaveBeenCalledWith(50, expect.anything())
     const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
@@ -239,7 +391,7 @@ describe('Board reading order (§9.1, decision by General 2026-12-10)', () => {
     renderBoard()
     await boardRows()
     const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
-    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    await within(panel).findAllByText('Postcard 1 of 3')
     const order = [
       screen.getByRole('table', { name: 'Departures for haul 42' }),
       panel,
@@ -263,35 +415,36 @@ describe('Board reading order (§9.1, decision by General 2026-12-10)', () => {
 })
 
 describe('Just delivered', () => {
-  it('lists the delivered videos with thumbnails, a placeholder and journey links', async () => {
+  it('shows the postcard stack of the latest haul, numbered by today\'s board, with Yu cover art', async () => {
     renderBoard()
-    const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
-    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    const panel = (await screen.findByRole('region', { name: 'Just delivered' }))
+    await within(panel).findAllByText('Postcard 1 of 3')
     expect(within(panel).getByRole('link', { name: 'Video a' })).toHaveAttribute('href', '/runs/42/video/a')
-    expect(within(panel).getAllByText('Chan')).toHaveLength(3)
-    // A title the depot no longer holds says so; the video ID is never passed off as a title.
-    expect(within(panel).getByRole('link', { name: 'Video title unavailable — local metadata expired' })).toHaveAttribute('href', '/runs/42/video/b')
-    // The API sends no thumbnail: every item shows the parcel placeholder.
+    expect(within(panel).getByText('Chan · 1:00')).toBeInTheDocument()
+    expect(within(panel).getByText('→ route 01 · r1')).toBeInTheDocument()
+    expect(panel.querySelector('.postcard__postmark')).toHaveTextContent(/^ROUTE 01/)
+    // No YouTube image anywhere: the picture is YuHaul's own art.
     expect(panel.querySelectorAll('img')).toHaveLength(0)
-    expect(panel.querySelectorAll('.board-delivered__thumb--placeholder')).toHaveLength(3)
-    expect(within(panel).getAllByText('→ route 01')).toHaveLength(2)
+    expect(panel.querySelector('.postcard--top svg.cover-art')).not.toBeNull()
+    // The next titles include one the depot no longer holds; the video ID is never passed off as a title.
+    const next = within(panel).getByRole('list', { name: 'Up next' })
+    expect(within(next).getByRole('button', { name: 'Show postcard 2: Video title unavailable — local metadata expired · Video ID b' })).toBeInTheDocument()
+    expect(within(panel).getByRole('link', { name: 'All 3 in haul 42 ›' })).toHaveAttribute('href', '/runs/42?outcome=accepted')
   })
 
   // BR-048: the label follows the heading, before the data; each video has
   // Watch on YouTube, and the title still opens the Journey.
-  it('credits YouTube after its heading and offers each video on YouTube', async () => {
+  it('credits YouTube and YuHaul\'s art after its heading and offers the top postcard on YouTube', async () => {
     renderBoard()
-    const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
-    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    const panel = await screen.findByRole('region', { name: 'Just delivered' })
+    await within(panel).findAllByText('Postcard 1 of 3')
     const info = within(panel).getByRole('button', { name: 'About the sources' })
-    expect(info).toHaveAccessibleDescription('Titles and channel names come from YouTube.')
-    expect(within(panel).getByText('from YouTube')).toBeInTheDocument()
-    const order = Array.from(panel.querySelectorAll('h2, button, a')).map((e) => e.textContent)
-    expect(order.slice(0, 3)).toEqual(['Just delivered', 'ⓘ', 'Video a'])
-    const watch = within(panel).getByRole('link', { name: 'Watch on YouTube: Video a (opens in a new tab)' })
-    expect(watch).toHaveAttribute('href', 'https://www.youtube.com/watch?v=a')
-    expect(within(panel).getByRole('link', { name: 'Watch on YouTube: video b (opens in a new tab)' })).toBeInTheDocument()
-    expect(within(panel).getByRole('link', { name: 'Video a' })).toHaveAttribute('href', '/runs/42/video/a')
+    expect(info).toHaveAccessibleDescription('Titles and channel names come from YouTube. Cover art is drawn by YuHaul.')
+    expect(within(panel).getByText('from YouTube · art by YuHaul')).toBeInTheDocument()
+    const order = Array.from(panel.querySelectorAll('h2, button, a:not([tabindex="-1"])')).map((e) => e.textContent)
+    expect(order.slice(0, 4)).toEqual(['Just delivered', 'ⓘ', 'Video a', 'Watch on YouTube ↗'])
+    expect(within(panel).getAllByRole('link', { name: /^Watch on YouTube/ })).toHaveLength(1)
+    expect(within(panel).getByRole('link', { name: 'Watch on YouTube: Video a (opens in a new tab)' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=a')
     // The departures board shows nothing from YouTube.
     expect(screen.getAllByRole('button', { name: 'About the sources' })).toHaveLength(1)
   })
@@ -401,7 +554,12 @@ describe('Next haul on the Board', () => {
     getOverview.mockResolvedValue({ ...overview, schedule_status: { state: 'on', enabled: true, next_run_at: withOffset(next, localOffset + 60), zone } })
     renderBoard()
     const viewer = Intl.DateTimeFormat().resolvedOptions().timeZone
-    expect(await screen.findByRole('link', { name: `Next haul today at ${clock} · ${viewer} time` })).toBeInTheDocument()
+    const link = await screen.findByRole('link', { name: /^Next haul today at / })
+    // Wider than 480 px the full zone name; at 480 px and narrower its place (only one is displayed).
+    // (In a zone such as UTC both forms read the same.)
+    expect(link.querySelector('.board-narrow-none')!.textContent).toBe(` · ${viewer} time`)
+    expect(link.querySelector('.board-wide-none')!.textContent).toBe(` · ${zonePlace(viewer)} time`)
+    expect(link.textContent!.startsWith(`Next haul today at ${clock}`)).toBe(true)
   })
 
   it('says scheduling is off, and shows no line when the read has no schedule', async () => {

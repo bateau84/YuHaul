@@ -29,6 +29,12 @@
   color: var(--board-warn);
 }
 
+/* The phone fold (§9.1 "The phone fold (US-101)"): parts that read
+   differently at 480 px and narrower. Wider, the narrow forms aren't shown. */
+.board-wide-none,
+.board-narrow-only-sr,
+.postcards__counter--phone { display: none; }
+
 .board-tag {
   margin-left: 6px;
   font-size: 0.75rem;
@@ -118,40 +124,120 @@
 .board-phase__mark--pulse { animation: board-pulse 1.6s ease-in-out infinite; color: var(--orange-text); }
 
 .board-delivered { position: relative; overflow: hidden; }
-.board-delivered__list {
+/* Just delivered: the postcard stack (§9.1). The section's height never
+   depends on the count. Cards: cream paper, 6 px border, the top one at -2deg,
+   up to three behind fanned at +6, -5 and +10 deg. */
+.postcards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: 'stack info' 'stack controls';
+  align-items: start;
+  column-gap: 26px;
 }
-.board-delivered__item {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
+/* The stack box holds the whole fan (the rotated cards behind included), so
+   nothing in it reaches the text or the buttons; those also sit above it. */
+.postcards__stack { grid-area: stack; position: relative; width: 330px; height: 228px; }
+.postcards__info { grid-area: info; position: relative; z-index: 4; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: break-word; }
+.postcards__controls { grid-area: controls; position: relative; z-index: 4; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.postcards__counter, .postcards__meta, .postcards__route, .postcards__watch { margin: 0; }
+.postcards__watch { font-size: 0.875rem; }
+.postcards__route { font-size: 0.875rem; }
+.postcards__title { font: 700 1rem/1.3 ui-rounded, system-ui, sans-serif; }
+.postcards__buttons { display: flex; gap: 8px; }
+.postcards__button { min-height: 36px; }
+.postcards__button[aria-disabled='true'] { opacity: 0.55; cursor: default; }
+.postcards__next-label { margin: 4px 0 0; }
+.postcards__next ul { margin: 0; padding: 0; list-style: none; }
+/* Up next titles: a short list, not links (ink, underline only on hover and focus). */
+.postcards__next-button {
+  min-height: 24px; padding: 2px 0; border: 0; background: none; color: var(--ink);
+  font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer;
 }
-.board-delivered__thumb {
-  flex: none;
-  width: 96px;
-  height: 54px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: var(--panel);
+.postcards__next-button:hover, .postcards__next-button:focus-visible { text-decoration: underline; }
+/* The cards behind are inert (§9.1): no link, no focus, a click does nothing. */
+.postcard--behind { pointer-events: none; }
+.postcards__all { font-weight: 700; }
+
+.postcard {
+  position: absolute;
+  left: 8px;
+  top: 12px;
+  width: 288px;
+  height: 176px;
+  display: block;
+  background: #fffaf2;
+  border-radius: 4px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  color: #2b1a05;
+  line-height: 0;
 }
-.board-delivered__thumb--placeholder {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--paper);
-  border: 1px solid var(--ink-faint);
-  font-size: 1.5rem;
+.postcard__paper { position: absolute; inset: 6px; display: block; }
+.postcard__picture { display: block; width: 100%; height: 150px; overflow: hidden; border-radius: 2px; background: var(--board-cell, #2c2a25); }
+.postcard__picture .cover-art { display: block; width: 100%; height: 100%; }
+.cover-art--fallback { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 2rem; line-height: 1; background: #2c2a25; }
+.postcard--top { transform: rotate(-2deg); z-index: 3; }
+.postcard--behind-1 { transform: rotate(6deg) translate(14px, 4px); z-index: 2; }
+.postcard--behind-2 { transform: rotate(-5deg) translate(-4px, 6px); z-index: 1; }
+.postcard--behind-3 { transform: rotate(10deg) translate(20px, 10px); z-index: 0; }
+.postcard__duration { position: absolute; right: 2px; bottom: 0; font: 600 10px/1 ui-monospace, monospace; color: #7a5523; }
+.postcard__stamp {
+  position: absolute; left: 0; bottom: -2px; width: 18px; height: 14px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1.5px dotted #b42318; background: #fffaf2; font-size: 10px; line-height: 1;
 }
-.board-delivered__text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.postcard__postmark {
+  position: absolute; right: -16px; top: -18px; width: 58px; height: 58px; border-radius: 50%;
+  border: 2px solid #b42318; color: #b42318; background: rgba(255, 250, 242, 0.8);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  font: 700 9px/1.2 ui-monospace, monospace; transform: rotate(14deg);
+}
+
+@media (max-width: 1023px) {
+  /* Phones (§9.1 "Board context"): the 160 × 90 card on the left with its
+     text beside it; buttons and the "All" link on one full-width line under
+     them; no next-titles list. */
+  .postcards { grid-template-areas: 'stack info' 'controls controls'; column-gap: 12px; }
+  .postcards__stack { width: 192px; height: 142px; }
+  .postcard { left: 4px; top: 10px; width: 160px; height: 104px; }
+  .postcard__paper { inset: 5px; }
+  .postcard__picture { height: 80px; }
+  .postcard__postmark { width: 44px; height: 44px; font-size: 7px; right: -10px; top: -14px; }
+  .postcards__title { font-size: 0.875rem; }
+  .postcards__controls { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .postcards__button { min-height: 44px; }
+  .postcards__next { display: none; }
+  /* The source label takes its own line under the heading, right-aligned (§9.1). */
+  .board-delivered .source-row .source-label { flex-basis: 100%; justify-content: flex-end; min-height: 24px; }
+}
+
+@media (max-width: 399px) {
+  /* Narrow phones (§9.1): a 128 × 72 picture and a tighter fan, so the stack
+     takes at most 150 px and the text column keeps at least 120 px at 320 px;
+     "All n in haul" on its own line under the buttons. */
+  .postcards { column-gap: 8px; }
+  .postcards__stack { width: 150px; height: 124px; }
+  .postcard { left: 2px; top: 8px; width: 140px; height: 98px; }
+  .postcard__picture { height: 72px; }
+  .postcard--behind-1 { transform: rotate(4deg) translate(4px, 3px); }
+  .postcard--behind-2 { transform: rotate(-3deg) translate(-1px, 4px); }
+  .postcard--behind-3 { transform: rotate(6deg) translate(2px, 6px); }
+  .postcards__all { flex-basis: 100%; }
+}
+
+/* Flipping (§9.1 "Flipping"): only on a press, only in Cozy and Lively. The
+   top card slides 24 px aside and fades in about 200 ms while the next one
+   settles from its fanned angle. Still, reduced motion and Pause swap at once
+   (the leaving copy is never rendered). */
+@keyframes postcard-leave-next { to { transform: rotate(-2deg) translateX(-24px); opacity: 0; } }
+@keyframes postcard-leave-previous { to { transform: rotate(-2deg) translateX(24px); opacity: 0; } }
+@keyframes postcard-arrive { from { transform: rotate(6deg) translate(14px, 4px); } to { transform: rotate(-2deg); } }
+.postcard--leaving { z-index: 4; transform: rotate(-2deg); pointer-events: none; }
+.postcards:not([data-motion='still']) .postcard--leaving-next { animation: postcard-leave-next 0.2s ease-out 1 forwards; }
+.postcards:not([data-motion='still']) .postcard--leaving-previous { animation: postcard-leave-previous 0.2s ease-out 1 forwards; }
+.postcards:not([data-motion='still']) .postcard--arriving { animation: postcard-arrive 0.2s ease-out 1; }
+@media (prefers-reduced-motion: reduce) {
+  .postcard--leaving, .postcard--arriving { animation: none !important; }
+  .postcard--leaving { display: none; }
 }
 
 .board-muted { color: var(--ink-muted); font-size: 0.875rem; }
@@ -181,7 +267,7 @@
   .board-wrap .ui-board__row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: baseline;
+    align-items: center;
     margin-bottom: 3px;
     font-size: 0.8125rem;
   }
@@ -189,12 +275,37 @@
     background: var(--board-cell);
     border-radius: 4px;
   }
+  /* Rule 1: 28 px rows, one 18 px line with 5 px above and below; the 3 px
+     gap between rows holds the focus ring. */
   .board-wrap .ui-board__row th,
-  .board-wrap .ui-board__row td { padding: 6px; background: transparent; border-top: 0; }
+  .board-wrap .ui-board__row td { padding: 5px 6px; line-height: 18px; background: transparent; border-top: 0; }
   .board-wrap .ui-board__row--separator { border-top: 2px dashed var(--board-muted); margin-top: 6px; }
-  .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; }
-  .board-wrap .ui-board { padding: 8px; margin-bottom: 12px; }
-  .board-wrap--christmas .ui-board { padding-top: 16px; }
+  /* The header is one line: the haul, and the compact countdown at its right end. */
+  .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  .board-header-haul { flex-shrink: 0; }
+  .board-wrap .ui-board { padding: 8px; margin-bottom: 8px; }
+  .board-countdown--narrow { margin-left: auto; flex-shrink: 0; }
+  /* Compact words: left-out words stay readable (visually hidden), others go. */
+  .board-wide-none { display: inline; }
+  .board-narrow-none { display: none; }
+  .board-narrow-sr,
+  .board-narrow-only-sr {
+    display: inline;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Seasonal decoration adds no height: the lights sit on the top border and
+     the snow cap overlaps the top edge. */
+  .board-wrap--christmas .ui-board {
+    border-top: 0;
+    padding-top: 8px;
+    box-shadow: inset 0 3px 0 #fbfdff, 0 -2px 0 #e6eef7;
+    background-position: 0 -2px, 18px -2px;
+  }
   /* The header already names the haul; the caption stays for screen readers. */
   .board-wrap .ui-board__caption {
     position: absolute;
@@ -204,14 +315,15 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .board-delivered { padding: 12px; }
+  .board-delivered { padding: 10px 12px 12px; }
   .board-delivered .ui-panel__title { margin-bottom: 8px; }
-  /* With the source label the heading sits in a row: keep the same 8 px gap (US-101 fold). */
-  .board-delivered .source-row { margin-bottom: 8px; }
-  .board-delivered .source-row > .ui-panel__title { margin-bottom: 0; }
-  .board-delivered__thumb { width: 64px; height: 36px; }
-  .board-delivered__text { flex-direction: row; flex-wrap: wrap; column-gap: 6px; }
-  .board-delivered__text > a { flex-basis: 100%; }
+  /* The source label's line follows the heading with no extra gap (US-101 fold). */
+  .board-delivered .source-row { margin-bottom: 6px; row-gap: 0; column-gap: 8px; }
+  .board-delivered .source-row > .ui-panel__title { margin-bottom: 0; flex-basis: 100%; }
+  /* Rule 7: the counter on the label's line, at its left; the label at its right. */
+  .postcards__counter--phone { display: block; margin: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .board-delivered .source-row .source-label { flex-basis: auto; margin-left: auto; }
+  .postcards__info .postcards__counter { display: none; }
   .board-wrap .ui-board__row td { text-align: right; white-space: nowrap; }
   .board-wrap .ui-board__row td:nth-child(3) { font-size: 0.6875rem; }
   .board-wrap .board-tag { font-size: 0.625rem; }
