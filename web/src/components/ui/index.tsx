@@ -18,6 +18,8 @@ export interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   headingLevel?: 2 | 3 | 4
   as?: 'section' | 'div'
   // A source label (BR-048) that sits in the heading row, after the heading.
+  // Pass it (even as false) to keep the heading in that row while the label
+  // comes and goes, so the heading element is never replaced.
   label?: ReactNode
 }
 
@@ -27,7 +29,7 @@ export function Panel({ title, headingLevel = 2, as = 'section', className, labe
   const heading = title !== undefined && <Heading className="ui-panel__title">{title}</Heading>
   return (
     <Tag className={cx('ui-panel', className)} {...rest}>
-      {label ? <div className="source-row">{heading}{label}</div> : heading}
+      {label !== undefined ? <div className="source-row">{heading}{label}</div> : heading}
       {children}
     </Tag>
   )
