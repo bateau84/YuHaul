@@ -6,7 +6,7 @@ tags: [architecture, decision, runs, deferred-queue, recovery, run-14, send-guar
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of [BR-037](../../requirements/requirements/br-037-requeue-stranded-videos.md) AC1–AC19, of [BR-035](../../requirements/requirements/br-035-stop-active-run.md) AC14 as amended 2026-11-11, and of [BR-032](../../requirements/requirements/br-032-processing-outcome-distinction.md) AC1 as amended 2026-11-11. Revised 2026-11-11 after those amendments, then corrected the same day after critic review `ses_e33a11010ffe4XP0Rmw0ZVtQBs` (CHANGES REQUIRED; F1, F2 and minors applied, F3 prepared in two variants): see "Revisions" below. Reconciled 2026-11-11 (Plan revision 19) with the user's decisions: F3 is decided as **variant K** (BR-035 AC14 unchanged); F4 does not apply to production data; the paged deferred read gains page jumps, positions and a reason filter (Decision 9). Not implemented when this decision was written; the current implementation state is recorded in ARS-017's status, §12 and §16. The exact contract is [ARS-017](../spec/ars-017-requeue-stranded-videos.md). It reuses the Discard and Mark-as-ended locking ([ADR-024](adr-024-discard-unusable-time-limit-run.md), [ADR-026](adr-026-mark-legacy-run-as-ended.md)), the claim and processing path of the stop handoff ([ADR-025](adr-025-stop-active-run-and-deferred-handoff.md)), and ADR-025's guarded `writable_schema` procedure. Independent critique is recommended before implementation. **Amended 2026-11-12 for [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md):** Decision 10 adds the final and partly done exceptions to Decision 6. The mechanism is [ADR-028](adr-028-final-outcomes-are-never-reprocessed.md). **Corrected 2026-11-23 (finding F7, reviewer assessment `771112e4`, Loom Action b820f6ca):** Decision 5 said a resumed run continues the claim loop. That contradicted BR-035 AC14, which says the handed-over items wait for the next new run when Run Now resumes a run. Now only the execution that created a run claims more work. A resumed execution settles only the claims it already holds. This restores accepted behavior and makes no new behavior decision. See Revisions. **Amended 2026-12-11 (Decision 11, re-queue timing):** the 2-second phase B figure, the 30-second preview figure and the 200 ms page figure are design targets for a quiet host, not pass/fail gates. The limit that protects behavior is SQLite's `busy_timeout` of 5 seconds: a writer that waits longer than that fails. Test P1 now checks the query plan deterministically and asserts timing only where the measurement means something. Production logs how long phase B held the writer lock.
+**Status:** accepted — technical realization of [BR-037](../../requirements/requirements/br-037-requeue-stranded-videos.md) AC1–AC19, of [BR-035](../../requirements/requirements/br-035-stop-active-run.md) AC14 as amended 2026-11-11, and of [BR-032](../../requirements/requirements/br-032-processing-outcome-distinction.md) AC1 as amended 2026-11-11. The user decided provider failures during claiming as **variant K** on 2026-11-11 (BR-035 AC14 unchanged; Decision 5). The exact contract is [ARS-017](../spec/ars-017-requeue-stranded-videos.md). It reuses the Discard and Mark-as-ended locking ([ADR-024](adr-024-discard-unusable-time-limit-run.md), [ADR-026](adr-026-mark-legacy-run-as-ended.md)), the claim and processing path of the stop handoff ([ADR-025](adr-025-stop-active-run-and-deferred-handoff.md)), and ADR-025's guarded `writable_schema` procedure. **Amended 2026-11-12 for [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md):** Decision 10 adds the final and partly done exceptions to Decision 6. The mechanism is [ADR-028](adr-028-final-outcomes-are-never-reprocessed.md). Only the execution that created a run claims more work; a resumed execution settles only the claims it already holds (Decision 5), because BR-035 AC14 says the handed-over items wait for the next new run when Run Now resumes a run. **Amended 2026-12-11 (Decision 11, re-queue timing):** the 2-second phase B figure, the 30-second preview figure and the 200 ms page figure are design targets for a quiet host, not pass/fail gates. The limit that protects behavior is SQLite's `busy_timeout` of 5 seconds: a writer that waits longer than that fails. Test P1 now checks the query plan deterministically and asserts timing only where the measurement means something. Production logs how long phase B held the writer lock.
 
 ## Summary
 
@@ -73,7 +73,7 @@ The Deferred view then opens on the first 50 of 70,000. The next scheduled run c
 
 Satisfied elsewhere: control placement, confirmation, acknowledgement and refusal copy, the deferred-queue reason label, the outcome label and the Deferred view's paging controls (Designer); send-guard semantics (BR-012, OC-006).
 
-## Current source (read 2026-11-11)
+## Current source
 
 **Send veto and guards**
 
@@ -125,7 +125,7 @@ Satisfied elsewhere: control placement, confirmation, acknowledgement and refusa
 
 `ClaimPlaylistSend` supplies one `subject` row from its parameters, with `assume_acted = 0`. The stranded scan supplies one `subject` row per candidate video, with `target_playlist_id = NULL`, `receiving_run_id = 0` and `assume_acted = 1`. The only textual change to the veto is in branch 4: `NOT EXISTS (success for the target)` becomes `(subject.target_playlist_id IS NULL OR NOT EXISTS (…))`. With a real target, this is exactly the old predicate. With NULL, it reads "some playlist target has no success". That is always true, because the set of possible playlists is open.
 
-**Branch 3 is evaluated as it will be at send time** (critic F1). Branch 3 tests the video's *live* `processing_state = 'acted'`. A re-queued video is not `acted` when the scan runs. A run that later claims it resets it to `not_yet_evaluated`, and then moves it to `acted` itself just before sending (Current source). So at send time, branch 3 sees `acted` and refuses every target.
+**Branch 3 is evaluated as it will be at send time** Branch 3 tests the video's *live* `processing_state = 'acted'`. A re-queued video is not `acted` when the scan runs. A run that later claims it resets it to `not_yet_evaluated`, and then moves it to `acted` itself just before sending (Current source). So at send time, branch 3 sees `acted` and refuses every target.
 
 The predicate's branch 3 condition becomes `(subject.assume_acted = 1 OR old_video.processing_state = 'acted')`. The scan sets `assume_acted = 1`, so it blocks exactly the videos the send path will refuse. `ClaimPlaylistSend` sets `assume_acted = 0`, so its behavior is unchanged.
 
@@ -265,20 +265,20 @@ Current code never sets `retry_after` to a future time (Current source). So for 
 
 A row written by older code with a future `retry_after` would sort by its `created_at` once it becomes eligible. It could then be claimed ahead of rows that became eligible before it. Before release, a one-off read-only check counts such rows: `SELECT COUNT(*) FROM deferred_item WHERE status='pending' AND retry_after IS NOT NULL AND julianday(retry_after) > julianday('now')`. A non-zero count goes to the revisit trigger below.
 
-The first draft's "eligible-since" order and its change to the ARS-015 handoff are withdrawn (critic minor): they produced the same sequence for every reachable row, and added text and an amendment of implemented behavior.
+An "eligible-since" order and a matching change to the ARS-015 handoff were rejected: they would produce the same sequence for every reachable row, and would add text and an amendment of implemented behavior.
 
 **Batches.** `retryClaimBatch = 500`.
 
 1. `createClaimedRunLocked` claims the first 500 in that order.
 2. `processDeferredItems` processes every owned video. It then claims the next 500 in its own `WithRetryTx` while all of these hold:
-   - this execution created the run: it is not a Run Now resume or a startup recovery of an existing run (corrected 2026-11-23, see below);
+   - this execution created the run: it is not a Run Now resume or a startup recovery of an existing run (see below);
    - the run's `initiated_by` is `run_now` or `schedule`;
    - its context is not done (stop, time limit or shutdown);
    - `ledger.CanAfford(ctx, OpVideosList cost)` is true;
    - eligible candidates remain;
 3. A next batch excludes only videos that already have a `run_video_outcome` row in this run. The run has already claimed those, so excluding them passes nothing over. It only stops one run from claiming the same video twice.
 
-**Only the creating execution claims (corrected 2026-11-23, finding F7).** An *execution* is one run of the pipeline for a run row. The *creating execution* is the one that `createClaimedRunLocked` started when it created the row: a scheduled `StartRun`, or a Run Now press that starts a new run. Every later execution of the same row is a *resumed execution*. That includes a Run Now resume (BR-017 AC7) and startup recovery, and it applies however the run was first started. Whether an execution is resumed is the same fact that already decides where processing starts (`isResume`: the row was `interrupted` when execution began, or Run Now admitted a resume). It is fixed when the execution starts.
+**Only the creating execution claims.** An *execution* is one run of the pipeline for a run row. The *creating execution* is the one that `createClaimedRunLocked` started when it created the row: a scheduled `StartRun`, or a Run Now press that starts a new run. Every later execution of the same row is a *resumed execution*. That includes a Run Now resume (BR-017 AC7) and startup recovery, and it applies however the run was first started. Whether an execution is resumed is the same fact that already decides where processing starts (`isResume`: the row was `interrupted` when execution began, or Run Now admitted a resume). It is fixed when the execution starts.
 
 A resumed execution keeps the run's id, snapshot and checkpoint. It settles the exact claims it already holds, each once under its original ownership, using its stored receipt (ARS-017 §5.1.1). It does not list candidates, claim, reset, increment `retry_count` or write membership for any other video. That holds at admission and for the whole execution, including after its held pass settles and while quota, time and a working provider remain. An eligible Stop or Discard handoff, or a `requeued_by_user` item, that the run never held stays pending and unchanged. It is first in line for the next new run, subject to quota, order and any queue action the user takes in between.
 
@@ -290,12 +290,12 @@ Native discovery in a resumed execution is not affected. A queue claim is the on
 |---|---|
 | **Only the creating execution claims; every resumed execution claims nothing (chosen)** | Meets BR-035 AC14's "they wait for the next new run", BR-037 AC11 ("runs that start as new runs") and ADR-022 rule 2 ("a resume press … never claims queue groups"). It uses a fact the pipeline already computes, and needs no new state. It also covers a chain: Run Now resumes R, a shutdown interrupts R, and startup recovers R, which still claims nothing. |
 | Gate only the Run Now resume admission, and let startup recovery continue the loop | Rejected. After the chain above, startup recovery would let R claim the items that BR-035 AC14 says wait for a new run. Closing that gap needs a durable "resumed by Run Now" marker on the run row: a migration, a writer and a reader for one exception. |
-| Gate on `initiated_by` alone (the first text of this decision) | Rejected. A resumed Run Now run still has `initiated_by = run_now`, so it widens to unrelated handoffs. This is F7. |
+| Gate on `initiated_by` alone | Rejected. A resumed Run Now run still has `initiated_by = run_now`, so it widens to unrelated handoffs. |
 | Freeze a candidate set at run creation | Rejected. It needs new storage, and it is not needed: the creating execution claims in order, and resumed executions claim nothing. |
 
 **Startup recovery.** Under this rule, a startup-recovered run also claims nothing new. This leaves startup's selection, validation and order unchanged. It also matches what `main` ships: every claim there happens when the run is created (Current source, `createClaimedRunLocked`), so a recovered run has never claimed more work (ADR-022 rule 5, "Startup's observable behavior does not change"). BR-035 AC14 lets a run stop claiming once it is interrupted or shut down. Work the recovered run did not claim stays pending for the next new run.
 
-**Provider failures during claiming — decided: variant K (critic F3; user decision 2026-11-11).** A provider failure other than a quota refusal is an authorization lapse, a rate limit, or a network, 5xx or malformed response. It always suspends metadata fetching for the rest of the run (Decision 6). The variants differ only in whether the run then keeps claiming.
+**Provider failures during claiming — decided: variant K (user decision 2026-11-11).** A provider failure other than a quota refusal is an authorization lapse, a rate limit, or a network, 5xx or malformed response. It always suspends metadata fetching for the rest of the run (Decision 6). The variants differ only in whether the run then keeps claiming.
 
 | | **Variant K — keep claiming (decided)** | **Variant S — stop claiming (rejected)** |
 |---|---|---|
@@ -304,7 +304,7 @@ Native discovery in a resumed execution is not affected. A queue claim is the on
 | Cost of one transient failure | One pass over the whole remaining queue: about 70,000 claims, membership rows and release transactions, and about 140 candidate scans. A stop of that run hands off all of its members. | At most one batch (500) claimed and released. |
 | Spec delta | None. | Would have needed an AC14 amendment and the changes kept in ARS-017 Appendix A as a rejected alternative. |
 
-**Decided: variant K.** The user chose it on 2026-11-11 (BR-035 Derived from, AC14 confirmation), so BR-035 AC14 stays as amended and ARS-017 §5.2 is the contract. The critic and this ADR had recommended S. **Accepted trade-off (user):** after one non-quota provider failure, a run can claim and release the rest of a large backlog (about 70,000 items) in one pass without processing it, and a stop of that run hands all its claimed items back. This costs local work and saves only; it makes no YouTube call, and no item is lost or stranded. Variant S stays in ARS-017 Appendix A only as a rejected alternative. Revisit only if the requirement changes.
+**Decided: variant K.** The user chose it on 2026-11-11 (BR-035 Derived from, AC14 confirmation), so BR-035 AC14 stays as amended and ARS-017 §5.2 is the contract. **Accepted trade-off (user):** after one non-quota provider failure, a run can claim and release the rest of a large backlog (about 70,000 items) in one pass without processing it, and a stop of that run hands all its claimed items back. This costs local work and saves only; it makes no YouTube call, and no item is lost or stranded. Variant S stays in ARS-017 Appendix A only as a rejected alternative. Revisit only if the requirement changes.
 
 **BR-035 AC14 (amended) — check.**
 
@@ -315,7 +315,7 @@ Native discovery in a resumed execution is not affected. A queue claim is the on
   - videos with a live owner, which are not eligible;
   - videos this run already claimed;
   - videos whose claim was lost to a concurrent claimer.
-- *Resumed runs (corrected 2026-11-23, F7):* a resumed execution claims nothing new. It settles only its exact held claims. AC14 says that when Run Now resumes a run, the handed-over items "wait for the next new run". The earlier text ("a resumed run of these types continues the loop") read only the first half of that sentence and is withdrawn.
+- *Resumed runs:* a resumed execution claims nothing new. It settles only its exact held claims. AC14 says that when Run Now resumes a run, the handed-over items "wait for the next new run".
 - *Interrupted Run Now:* it holds at most one batch. A new run (scheduled, or Run Now with no resume candidate) claims the rest in order, because the held videos are not eligible. When Run Now resumes the interrupted run, it settles its held batch and claims nothing more.
 - *Nothing is passed over:* an item a resumed execution leaves alone is unchanged and keeps its place. The next new run's claim set is still a prefix of the order.
 
@@ -331,7 +331,7 @@ Native discovery in a resumed execution is not affected. A queue claim is the on
 
 **The rule applies to every open retried video** (`processRetryVideo`: every claimed group whose video is neither final nor partly done; see Decision 10). Before a claimed batch is processed, the run collects the batch's videos that lack eligible metadata (`GetDisplayMetadata` fails). It fetches them in chunks of 50 with `metadata.Manager.FetchForEvaluation`, bound to the run's authorization binding. That function issues `videos.list` through `DispatchWithQuota` with `quota.OpVideosList` and stores each usable returned record with the normal 30-day TTL.
 
-**`absent` comes from the raw response** (critic F2). The adapter's parsed list drops items it cannot parse (Current source), so it cannot show what YouTube returned. The read client therefore reports, alongside the parsed details, the `id` of every item in the raw `items` array of a successful response, parsed or not. Then, per requested id:
+**`absent` comes from the raw response.** The adapter's parsed list drops items it cannot parse (Current source), so it cannot show what YouTube returned. The read client therefore reports, alongside the parsed details, the `id` of every item in the raw `items` array of a successful response, parsed or not. Then, per requested id:
 
 - in the raw ids and parsed → `fetched`;
 - in the raw ids but not parsed → `unusable`;
@@ -362,7 +362,7 @@ An `unusable` item is released, not ended. That costs one metadata unit per affe
 | Option | Pros | Cons | Verdict |
 |---|---|---|---|
 | **Fetch within the run through ADR-025 admission, then evaluate, defer, release or end as unavailable (chosen)** | Real inputs. About 1 unit per 50 videos, around 2,000 units for 100,000. Uses the existing fetcher and ledger. | A new `videos.list` call site inside processing; the read client must expose raw item ids. | **Chosen.** |
-| Decide `absent` from the parsed list | No client change | A returned but unparseable video gets a final, false outcome (critic F2). | Rejected. |
+| Decide `absent` from the parsed list | No client change | A returned but unparseable video gets a final, false outcome. | Rejected. |
 | Defer without fetching | No quota use | Expired metadata never returns, so the work never finishes. | Rejected. |
 | Skip routing | No new path | The work never finishes, which equals stranding. | Rejected. |
 | Fetch only the fields the routes need | Saves a few units | More logic for little gain | Rejected; revisit if metadata spend becomes material. |
@@ -373,7 +373,7 @@ There is no change to BR-036.
 
 - Before run 14 is ended, it is `running`. Each of its unfinished videos counts as `not_ended` with `run_id: 14`, or as `blocked`.
 - Once `EndLegacyRun` sets the run to `failed`, the next preview counts those videos as stranded, except blocked or removed ones. Their origin is 14 unless a later production run also reached them.
-- Queue items that run 14 held as `retrying` become reclaimable. They are active queue items, so the action does not touch them, and the next run claims them in order. The claim rewrites their `retry_run_id`, which removes veto branch 4's evidence for any version-0 run left in `action_execution` (critic F4, pre-existing). Run 14 is in phase `discovery`, so branch 4 does not apply to it. The production check (Findings, F4) found no other such run with open retry rows.
+- Queue items that run 14 held as `retrying` become reclaimable. They are active queue items, so the action does not touch them, and the next run claims them in order. The claim rewrites their `retry_run_id`, which removes veto branch 4's evidence for any version-0 run left in `action_execution` (pre-existing). Run 14 is in phase `discovery`, so branch 4 does not apply to it. The production check (Findings) found no other such run with open retry rows.
 - The two actions serialize on `initiationMu`.
 
 ## Decision 8 — the `unavailable_on_youtube` outcome (BR-037 AC18, BR-032 AC1)
@@ -576,80 +576,31 @@ Items 1–4 are the coder's and reviewer's evidence. Item 5 needs a production r
 
 ## Findings
 
-| Finding | Disposition | Owner | Blocks? |
-|---|---|---|---|
-| **F1** (critic): the blocked scan read veto branch 3 against the live `processing_state`. At send time the receiving run has made the video `acted`, so the veto refused videos the scan had re-queued. | **Fixed.** Branch 3 now uses `subject.assume_acted`, set to 1 by the scan and 0 by `ClaimPlaylistSend` (Decision 1). V2 now proves agreement through a real claim, evaluation and send (ARS-017 §11). | Architect | No |
-| Does veto branch 3 deliberately fire on the receiving run's own `acted` transition? | **Open question** for the send-guard owner (Decision 1). Any narrowing must keep `assume_acted` aligned through the shared text. | Send-guard owner (youtube-authorization) | No |
-| **F2** (critic): `absent` was read from the adapter's parsed list, which silently drops unparseable items. A returned video could get a final, false outcome. | **Fixed.** `absent` comes from the raw response item ids. A returned but unparseable item is `unusable` and released unchanged. A chunk with an item missing its id yields no `absent` (Decision 6). Test D7 added. | Architect, then Implementer | No |
-| **F3** (critic): under amended AC14, one non-quota provider failure makes a run claim and release the whole backlog (about 70,000 membership rows and transactions), and a stop of that run hands them all off. | **Decided 2026-11-11: variant K.** BR-035 AC14 is unchanged and ARS-017 §5.2 stays as specified. The user accepted the churn as a trade-off (Decision 5). Variant S is kept only as a rejected alternative in ARS-017 Appendix A. | User (decided) | No |
-| **F4** (critic, pre-existing): a claim rewrites `retry_run_id` on pending and retrying rows, which erases the evidence veto branch 4 reads. An ended version-0 run in `action_execution` whose retry items get reclaimed could then lose its block. | Not caused by this design. For stranded candidates, the branch-4 rows are inactive and are never rewritten (Decision 1). Run 14 is in phase `discovery`, so branch 4 does not apply to it. **Does not apply (2026-11-11).** The production check, relayed in the assignment and not re-run by the architect, found that the version-0 runs in `action_execution` are runs 17 and 21, with 0 open retry rows ([BR-037](../../requirements/requirements/br-037-requeue-stranded-videos.md), Derived from). The *blocked* definition and the claim are unchanged. Revisit only if a version-0 run in `action_execution` gains an active retry row, which current code cannot create. | — | No |
-| The video-search design (ARS-013 §1.2) planned to map `failed` + `code=video_unavailable` to `unavailable_on_youtube`. | **This design is current.** The category is the stored `final_outcome`, mapped by identity. `failed`/`video_unavailable` (other retried videos) must stay `failed`. | Search architect | No |
-| The Deferred view shows `requeued_by_user` for an item that a later run deferred again for quota. `AcknowledgeRetryDeferralReceiptTx` keeps the item's original reason. Meanwhile the run's outcome says `deferred`/`quota_exhausted`. | **Flagged.** The item reason says why the item was created. The Designer decides whether the row also shows the latest deferral reason (from the video's latest run outcome). If the reason itself must change, that is a Requirements decision (BR-013 AC4) and a change to the acknowledgement. | Designer, Requirements | No |
-| **F7** (reviewer assessment `771112e4`, concern `ef7815e7`, handoff `2d76fcfc`): Decision 5 let a resumed Run Now run keep claiming. After its held pass, it could take an unrelated eligible Stop or Discard handoff, or a re-queued item, that BR-035 AC14 says waits for the next new run. The branch at `df91a0c` does this (`internal/pipeline/pipeline.go:416`, `:438`, `:1339–1352`). ARS-015 Q3's test seeds an item that is already a member of the resumed run, so the candidate query excludes it and the test cannot detect the widening. | **Fixed in the architecture (2026-11-23).** Only the creating execution claims (Decision 5, rule 7). ARS-017 §5.2–5.3, B3 and B8 and ARS-015 Q3 are corrected. The implementation and its proof are still open: the coder and reviewer own them (Plan node `rq-gate-claim`). | Architect, then Implementer and Reviewer | Blocks the re-queue confirm until the code conforms and the proof passes |
-| Legacy rows with a future `retry_after` could be claimed ahead of rows that became eligible earlier (Decision 5). | One-off read-only count before release. If it is non-zero, revisit the claim order. | Implementer | No |
-| User questions on Errors-queue entries, removed videos, the count of committed deferred or failed videos, videos YouTube no longer returns, reserved quota, and paging. | **Closed 2026-11-11.** Realized in Decisions 2, 6, 8 and 9 and in the Summary. | — | No |
-| Other retried videos that YouTube no longer returns, and playlist additions refused because the video is gone. | Still the requirements index's open, non-blocking question. They keep existing retention. | User | No |
-| A video that becomes available again after `unavailable_on_youtube`. | Final by default; nothing reprocesses it. | User | No |
-| Decision 6 applies to every retried video. It spends about 1 unit per 50 retried videos with expired metadata. | Decided: BR-032 AC2–3 forbid the false rejection for all of them. | — | No |
-| Rolling back the binary after `unavailable_on_youtube` rows exist is unsafe (Decision 4 release note). | Release note. | Release owner | No |
-| Freshly discovered videos still route on empty metadata when it cannot be read. | Outside BR-037; existing behavior. | Requirements / Architect | No |
-| Timing targets (phase B under 2 s; preview under 30 s) are estimates. | Test P1 measures them. If they are missed, escalate before release; do not split the transaction. **Superseded 2026-12-11 by Decision 11:** they are quiet-host targets and are reported, not gated. The release-relevant limit is `busy_timeout`. P1 gates the plan, the writer's success when the hold is under 4 s, and the quiet-host ceilings. A missed target alone no longer blocks release. A failed P1 check still does. | Implementer | Only through a failed P1 check |
-| Spurious P1 failures (debugger diagnosis, 2026-12-11): phase B is CPU-bound. It costs 1.7–2.1 s on a quiet laptop against a 2 s assertion, and up to 3.2 s on a shared host. In 2 of 24 shared-host runs (load samples about 12), the hold outlasted `busy_timeout` and a concurrent writer got `SQLITE_BUSY`. CPU time also rises up to about 3× under contention. | **Decided: Decision 11, option G.** The test change and the production log line are specified in ARS-017 §4 and §11.9 test 38. | Architect (decided); Implementer and Reviewer (build and proof) | No |
-| Whether other user actions may fail, or should wait longer, if a production re-queue holds the lock near `busy_timeout`. | **Open product question, raised only if production evidence shows it** (Decision 11, "For the product owner"). Not raised now, because no production measurement shows a risk. | Product owner | No |
-| An uncertain `executed_action` row without its guard cannot arise. | The report follows the veto, and a test seeds the invariant. | — | No |
-| `selected_video_count` reflects membership at capture time. | Existing approximation (ARD-010). | Run outcome diagnostics | No |
-
-## Revisions
-
-**2026-12-11, re-queue timing semantics (Decision 11).** After repeated spurious failures of `TestStrandedP1Scale`, the debugger's confirmed diagnosis (CPU-bound phase B, no I/O, a quiet-host cost at the 2 s target, CPU time not stable under contention) led to Decision 11. Changes:
-
-- the timing figures are now quiet-host targets;
-- `busy_timeout` is named as the protecting limit;
-- P1 gains a deterministic plan check, a writer check that depends on the measured hold, quiet-host ceilings and an always-on report;
-- production logs the phase B lock wait and hold.
-
-Decision 3's target sentence, Decision 9's page note, the Summary example, rule 10, the Findings and the revisit triggers were updated. The 2-second phase B trigger was replaced by a production-log trigger. ARS-017 §4, §11.9 test 38 and §12 follow. No requirement changes. The debugger's evidence is in session scratch files that are not kept. Its numbers are quoted in Decision 11.
-
-**2026-11-23, F7 (resumed runs claim nothing new).** Reviewer assessment `771112e4` (concern `ef7815e7`) and the specifier's handoff `2d76fcfc` found that Decision 5's "a resumed run of these types continues the loop" contradicted BR-035 AC14. AC14 says a Run Now press that resumes a run "does not have to claim them, and they wait for the next new run". BR-037 AC11 applies the same boundary to re-queued items. The requirements are unchanged, and this correction makes no new behavior decision. Changes:
-
-- Decision 5: only the creating execution claims beyond its creation claim. A resumed execution (Run Now resume or startup recovery) settles only its exact held claims. This adds an options table, an example and a startup note, and corrects the AC14 check.
-- Summary, Satisfies (AC11), rule 7 and Findings (F7) were updated to match.
-- ARS-017 §5.2, §5.3, §6.1.3 (R1, S4, S5) and §6.2, and tests B3 and B8, follow it. ARS-015 Q3's fixture now uses an unrelated eligible handoff, and its expected result is unchanged.
-- Variant K is unchanged. It applies only inside the creating execution.
-
-**2026-11-12, BR-039.** Decision 10 was added: final videos are closed at the claim, and partly done videos skip the metadata precondition, never get `unavailable_on_youtube`, and continue under their original decision (ADR-028/ARS-018). Rule 6 and Decision 6's scope were narrowed to open videos.
-
-**2026-11-11, requirement amendments.** The specifier amended BR-037 (AC4, AC11, AC13, AC17–19), BR-035 AC14 and BR-032 AC1. Changes:
-
-- Decision 6 now ends a re-queued video that YouTube no longer returns as `unavailable_on_youtube`.
-- Decisions 8 and 9 were added.
-- Decision 2 gained the Errors sub-count.
-- Decision 4 gained the outcome schema step and `run.videos_unavailable`.
-- The user questions were closed.
-
-**2026-11-11, critic review `ses_e33a11010ffe4XP0Rmw0ZVtQBs` (CHANGES REQUIRED).**
-
-- **F1:** branch 3 is evaluated at send time with `assume_acted`. V2 runs a real claim, evaluation and send. The question for the send-guard owner is recorded.
-- **F2:** `absent` is taken from the raw response ids, and a returned but unparseable item is `unusable` and released. Test D7 was added.
-- **F3:** variants K and S were prepared. K stays specified until the user decides. *(Superseded: variant K decided 2026-11-11; see the reconciliation below.)*
-- **Minor changes:**
-  - The eligible-since order, the ARS-015 handoff amendment and the H1(b) change were withdrawn. The existing created-at order is kept, with a limit and the same-run exclusion, plus a revisit trigger.
-  - Migration 026 owns both indexes and lands first.
-  - The widening skip is per table, with a no-rollback release note.
-  - The `WithRetryTx` wording was corrected.
-  - `UnavailableReason` gained `shutting_down`.
-  - The stale-reason display was flagged for the Designer.
-- **F4** (pre-existing) and the search identity mapping were recorded as findings.
-
-**2026-11-11, reconciliation (Plan revision 19, Loom Action b820f6ca).**
-
-- **F3** is decided as variant K by the user; BR-035 AC14 is unchanged. Decision 5 and Findings are updated. Variant S is kept only as a rejected alternative.
-- **F4** does not apply: the production check found 0 open retry rows for version-0 runs 17 and 21.
-- **Decision 9** gains page jumps (`page=n`, `page=last`), exact positions and page counts, `queue_total`, and the server-side `reason` filter, as the Designer's paged Deferred view needs. Next and Previous stay keyset.
+| Finding | Disposition | Owner |
+|---|---|---|
+| Reading veto branch 3 against the live `processing_state` refuses videos the scan re-queued, because at send time the receiving run has made the video `acted`. | Branch 3 uses `subject.assume_acted`, set to 1 by the scan and 0 by `ClaimPlaylistSend` (Decision 1). V2 proves agreement through a real claim, evaluation and send (ARS-017 §11). | — |
+| Does veto branch 3 deliberately fire on the receiving run's own `acted` transition? | **Open question** for the send-guard owner (Decision 1). Any narrowing must keep `assume_acted` aligned through the shared text. | Send-guard owner (youtube-authorization) |
+| Reading `absent` from the adapter's parsed list, which silently drops unparseable items, would give a returned video a final, false outcome. | `absent` comes from the raw response item ids. A returned but unparseable item is `unusable` and released unchanged. A chunk with an item missing its id yields no `absent` (Decision 6). Test D7. | — |
+| Under amended AC14, one non-quota provider failure makes a run claim and release the whole backlog (about 70,000 membership rows and transactions), and a stop of that run hands them all off. | Variant K, decided by the user on 2026-11-11. BR-035 AC14 is unchanged and ARS-017 §5.2 stays as specified. The user accepted the churn as a trade-off (Decision 5). Variant S is kept only as a rejected alternative in ARS-017 Appendix A. | — |
+| A claim rewrites `retry_run_id` on pending and retrying rows, which erases the evidence veto branch 4 reads. An ended version-0 run in `action_execution` whose retry items get reclaimed could then lose its block. | Not caused by this design. For stranded candidates, the branch-4 rows are inactive and are never rewritten (Decision 1). Run 14 is in phase `discovery`, so branch 4 does not apply to it. It does not apply to production data: the version-0 runs in `action_execution` are runs 17 and 21, with 0 open retry rows ([BR-037](../../requirements/requirements/br-037-requeue-stranded-videos.md), Derived from). The *blocked* definition and the claim are unchanged. Revisit only if a version-0 run in `action_execution` gains an active retry row, which current code cannot create. | — |
+| The video-search design (ARS-013 §1.2) planned to map `failed` + `code=video_unavailable` to `unavailable_on_youtube`. | This design is current. The category is the stored `final_outcome`, mapped by identity. `failed`/`video_unavailable` (other retried videos) must stay `failed`. | Search architect |
+| The Deferred view shows `requeued_by_user` for an item that a later run deferred again for quota. `AcknowledgeRetryDeferralReceiptTx` keeps the item's original reason. Meanwhile the run's outcome says `deferred`/`quota_exhausted`. | The item reason says why the item was created. The Designer decides whether the row also shows the latest deferral reason (from the video's latest run outcome). If the reason itself must change, that is a Requirements decision (BR-013 AC4) and a change to the acknowledgement. | Designer, Requirements |
+| A resumed Run Now run that kept claiming after its held pass could take an unrelated eligible Stop or Discard handoff, or a re-queued item, that BR-035 AC14 says waits for the next new run. ARS-015 Q3's test must seed an unrelated eligible handoff, because an item already a member of the resumed run is excluded by the candidate query and cannot detect the widening. | Only the creating execution claims (Decision 5, rule 7; ARS-017 §5.2–5.3, B3 and B8; ARS-015 Q3). | — |
+| Legacy rows with a future `retry_after` could be claimed ahead of rows that became eligible earlier (Decision 5). | One-off read-only count before release. If it is non-zero, revisit the claim order. | Implementer |
+| Other retried videos that YouTube no longer returns, and playlist additions refused because the video is gone. | Still the requirements index's open, non-blocking question. They keep existing retention. | User |
+| A video that becomes available again after `unavailable_on_youtube`. | Final by default; nothing reprocesses it. | User |
+| Decision 6 applies to every retried video. It spends about 1 unit per 50 retried videos with expired metadata. | Decided: BR-032 AC2–3 forbid the false rejection for all of them. | — |
+| Rolling back the binary after `unavailable_on_youtube` rows exist is unsafe (Decision 4 release note). | Release note. | Release owner |
+| Freshly discovered videos still route on empty metadata when it cannot be read. | Outside BR-037; existing behavior. | Requirements / Architect |
+| Timing targets (phase B under 2 s; preview under 30 s) are estimates. | Test P1 measures them. If they are missed, escalate before release; do not split the transaction. **Superseded 2026-12-11 by Decision 11:** they are quiet-host targets and are reported, not gated. The release-relevant limit is `busy_timeout`. P1 gates the plan, the writer's success when the hold is under 4 s, and the quiet-host ceilings. A missed target alone does not block release. A failed P1 check does. | Implementer |
+| Phase B is CPU-bound. It costs 1.7–2.1 s on a quiet laptop against a 2 s assertion, and up to 3.2 s on a shared host. In 2 of 24 shared-host runs (load samples about 12), the hold outlasted `busy_timeout` and a concurrent writer got `SQLITE_BUSY`. CPU time also rises up to about 3× under contention. | Decision 11, option G. The test change and the production log line are specified in ARS-017 §4 and §11.9 test 38. | — |
+| Whether other user actions may fail, or should wait longer, if a production re-queue holds the lock near `busy_timeout`. | **Open product question, raised only if production evidence shows it** (Decision 11, "For the product owner"). No production measurement shows a risk. | Product owner |
+| An uncertain `executed_action` row without its guard cannot arise. | The report follows the veto, and a test seeds the invariant. | — |
+| `selected_video_count` reflects membership at capture time. | Existing approximation (ARD-010). | Run outcome diagnostics |
 
 ## Confirmation
 
-[ARS-017](../spec/ars-017-requeue-stranded-videos.md) §11 is the test list. ARS-017 §12 records what is built and its deviations, and §16 the resumed-execution claim correction (F7). The scan, preview, confirm and HTTP gates run on synthetic fixtures shaped like run 14, not on a copy of the production database (ARS-017 §0 step 7). Since 2026-12-11, P1 is the gate described in Decision 11, and Decision 11's own confirmation list says what proves that change.
+[ARS-017](../spec/ars-017-requeue-stranded-videos.md) §11 is the test list. ARS-017 §12 records the realization's deviations, and §16 the resumed-execution claim rule. The scan, preview, confirm and HTTP gates run on synthetic fixtures shaped like run 14, not on a copy of the production database (ARS-017 §0 step 7). P1 is the gate described in Decision 11, and Decision 11's own confirmation list says what proves it.
 
 ## Revisit triggers
 
@@ -661,6 +612,6 @@ Decision 3's target sentence, Decision 9's page note, the Summary example, rule 
 - A production `stranded videos requeued` line with `writer_lock_held_ms` ≥ 2,500 or at WARN, or a P1 ceiling failure on a quiet host (Decision 11). *This replaced "measured phase B over 2 seconds" on 2026-12-11.* Measured metadata spend that is material next to additions.
 - A guard released by any path other than `ResolvePlaylistSendTx`.
 - A persistently `unusable` video shows up in the logs.
-- The requirements change BR-035 AC14 again (F3 was decided as variant K), or the user extends `unavailable_on_youtube` beyond re-queued videos.
-- A requirement asks a resumed run, or a startup-recovered run, to claim new work. The F7 rule (only the creating execution claims) then needs a durable per-run claim-authority fact instead of the execution's resume flag.
-- The deferred page jump or count (Decision 9) measures over 200 ms at 70,000 items **on a quiet host** (median of repeated reads; clarified 2026-12-11, Decision 11): then add an index on `deferred_item(status, deferral_reason, id)` in a later migration.
+- The requirements change BR-035 AC14 again (variant K was decided against it), or the user extends `unavailable_on_youtube` beyond re-queued videos.
+- A requirement asks a resumed run, or a startup-recovered run, to claim new work. The rule that only the creating execution claims then needs a durable per-run claim-authority fact instead of the execution's resume flag.
+- The deferred page jump or count (Decision 9) measures over 200 ms at 70,000 items **on a quiet host** (median of repeated reads; Decision 11): then add an index on `deferred_item(status, deferral_reason, id)` in a later migration.

@@ -6,7 +6,7 @@ tags: [architecture, specification, runs, manual, recovery, discard, api, concur
 timestamp: 2026-11-10T00:00:00Z
 ---
 
-**Status:** accepted — exact implementation contract. Implemented, review pending (2026-11-10; see [ARS-015 §9](ars-015-stop-run-and-deferred-handoff.md#9-implementation-record-and-deviations)). It realizes [ADR-024](../decisions/adr-024-discard-unusable-time-limit-run.md) and extends [ARS-013](ars-013-run-initiation-schema-and-api.md) (§2.2 gains the initiation mutex; nothing else in ARS-013 changes).
+**Status:** accepted — exact implementation contract. Its implementation record is [ARS-015 §9](ars-015-stop-run-and-deferred-handoff.md#9-implementation-record-and-deviations). It realizes [ADR-024](../decisions/adr-024-discard-unusable-time-limit-run.md) and extends [ARS-013](ars-013-run-initiation-schema-and-api.md) (§2.2 gains the initiation mutex; nothing else in ARS-013 changes).
 
 **Amended 2026-11-10 by [ARS-015](ars-015-stop-run-and-deferred-handoff.md):**
 

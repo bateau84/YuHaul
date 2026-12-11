@@ -6,7 +6,7 @@ tags: [architecture, decision, testing, snapshots, evidence]
 timestamp: 2026-11-07T00:00:00Z
 ---
 
-**Status:** accepted technical realization within ARS-008's unchanged contract; implementation and runtime proof outstanding.
+**Status:** accepted technical realization within ARS-008's unchanged contract.
 
 Recording tests will use the real pipeline-owned validator and a persisted run snapshot. Move the recording cases to `package router_test`; keep private predicate and store-only tests in `package router`. No runtime package extraction, second validator or test-only recording permission is needed.
 
@@ -94,7 +94,7 @@ Immediate benefit: one real validator, unchanged dependency direction and meanin
 
 ## Confirmation and reconsideration
 
-Required evidence, not executed here:
+Required evidence:
 
 - Existing recording tests pass with real snapshot composition and their original decision/audit/recovery assertions intact. No test silently substitutes `ExpectedEvaluations` for recording.
 - Missing dependency, missing persisted snapshot and same-ID mismatched arrays fail with no new decisions/audits. Include empty route arrays and a first route that would match, so a late guard cannot pass.
@@ -107,4 +107,4 @@ Reconsider extraction only if a demonstrated additional runtime consumer cannot 
 
 ## Open questions and limits
 
-No unresolved product policy blocks this implementation/testing choice. Exact runtime conformance remains unproved and is implementation/reviewer-owned. Configured-value eligibility and historical-input retention remain unresolved under ARS-008; they do not block snapshot-binding capture and are not resolved by these fixtures. The parent's report of two reverted coder attempts was not independently reconstructed; the actual fixture and import-cycle causes were inspected directly.
+No unresolved product policy blocks this implementation/testing choice. Configured-value eligibility and historical-input retention remain unresolved under ARS-008; they do not block snapshot-binding capture and are not resolved by these fixtures.

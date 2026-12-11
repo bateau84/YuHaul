@@ -6,7 +6,7 @@ tags: [architecture, authentication, youtube, token-refresh, concurrency, idempo
 timestamp: 2026-11-07T00:00:00Z
 ---
 
-**Status:** accepted technical design; bounded critique approved/SOUND. Not implemented or runtime-verified by this artifact.
+**Status:** accepted technical design.
 
 Production work will renew expired YouTube access automatically, then use the saved replacement for each actual request. One shared authorization owner serves scheduled runs, manual runs and other production callers. It also prevents a late renewal from undoing Disconnect or replacing a newer account. Renewal restores access; it does not prove that an earlier playlist insert failed to apply.
 
@@ -31,7 +31,7 @@ The design supports one application process and one SQLite writer, not overlappi
 |---|---|
 | BR-034 AC1–2 | Satisfied by this design: production request adapter resolves current access before every send, including restart/between calls, and handles recognized access rejection through shared renewal. |
 | BR-034 AC3–4; OC-006 G1–2 | Satisfied by this design: auth.Service owns renewal, one flight per current authorization, revision-fenced results, encrypted atomic credential/state commit before use. |
-| BR-034 AC5–6; OC-006 G6 | Satisfied by this design and exact ARS: safe status distinguishes usable, needs renewal, renewing, unavailable and reconnect-required. Status reads themselves do not renew. Designer owns rendering; implementation remains outstanding. |
+| BR-034 AC5–6; OC-006 G6 | Satisfied by this design and exact ARS: safe status distinguishes usable, needs renewal, renewing, unavailable and reconnect-required. Status reads themselves do not renew. Designer owns rendering. |
 | BR-034 AC7; OC-006 G4–5 | Satisfied by this design: renewal is separate from operation retry; exact-target durable send guard vetoes uncertain repeats. Existing queues retain work; original terminal evidence stays unchanged. |
 | OC-006 G3; BR-001 AC3 | Satisfied by this design: disconnect/replacement fences credentials, callback completion, dispatch and late results. Already issued external calls are not promised cancellable. |
 | BR-034 AC8; BR-001 AC4/6; security requirement | Satisfied by this design: existing AES-GCM custody, no plaintext fallback, typed safe diagnostic facts on auth as well as run paths. Ingress/access control remains satisfied elsewhere by ADR-010/ARS-003, not certified here. |
@@ -159,5 +159,5 @@ Prove expired-start, restart and between-call renewal; rotation/omitted-refresh 
 - One owner and one small guard relation add less machinery than a worker/reconciler while satisfying accepted concurrency and uncertainty guarantees. The price is conservative blocking: a guard committed just before a crash can say “unknown” even if no bytes were sent.
 - Operator deployment must retain the single-writer boundary, encryption key and forward-only migration/reader compatibility. Multi-process/old-writer safety is not accepted or claimed.
 - Legacy unsuccessful/missing action records cannot reveal historical application. This release cannot backfill trustworthy certainty or claim to fix Run19/Run20. An explicit incident recovery requires fresh evidence/authority outside this artifact.
-- Design/requirements owners should mark their stale downstream-reconciliation notes resolved only after checking these documents; the accepted UX amendment already covers successful, temporary, save-failed and reconnect branches. Exact unknown-guard resolution is deliberately not a new product capability.
-- Critic `ses_e4a36273affeNBMqBTu13mOueT`, QA `f5a3cbbc-ab09-468f-9925-06ddee43bb7d`, reports APPROVED/SOUND for the bounded technical architecture after current authority/source inspection and hostile lifecycle walkthroughs. No CRITICAL/MAJOR defect or materially simpler complete alternative was found. Prior-opinion/author-direction exposure qualifies independence; no runtime tests or shipping approval are implied. Its advisory binding-ownership ambiguity (`ddc3b0e9-50ee-4d57-b67f-b37b91282fd2`) is clarified in the ARS: one enclosing invocation shares the binding across clients, without permanent run/restart account pinning. Implementation/assembled-product verification remains outstanding. No user-owned scope decision blocks implementing this conservative design.
+- The accepted UX amendment already covers successful, temporary, save-failed and reconnect branches. Exact unknown-guard resolution is deliberately not a new product capability.
+- Binding ownership: one enclosing invocation shares the binding across clients, without permanent run/restart account pinning (ARS-021). No user-owned scope decision constrains this conservative design.

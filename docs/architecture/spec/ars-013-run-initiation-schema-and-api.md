@@ -6,7 +6,7 @@ tags: [architecture, specification, runs, manual, recovery, backtest, replay, da
 timestamp: 2026-11-22T00:00:00Z
 ---
 
-**Status:** accepted — exact implementation contract. Implemented 2026-11-10; independent review pending. Deviations from the text below are listed in [§10](#10-implementation-record-and-deviations). It realizes [ADR-022](../decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) and [ADR-023](../decisions/adr-023-backtest-replay-published-date-range.md).
+**Status:** accepted — exact implementation contract. Deviations from the text below are listed in [§10](#10-implementation-record-and-deviations). It realizes [ADR-022](../decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) and [ADR-023](../decisions/adr-023-backtest-replay-published-date-range.md).
 
 ## What the two sides agree on
 
@@ -106,7 +106,7 @@ func (a *RunNowAdmission) Release()                    // releases without execu
 func (p *Pipeline) AdmitRunNow(ctx context.Context) (*RunNowAdmission, error)
 ```
 
-`AdmitRunNow` algorithm, in order. **Amended by [ARS-014](ars-014-discard-unusable-time-limit-run.md) §2.3 (not implemented):** after step 1, take `initiationMu` with a blocking `Lock()` and release it before returning, so a press made during a discard waits for that discard instead of failing; the candidate `SELECT` in step 3 is extracted into `selectRunNowCandidateTx`, which the discard also uses.
+`AdmitRunNow` algorithm, in order. **Amended by [ARS-014](ars-014-discard-unusable-time-limit-run.md) §2.3:** after step 1, take `initiationMu` with a blocking `Lock()` and release it before returning, so a press made during a discard waits for that discard instead of failing; the candidate `SELECT` in step 3 is extracted into `selectRunNowCandidateTx`, which the discard also uses.
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
 2. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`.
@@ -336,26 +336,19 @@ Each test uses real migrated SQLite (`store.ApplyMigrations`) unless marked *uni
 
 ## 10. Implementation record and deviations
 
-Run Now: commit `2476375`. Date range: the commit that follows it on PR #4. PR #4 merged to main as `eed90f1`. This section is the record of where the code differs from §1–§9.
-
-Review: assessment `c3cc2449` (2026-11-10, at `f1313bf`) reviewed both features over a real binary. It found no defect in either. Its one MAJOR finding was that the Run Now UI did not tell the user a press had resumed a run (BR-017 AC12). Main now passes `admission` to Run Detail (`web/src/views/Overview.tsx:230-231`); that fix was checked by source reading here, not by a new review.
+This section records where the code differs from §1–§9. The Run Now UI tells the user that a press resumed a run (BR-017 AC12) by passing `admission` to Run Detail (`web/src/views/Overview.tsx`).
 
 | # | Deviation | Owner | Effect |
 |---|---|---|---|
-| 1 | **Migration split.** `024_run_initiation.up.sql` (not `024_run_initiation_and_published_range.up.sql`) holds `initiated_by` and `interrupt_cause` as pushed in `2476375`. The `published_from`/`published_to` columns and their two triggers are appended to the same file in the date-range commit. The interrupt-cause guard is two triggers, `run_interrupt_cause_insert` and `run_interrupt_cause_update`, not `run_interrupt_cause_check`. | Run Now / date range | One migration file overall. A database already migrated to 024 from `2476375` alone does not gain the range columns (the migration will not re-run). Such databases must be recreated; 024 has not shipped. |
+| 1 | **Migration split.** `024_run_initiation.up.sql` (not `024_run_initiation_and_published_range.up.sql`) holds `initiated_by` and `interrupt_cause`, and the `published_from`/`published_to` columns with their two triggers. The interrupt-cause guard is two triggers, `run_interrupt_cause_insert` and `run_interrupt_cause_update`, not `run_interrupt_cause_check`. | Run Now / date range | One migration file overall. |
 | 2 | **Validator order.** `validateResumableRow(completedAt, phase, snapshot)` checks terminal timestamp, missing snapshot, checkpoint, readable snapshot, then admissible routes. §2.2 listed checkpoint last, and passed `config_version_id`. The code keeps startup classification's existing order so its behavior is unchanged (test A11). A NULL `config_version_id` yields a NULL joined snapshot, so it is reported as `snapshot_unavailable`. | Run Now | A row failing two checks can report a different reason than §2.2 predicts. Which rows are refused is the same. |
 | 3 | **Quota legacy stub.** `internal/quota/quota_test.go` creates a minimal `run` table (`id, run_type, status`) for its fixture, because migration 024 alters `run` and the old fixture had no such table. | Run Now | Test fixture only; no production effect. |
-| 4 | **Extra timestamp layout.** The ranged selector also decodes `2006-01-02 15:04:05.999999999 -0700 -0700`, the driver's form for a numeric-only zone (`+0200 +0200`). Without it, videos stored with a non-UTC offset were silently left out. | Date range | §2.4's list is amended above. |
-| 5 | **`date()` behavior.** SQLite `date()` rejects `2026-02-30`, so the range trigger aborts for it. Previously [unverified]. | Date range | None; recorded in the M4 test log. |
+| 4 | **Extra timestamp layout.** The ranged selector also decodes `2006-01-02 15:04:05.999999999 -0700 -0700`, the driver's form for a numeric-only zone (`+0200 +0200`). Without it, videos stored with a non-UTC offset would be silently left out. | Date range | §2.4's list is amended above. |
+| 5 | **`date()` behavior.** SQLite `date()` rejects `2026-02-30`, so the range trigger aborts for it. | Date range | None; recorded in the M4 test log. |
 | 6 | **Selector location.** The ranged read and filter are one method, `state.Store.ListRetainedVideosPublishedIn(ctx, rng, cutoff)`, instead of a separate read plus a pipeline-side filter. The pipeline reads the range from the run row. | Date range | Same behavior; the filter cannot be bypassed by a caller. |
 
-Tests not run at implementation time as ARS-013 describes: E2 (real browser in a non-UTC zone), the `metadata.Manager` spy in D4 (the selector lives in `state` and cannot reach the manager), a real process restart in D7 (a new store over the same database stands in), and D8 through a real pipeline (handler-level with a fake, plus `Replay` directly). Live provider behavior and the real 30-minute limit were not exercised.
+Test realization:
 
-Later evidence from assessment `c3cc2449`:
-
-- **E2:** headless Chromium with `timezoneId` `Pacific/Kiritimati` (UTC+14), on an SPA built with `VITE_USE_MOCK=false`, against the real binary. Input strings were sent unchanged. Counts matched the API (6/6, 3/3, 12/12). A reversed range showed the alert and created no run. Run Detail showed the saved range and the "no date filter" state.
-- **D7:** a real process restart left every `published_range` unchanged.
-- **D8:** Backtest and Replay over the real binary gave identical selections.
-- **Real 30-minute limit:** run 14 was interrupted with `interrupt_cause=time_limit` and was then resumed by Run Now.
-
-Still not run: the D4 `metadata.Manager` spy, and an undated video made by corpus import or by the manager sweep (the review deleted the metadata row instead). Live provider behavior remains unproven.
+- **E2** (real browser in a non-UTC zone) has no test in the repository. It was checked once by a reviewer, with headless Chromium in `timezoneId` `Pacific/Kiritimati` (UTC+14) on an SPA built with `VITE_USE_MOCK=false` against the real binary.
+- **D4** cannot use a `metadata.Manager` spy, because the selector lives in `state` and cannot reach the manager.
+- **D8** is not run through a real pipeline: it is a handler-level test with a fake (`internal/server/date_range_handler_test.go:114`) plus a direct `Replay` call (`internal/pipeline/replay_range_test.go`).

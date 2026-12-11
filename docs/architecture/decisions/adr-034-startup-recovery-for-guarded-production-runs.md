@@ -6,7 +6,7 @@ tags: [architecture, recovery, idempotency, startup, authority]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
-**Status:** accepted technical contract, implemented. **Amended 2026-11-10** (stopped runs settle at startup; unusable time-limit Run Now runs no longer block startup); the amendment is implemented, review pending (2026-11-10), see §Amendment 2026-11-10. Independent final review (round 4, 2026-11-09; reviewer session `ses_e3e8dc3feffeedsw0eB59kxvM3`, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`) verified this decision, with ADR-035 and ADR-036 and their follow-up fixes, on the assembled binary using child-process kill and SIGTERM tests. It found no material defect. Not permission for live operations.
+**Status:** accepted technical contract. **Amended 2026-11-10** (stopped runs settle at startup; unusable time-limit Run Now runs no longer block startup), see §Amendment 2026-11-10. Not permission for live operations.
 
 At exclusive server startup, make abandoned guard-capable production runs discoverable by the existing interrupted-run recovery path. Resume their saved work, not a newly captured run. For example, a new manual run committed immediately before a process kill becomes interrupted on restart, then continues under its original configuration. An existing send guard still blocks the affected playlist POST, even if no action result was saved.
 
@@ -17,7 +17,7 @@ This repair does not recover Run 14, promote legacy rows, restart failed runs, r
 - [BR-011 — Processing State Persistence](../../requirements/requirements/br-011-processing-state-persistence.md), [BR-012 — Idempotent Playlist Actions](../../requirements/requirements/br-012-idempotent-playlist-actions.md) and [OC-006 — Refresh Authorization and Call Safety](../../requirements/obligation-contracts/oc-006-refresh-authorization-and-call-safety.md).
 - [System Architecture](../design/ard-001-yuhaul-system-architecture.md), section Run Recovery; [ADR-002 — Failed-Phase Runs Terminate as failed](adr-002-run-status-failed-terminal-state.md); and [run-diagnostics ARD-010](../design/ard-010-durable-run-diagnostics-and-input-visibility.md).
 - [Authorization ARS-021](../spec/ars-021-authorization-state-dispatch-and-send-guard.md), especially mutation safety, restart binding, immutable receipts and exact retry-group ownership.
-- Focused assignment, Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`, `auth-composition`, reviewer finding `343c1ad3-b16f-40b2-aeeb-c1991494d5f5`. The assignment explicitly forbids live Run 14 mutation/recovery without a tested procedure and separate operational authorization. [Run 14 proposal](../../requirements/obligation-contracts/oc-008-controlled-orphaned-work-recovery.md) remains provisional, not authority to execute.
+- The `auth-composition` assignment that produced this decision forbids live Run 14 mutation/recovery without a tested procedure and separate operational authorization. [Run 14 proposal](../../requirements/obligation-contracts/oc-008-controlled-orphaned-work-recovery.md) remains provisional, not authority to execute.
 
 ## Satisfies
 
@@ -62,7 +62,7 @@ One application process owns this database and all production dispatch. `k8s/dep
 
 ### Amendment 2026-11-10 — stopped runs and unusable time-limit Run Now runs
 
-Source: [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC11 "At process start", [BR-011](../../requirements/requirements/br-011-processing-state-persistence.md) AC7 and [BR-035](../../requirements/requirements/br-035-stop-active-run.md) AC9. Realized by [run-initiation ADR-025](adr-025-stop-active-run-and-deferred-handoff.md) Decision 5 and [ARS-015](../spec/ars-015-stop-run-and-deferred-handoff.md) §3.7. Not implemented. Rules 3–6 change only as follows:
+Source: [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC11 "At process start", [BR-011](../../requirements/requirements/br-011-processing-state-persistence.md) AC7 and [BR-035](../../requirements/requirements/br-035-stop-active-run.md) AC9. Realized by [run-initiation ADR-025](adr-025-stop-active-run-and-deferred-handoff.md) Decision 5 and [ARS-015](../spec/ars-015-stop-run-and-deferred-handoff.md) §3.7. Rules 3–6 change only as follows:
 
 - **3a. Stopped runs settle, never resume.** In the same classification transaction, before the per-row loop, every row with `stop_requested_at IS NOT NULL` and status `running` or `interrupted`, of any run type, is settled to `stopped`. Production rows also get the deferred handoff. These rows are excluded from the recovery selection. A settle failure blocks startup (`stop_settlement`), because such a row may neither resume nor be skipped.
 - **3b. One exception to "blocks startup".** A row that fails the terminal-timestamp check or the shared snapshot/checkpoint validator is skipped if it is exactly `run_type='manual' AND initiated_by='run_now' AND status='interrupted' AND interrupt_cause='time_limit' AND mutation_safety_version=1 AND action_authority_version=1`, oldest or not. Startup leaves the row unchanged, logs `startup recovery left unusable run` with its ID, closed cause and validator reason, and continues. The run is then discardable in-process (run-initiation ADR-024). Every other failing row still blocks startup, exactly as rule 3 says.
@@ -87,7 +87,7 @@ The remaining unknown external effects stay blocked rather than automatically re
 
 ## Confirmation and reconsideration
 
-Required evidence, not executed by this document. Use disposable SQLite plus real server composition/pipeline/auth/queue/YouTube adapter and controlled local OAuth/Data API endpoints only; no live credentials or database.
+Required evidence. Use disposable SQLite plus real server composition/pipeline/auth/queue/YouTube adapter and controlled local OAuth/Data API endpoints only; no live credentials or database.
 
 - Kill a child server after a real registered manual start has committed but before worker entry. Restart through the actual startup composition. Same ID/snapshot survives, running becomes interrupted then legitimately resumes; no extra run, snapshot, claim, input-count reset or duplicate worker. Repeat for a scheduled start.
 - Kill mid-discovery after committed input; and after exclusion, duplicate, routing and actions checkpoints. Restart uses each saved position, immutable configuration despite live edits, correct survivors and once-only counters. Partial discoveries/owned retry groups survive. Kill a manual error/deferred retry after claim before first decision: resume its saved actions checkpoint with zero discovery calls, exact source ownership, no removed-work resurrection and no duplicate sink.
@@ -96,7 +96,7 @@ Required evidence, not executed by this document. Use disposable SQLite plus rea
 - Seed a synthetic Run 14-shaped **version-0** running discovery row with 19,615 pending inputs, original snapshot, mixed later successes/queues and additional legacy interrupted/failed/completed rows. Snapshot full logical rows before/after classification and recovery. They, their cohorts and unrelated terminal/simulation runs remain unchanged; no legacy worker/provider request is launched. This is a fixture, not a current observation of live Run 14. Include a separate new version-1 run to prove filtering is not merely an empty recovery set.
 - Missing snapshot, unknown phase, contradictory completed timestamp, invalid marker combination: no automatic action or silent new-run fallback, safe error reported. Simulations never classify, bind auth or dispatch. Check diagnostic sentinels across SQLite/API/logs. Reopen confirms snapshots, guards, exact queue history and genuine outcomes remain unchanged except authorized new-run recovery writes.
 
-Independent contract critique is recommended before reliance; implementation review must establish the assembled startup path, not just a manually changed status or direct `Execute` call. Reconsider launch/lease machinery only if deployment overlap becomes required or real single-owner enforcement fails. Historical recovery remains separately evidence-gated and authorized.
+Conformance evidence must establish the assembled startup path, not just a manually changed status or direct `Execute` call. Reconsider launch/lease machinery only if deployment overlap becomes required or real single-owner enforcement fails. Historical recovery remains separately evidence-gated and authorized.
 
 ## Open questions and operational boundary
 

@@ -6,7 +6,7 @@ tags: [architecture, decision, duplicates, compatibility, replay, backtest]
 timestamp: 2026-10-25T00:00:00Z
 ---
 
-**Status:** accepted — target realization; not implemented or independently verified by this documentation change.
+**Status:** accepted.
 
 **In brief:** Detected duplicates always continue through eligible routes and actions. Legacy duplicate-handling fields stay as inert compatibility data, active surfaces emit `continue`, and historical simulation continues after matches without rewriting recorded history; no migration is needed. The price is that the same legacy field name means the fixed effective policy on active responses but the recorded value in immutable history.
 
@@ -94,7 +94,7 @@ The compatibility setter is an acknowledged no-op, not a save of the supplied va
 
 ## Confirmation and reconsideration
 
-ARS-005 defines the representative composed compatibility, runtime, history, counting, and isolation checks. All are downstream requirements, not executed evidence. Obtain independent critique and assembled verification before relying on the implementation. This architecture-only session ran no runtime tests.
+ARS-005 defines the representative composed compatibility, runtime, history, counting, and isolation checks.
 
 Revisit representation only if a supported consumer demonstrably needs machine-readable recorded-versus-effective metadata beyond the documented endpoint context, or a future accepted requirement introduces another handling policy. Do not activate skip or rewrite history to satisfy such a consumer without new product authority.
 

@@ -6,7 +6,7 @@ tags: [architecture, design, live, upcoming, deferral, deferred-queue, metadata,
 timestamp: 2026-11-19T00:00:00Z
 ---
 
-**Status:** proposed technical realization of accepted BR-042 and the amended OC-002 Guarantee 5. Revised 2026-11-19 after critic `ses_e0ca5c4cdffeU13eZuktRfYwvH` (CHANGES REQUIRED; see *Review disposition*). AC7 (time limit) is designed for its default (no limit) and leaves room for a later cap. Accepted by the critic after the focused recheck, with the ARS-011 precision fixes for §4, §5.1 and §6.2 applied. Not implemented. The ARS-011 §10 amendments were applied on 2026-11-19 (Plan r29 node `b42-amend`). Those to ARS-017, ARS-018, authorization ARS-021 and safe-diagnostic ARS-019 are committed. Those to capacity ARD-009 and Discovery ARS-009 sat in their still-untracked documents, for those documents' owners to commit. *(2026-12-09: both documents were committed with those amendments in `eed90f1`; [ARD-009](ard-009-exact-target-capacity-and-waiting-work.md) and Discovery ARS-009 both remain proposed.)*
+**Status:** proposed technical realization of accepted BR-042 and the amended OC-002 Guarantee 5. Partly built in the current code: the parser classification of [ARS-011](../spec/ars-011-live-status-read-classification-and-deferral.md) §2 (`internal/youtube/client.go`) and the `Live` requirement of `FetchForEvaluation` (§3, `internal/metadata`) exist; the run-scoped clearance, the gate, live deferral and the migration (§4 onward) do not. AC7 (time limit) is designed for its default (no limit) and leaves room for a later cap. [ARS-011](../spec/ars-011-live-status-read-classification-and-deferral.md) §10 lists its amendments to other documents; [ARD-009](ard-009-exact-target-capacity-and-waiting-work.md) and Discovery ARS-009 remain proposed.
 
 ## Summary
 
@@ -27,31 +27,30 @@ If run 61 is interrupted after routing and resumed five weeks later, its rows st
 **Important limits.**
 - YouTube does not document what premieres report, what ended streams report, or the duration while a video is live. The classification fails closed, so an undocumented shape causes a skip, never a route. If YouTube ever omits `actualEndTime` for a finished broadcast, that video is skipped on every run until the user dismisses it. Under AC7's default, nothing ends that automatically.
 - Simulations make no new provider call. They use the most recent production live status.
-- The claimed-work paths require [run-initiation ARS-017](../spec/ars-017-requeue-stranded-videos.md) §6.1–6.2, which is **not built** (see *Prerequisites*).
+- The claimed-work paths require [run-initiation ARS-017](../spec/ars-017-requeue-stranded-videos.md) §6.1–6.2 (see *Prerequisites*).
 - Earlier adds are never undone (AC12).
 
 ## Derived from
 
 - [BR-042](../../requirements/requirements/br-042-skip-live-and-upcoming-videos-until-ended.md) and the 2026-11-19 live case in [OC-002](../../requirements/obligation-contracts/oc-002-route-evaluation-outcome-semantics.md) Guarantee 5.
-- Researcher findings, session `ses_e0cb38c9effeuoJ0R85AY1zKbq`, relayed in the assignment:
+- Research findings:
   - `snippet.liveBroadcastContent` is in the `snippet` part already requested;
   - `liveStreamingDetails` adds no quota cost;
   - premieres, ended streams and duration while live are undocumented;
   - no YuHaul read path parses either field.
-- The [YouTube `videos` resource reference](https://developers.google.com/youtube/v3/docs/videos), read this session and quoted again by the critic:
+- The [YouTube `videos` resource reference](https://developers.google.com/youtube/v3/docs/videos), which states:
   - `liveBroadcastContent` is `live`, `none` or `upcoming`;
   - `liveStreamingDetails` is present only for an upcoming, live or completed broadcast;
   - `actualEndTime` "will not be available until the broadcast is over";
   - `activeLiveChatId` "is filled only if the video is a currently live broadcast";
   - `concurrentViewers` is not tracked after the end.
-- Code at the working tree, read this session:
+- Code read for this design:
   - `internal/metadata/manager.go::FetchForEvaluation`, `internal/youtube/client.go::GetVideosWithReturnedIDs` (`part=snippet,contentDetails`, no live parsing) and `cmd/server/main.go::FetchMetadataBound`;
   - `internal/state/machine.go::DiscoverVideoTx` writes this run's `not_yet_evaluated` row;
   - `internal/queue/retry.go` (≈ line 406) inserts the receiving run's row at claim;
   - `internal/state/store.go::RecordRunVideoOutcomeTx` updates only `final_outcome`, `deferred_reason`, `error_message`, `completed_at` and `updated_at` on conflict;
   - `internal/pipeline/pipeline.go` (≈ 405–533): resume starts at the stored phase, and `RunLifecycle`/`ExpireStale` runs first;
   - `internal/pipeline/executor.go` (≈ 511–561, 749–757): guarded post-evaluation deferral exists, and a `ClaimPlaylistSend` error becomes `ActionOutcomeFailed`.
-- Critic `ses_e0ca5c4cdffeU13eZuktRfYwvH`, evidence cited below.
 
 ## Satisfies
 
@@ -121,10 +120,10 @@ BR-042 needs a status that comes from the routing run itself. It must be obtaine
 **Where the per-run clearance is kept.**
 
 - **A. A Store A stamp (`transient_metadata.live_*` with the run id).** This was the first revision.
-  - *Fails on resume:* every start runs `ExpireStale`, which clears the stamp. A resume that starts at duplicate detection, routing or the action phase never reaches a gate placed before exclusion. The fence then refuses through a path that commits `failed` (critic MAJOR 1).
+  - *Fails on resume:* every start runs `ExpireStale`, which clears the stamp. A resume that starts at duplicate detection, routing or the action phase never reaches a gate placed before exclusion. The fence then refuses through a path that commits `failed`.
   - *Costs:* changes to six Store A writers and to `Expire`.
   - It can be patched (re-read on every resume), but each Store A writer remains a place where the rule can break.
-- **B. The run's own `run_video_outcome` row (chosen; the critic's alternative).**
+- **B. The run's own `run_video_outcome` row (chosen).**
   - The row already exists before the read: `DiscoverVideoTx` writes it for new discoveries, and the claim inserts it for the receiving run.
   - It does not expire, it is scoped to exactly one run, and no Store A writer changes.
   - Its status survives longer than 30 days for simulations. That is a decision fact like `deferred_reason`, not provider content.
@@ -135,10 +134,10 @@ BR-042 needs a status that comes from the routing run itself. It must be obtaine
 
 **How the queue item records the live reason.**
 
-- **R1 (kept).** Keep the item's origin `deferral_reason`. Add a nullable `live_hold` with the sub-kind. A new item gets the origin reason `live_or_upcoming`. This preserves `requeued_by_user` for BR-037 (critic: sound).
+- **R1 (kept).** Keep the item's origin `deferral_reason`. Add a nullable `live_hold` with the sub-kind. A new item gets the origin reason `live_or_upcoming`. This preserves `requeued_by_user` for BR-037.
 - **R2 and R3** (overwrite the reason, or use three queue reasons) are rejected because they erase `requeued_by_user`.
 
-**New discoveries without Discovery ARS-009 (critic MAJOR 2).**
+**New discoveries without Discovery ARS-009.**
 
 - **N1. Make Discovery readiness a hard prerequisite.** This delays BR-042 behind a large proposed contract.
 - **N2. Native retention defined here, using Discovery ARS-009's own reason pairing (chosen).** It is small: one transaction per video. It never leaves a video without an outcome, and it converges with Discovery's writer later.
@@ -199,7 +198,7 @@ record live_status for every ID that has a Live entry (write once), then:
 
 ### Version-0 continuation is unreachable (recorded, not open)
 
-Critic evidence (`ses_e0ca5c4cdffeU13eZuktRfYwvH`):
+Evidence:
 - The scheduler creates only version-1 runs (`pipeline.go:227`, `:312`).
 - Run Now resume requires `action_authority_version = 1` (`run_now.go:226`).
 - Manual retries create version-1 runs (`retry.go:44`).
@@ -233,7 +232,7 @@ So BR-042 needs no version-0 disposition. The backstops still refuse evaluation 
 
 - **Crash after the read, before `live_status` is recorded.** The resumed pass finds the row `NULL` and reads once more. This is the only double read in a run. It is accepted, because no decision used the first answer.
 - **Crash after `live_status` is recorded, before the skip or the evaluation.** The resumed pass uses the recorded value without a read: a skip for non-`none`, otherwise it continues.
-- **Resume weeks later, any phase** (the critic's MAJOR 1 scenario). The run rows still hold `none`. The resume gate makes no read, and the fence passes. Store A expiry is irrelevant. Inputs needed by the start phase keep their existing rules.
+- **Resume weeks later, any phase** (the lost-stamp scenario). The run rows still hold `none`. The resume gate makes no read, and the fence passes. Store A expiry is irrelevant. Inputs needed by the start phase keep their existing rules.
 - **A run that was in flight when the migration ran.** Its rows are `NULL`. The resume gate makes one live-only read per unfinished video and records it.
   - For a video still before evaluation, a non-`none` result goes through `liveSkip`.
   - For a video already evaluated in this run with an unsent add, a non-`none` result goes through `liveDeferAfterEvaluation`: the existing post-evaluation guarded deferral (`retainGuardedDeferralTx` and its handoff) with a live reason. No add is sent, and the recorded decision is kept. Later handling follows that path's existing rules.
@@ -271,17 +270,17 @@ ARS-011 §9 (L1–L17). The decisive proofs use the real server path, migrated S
 - **Coupling.** Capacity, BR-039 continuation and ARS-017 §6.2 each call the same gate. Their rules are otherwise unchanged.
 - **Migration** (ARS-011 §8): `run_video_outcome` gains two columns. `deferred_item` is rebuilt once. Store A is untouched.
 
-## Review disposition (critic `ses_e0ca5c4cdffeU13eZuktRfYwvH`)
+## Findings behind the design
 
-| Finding | Disposition |
+| Finding | Resolution |
 |---|---|
-| MAJOR 1: a lost stamp on resume leads to `failed` | **Accepted.** Clearance moved to `run_video_outcome` (option B), so it cannot expire. The gate runs at every pass entry, whatever the phase (I7). Fence and backstop refusals end in a live deferral (I4). |
-| MAJOR 2: unbuilt dependencies; new discoveries could be stranded | **Accepted.** ARS-017 §6.1–6.2 is a hard prerequisite for claimed paths (P1), and it is no longer called "reused". New discoveries get native retention: an atomic deferral plus a pending item (P2). |
-| Capacity contradiction | **Accepted.** `liveSkip` always leaves one active video-scoped item, even when the receipt owns only capacity rows. The uniqueness guard is limited to video-scoped rows. |
-| Quota cost understated | **Accepted.** Stated in *Consequences*. |
-| Queue filter and label | **Accepted.** The filter covers active rows only. The label after the hold clears goes to the Designer. |
-| Gate inputs for new discoveries | **Accepted.** Live only before Discovery lands (P2). |
-| Version-0 continuation | **Accepted.** Recorded as unreachable, with the evidence above. |
+| A lost stamp on resume leads to `failed` | Clearance moved to `run_video_outcome` (option B), so it cannot expire. The gate runs at every pass entry, whatever the phase (I7). Fence and backstop refusals end in a live deferral (I4). |
+| Dependencies; new discoveries could be stranded | ARS-017 §6.1–6.2 is a hard prerequisite for claimed paths (P1). New discoveries get native retention: an atomic deferral plus a pending item (P2). |
+| Capacity contradiction | `liveSkip` always leaves one active video-scoped item, even when the receipt owns only capacity rows. The uniqueness guard is limited to video-scoped rows. |
+| Quota cost | Stated in *Consequences*. |
+| Queue filter and label | The filter covers active rows only. The label after the hold clears goes to the Designer. |
+| Gate inputs for new discoveries | Live only before Discovery lands (P2). |
+| Version-0 continuation | Unreachable, with the evidence above. |
 
 ## Open questions
 

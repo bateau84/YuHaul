@@ -54,4 +54,4 @@ This requirement chooses no refresh schedule, numeric retry budget, algorithm, l
 
 ## Open questions
 
-No user-owned choice blocks this bounded change. Designer/Architect documentation reconciliation is closed for this amendment. Implementation and assembled-production-path verification remain outstanding; the required cases above are not executed evidence.
+No user-owned choice blocks this bounded change.

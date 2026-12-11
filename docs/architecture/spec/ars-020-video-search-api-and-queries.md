@@ -8,19 +8,15 @@ timestamp: 2026-12-11T00:00:00Z
 
 **Status:** accepted. This is the exact implementation contract.
 
-**Revised 2026-11-12: option B failed its gate.** P2 measured a name-search p95 of about 2.8–3.0 s, and P1 a typed-not-found p95 of about 1.5 s, at 150,000 held titles. [ADR-029](../decisions/adr-029-held-title-search-by-request-time-scan.md) therefore now selects option C. Name-search candidates come from the FTS5 trigram index in §10, and Go re-checks every candidate. This revision changes §1.1–§1.3, §2, §6.1, §7.3, §8, §9 and the new §10.
+**Revised 2026-11-12: option B failed its gate.** P2 measured a name-search p95 of about 2.8–3.0 s, and P1 a typed-not-found p95 of about 1.5 s, at 150,000 held titles. [ADR-029](../decisions/adr-029-held-title-search-by-request-time-scan.md) therefore selects option C. Name-search candidates come from the FTS5 trigram index in §10, and Go re-checks every candidate. This revision changes §1.1–§1.3, §2, §6.1, §7.3, §8, §9 and the new §10.
 
-What is implemented, as of 2026-11-12:
+Decisions and corrections recorded with this contract:
 
-- **Done:** the pure code, metadata reads, `Service`, both handlers and tests T1–T26, T30 and T31 (option B scan path). A server test checks the SPA data shape against `web/src/types.ts`. The P1–P4 harness exists (commit `e4cc1f7`).
-- **Decided 2026-11-16:** O5 = S1. Secure-delete is removed from the contract, and an incremental optimize runs after each sweep and each removing reconcile (§10.10). The user's decision was relayed by the coordinating session; spike evidence is commit `acf141b`.
-- **Revised 2026-11-18 after targeted critique:** purge both IDs on a metadata move, close or discard canceled write transactions, and verify the real expiry workload and no-index control for P3/G-O. See §§9.2, 10.2, 10.5 and 10.11. S1, rollback and migration order are unchanged; targeted recheck and runtime proof are pending.
-- **Corrected 2026-11-19 (§10.5, debugger session `ses_e0d2a7aa6ffeiSZrtfWc9ebUwX`):** with 029's triggers, a deferred writer's first trigger-firing statement loads `title_search` and opens a read transaction, so its write upgrade gets an immediate `SQLITE_BUSY` without `_busy_timeout`. `BEGIN IMMEDIATE` now applies to every writer that can fire the `transient_metadata` triggers before it holds the write lock (today `Expire` and `Refresh`); test R9 is added. S1, migration 029 and ordering are unchanged.
-- **Revised 2026-11-19 (§10.4, coder result `943f7124`):** the startup index step moves from `store.Open` to `metadata.PrepareSearchIndex`, which `cmd/server` calls right after `store.Open`. The reason is that `store` importing `metadata` (which now imports `auth`, `youtube` and `quota`) creates test import cycles in `internal/quota` and `internal/auth`. `store` stays the lowest layer. The ordering, the rebuild rule, abort on error and R5's optimize rule are unchanged; only the caller changes.
-- **Not built:** §10, which includes migration 029, the writer changes, the batched sweep, the reconcile and recreate, and tests R1–R9, D1, D2, F-R and G-O.
-- **Revised 2026-11-12 after critique (CHANGES REQUIRED, session `ses_e2e61920affeUTLBU835PmTm85`):** migration renumbered to 029; `BEFORE INSERT` purge trigger for `REPLACE`; write-cost spike, batched expiry, P3 write-side criteria and drop-and-recreate rebuild; damaged-index and rollback procedures; write-lock-first reconcile; a precise statement of what R1 proves; key version; per-stage P2 timing.
-- **Gate run 2026-11-19 (fts-perf, commit `f170ce7`, Loom result `3c686b0b`, agent-reported):** on the i7-10510U, on disk, at 150,000 held titles, P1, P2, P4, P3(a), (b), (c), (f) and G-O pass. P2 p95 is 1031 ms on the first page and 1167 ms at page 100+. P3(d) is now diagnostic and is met by the §9.2 bound, so Copy C is not built. P3(e) is reported partial: the in-run optimize steps were measured, but the `ExpireStale` chunks only in G-O (longest 234 ms). §6.4–§6.5 gain the `run_video_outcome_video_run` index (§1.3), and P2 is rerun after it.
-- **Not passing or not run:** SPA test T32 has not run. P2's stage split is to be re-measured after the §1.3 index.
+- **O5 = S1 (user decision 2026-11-16).** Secure-delete is not part of the contract, and an incremental optimize runs after each sweep and each removing reconcile (§10.10).
+- **Migration 029** holds the index; a `BEFORE INSERT` purge trigger covers `REPLACE`; a metadata move purges both IDs; canceled write transactions are closed or discarded (§§9.2, 10.2, 10.5, 10.11).
+- **Writers take the write lock first (§10.5).** With 029's triggers, a deferred writer's first trigger-firing statement loads `title_search` and opens a read transaction, so its write upgrade gets an immediate `SQLITE_BUSY` without `_busy_timeout`. `BEGIN IMMEDIATE` therefore applies to every writer that can fire the `transient_metadata` triggers before it holds the write lock (`Expire` and `Refresh`); test R9 covers it.
+- **Startup index step (§10.4)** is `metadata.PrepareSearchIndex`, which `cmd/server` calls right after `store.Open`. `store` importing `metadata` (which imports `auth`, `youtube` and `quota`) would create test import cycles in `internal/quota` and `internal/auth`, so `store` stays the lowest layer.
+- **P3(d) is diagnostic** and is met by the §9.2 bound, so Copy C is not built (§9.2). §6.4–§6.5 use the `run_video_outcome_video_run` index (§1.3).
 
 Dependencies:
 
@@ -50,7 +46,7 @@ The browser sends whatever the user typed. The server alone decides what the tex
 ## Derived from
 
 - [BR-038](../../requirements/requirements/br-038-video-search-by-title-or-id.md), [QS-001](../../requirements/quality-scenarios/qs-001-video-search-response-time.md) and [ADR-029](../decisions/adr-029-held-title-search-by-request-time-scan.md).
-- Source read this session:
+- Source read:
   - schema in migrations 001, 002, 014 and 015, and the migration runner and Go backfill in `internal/store/store.go`;
   - every `transient_metadata` writer: `metadata.Store.Upsert`, `Refresh`, `Expire`, `CleanupExpired`, and `discovery.Engine.upsertTransientMetadata` (`internal/discovery/engine.go` lines 484–508);
   - the sweep: `metadata.Manager.RunLifecycle` → `ExpireStale`, called once at the start of each production run (`internal/pipeline/pipeline.go` line 408); on failure it logs a warning;
@@ -98,7 +94,7 @@ Out of scope:
 | `classify.go` | `Classify(raw string) Input` (§3). Pure. |
 | `match.go` | Removed: `Folder`, `NewFolder`, `Key` and `Contains` move without change to the new leaf package `internal/titlekey` (§1.2), because the metadata writers need the same `Key`. `videosearch` calls `titlekey`. |
 | `cursor.go` | `encodeCursor` and `decodeCursor` (§7). Pure. |
-| `store.go` | The read queries (§6), each inside a caller-supplied `*sql.Tx`. Implemented: `ScanMatches` (§6.1 scan path) and `ProjectMetadata` (§6.3 step 3). To add: the §6.1 indexed path. `ScanMatches` chooses the path by the §10.7 rule, and both paths share one filter (`Held` and `Contains`). They report title and channel availability as `held`, `expired`, `never_fetched` or `withheld`; the wire form (§4.2) maps `held` → `current_local`, `expired` → `expired`, and the other two → `unavailable`. |
+| `store.go` | The read queries (§6), each inside a caller-supplied `*sql.Tx`. `ScanMatches` (§6.1) and `ProjectMetadata` (§6.3 step 3). `ScanMatches` chooses the path by the §10.7 rule, and both paths share one filter (`Held` and `Contains`). They report title and channel availability as `held`, `expired`, `never_fetched` or `withheld`; the wire form (§4.2) maps `held` → `current_local`, `expired` → `expired`, and the other two → `unavailable`. |
 | `service.go` | `Service.Search(ctx, raw string, p Paging) (SearchResult, error)` and `Service.View(ctx, videoID string) (VideoView, error)`. `Paging` carries the raw `cursor` and `page` values and whether each was sent. Each opens one `BeginTx(ctx, &sql.TxOptions{ReadOnly: true})`, runs every query in it, then rolls back. Kinds that need no lookup (`empty`, `invalid_text`, `too_long`, `unusable_link`, `too_short`) open no transaction. It takes `now func() time.Time` for tests. Errors: `ErrInvalidCursor`, `ErrInvalidPage`, `ErrInvalidVideoID`, `ErrNotFound`. The handlers (`internal/server/video_search_handlers.go`) map them to the §2 codes. |
 
 ### 1.2 Extractions (behavior-preserving)
@@ -595,7 +591,7 @@ In P3 A and B, observe the expiry boundary after `ExpireStale` and **before** re
 - **A:** with searches;
 - **B:** without searches (as before).
 
-**Copy C, the no-index control, is withdrawn (2026-11-19).** It was planned as follows; it is kept for the record and is not built:
+**Copy C, the no-index control, is withdrawn (2026-11-19).** It is recorded here and is not built:
 - **C:** without searches or the Search index. Use the same revision and equivalent application seed, controlled clock, provider script, run inputs, expiry chunks and transaction boundaries as B. Prepare this isolated control from the pre-backfill fixture: keep the migration version and all non-Search schema, drop the three Search purge triggers, then drop `title_search`, `title_search_doc` and `title_search_state`. Through explicit test-harness-only composition, omit only the Search startup backfill/recreate, writer index adds and lifecycle reconcile/optimize. Run the same production processing path and source writes, including the 5,000-row expiry. Assert the Search objects are absent, expiry and processing complete, and B and C have equal non-Search outcomes (same tables as A/B, ignoring timestamps). This control must not use a different revision, catch missing-table errors, or add a production bypass; missing or damaged index objects on the normal path still fail as in §10.9.
 
 It reports:
@@ -704,7 +700,7 @@ END;
 
 Rules:
 
-- **Why there is an insert trigger.** `INSERT OR REPLACE` and `REPLACE INTO` remove the old row with an implicit delete. With `recursive_triggers` off (the default, and YuHaul's setting), that delete fires **no** delete trigger. Without the insert trigger, a replaced title would keep its old entry. The critic's probe (`/tmp/ftsprobe`) showed this.
+- **Why there is an insert trigger.** `INSERT OR REPLACE` and `REPLACE INTO` remove the old row with an implicit delete. With `recursive_triggers` off (the default, and YuHaul's setting), that delete fires **no** delete trigger. Without the insert trigger, a replaced title would keep its old entry.
   - The `BEFORE INSERT` trigger fires for every insert form: plain, `OR REPLACE`, `OR IGNORE` and `… ON CONFLICT DO UPDATE` (an upsert). It purges by `NEW.video_id` before the row is written. For a new ID it deletes nothing.
   - An upsert that updates an existing row also fires the update trigger, because all six columns are in its `SET` list. Purging twice is harmless.
   - `INSERT OR IGNORE` on an existing row purges the entry but leaves the row unchanged. That is a recall gap until the next reconcile, never a retention breach. No production writer uses `OR IGNORE`.
@@ -979,7 +975,7 @@ Search on the indexed path answers `500` (§10.7). This is a new availability de
 
 ### 10.10 Write cost and batching (F3)
 
-**Decision O5 (2026-11-16): option S1.** `secure-delete` is off, and an incremental FTS5 optimize runs after each sweep and after each reconcile that removes entries. The user chose S1 on 2026-11-16, after the spike below failed with secure-delete on. The choice was relayed to the architect by the coordinating session, and the spike evidence is commit `acf141b`. History: the critic measured about 3 ms per secure-delete purge in a dense test index; the spike then measured 5–7 ms on realistic titles. The rest of this section keeps that history and specifies the chosen design.
+**Decision O5 (2026-11-16): option S1.** `secure-delete` is off, and an incremental FTS5 optimize runs after each sweep and after each reconcile that removes entries. The user chose S1 on 2026-11-16, after the spike below failed with secure-delete on: it measured 5–7 ms per secure-delete purge on realistic titles (spike evidence: commit `acf141b`). The rest of this section keeps that evidence and specifies the chosen design.
 
 - **Batch constant.** `metadata.IndexWriteBatch = 200`. It is the most rows that one transaction may purge or add in:
   - `ExpireStale`;
@@ -1036,7 +1032,7 @@ Reading against the pass rule:
 - **Per-transaction limit (≤ 1 s at p95).** Not met at 200 rows. Only 50 rows per transaction meets it on every run, at about 0.8 s.
 - **Total limit (5,000 rows in ≤ 30 s).** Not met on disk at any batch size, in any rep. It is met on tmpfs only at 200 rows, by 0.7–3 s, and only on the quietest run. Smaller batches do not help: the per-row cost rises as batches shrink (about 5 ms at 200, about 10 ms at 50), so 50-row batches take 52–79 s.
 - **Cause.** Secure-delete costs about 5 ms of CPU per purged row, against about 0.15 ms with it off. That is about 30× more than a plain delete. 5,000 purges therefore need about 25–30 s of write-lock time even with no I/O wait, which is the whole budget.
-- **Comparison with the critic's figure.** The critic measured about 3 ms per purge in a dense index. Realistic titles measure 5–7 ms, so they are not cheaper here.
+- **Comparison with an earlier estimate.** A dense-index measurement gave about 3 ms per purge in a dense index. Realistic titles measure 5–7 ms, so they are not cheaper here.
 - **Confidence.** The numbers are noisy, but the disk failure is not a close call, and the tmpfs pass is not robust. A rerun on a quiet gate host could move the totals, so it should confirm the decision, not reopen it.
 
 Consequences:

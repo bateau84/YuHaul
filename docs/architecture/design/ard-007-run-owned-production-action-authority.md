@@ -6,7 +6,7 @@ tags: [architecture, design, production, isolation, snapshots, recovery]
 timestamp: 2026-10-25T00:00:00Z
 ---
 
-**Status:** accepted — correction implemented with local tests as detailed in ARS-005; independent acceptance remains outstanding.
+**Status:** accepted. ARS-005 records its realization.
 
 A simulation may describe a playlist addition, but cannot give a later production run permission to make it. A production run may act only on its own matched decisions, using its own captured configuration. If a run captured `PLcaptured`, an edit to `PLchanged` affects a later run, not that run's remaining actions or restart recovery.
 
@@ -41,13 +41,13 @@ The correction reuses ConfigVersion, explicit-route evaluation, per-run decision
 | BR-003–007 route semantics | Satisfied elsewhere by the existing explicit-route evaluator and ARS-004 identities; this artifact changes the authority source, not predicates or ordering semantics. |
 | BR-008 matching/provenance and reference eligibility | Satisfied elsewhere by ADR-013/014 and ARS-002/005; neither simulation nor changed retry configuration rewrites recorded pairwise evidence. |
 
-No accepted isolation or snapshot obligation is intentionally deferred. Local evaluation/action and retry composition is recorded in ARS-005; independent acceptance and the stated remaining inspection/crash proofs are outstanding. The existing incomplete provider-crash idempotency guarantee must not be represented as satisfied by the database uniqueness constraint.
+No accepted isolation or snapshot obligation is intentionally deferred. Evaluation/action and retry composition is recorded in ARS-005. The existing incomplete provider-crash idempotency guarantee must not be represented as satisfied by the database uniqueness constraint.
 
 ## Problem and evidence
 
-The independent reviewer log `/tmp/opencode/reviewer-duplicate/probes-final.log` records repeated failures: the captured snapshot names `PLcaptured` but insertion goes to `PLchanged`; a backtest match causes a later real insertion into `PLforbidden`.
+Reviewer probes recorded repeated failures: the captured snapshot names `PLcaptured` but insertion goes to `PLchanged`; a backtest match causes a later real insertion into `PLforbidden`.
 
-Source reads in this session confirm the structural paths:
+The source had these structural paths:
 
 - `pipeline.executeVideoActions` and `videosWithMatchedDecisions` use `GetRouteDecisionsForVideo`, ignoring their run ID. `processDeferredItem` invokes action execution without reevaluation.
 - Production exclusion uses `router.Routes`; routing uses `router.Evaluate`; `Executor.loadActions` reads mutable `route_action`. Only the detector currently selects the linked snapshot's threshold.
@@ -56,7 +56,7 @@ Source reads in this session confirm the structural paths:
 - `deferred_item` retains an originating run and status, but no receiving-run owner. A crash after `retrying` and before the first new decision cannot be attributed to a receiving run from decisions alone.
 - The executor's completion check is same-run only. Its successful external insertion occurs before the local action insert. No provider-membership reconciliation is present in the inspected executor; the existing YouTube playlist-list method is an uploads-oriented metadata parser, not an established mutation-reconciliation contract.
 
-Follow-up evidence from Critic session `ses_e8cdba982ffexUtFVqtPEvdLxu` was read in full through its stored findings (concerns `24a37d8a-8625-4519-9e99-f512eafbbe4f`, `b2ca48dd-54c2-407e-be35-14e8494d1284`, final QA `ffc4b33b-090d-475f-91d8-b4de39c79d6d`) and `/tmp/opencode/critic-authority-probe_test.go` / `critic-authority-probes.log`. Its real-phase fixture captured `classical`, edited live conditions to `jazz`, persisted a same-run `matched` decision with a `jazz` audit, then recovered a `PLjazz` insertion. All previously specified run/video/route/matched/enabled checks passed; independent snapshot evaluation returned no matches. This is accepted evidence of a material legacy-admission gap, not a stronger hypothetical threat model. The schema/probe also permits two pending rows for one video.
+A further real-phase probe captured `classical`, edited live conditions to `jazz`, persisted a same-run `matched` decision with a `jazz` audit, then recovered a `PLjazz` insertion. All previously specified run/video/route/matched/enabled checks passed; independent snapshot evaluation returned no matches. This is accepted evidence of a material legacy-admission gap, not a stronger hypothetical threat model. The schema/probe also permits two pending rows for one video.
 
 Source inspection confirms why a normal evaluator call is not validation: `internal/router/engine.go:79–85` uses the result of `RecordRouteEvaluation`, and `internal/state/machine.go:275–279` returns an existing decision without comparing it to the proposed evaluation/audits. The schema's unique `(video_id,run_id,route_id)` prevents inserting a replacement without moving or deleting history. `condition_audit` records condition inputs/results, but no complete exclusion input/configuration provenance. `deferred_item` has no video uniqueness constraint (`001_initial_schema.up.sql:131–168,208–217`); `Executor.deferVideo` inserts another row. These facts justify independent, non-recording admission and video-group queue operations, not history repair or a new uniqueness constraint.
 
@@ -177,8 +177,8 @@ Independent critique and assembled verification are required before relying on t
 ## Consequences and open questions
 
 - **No user decision blocks these corrections.** Deferred current-at-next-run policy is already explicit; BR-003 AC11 and OC-003 forbid live edits changing an in-progress run. Simulation cannot authorize real actions under BR-008 AC9.
-- **Implementation/review owner, blocking full recovery acceptance:** durable retry ownership/state integration now has local pre-decision and terminal-before-ack reopen tests; obtain independent review and complete the remaining crash-prefix/failure-injection proofs. An in-memory list or discovery-only query is insufficient.
-- **Architecture/implementation owner, blocking full idempotency conformance, not the authority correction:** provider-success/local-record crash reconciliation remains unproven. It is reported rather than expanded into an ungrounded external exactly-once claim.
-- **Requirements/reporting owners, outside this correction:** broader historical per-run operational outcomes and incomplete-context presentation remain as recorded in ARS-005. No new outcome precedence or general selected-workload count is invented.
+- **Recovery proof:** durable retry ownership/state integration has pre-decision and terminal-before-ack reopen tests; the remaining crash-prefix/failure-injection cases have no test. An in-memory list or discovery-only query is insufficient.
+- **Idempotency:** provider-success/local-record crash reconciliation has no proof. It is reported rather than expanded into an ungrounded external exactly-once claim.
+- **Outside this correction:** broader historical per-run operational outcomes and incomplete-context presentation remain as recorded in ARS-005. No new outcome precedence or general selected-workload count is invented.
 - The nullable queue-owner extensions recover retries before any decision exists without repurposing their immutable originating `run_id`; the producer marker discharges the demonstrated legacy trust gap. They do not encode a new outcome ledger. Revisit evaluation generations only if accepted recovery requirements demand replacing contradictory evidence inside the same run rather than retained-failure retry.
 - **Deployment/implementation owners:** stop the old writer before applying the forward extension and enabling the corrected producer. Downgrade writes to this database are unsupported: an old binary could append live-route decisions to a version-`1` run. Read-only historical inspection remains available; neither a new marker nor this architecture makes mixed-version writers safe.

@@ -6,7 +6,7 @@ tags: [architecture, decision, authentication, idempotency, dispatch]
 timestamp: 2026-11-07T00:00:00Z
 ---
 
-**Status:** accepted technical correction; bounded critique approved/SOUND after missing-receipt clarification. Implementation and runtime conformance outstanding.
+**Status:** accepted technical correction.
 
 Keep the durable guard in the executor and make the request adapter return what it actually knows about sending and application. Expose the binding's non-secret connection ID for that guard; do not expose credentials. For example, after a guard commits, Disconnect can make the adapter refuse the POST. That live invocation can atomically record the no-attempt disposition and remove its own guard. A lost response after admission cannot do so, even if renewed access works.
 
@@ -75,9 +75,9 @@ The ARS defines fields, exact classifications, safe release and restart behavior
 
 ## Confirmation and reconsideration
 
-Required, not executed here: controlled replacement after resolution but before admission; auth refusal after claim; two claim contenders; POST application followed by lost response; success plus recorder failure; local resolution rollback; same-run repeated action after uncertainty; crash/reopen at claim and provider/local-save boundaries. Contrast an empty result after refusal with unknown application carrying a valid admission receipt: both retain the guard, but only the latter establishes an attempted failure/time/count. Preserve any prior independent attempt evidence. Assert request count, retained guard, action timestamps, current-run attribution and unchanged terminal history together. Prove no redirects or HTTP/client automatic POST replay. Use real auth, adapter, executor and SQLite with controlled external endpoints, not a fake error-only inserter.
+Required: controlled replacement after resolution but before admission; auth refusal after claim; two claim contenders; POST application followed by lost response; success plus recorder failure; local resolution rollback; same-run repeated action after uncertainty; crash/reopen at claim and provider/local-save boundaries. Contrast an empty result after refusal with unknown application carrying a valid admission receipt: both retain the guard, but only the latter establishes an attempted failure/time/count. Preserve any prior independent attempt evidence. Assert request count, retained guard, action timestamps, current-run attribution and unchanged terminal history together. Prove no redirects or HTTP/client automatic POST replay. Use real auth, adapter, executor and SQLite with controlled external endpoints, not a fake error-only inserter.
 
-Bounded critique by `ses_e49eaceb2ffevU1POSie10Yz5H` initially found one MAJOR ambiguity: invalid/missing admission facts could be mistaken for an attempted failure. Accepted and corrected by the explicit missing-receipt rule and contrasting conformance cases in ARS/ADR. Its branch-only follow-up, QA `d264f240-e1aa-4e4e-9fde-acdcd6f84b8f`, reports APPROVED/SOUND and resolves concern `cdf440d3-ccca-442d-a12e-bdbd18020564` as a specification defect. Automatic prior-opinion exposure and the author's note qualify independence. No implementation, runtime test or shipping approval is implied.
+Invalid or missing admission facts must never be read as an attempted failure: the explicit missing-receipt rule and the contrasting conformance cases above keep the two apart.
 
 Reconsider only for a demonstrated failure of this contract, accepted multi-writer support, an asynchronous sending owner, or an explicitly specified reconciliation/recovery capability.
 

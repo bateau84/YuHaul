@@ -6,7 +6,7 @@ tags: [architecture, specification, discovery, readiness, queue, recovery]
 timestamp: 2026-11-18T00:00:00Z
 ---
 
-**Status:** proposed technical contract for accepted behavior; no implementation or runtime proof.
+**Status:** proposed technical contract for accepted behavior. Not built in the current code.
 
 **Partly realized by ARS-024 (2026-12-11).** [ARS-024](ars-024-incremental-discovery-admission-and-transient-read-recovery.md) accepts a narrower form of this contract, following the owner's direction that discovery progress is saved and queued as it is found ([ADR-042](../decisions/adr-042-discovery-survives-transient-read-faults.md)). It covers §1's page commit, §2's origin ownership and handoff, §3's readiness check and BR-002 AC10 (ARS-024 §7). It uses neither the `video.discovery_page_observation` column nor a sealed scope: readiness checks every origin member against its route inputs. The `discovery_processing_pending` reason and the origin defer pairing are the ones defined here. Still proposed and not required by ARS-024: the sealed scope and run assessment, `has_committed_page`, the `discovery_acquisition` projection and AC15–AC16 coverage.
 
@@ -15,7 +15,7 @@ A committed uploads page leaves real video work that survives the source, proces
 ## Implements
 
 - [Discovery source isolation ARD-006](../design/ard-006-isolate-uploads-source-failures.md).
-- User decision, relayed in Loom answer `f190b26f-3e88-49b0-a1c2-5d62992c2479` to `d69a1aba-447b-4dc0-bbf8-517b913219e7`: in the narrow only-source restart case, complete with explicit incomplete coverage and hand off saved work without routing it in the origin. The specifier records the authoritative requirements separately.
+- User decision: in the narrow only-source restart case, complete with explicit incomplete coverage and hand off saved work without routing it in the origin. The specifier records the authoritative requirements separately.
 
 ## Satisfies
 
@@ -114,4 +114,4 @@ Run through the real manual/scheduled runner and startup recovery with a control
 | Upgrade and global contrasts | Open pre-change database plus reserved/integrated migration branch fixtures. Compare all old queue columns/IDs/owners/sequence and final histories; new reason round-trips through authenticated Deferred readers. With no complete source contrast all-local failure against successful empty sources, no attempted sources, interruption, provider quota and auth; those alternatives must not acquire the all-local label or produce spurious source Errors or route outcomes. |
 | Envelope, expiry and inspection | Treat `{}`, `null`, `items:null`, duplicate/unrequested ID and truncated/paginated candidates as incomplete/invalid; only valid `items:[]` proves absence for all requested IDs. Verify malformed success cannot create a video error by omission or a BR-037 final result. Force readiness loss between preflight and evaluation; another ready origin video still routes. After restart, compare registered authorized Errors and Run Detail projections (including `404` and `playlistNotFound` for real page-derived work), no source commands and no raw disclosure, including invalid reason fixtures. The designer's shipped-browser check of the same journey is separate assembled experience proof. |
 
-No test above has been executed in this architecture assignment. Independent review `ses_e0fe622cbffeON13GhZqYatir6` findings 1–4 and API-side 5 motivated these corrections. Implementation and assembled proof are prerequisites for enabling the writer. A new simulation history/list contract and a crash-complete quota ledger are not required by these findings; revisit only with accepted authority or evidence the existing contracts cannot meet the scoped guarantees.
+This contract is not built in the current code. Implementation and assembled proof are prerequisites for enabling the writer. A new simulation history/list contract and a crash-complete quota ledger are not required by these findings; revisit only with accepted authority or evidence the existing contracts cannot meet the scoped guarantees.

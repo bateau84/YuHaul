@@ -6,9 +6,9 @@ tags: [architecture, decision, runs, manual, recovery, time-limit, concurrency]
 timestamp: 2026-11-10T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of BR-017 AC7–12. Implemented 2026-11-10 in commit `2476375`; independent review pending. Realization deviations (validator order, migration split, quota test stub) are in [ARS-013 §10](../spec/ars-013-run-initiation-schema-and-api.md#10-implementation-record-and-deviations). The exact schema, API and test contract is [ARS-013](../spec/ars-013-run-initiation-schema-and-api.md).
+**Status:** accepted — technical realization of BR-017 AC7–12. Realization deviations (validator order, migration split, quota test stub) are in [ARS-013 §10](../spec/ars-013-run-initiation-schema-and-api.md#10-implementation-record-and-deviations). The exact schema, API and test contract is [ARS-013](../spec/ars-013-run-initiation-schema-and-api.md).
 
-**Extended 2026-11-10 by [ADR-024](adr-024-discard-unusable-time-limit-run.md) (not implemented):** the user can discard the candidate this admission refuses as `resume_unavailable`. `AdmitRunNow` takes a short `initiationMu` before `TryLock` so it serializes with a discard; its refusals and acknowledgements are otherwise unchanged.
+**Extended 2026-11-10 by [ADR-024](adr-024-discard-unusable-time-limit-run.md):** the user can discard the candidate this admission refuses as `resume_unavailable`. `AdmitRunNow` takes a short `initiationMu` before `TryLock` so it serializes with a discard; its refusals and acknowledgements are otherwise unchanged.
 
 ## Summary
 

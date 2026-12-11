@@ -6,7 +6,7 @@ tags: [architecture, decision, exclusions, evidence, snapshots, privacy]
 timestamp: 2026-11-10T00:00:00Z
 ---
 
-**Status:** accepted — bounded technical realization for future decision capture; not implemented or runtime-verified by this artifact.
+**Status:** accepted — bounded technical realization of decision capture.
 
 **Reconciliation, 2026-11-10.** The user decided that (1) past inputs are shown as current/local or “unavailable”, with no historical provider snapshots, and BR-015 AC7 now promises explanation, not reproduction; and (2) the matched rule's configured value is always shown when the rule resolves. This reference-only capture is therefore the accepted realization of the causal part of AC7, not a partial one. Statements below that call reproduction or input retention “blocked”, or that make configured-value display depend on eligibility evidence, are superseded. [ARS-008](../spec/ars-008-causal-exclusion-capture-and-inspection.md) carries the updated contract. BR-009 durable titles for duplicate detection remain a separate open question.
 
@@ -35,7 +35,7 @@ This is a separate useful slice of the accepted explainability obligation, not a
 | BR-015 AC1/5; OC-003 | Reuse the existing run/route decision identity and immutable snapshot. Persistence survives restart; current edits do not redefine the pointer. Runtime proof remains required. |
 | OC-005 Guarantees 7–10 | Preserve route versus video scope, distinguish legacy absence and value withholding, release only relevant permitted configured evidence. Current/local recognition stays separate. |
 | OC-005 Guarantees 11–12 | No provider repair or production action is introduced; simulation capture remains hypothetical and run-scoped. Existing mode gates still apply. |
-| BR-015 AC10–13; OC-005 cases 6–10 | ARS-008 specifies mandatory future capture and list/detail explanation. Generic-only new skips fail, including a new evaluation of a video with old history. User-approved old generic-only rows display “rule unavailable” in both surfaces, preserve supported outcomes and remain unchanged on reuse. Implementation and composed proof remain outstanding. |
+| BR-015 AC10–13; OC-005 cases 6–10 | ARS-008 specifies mandatory future capture and list/detail explanation. Generic-only new skips fail, including a new evaluation of a video with old history. User-approved old generic-only rows display “rule unavailable” in both surfaces, preserve supported outcomes and remain unchanged on reuse. |
 | BR-015 AC7 as amended 2026-11-10; OC-005 Guarantees 2, 4–6 | **Satisfied by design** together with current/local display: the reference identifies the causal rule; compared inputs are shown as current/local or “unavailable”. No raw-input retention is added or needed. |
 | BR-009 title preservation | **Still open** (duplicate detection only), not affected by this decision. |
 
@@ -126,9 +126,9 @@ No live Run15 record is changed or backfilled. The user accepts existing generic
 
 The improvement is independently implementable without deciding whether original evaluated titles may be kept. The cost is one forward additive decision-schema change, predicate return/persistence plumbing in both producer paths, snapshot resolution in inspection and bounded UI copy. It introduces no new service, stable-rule-ID subsystem or input archive. Captured identity depends on retaining its immutable configuration context; a missing definition remains an explicit limit, not a reason to retain redundant sensitive text.
 
-[ARS-008 — Causal Exclusion Capture and Inspection](../spec/ars-008-causal-exclusion-capture-and-inspection.md) now supplies exact nullable columns, migration/validation, both producer paths, legacy admission/reuse, shared list/detail projection, incomplete/withheld/read-failure states and compatibility. It keeps current/local metadata ARS-007 unchanged. Designer owns final presentation within these meanings, including the accepted legacy “rule unavailable” display. Specifier's AC10–13 remain binding, with AC7 unchanged outside the explicit AC13 exception. No product permission question blocks branch capture. Positive configured-value release needs eligibility evidence; raw input/history permission remains unresolved separately. The legacy-scope question is settled, not implementation-complete. This ADR's earlier reference to an outstanding exact specification is superseded, not an implementation-completion claim.
+[ARS-008 — Causal Exclusion Capture and Inspection](../spec/ars-008-causal-exclusion-capture-and-inspection.md) now supplies exact nullable columns, migration/validation, both producer paths, legacy admission/reuse, shared list/detail projection, incomplete/withheld/read-failure states and compatibility. It keeps current/local metadata ARS-007 unchanged. Designer owns final presentation within these meanings, including the accepted legacy “rule unavailable” display. Specifier's AC10–13 remain binding, with AC7 unchanged outside the explicit AC13 exception. No product permission question blocks branch capture. The configured value of a resolved rule is always shown (user decision 2026-11-10); raw input/history permission remains unresolved separately. The legacy-scope question is settled.
 
-Required confirmation, not executed evidence:
+Required confirmation:
 
 - Real producer → SQLite → restart → registered HTTP/UI proves the actual exclusion occurrence for channel, video, title, word and both duration bounds; boundary equality and word-substring semantics match version 1.
 - Two matching rules, duplicate values, duplicate types and changed order prove the first actual snapshot occurrence is captured, not a type-priority or equal-value guess. Reordered/edited/deleted current rules cannot alter old references.

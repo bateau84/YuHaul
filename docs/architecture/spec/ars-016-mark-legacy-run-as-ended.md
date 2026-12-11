@@ -6,7 +6,7 @@ tags: [architecture, specification, runs, legacy, run-14, end-run, api, concurre
 timestamp: 2026-11-11T00:00:00Z
 ---
 
-**Status:** accepted — exact implementation contract. Implemented 2026-11-11, review pending (see §9). It realizes [ADR-026](../decisions/adr-026-mark-legacy-run-as-ended.md). It reuses [ARS-014](ars-014-discard-unusable-time-limit-run.md) §2.3 (`initiationMu`) and §2.4 step 6 (commit uncertainty), and [ARS-015](ars-015-stop-run-and-deferred-handoff.md) §3.1 (run control) and §4.2 (run-read projection). Nothing in those specifications changes, except that §4.2 gains one field.
+**Status:** accepted — exact implementation contract. It realizes [ADR-026](../decisions/adr-026-mark-legacy-run-as-ended.md). It reuses [ARS-014](ars-014-discard-unusable-time-limit-run.md) §2.3 (`initiationMu`) and §2.4 step 6 (commit uncertainty), and [ARS-015](ars-015-stop-run-and-deferred-handoff.md) §3.1 (run control) and §4.2 (run-read projection). Nothing in those specifications changes, except that §4.2 gains one field.
 
 ## What the two sides agree on
 
@@ -319,11 +319,11 @@ See ADR-026 Findings. None blocks implementation.
 
 ## 9. Implementation record and deviations
 
-Implemented 2026-11-11 on branch `yutube-connect-problems-debug` (PR #4). Review pending. The queue-claim finding was confirmed by the user the same day: items the legacy run had already claimed become reclaimable once it is ended.
+User decision 2026-11-11 on the queue-claim finding: items the legacy run had already claimed become reclaimable once it is ended.
 
 - **Code:** `internal/diag` (operation and code), `internal/state/store.go` (`LegacyEndableRow`, `EndLegacyRunTx`), `internal/pipeline/end_legacy.go`, `internal/server/run_control.go` (`handleEndRun`, `runReadView`), `web/src/components/EndLegacyRunControl.tsx`, `web/src/lib/run-ending.ts`, `canOfferStop` in `web/src/types.ts`.
 - **Additions beyond this specification:** the run read's `executing` field and the shared `canOfferStop` predicate (§4, §5). They fix Stop showing for run 14 because its saved status is `running`.
 - **Names:** `LegacyEndableRow` is exported from `state` so both packages share one SQL text. The refusal constants are `EndRunNotFound`, `EndRunEnded`, `EndRunNotEndable`, `EndReasonNotProduction`, `EndReasonNotLegacy`, `EndReasonExecuting`. `ExecutingRuns() map[int64]bool` is the exported read of the registry.
 - **Tests:** V1 `internal/diag`; T1 `internal/state/run_end_test.go`; P1–P9, U1 classification, U2, R1/R2, H2 `internal/pipeline/end_legacy_integration_test.go` (`integration` tag); H1 and the read projection `internal/server/run_control_test.go`; U1 and E1 as a real process with restarts after SIGTERM and SIGKILL `cmd/server/end_legacy_run_integration_test.go`; E2 under `web/src`.
 - **Not covered:** U2's queue retry (`RetryQueueEntry`) is not exercised after an end; Run Now and a scheduled start are. U1 restarts with a completed recoverable row, not a still-recoverable one, so classification with a live recoverable row is covered at pipeline level only. No browser, screen-reader or 320 px pass.
-- **Stop for a marked run that no control holds:** a run saved as running with a stop marker but no control (a crash between accepting a stop and settling it) no longer renders the "Stopping run {id}…" text in the control, because `canOfferStop` needs `executing`. The status text elsewhere still says Stopping.
+- **Stop for a marked run that no control holds:** a run saved as running with a stop marker but no control (a crash between accepting a stop and settling it) does not render the "Stopping run {id}…" text in the control, because `canOfferStop` needs `executing`. The status text elsewhere still says Stopping.
