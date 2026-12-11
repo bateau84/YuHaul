@@ -708,7 +708,7 @@ Same content and behavior as today, restyled with shared components, with the Yu
 
 ### 9.7 Insights · Quota (`/analytics?tab=quota`)
 
-*Accepted design, 2026-12-11 (owner: "OK, yes, B"); design only, not implemented.* It replaces the page's two panels ("Today's YouTube quota" and "What used it"). The owner approved the draft's content, Yu's page bubble, and building everything in one version. That covers the hour-by-hour chart, the 14-day picker and past days. Keeper checks get their own activity line only once they exist (Insights WP4).
+*Accepted design, 2026-12-11 (owner: "OK, yes, B").* It replaces the page's two panels ("Today's YouTube quota" and "What used it"). The owner approved the draft's content, Yu's page bubble, and building everything in one version. That covers the hour-by-hour chart, the 14-day picker and past days. Keeper checks get their own activity line only once they exist (Insights WP4).
 
 The estimate rules and the holding-bay sentence of "Will the next haul fit?" were confirmed against the code by the architect on 2026-12-11 ([ADR-047](/docs/architecture/decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) and [ARS-026](/docs/architecture/spec/ars-026-quota-insights-api.md) §4.7–4.8). The copy below follows them.
 

@@ -3,10 +3,10 @@ type: decision
 title: "ADR-047 — Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate"
 description: The Insights · Quota page is served by one extended GET /api/analytics/quota that aggregates the quota ledger for a selected quota day in a few indexed queries (no new table or index); hours are quota-day hours sent as UTC instants and shown in the browser's zone; the next haul is the scheduler's next_run_at; the fit estimate is the median and range of the last 7 production hauls the design counts, leaving out hauls cut short by quota; past days are compared with today's limit.
 tags: [architecture, decision, quota, insights, analytics, api, ledger, schedule, estimate]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-11T18:30:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-11. Not implemented. The exact contract, queries and tests are in [ARS-026](../spec/ars-026-quota-insights-api.md). The human-facing design is the designer's accepted Insights · Quota section of the [Depot Board redesign](../../design/design-spec/depot-board-redesign.md) on the same branch (`5e13daa`); this decision covers only what the server computes and promises, and answers the design's items marked *pending: architect*. It builds on the response field names being fixed on `fix/quota-api-shape` (`budget.daily_limit`, `consumed_today`, `remaining`, `reset_at`; `breakdown[].operation_type`, `units_consumed`, `call_count`), which were not yet pushed when this was written. Independent critique is recommended before implementation.
+**Status:** accepted technical decision, 2026-12-11; implemented. The exact contract, queries and tests are in [ARS-026](../spec/ars-026-quota-insights-api.md), and §8 there lists where the implementation reads outside the read transaction and other notes. The human-facing design is the Insights · Quota section of the [Depot Board redesign](../../design/design-spec/depot-board-redesign.md); this decision covers only what the server computes and promises. `budget` and `breakdown` use the field names `budget.daily_limit`, `consumed_today`, `remaining`, `reset_at` and `breakdown[].operation_type`, `units_consumed`, `call_count`.
 
 ## Decision
 

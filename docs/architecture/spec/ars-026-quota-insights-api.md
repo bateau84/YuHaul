@@ -3,10 +3,10 @@ type: specification
 title: ARS-026 — Quota Insights API (Day Selection, Spenders, Hours, Outcomes, 14-Day History and Next-Haul Fit)
 description: Exact contract for the extended GET /api/analytics/quota of ADR-047. Request parameter date; response parts budget and breakdown (today, unchanged), day, days and forecast; the activity map, outcome groups, outside-haul grouping, hour buckets, estimate rule and fit states; the bounded ledger queries, the plan and timing checks, and the conformance tests.
 tags: [architecture, specification, quota, insights, analytics, api, ledger, schedule, estimate]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-11T18:30:00Z
 ---
 
-**Status:** accepted specification, 2026-12-11. Not implemented. Realizes [ADR-047](../decisions/adr-047-quota-insights-day-history-and-fit-estimate.md). It extends the response whose field names are being fixed on `fix/quota-api-shape` (not pushed when this was written); `budget` and `breakdown` below use those names and are otherwise unchanged.
+**Status:** accepted specification, 2026-12-11; implemented. Realizes [ADR-047](../decisions/adr-047-quota-insights-day-history-and-fit-estimate.md). `budget` and `breakdown` below use the field names the web reads and are otherwise unchanged. §8 records where the implementation lives and how it differs in detail.
 
 ## 1. What the two sides agree on
 
@@ -221,6 +221,26 @@ All tests use a file-backed database at migration head and the real handler unle
 | Q15 | Read-only: row counts of every table are unchanged after a request; no YouTube client is constructed. |
 
 **Open, non-blocking:** the designer's holding-bay sentence (marked *pending* in the design; ADR-047 item 4 gives the facts) and confirmation that queue retries are not counted as hauls.
+
+## 8. Implementation notes
+
+### 8.1 Where the conformance tests live
+
+| Test | Where |
+|---|---|
+| Q1–Q12, Q15 | `internal/stats/quota_insights_test.go`: a file-backed database at migration head, the real handler and an injected clock. Q11 includes a next haul exactly at the reset, which counts as after it. |
+| Q13 | `cmd/server/quota_insights_status_test.go`: the real scheduler and config handler wired as in `main.go`. |
+| Q14 plan | `TestQuotaInsightsQ14QueryPlans`: every ledger read is a `SEARCH` on `idx_quota_ledger_date` or `idx_quota_ledger_run_id`, the deferral probe a search on `run_video_outcome`'s primary key, and nothing is a `SCAN quota_ledger`. |
+| Q14 timing | `TestQuotaInsightsQ14Timing` (skipped with `-short`) reports the median of 5 requests on 14 days × 10,000 rows plus 20 hauls, and asserts the 1 s ceiling only on a quiet host and never under `-race`. |
+
+The covering index of §6 "Revisit" is not built.
+
+### 8.2 Details of the implementation
+
+- **What the read transaction covers.** Every `quota_ledger` and `run` read is inside it. The daily limit, the reset schedule, `reset_next_at` (all in `quota_settings`) and `Scheduler.Status` are read just before it opens. `budget.consumed_today` and `remaining` are computed from the transaction's own breakdown, so `budget`, `breakdown` and `day` always agree.
+- **Empty `date`.** `?date=` with an empty value is `400 invalid_date` (Q2); an absent parameter means today.
+- **Refresh when a haul ends.** The page reads again when the layout's overview read (`GET /api/overview`, made on navigation and every minute) shows the latest haul leave `running`. The page adds no polling of its own.
+- **One read for today and its history.** `days` comes in the same response as today, so the design's "Recent days failed, today loaded" state cannot occur: a failed read fails the whole page.
 
 ## Derived from
 
