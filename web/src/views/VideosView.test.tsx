@@ -295,9 +295,13 @@ describe('VideosView (design: Videos — Find a Video by Title or ID)', () => {
     expect(screen.queryByRole('button', { name: 'Previous page' })).toBeNull()
     expect(screen.queryByRole('button', { name: /last page|go to page/i })).toBeNull()
     expect(screen.getByTestId('where')).toHaveTextContent('/videos?q=title')
+    // BR-048: a pinned source popover closes when the next page is shown.
+    fireEvent.click(screen.getByRole('button', { name: 'About the sources' }))
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAttribute('aria-expanded', 'true')
 
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
     expect(await screen.findByText('Showing 51–100 of 130. Newest discovery first.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAttribute('aria-expanded', 'false')
     expect(calls()[1]).toBe('/api/videos/search?q=title&cursor=n1')
     expect(screen.getByTestId('where')).toHaveTextContent('/videos?q=title&page=2')
     expect(screen.getByText('Page 2, showing 51–100.')).toBeInTheDocument()

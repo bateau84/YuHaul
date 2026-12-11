@@ -435,7 +435,7 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
     <>
       <div className="page-header">
         <h1 className="page-title" tabIndex={-1}>Insights · Channel <span>{name}</span></h1>
-        {detailSources && <SourceLabel text="names from YouTube" details={`${detailSources} The figures are YuHaul's own.`} />}
+        {detailSources && <SourceLabel text="names from YouTube" details={`${detailSources} The figures are YuHaul's own.`} resetKey={key} />}
       </div>
       <OwnFiguresStatement />
       <YuStage prop="binoculars" bubbles={bubbles} offline={state === 'failed'} onRetry={() => { setState('loading'); setRefresh((n) => n + 1) }} />
@@ -714,7 +714,7 @@ export function ChannelsView() {
       <div className="page-header">
         <h1 className="page-title">Insights · Channels</h1>
         {report && report.channels.some((c) => c.channel_name) && (
-          <SourceLabel text="names from YouTube" details="Channel names come from YouTube. The figures are YuHaul's own." />
+          <SourceLabel text="names from YouTube" details="Channel names come from YouTube. The figures are YuHaul's own." resetKey={key} />
         )}
       </div>
       <OwnFiguresStatement />

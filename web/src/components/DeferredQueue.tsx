@@ -418,7 +418,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
         <h2 ref={headingRef} tabIndex={-1} className="u-mt-0 u-large">
           Deferred queue
         </h2>
-        {items.some((d) => d.video_title) && <SourceLabel text="from YouTube" details="Titles come from YouTube." />}
+        {items.some((d) => !removedHere[d.id]?.hidden && (closedHere[d.id] ?? d).video_title) && <SourceLabel text="from YouTube" details="Titles come from YouTube." resetKey={data} />}
       </div>
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}

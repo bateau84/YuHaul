@@ -112,3 +112,17 @@ describe('sourceSentence', () => {
     expect(sourceSentence({})).toBeNull()
   })
 })
+
+describe('SourceLabel reset', () => {
+  it('closes a pinned popover when the section shows a new page, filter or period', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<SourceLabel text="from YouTube" details="Titles come from YouTube." resetKey="q|1" />)
+    const button = screen.getByRole('button', { name: 'About the sources' })
+    await user.click(button)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    rerender(<SourceLabel text="from YouTube" details="Titles come from YouTube." resetKey="q|1" />)
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    rerender(<SourceLabel text="from YouTube" details="Titles come from YouTube." resetKey="q|2" />)
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+  })
+})

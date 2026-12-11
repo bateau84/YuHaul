@@ -148,6 +148,19 @@ describe('ChannelsView', () => {
     expect(follows(screen.getByRole('table'), closing[closing.length - 1])).toBe(true)
   })
 
+  it('closes a pinned source popover when the period changes (BR-048)', async () => {
+    const spy = vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
+    renderView()
+    await screen.findByRole('table')
+    const info = screen.getByRole('button', { name: 'About the sources' })
+    fireEvent.click(info)
+    expect(info).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Last 30 days' }))
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
+    await screen.findByRole('table')
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('shows not measured and no data in the muted ink, and no flow bar for a row with nothing picked up', async () => {
     vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity, quiet]))
     renderView()

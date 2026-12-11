@@ -17,13 +17,24 @@ const HOVER_CLOSE_MS = 300
  * words are always visible; the ⓘ button opens the details on hover, focus,
  * click or tap, and keeps them until dismissed (SC 1.4.13).
  */
-export function SourceLabel({ text, details }: { text: string; details: string }) {
+export function SourceLabel({ text, details, resetKey }: {
+  text: string
+  details: string
+  /** Changes when the section shows a new page, filter or period; an open popover then closes. */
+  resetKey?: string | number | object
+}) {
   const [mode, setMode] = useState<Mode>('closed')
   const [above, setAbove] = useState(false)
   const id = useId()
   const rootRef = useRef<HTMLSpanElement>(null)
   const popRef = useRef<HTMLSpanElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  // A new page, filter or period closes the popover, even a pinned one.
+  const [shownKey, setShownKey] = useState(resetKey)
+  if (shownKey !== resetKey) {
+    setShownKey(resetKey)
+    setMode('closed')
+  }
   const open = mode !== 'closed'
   const modeRef = useRef(mode)
   useEffect(() => { modeRef.current = mode }, [mode])

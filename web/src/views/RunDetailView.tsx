@@ -765,7 +765,7 @@ function RunDetailContent({ id }: { id?: string }) {
         <div className="source-row">
           <h2 className="section-title">{mode ? 'Hypothetical video outcomes' : 'Video outcomes'}</h2>
           {!videosLoading && !videosError && videos.length > 0 && (
-            <SourceLabel text="from YouTube" details="Titles, channel names and durations come from YouTube." />
+            <SourceLabel text="from YouTube" details="Titles, channel names and durations come from YouTube." resetKey={`${outcomeFilter}|${page}`} />
           )}
         </div>
         <fieldset className="haul-filter-chips">

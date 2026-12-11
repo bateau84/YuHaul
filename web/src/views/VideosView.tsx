@@ -337,7 +337,7 @@ export function VideosView() {
             <h2 id={`${inputId}-results`} className="section-title" tabIndex={-1} ref={headingRef}>
               Videos whose titles contain “{echo(trimmedQ)}”
             </h2>
-            {page.items.length > 0 && <SourceLabel text="from YouTube" details="Titles and channel names come from YouTube." />}
+            {page.items.length > 0 && <SourceLabel text="from YouTube" details="Titles and channel names come from YouTube." resetKey={`${trimmedQ}|${page.number}`} />}
           </div>
           <p className="u-m-0 u-mb-12">
             Showing {page.first_position}–{page.last_position} of {page.total}. Newest discovery first.
