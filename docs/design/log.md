@@ -8,6 +8,18 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Focus ring on the board surfaces** (PR #40 review finding, for the next release; designer's decision). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §10.2, new token `focus-on-dark`; §9.1 fold rule 1; §11 item 7.
+  - **The problem:** the `focus` ring (2 px `#2b1a05`) is about 1.2:1 on `board-cell` `#2c2a25`, nearly invisible. Only the underline showed focus.
+  - **Now:** focusable elements on `board` and `board-cell` use a 2 px `#fff3e0` ring, in both themes.
+    - Rows and count-strip items draw it inside their own edge (`outline-offset: -2px`); inline links on the board draw it outside, with a 2 px offset.
+    - Contrast: 13.1:1 against the row and 15.9:1 against the gap, which meets SC 1.4.11 and SC 2.4.13 (a 2 px perimeter, and a change of 3:1 or more). The ring sits on the focused row, so a neighbour never covers it (SC 2.4.11).
+    - The ring takes no space, so the v1.15.0 fold margin (at least +20 px) is unchanged.
+  - **Rule 1 corrected:** it said the ring is "drawn in the gap between rows". The build draws it inside the row, and that is now the rule.
+  - **For the coder:**
+    - apply `focus-on-dark` to the board rows, the Next haul line and the count strip;
+    - keep the underline;
+    - check, in light and dark themes at 360 and 1280 px, that focus on a row shows the cream ring inside it and the fold is unchanged.
+
 - **Phone fold, rule 7 made to fit** (coder's measurement: "Postcard 1 of 100" (114 px) + 16 px + the label (217 px) = 347 px, more than the 304 px available, so the label wrapped and the named-zone cases missed by 1 px). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 rule 7.
   - **Chosen:** the counter on the label's line reads "{i} / {n}" at 12.5 px, with tabular figures, no thousands separator and an 8 px gap. Its accessible text is still "Postcard {i} of {n}".
   - **Worst case "1000 / 1000":** 68 + 8 + 217 = 293 px ≤ 304 px. Widths were measured in headless Chrome with the system font.
