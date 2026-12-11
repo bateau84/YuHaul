@@ -12,6 +12,7 @@ import { discardReasonSentence } from '../lib/discard-reason'
 import { useToast } from '../hooks/useToast'
 import { FailureReason } from '../components/FailureReason'
 import { ChannelCoverage } from '../components/ChannelCoverage'
+import { handoffSentence } from '../lib/discovery-handoff'
 import { parseDiag } from '../lib/failure-reason'
 import { formatElapsed, simulationExplanation, simulationMode, unavailableNoRoutesRow, unavailableRowText, videoOutcomeLabels } from '../lib/outcome'
 import { currentLocalObservedAt, currentLocalText } from '../lib/current-local-metadata'
@@ -694,6 +695,12 @@ function RunDetailContent({ id }: { id?: string }) {
 
       {!mode && stoppedEarlyForQuota(run) && (
         <p role="status" data-testid="quota-stopped-early" style={{ margin: '0 0 16px' }}>{QUOTA_STOPPED_EARLY_COPY}</p>
+      )}
+
+      {!mode && handoffSentence(run) && (
+        <p data-testid="discovery-handoff" style={{ margin: '0 0 16px' }}>
+          {handoffSentence(run)} <Link to="/errors?tab=deferred">View holding bay</Link>
+        </p>
       )}
 
       {/* Channel scan coverage reads its own request; it renders nothing for a

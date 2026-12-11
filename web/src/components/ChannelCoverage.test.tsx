@@ -126,11 +126,11 @@ describe('Haul Detail: channel coverage block', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('does not show transient rows, which this design does not cover', async () => {
+  it('lists a transient skip with its own label (ARS-024 §4.2)', async () => {
     vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([failure({ category: 'transient', reason: 'backendError', http_status: 500 })]))
-    const { container } = render(<ChannelCoverage run={baseRun} />)
-    await vi.waitFor(() => expect(screen.queryByText('Loading channel scan details…')).not.toBeInTheDocument())
-    expect(container).toBeEmptyDOMElement()
+    render(<ChannelCoverage run={{ ...baseRun, discovery_scan: 'completed' }} />)
+    expect(await screen.findByText('Channel skipped (temporary problem)')).toBeInTheDocument()
+    expect(screen.getByText(/It is polled again in the next haul\. YouTube reported a problem on its side\./)).toBeInTheDocument()
   })
 
   it('shows loading, and a failed read as an alert with Reload and never as "no failures"', async () => {

@@ -61,11 +61,11 @@ describe('getDeferredPage (ARS-017 §7.2)', () => {
     expect((err as ApiError).code).toBe(code)
   })
 
-  it('has exactly the six stored reasons, each labelled, with no Other', () => {
+  it('has exactly the seven stored reasons, each labelled, with no Other', () => {
     expect([...deferredReasons].sort()).toEqual(
-      ['api_rate_limited', 'authorization_pending', 'discarded_by_user', 'quota_exhausted', 'requeued_by_user', 'stopped_by_user'],
+      ['api_rate_limited', 'authorization_pending', 'discarded_by_user', 'discovery_processing_pending', 'quota_exhausted', 'requeued_by_user', 'stopped_by_user'],
     )
     for (const r of deferredReasons) expect(deferredReasonLabels[r]).toBeTruthy()
-    expect(Object.keys(deferredReasonLabels)).toHaveLength(6)
+    expect(Object.keys(deferredReasonLabels)).toHaveLength(7)
   })
 })

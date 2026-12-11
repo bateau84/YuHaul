@@ -1,6 +1,6 @@
 import * as sourceApi from '../api/source-failures'
 import { useSourceFailures } from '../hooks/useSourceFailures'
-import { showSourceChannelId, sourceChannelLabel, sourceReasonSentence, UPLOADS_NOT_SCANNED } from '../lib/source-failure'
+import { isTransientSource, showSourceChannelId, sourceChannelLabel, sourceFailureLabel, sourceFailureSentence } from '../lib/source-failure'
 import type { Run } from '../types'
 
 // Run Detail "Channels not scanned" block (discovery ARS-010 section 4.4 and the
@@ -38,8 +38,9 @@ const HEADING: Record<Exclude<Variant, 'list_only'>, string> = {
 
 export function ChannelCoverage({ run }: { run: Run }) {
   const list = useSourceFailures((before) => sourceApi.getRunSourceFailures(run.id, { beforeId: before }), `${run.id}:${run.status}`)
-  // Only permanent failures are designed here; other kinds are not shown.
-  const failures = list.items.filter((f) => f.category === 'permanent')
+  // Permanent failures and transient skips (ARS-024 §4.2) are listed, each
+  // with its own label; other kinds are not designed and are not shown.
+  const failures = list.items.filter((f) => f.category === 'permanent' || f.category === 'transient')
 
   if (list.load === 'loading' && list.items.length === 0) {
     return <p role="status" style={{ margin: '0 0 16px' }}>Loading channel scan details…</p>
@@ -77,11 +78,10 @@ export function ChannelCoverage({ run }: { run: Run }) {
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 12 }}>
               {failures.map((f) => (
                 <li key={f.id} style={{ overflowWrap: 'anywhere' }}>
+                  <strong style={{ color: isTransientSource(f) ? 'var(--warn-text)' : 'var(--bad-text)' }}>{sourceFailureLabel(f)}</strong>
                   <div>{sourceChannelLabel(f)}</div>
                   {showSourceChannelId(f) && <div>Channel ID: {f.channel_id}</div>}
-                  <div>
-                    {UPLOADS_NOT_SCANNED} {sourceReasonSentence(f)}
-                  </div>
+                  <div>{sourceFailureSentence(f)}</div>
                 </li>
               ))}
             </ul>

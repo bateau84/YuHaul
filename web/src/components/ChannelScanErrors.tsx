@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import * as sourceApi from '../api/source-failures'
 import { useSourceFailures } from '../hooks/useSourceFailures'
-import { showSourceChannelId, sourceChannelLabel, sourceReasonSentence, UPLOADS_NOT_SCANNED } from '../lib/source-failure'
+import { isTransientSource, showSourceChannelId, sourceChannelLabel, sourceFailureLabel, sourceFailureSentence } from '../lib/source-failure'
 import type { SourceFailure } from '../types'
 
 // The Errors "Channel scan errors" section (discovery ARS-010 section 4.4). It
@@ -60,7 +60,7 @@ export function ChannelScanErrors() {
                 tabIndex={-1}
                 style={{ borderTop: '1px solid var(--line)', paddingTop: 12, overflowWrap: 'anywhere' }}
               >
-                <strong style={{ color: 'var(--bad-text)' }}>Channel scan error</strong>
+                <strong style={{ color: isTransientSource(f) ? 'var(--warn-text)' : 'var(--bad-text)' }}>{sourceFailureLabel(f)}</strong>
                 <div>{sourceChannelLabel(f)}</div>
                 {showSourceChannelId(f) && <div>Channel ID: {f.channel_id}</div>}
                 <div>
@@ -68,9 +68,7 @@ export function ChannelScanErrors() {
                   {time ? ` on ${time}` : ''}{' '}
                   <Link to={`/runs/${f.run_id}`}>View haul {f.run_id}</Link>
                 </div>
-                <div>
-                  {UPLOADS_NOT_SCANNED} {sourceReasonSentence(f)}
-                </div>
+                <div>{sourceFailureSentence(f)}</div>
                 <div style={{ color: 'var(--ink-faint)' }}>
                   This entry records what happened in haul {f.run_id}. It does not show whether this channel scans
                   successfully now.
