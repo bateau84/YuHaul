@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -291,6 +293,23 @@ describe('Account', () => {
 })
 
 describe('Motion', () => {
+  // §8 limit (decision by General, PR #28): nothing moving in front of text or
+  // controls. Board particles and confetti sit in a layer under the board's
+  // and the panel's content, above their backgrounds.
+  it('board particles and confetti are layered behind the text and controls', () => {
+    const boardCss = readFileSync(join(process.cwd(), 'src/views/board.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const z = (selector: string) => {
+      const rule = [...boardCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find((m) => m[1].split(',').map((x) => x.trim()).includes(selector))
+      return rule ? Number(rule[2].match(/z-index:\s*(\d+)/)?.[1]) : NaN
+    }
+    expect(z('.board-particles')).toBe(1)
+    expect(z('.board-confetti')).toBe(1)
+    expect(z('.board-wrap .ui-board > *')).toBe(2)
+    expect(z('.board-delivered > :not(.board-confetti)')).toBe(2)
+    // The board itself makes no stacking context, so the layers interleave.
+    expect(boardCss).not.toMatch(/\.board-wrap \.ui-board \{[^}]*z-index/)
+  })
+
   it('Lively adds board particles and confetti once for new deliveries', async () => {
     setMotion('lively')
     const first = renderBoard()
