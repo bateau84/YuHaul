@@ -364,7 +364,8 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
     <>
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>{mode ? `${mode} journey of ${title ?? 'this video'}` : `Journey of ${title ?? 'this video'}`}</h1>
-        {sources && <SourceLabel text="from YouTube" details={sources} />}
+        {/* The header shows Yu cover art, so the label always credits it (§9.4). */}
+        <SourceLabel text={sources ? 'from YouTube · art by YuHaul' : 'art by YuHaul'} details={sources ? `${sources} Cover art is drawn by YuHaul.` : 'Cover art is drawn by YuHaul.'} />
         <Link to={`/runs/${id}`} className="button">
           Back to haul
         </Link>

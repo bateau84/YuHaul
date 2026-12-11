@@ -283,19 +283,17 @@ describe('Just delivered', () => {
 
   // BR-048: the label follows the heading, before the data; each video has
   // Watch on YouTube, and the title still opens the Journey.
-  it('credits YouTube after its heading and offers each video on YouTube', async () => {
+  it('credits YouTube and YuHaul\'s art after its heading and offers the top postcard on YouTube', async () => {
     renderBoard()
-    const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!
-    await waitFor(() => expect(within(panel).getAllByRole('listitem')).toHaveLength(3))
+    const panel = await screen.findByRole('region', { name: 'Just delivered' })
+    await within(panel).findByText('Postcard 1 of 3')
     const info = within(panel).getByRole('button', { name: 'About the sources' })
-    expect(info).toHaveAccessibleDescription('Titles and channel names come from YouTube.')
-    expect(within(panel).getByText('from YouTube')).toBeInTheDocument()
-    const order = Array.from(panel.querySelectorAll('h2, button, a')).map((e) => e.textContent)
-    expect(order.slice(0, 3)).toEqual(['Just delivered', 'ⓘ', 'Video a'])
-    const watch = within(panel).getByRole('link', { name: 'Watch on YouTube: Video a (opens in a new tab)' })
-    expect(watch).toHaveAttribute('href', 'https://www.youtube.com/watch?v=a')
-    expect(within(panel).getByRole('link', { name: 'Watch on YouTube: video b (opens in a new tab)' })).toBeInTheDocument()
-    expect(within(panel).getByRole('link', { name: 'Video a' })).toHaveAttribute('href', '/runs/42/video/a')
+    expect(info).toHaveAccessibleDescription('Titles and channel names come from YouTube. Cover art is drawn by YuHaul.')
+    expect(within(panel).getByText('from YouTube · art by YuHaul')).toBeInTheDocument()
+    const order = Array.from(panel.querySelectorAll('h2, button, a:not([tabindex="-1"])')).map((e) => e.textContent)
+    expect(order.slice(0, 4)).toEqual(['Just delivered', 'ⓘ', 'Video a', 'Watch on YouTube ↗'])
+    expect(within(panel).getAllByRole('link', { name: /^Watch on YouTube/ })).toHaveLength(1)
+    expect(within(panel).getByRole('link', { name: 'Watch on YouTube: Video a (opens in a new tab)' })).toHaveAttribute('href', 'https://www.youtube.com/watch?v=a')
     // The departures board shows nothing from YouTube.
     expect(screen.getAllByRole('button', { name: 'About the sources' })).toHaveLength(1)
   })

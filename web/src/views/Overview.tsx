@@ -1,4 +1,3 @@
-import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Play, FlaskConical } from 'lucide-react'

@@ -4,6 +4,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Panel } from '../components/ui'
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
 import { currentLocalText, heldText } from '../lib/current-local-metadata'
 import { rowReason } from '../lib/video-row'
 import { shortRouteId } from '../lib/route-line'
@@ -187,7 +188,14 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
   )
 
   return (
-    <Panel title="Just delivered" className="board-delivered" aria-label="Just delivered">
+    <Panel
+      title="Just delivered"
+      className="board-delivered"
+      aria-label="Just delivered"
+      // BR-048: titles and channel names are YouTube's, the pictures are
+      // YuHaul's. A flip shows other items, so an open popover closes.
+      label={n > 0 && <SourceLabel text="from YouTube · art by YuHaul" details="Titles and channel names come from YouTube. Cover art is drawn by YuHaul." resetKey={at} />}
+    >
       {confetti && (
         <div className="board-confetti" aria-hidden="true" data-testid="board-confetti">
           {Array.from({ length: 8 }, (_, i) => (
@@ -232,6 +240,10 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
               <Link ref={titleRef} className="postcards__title" to={journey(runId, list[at])}>{titleOf(list[at])}</Link>
               <p className="board-muted postcards__meta">
                 {[heldText(list[at].current_local_metadata, 'channel_name') ?? currentLocalText(list[at].current_local_metadata, 'channel_name'), duration(list[at])].filter(Boolean).join(' · ')}
+              </p>
+              {/* Top card only, after the channel and duration; it follows each flip (§9.1). */}
+              <p className="postcards__watch">
+                <WatchOnYouTube videoId={list[at].video_id} title={heldText(list[at].current_local_metadata, 'title') ?? null} />
               </p>
               {(() => {
                 const r = routeLine(list[at], routeNumbers)

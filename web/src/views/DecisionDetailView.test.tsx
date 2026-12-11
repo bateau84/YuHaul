@@ -143,13 +143,14 @@ describe('DecisionDetailView', () => {
     expect(mockRefreshPlaylists).not.toHaveBeenCalled()
   })
 
-  it('credits YouTube right after the h1, before Yu, and offers the video on YouTube', async () => {
+  it('credits YouTube and YuHaul\'s cover art right after the h1, before Yu, and offers the video on YouTube', async () => {
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderView('1', 'dQw4w9WgXcQ')
     const h1 = await screen.findByRole('heading', { level: 1, name: 'Journey of Late Night Jazz Mix' })
     const info = screen.getByRole('button', { name: 'About the sources' })
     expect(h1.nextElementSibling).toBe(info.parentElement)
-    expect(info).toHaveAccessibleDescription('Titles, channel names and durations come from YouTube.')
+    expect(info.parentElement).toHaveTextContent(/^from YouTube · art by YuHaul/)
+    expect(info).toHaveAccessibleDescription('Titles, channel names and durations come from YouTube. Cover art is drawn by YuHaul.')
     expect(screen.getByRole('link', { name: 'Watch on YouTube: Late Night Jazz Mix (opens in a new tab)' }))
       .toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
   })

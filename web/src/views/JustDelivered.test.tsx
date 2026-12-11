@@ -55,7 +55,7 @@ describe('states by count', () => {
     expect(region().querySelectorAll('.postcard--top')).toHaveLength(1)
     expect(region().querySelectorAll('.postcard--behind')).toHaveLength(0)
     expect(within(region()).queryByText(/Postcard 1 of/)).toBeNull()
-    expect(within(region()).queryByRole('button')).toBeNull()
+    expect(within(region()).queryByRole('button', { name: /Previous|Next|Show postcard/ })).toBeNull()
     expect(within(region()).queryByRole('link', { name: /^All / })).toBeNull()
     expect(within(region()).getByRole('link', { name: 'Video 1' })).toHaveAttribute('href', '/runs/112/video/v1')
     expect(within(region()).getByText('Chill Nation · 4:12')).toBeInTheDocument()
@@ -167,10 +167,10 @@ describe('Up next and the cards behind (BR-048 AC4)', () => {
     expect(within(region()).getByText('Postcard 1 of 6')).toBeInTheDocument()
   })
 
-  it('keyboard order: title, Previous, Next, Up next, All', () => {
+  it('keyboard order: source label, title, Watch, Previous, Next, Up next, All', () => {
     renderStack({ videos: many(6) })
     const order = [...region().querySelectorAll('a:not([tabindex="-1"]), button')].map((el) => el.getAttribute('aria-label') ?? el.textContent)
-    expect(order).toEqual(['Video 1', '‹ Previous', 'Next ›', 'Show postcard 2: Video 2', 'Show postcard 3: Video 3', 'Show postcard 4: Video 4', 'All 6 in haul 112 ›'])
+    expect(order).toEqual(['About the sources', 'Video 1', 'Watch on YouTube: Video 1 (opens in a new tab)', '‹ Previous', 'Next ›', 'Show postcard 2: Video 2', 'Show postcard 3: Video 3', 'Show postcard 4: Video 4', 'All 6 in haul 112 ›'])
   })
 })
 
@@ -230,5 +230,43 @@ describe('flipping', () => {
     first.unmount()
     renderStack({ videos: many(4) })
     expect(region().querySelector('.postcard--top svg.cover-art')!.outerHTML).toBe(art)
+  })
+})
+
+describe('YouTube attribution in the stack (BR-048, §9.1)', () => {
+  it('the heading row credits YouTube and YuHaul\'s art; no label without cards', () => {
+    const { unmount } = renderStack()
+    const row = region().querySelector('.source-row')!
+    expect(row).toHaveTextContent('Just delivered')
+    expect(within(row as HTMLElement).getByText('from YouTube · art by YuHaul')).toBeInTheDocument()
+    expect(within(row as HTMLElement).getByRole('button', { name: 'About the sources' })).toHaveAccessibleDescription('Titles and channel names come from YouTube. Cover art is drawn by YuHaul.')
+    unmount()
+    renderStack({ videos: [] })
+    expect(region().querySelector('.source-label')).toBeNull()
+  })
+
+  it('Watch on YouTube for the top card only, after channel and duration, following each flip', () => {
+    renderStack({ videos: many(6) })
+    const watch = () => within(region()).getAllByRole('link', { name: /^Watch on YouTube/ })
+    expect(watch()).toHaveLength(1)
+    expect(watch()[0]).toHaveAccessibleName('Watch on YouTube: Video 1 (opens in a new tab)')
+    expect(watch()[0]).toHaveAttribute('href', 'https://www.youtube.com/watch?v=v1')
+    expect(watch()[0]).toHaveAttribute('target', '_blank')
+    const meta = region().querySelector('.postcards__meta')!
+    expect(meta.compareDocumentPosition(watch()[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    expect(watch()).toHaveLength(1)
+    expect(watch()[0]).toHaveAttribute('href', 'https://www.youtube.com/watch?v=v2')
+    // The cards behind never carry one.
+    for (const b of region().querySelectorAll('.postcard--behind')) expect(b.querySelector('a')).toBeNull()
+  })
+
+  it('a flip closes an open source popover (the section shows another item)', () => {
+    renderStack({ videos: many(6) })
+    const info = within(region()).getByRole('button', { name: 'About the sources' })
+    fireEvent.click(info)
+    expect(info).toHaveAttribute('aria-expanded', 'true')
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    expect(info).toHaveAttribute('aria-expanded', 'false')
   })
 })

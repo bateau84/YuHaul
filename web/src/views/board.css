@@ -133,7 +133,8 @@
 .postcards__stack { grid-area: stack; position: relative; width: 330px; height: 228px; }
 .postcards__info { grid-area: info; position: relative; z-index: 4; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: break-word; }
 .postcards__controls { grid-area: controls; position: relative; z-index: 4; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.postcards__counter, .postcards__meta, .postcards__route { margin: 0; }
+.postcards__counter, .postcards__meta, .postcards__route, .postcards__watch { margin: 0; }
+.postcards__watch { font-size: 0.875rem; }
 .postcards__route { font-size: 0.875rem; }
 .postcards__title { font: 700 1rem/1.3 ui-rounded, system-ui, sans-serif; }
 .postcards__buttons { display: flex; gap: 8px; }
@@ -199,6 +200,8 @@
   .postcards__controls { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
   .postcards__button { min-height: 44px; }
   .postcards__next { display: none; }
+  /* The source label takes its own line under the heading, right-aligned (§9.1). */
+  .board-delivered .source-row .source-label { flex-basis: 100%; justify-content: flex-end; min-height: 24px; }
 }
 
 @media (max-width: 399px) {
