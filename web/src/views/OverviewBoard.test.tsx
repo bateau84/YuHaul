@@ -250,21 +250,68 @@ describe('Phone fold layout (≤ 480 px)', () => {
     expect(screen.getByText('🎄 15 days to Christmas Eve')).toHaveClass('board-narrow-none')
   })
 
-  it('hides the compact countdown when the header line can\'t hold it; the haul\'s numbers win', async () => {
+  // The header's own width depends on whether the countdown is in it, as in a
+  // browser: a decision that re-measures the header after hiding the countdown
+  // finds room again and flips back (PR #40 recheck). A ResizeObserver that
+  // reports on observe, as browsers do, exposes that.
+  function narrowHeader(headerWidth: number) {
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({
       matches: query.includes('max-width: 480px'), media: query, addEventListener: () => {}, removeEventListener: () => {},
     })) as unknown as typeof window.matchMedia
-    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('ui-board__header') ? 400 : 0
-    })
-    const client = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
-      return this.classList.contains('ui-board__header') ? 300 : 0
-    })
+    const HAUL = 200
+    const COUNTDOWN = 80
+    const shown = (h: HTMLElement) => {
+      const c = h.querySelector<HTMLElement>('.board-countdown--narrow')
+      return c !== null && c.style.visibility !== 'hidden'
+    }
+    const spies = [
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains('ui-board__header')) return HAUL + (shown(this) ? 8 + COUNTDOWN : 0)
+        return this.classList.contains('board-header-haul') ? HAUL : 0
+      }),
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('ui-board__header') ? headerWidth : 0
+      }),
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        if (this.classList.contains('board-countdown--narrow')) return COUNTDOWN
+        return this.classList.contains('board-header-haul') ? HAUL : 0
+      }),
+    ]
+    const RO = globalThis.ResizeObserver
+    globalThis.ResizeObserver = class {
+      constructor(private cb: () => void) {}
+      observe() { queueMicrotask(() => this.cb()) }
+      disconnect() {}
+      unobserve() {}
+    } as unknown as typeof ResizeObserver
+    return () => { spies.forEach((sp) => sp.mockRestore()); globalThis.ResizeObserver = RO }
+  }
+  const countdownState = () => {
+    const c = document.querySelector<HTMLElement>('.board-countdown--narrow')
+    return c === null ? 'absent' : c.style.visibility === 'hidden' ? 'hidden' : 'shown'
+  }
+
+  it('hides the compact countdown when the header line can\'t hold it, and keeps it hidden', async () => {
+    const restore = narrowHeader(260)
     renderBoard()
     await boardRows()
-    await waitFor(() => expect(document.querySelector('.board-countdown--narrow')).toBeNull())
-    scroll.mockRestore()
-    client.mockRestore()
+    await waitFor(() => expect(countdownState()).toBe('hidden'))
+    // Stays hidden after the observer's first report and later checks.
+    await new Promise((r) => setTimeout(r, 50))
+    expect(countdownState()).toBe('hidden')
+    // Hidden from assistive technology too while not shown.
+    expect(document.querySelector('.board-countdown--narrow')).toHaveAttribute('aria-hidden', 'true')
+    restore()
+  })
+
+  it('shows the compact countdown when the header line holds it', async () => {
+    const restore = narrowHeader(300)
+    renderBoard()
+    await boardRows()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(countdownState()).toBe('shown')
+    expect(document.querySelector('.board-countdown--narrow')).not.toHaveAttribute('aria-hidden')
+    restore()
   })
 
   it('CSS at ≤ 480 px: compact words, one line per row, no seasonal height, tight spacing', () => {

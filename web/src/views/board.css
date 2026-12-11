@@ -281,9 +281,10 @@
   .board-wrap .ui-board__row td { padding: 5px 6px; line-height: 18px; background: transparent; border-top: 0; }
   .board-wrap .ui-board__row--separator { border-top: 2px dashed var(--board-muted); margin-top: 6px; }
   /* The header is one line: the haul, and the compact countdown at its right end. */
-  .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; flex-wrap: nowrap; white-space: nowrap; }
+  .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+  .board-header-haul { flex-shrink: 0; }
   .board-wrap .ui-board { padding: 8px; margin-bottom: 8px; }
-  .board-countdown--narrow { margin-left: auto; }
+  .board-countdown--narrow { margin-left: auto; flex-shrink: 0; }
   /* Compact words: left-out words stay readable (visually hidden), others go. */
   .board-wide-none { display: inline; }
   .board-narrow-none { display: none; }

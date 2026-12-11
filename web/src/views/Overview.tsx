@@ -808,10 +808,19 @@ function NarrowCountdown({ days }: { days: number }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [fits, setFits] = useState(true)
   useLayoutEffect(() => {
-    const header = ref.current?.parentElement
-    if (!header || typeof window.matchMedia !== 'function') return
+    const countdown = ref.current
+    const header = countdown?.parentElement
+    const haul = header?.querySelector<HTMLElement>('.board-header-haul')
+    if (!countdown || !header || !haul || typeof window.matchMedia !== 'function') return
     const mq = window.matchMedia(NARROW)
-    const check = () => setFits(!mq.matches || header.scrollWidth <= header.clientWidth)
+    // Decided from the parts' own widths, which don't change with the
+    // decision: the countdown stays in the layout (visibility: hidden) when it
+    // doesn't fit, so hiding it never makes room for it to come back.
+    const check = () => {
+      if (!mq.matches) return setFits(true)
+      const gap = parseFloat(getComputedStyle(header).columnGap) || 0
+      setFits(haul.offsetWidth + gap + countdown.offsetWidth <= header.clientWidth)
+    }
     check()
     const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : null
     ro?.observe(header)
@@ -821,9 +830,13 @@ function NarrowCountdown({ days }: { days: number }) {
       mq.removeEventListener?.('change', check)
     }
   }, [days])
-  if (!fits) return null
   return (
-    <span ref={ref} className="board-wide-none board-countdown--narrow">
+    <span
+      ref={ref}
+      className="board-wide-none board-countdown--narrow"
+      style={fits ? undefined : { visibility: 'hidden' }}
+      aria-hidden={fits ? undefined : true}
+    >
       <span aria-hidden="true">🎄 {days} {days === 1 ? 'DAY' : 'DAYS'}</span>
       <span className="sr-only">{days} {days === 1 ? 'day' : 'days'} to Christmas Eve</span>
     </span>
