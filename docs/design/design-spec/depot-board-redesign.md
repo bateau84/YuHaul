@@ -549,7 +549,7 @@ That is up to 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** (a f
 
 ##### Beside the card (in reading order)
 
-1. "Postcard {i} of {n}" (only when n > 1), muted.
+1. "Postcard {i} of {n}" (only when n > 1), muted. At 480 px and narrower it sits on the source label's line instead, at its left (§9.1 “The phone fold (US-101)”, rule 7).
 2. The title, as the link to its Journey (the whole card is part of the same link: one tab stop). Titles wrap; nothing is truncated. Unavailable titles use the haul list's availability text plus `· Video ID {id}`.
 3. Channel · duration (muted), from `current_local_metadata`, with the haul list's availability rules.
 3a. **Watch on YouTube ↗** for the top card (below).
