@@ -83,6 +83,14 @@ func (t *startupTimer) signalled(ctx context.Context, sig string) {
 		"stage_elapsed_ms", time.Since(stageStart).Milliseconds(), "since_start_ms", t.sinceStartMS())
 }
 
+// stageInterrupted reports whether a pre-listen stage error is the shutdown
+// signal's cancellation (ADR-037 §3): the stage was interrupted, not failed,
+// so it logs no ERROR and main exits 0. Any other error, even one returned
+// after a signal, is a failure.
+func stageInterrupted(ctx context.Context, err error) bool {
+	return ctx.Err() != nil && errors.Is(err, context.Canceled)
+}
+
 // signalCause is the cancellation cause of a context ended by a signal.
 type signalCause struct{ name string }
 

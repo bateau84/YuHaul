@@ -82,8 +82,8 @@ func main() {
 	startup.start(ctx, stageOpenDatabase)
 	db, err := store.Open(ctx, cfg.DBPath)
 	if err != nil {
-		if ctx.Err() != nil {
-			return // the signal and stage are already logged
+		if stageInterrupted(ctx, err) {
+			return // interrupted, not failed: the WARN line names the stage; exit 0
 		}
 		logger.ErrorContext(ctx, "failed to open database", "error", err, "path", cfg.DBPath)
 		os.Exit(1)
@@ -96,8 +96,8 @@ func main() {
 	// reconcile reports progress so scan time and lock waits can be told apart.
 	startup.start(ctx, stagePrepareSearchIndex)
 	if prep, err := metadata.PrepareSearchIndex(ctx, db, time.Now().UTC(), logReconcileProgress(ctx, logger)); err != nil {
-		if ctx.Err() != nil {
-			return // the signal and stage are already logged
+		if stageInterrupted(ctx, err) {
+			return // interrupted, not failed: the WARN line names the stage; exit 0
 		}
 		logger.ErrorContext(ctx, "failed to prepare title search index", "error", err)
 		os.Exit(1)
@@ -269,7 +269,7 @@ func main() {
 	startup.start(ctx, stageStartupClassification)
 	recovered, err := pl.BeginStartupRecovery(ctx)
 	if err != nil {
-		if ctx.Err() != nil {
+		if stageInterrupted(ctx, err) {
 			// The classification transaction rolled back or committed; both
 			// states are eligible again at the next start (ADR-034 §6).
 			logger.InfoContext(ctx, "shutdown during startup classification", "signal", signalName(ctx))

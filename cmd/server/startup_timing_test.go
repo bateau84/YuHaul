@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"syscall"
@@ -143,4 +145,28 @@ func keys(m map[string]any) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// V7 (ADR-037 §3): a stage error is an interruption (no ERROR, exit 0) only
+// when the signal context is cancelled and the error is that cancellation.
+func TestStageInterrupted(t *testing.T) {
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	live := context.Background()
+	for _, tc := range []struct {
+		name string
+		ctx  context.Context
+		err  error
+		want bool
+	}{
+		{"wrapped cancellation after signal", cancelled, fmt.Errorf("metadata: reconcile search index: %w", context.Canceled), true},
+		{"non-cancellation error after signal", cancelled, errors.New("disk I/O error"), false},
+		{"deadline after signal", cancelled, context.DeadlineExceeded, false},
+		{"cancellation error without signal", live, context.Canceled, false},
+		{"no error", cancelled, nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, stageInterrupted(tc.ctx, tc.err))
+		})
+	}
 }
