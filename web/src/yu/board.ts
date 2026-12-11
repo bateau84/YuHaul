@@ -52,6 +52,8 @@ export function deliveredByRoute(videos: ReadonlyArray<Pick<VideoOutcome, 'route
 export interface RouteRowStatus {
   text: string
   tone: BoardStatusTone
+  // Words visually hidden at 480 px and narrower but still read (§9.1 "The phone fold").
+  narrowHidden?: string
 }
 
 export interface RouteStatusInput {
@@ -72,10 +74,10 @@ export function routeRowStatus({ route, delivered, daysSinceMatch, now }: RouteS
   if (daysSinceMatch === undefined) return null
   if (daysSinceMatch === null) {
     const age = daysBetween(route.created_at, now)
-    if (age !== null && age > QUIET_LIMIT_DAYS) return { text: `▲ NOTHING IN ${MATCH_WINDOW_DAYS}+ DAYS`, tone: 'warn' }
+    if (age !== null && age > QUIET_LIMIT_DAYS) return { text: `▲ NOTHING IN ${MATCH_WINDOW_DAYS}+ DAYS`, tone: 'warn', narrowHidden: 'NOTHING IN ' }
     return { text: '○ QUIET', tone: 'muted' }
   }
-  if (daysSinceMatch >= QUIET_LIMIT_DAYS) return { text: `▲ NOTHING IN ${daysSinceMatch} DAYS`, tone: 'warn' }
+  if (daysSinceMatch >= QUIET_LIMIT_DAYS) return { text: `▲ NOTHING IN ${daysSinceMatch} DAYS`, tone: 'warn', narrowHidden: 'NOTHING IN ' }
   return { text: '○ QUIET', tone: 'muted' }
 }
 

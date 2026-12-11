@@ -54,7 +54,7 @@ describe('states by count', () => {
     renderStack({ videos: many(1) })
     expect(region().querySelectorAll('.postcard--top')).toHaveLength(1)
     expect(region().querySelectorAll('.postcard--behind')).toHaveLength(0)
-    expect(within(region()).queryByText(/Postcard 1 of/)).toBeNull()
+    expect(region().querySelector('.postcards__counter, .postcards__counter--phone')).toBeNull()
     expect(within(region()).queryByRole('button', { name: /Previous|Next|Show postcard/ })).toBeNull()
     expect(within(region()).queryByRole('link', { name: /^All / })).toBeNull()
     expect(within(region()).getByRole('link', { name: 'Video 1' })).toHaveAttribute('href', '/runs/112/video/v1')
@@ -65,14 +65,14 @@ describe('states by count', () => {
   it('3: n − 1 cards behind, the counter, buttons, next titles and "All 3"', () => {
     renderStack({ videos: many(3) })
     expect(region().querySelectorAll('.postcard--behind')).toHaveLength(2)
-    expect(within(region()).getByText('Postcard 1 of 3')).toBeInTheDocument()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 1 of 3')).toBeInTheDocument()
     expect(within(region()).getByRole('link', { name: 'All 3 in haul 112 ›' })).toHaveAttribute('href', '/runs/112?outcome=accepted')
   })
 
   it.each([6, 100])('%i: the top card and three behind, three next titles, the same section', (n) => {
     renderStack({ videos: many(n) })
     expect(region().querySelectorAll('.postcard--behind')).toHaveLength(3)
-    expect(within(region()).getByText(`Postcard 1 of ${n}`)).toBeInTheDocument()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText(`Postcard 1 of ${n}`)).toBeInTheDocument()
     const next = within(region()).getByRole('list', { name: 'Up next' })
     expect(within(next).getAllByRole('button').map((b) => b.textContent)).toEqual(['Video 2', 'Video 3', 'Video 4'])
     expect(within(next).queryAllByRole('link')).toHaveLength(0)
@@ -164,7 +164,7 @@ describe('Up next and the cards behind (BR-048 AC4)', () => {
       expect(b.querySelector('a, button, [tabindex]')).toBeNull()
       fireEvent.click(b)
     }
-    expect(within(region()).getByText('Postcard 1 of 6')).toBeInTheDocument()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 1 of 6')).toBeInTheDocument()
   })
 
   it('keyboard order: source label, title, Watch, Previous, Next, Up next, All', () => {
@@ -182,16 +182,16 @@ describe('flipping', () => {
     const status = within(region()).getByRole('status')
     expect(prev).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(prev)
-    expect(within(region()).getByText('Postcard 1 of 3')).toBeInTheDocument()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 1 of 3')).toBeInTheDocument()
     expect(status).toHaveTextContent('')
     fireEvent.click(next)
-    expect(within(region()).getByText('Postcard 2 of 3')).toBeInTheDocument()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 2 of 3')).toBeInTheDocument()
     expect(status).toHaveTextContent('Postcard 2 of 3: Video 2')
     expect(region().querySelector('.postcard--top')).toHaveAttribute('href', '/runs/112/video/v2')
     fireEvent.click(next)
     expect(next).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(next)
-    expect(within(region()).getByText('Postcard 3 of 3')).toBeInTheDocument()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 3 of 3')).toBeInTheDocument()
     expect(region().querySelectorAll('.postcard--behind')).toHaveLength(0)
     fireEvent.click(prev)
     expect(status).toHaveTextContent('Postcard 2 of 3: Video 2')
@@ -203,9 +203,9 @@ describe('flipping', () => {
     next.focus()
     fireEvent.keyDown(next, { key: 'ArrowRight' })
     fireEvent.keyDown(next, { key: 'ArrowRight' })
-    expect(within(region()).getByText('Postcard 3 of 6')).toBeInTheDocument()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 3 of 6')).toBeInTheDocument()
     fireEvent.keyDown(next, { key: 'ArrowLeft' })
-    expect(within(region()).getByText('Postcard 2 of 6')).toBeInTheDocument()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 2 of 6')).toBeInTheDocument()
     expect(document.activeElement).toBe(next)
   })
 
@@ -268,5 +268,41 @@ describe('YouTube attribution in the stack (BR-048, §9.1)', () => {
     expect(info).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
     expect(info).toHaveAttribute('aria-expanded', 'false')
+  })
+})
+
+describe('phone fold, rule 7: the counter on the source label\'s line (≤ 480 px)', () => {
+  it('reading order: heading, counter, label, then the card and title', () => {
+    renderStack({ videos: many(6) })
+    const row = region().querySelector('.source-row')!
+    const parts = [...row.children].map((el) => el.className)
+    expect(parts[0]).toMatch(/ui-panel__title/)
+    expect(row.querySelector('.postcards__counter--phone [aria-hidden="true"]')).toHaveTextContent('1 / 6')
+    const counter = row.querySelector('.postcards__counter--phone')!
+    const label = row.querySelector('.source-label')!
+    expect(counter.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const title = within(region()).getByRole('link', { name: 'Video 1' })
+    expect(label.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('follows a flip; with one delivery the label is alone on the line', () => {
+    const { unmount } = renderStack({ videos: many(6) })
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    expect(region().querySelector('.postcards__counter--phone [aria-hidden="true"]')).toHaveTextContent('2 / 6')
+    expect(region().querySelector('.postcards__counter--phone .sr-only')).toHaveTextContent('Postcard 2 of 6')
+    unmount()
+    renderStack({ videos: many(1) })
+    expect(region().querySelector('.postcards__counter--phone')).toBeNull()
+    expect(region().querySelector('.source-row .source-label')).not.toBeNull()
+  })
+})
+
+describe('phone counter format (rule 7, amended)', () => {
+  it('shows "{i} / {n}", reads "Postcard {i} of {n}", with no thousands separator', () => {
+    renderStack({ videos: many(1000) })
+    const c = region().querySelector('.postcards__counter--phone')!
+    expect(c.querySelector('[aria-hidden="true"]')!.textContent).toBe('1 / 1000')
+    expect(c.querySelector('.sr-only')!.textContent).toBe('Postcard 1 of 1000')
+    expect(c.textContent).not.toMatch(/1[,. \u00a0\u202f]000/)
   })
 })

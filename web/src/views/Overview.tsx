@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useLayoutEffect, useState, useRef, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Play, FlaskConical } from 'lucide-react'
 import * as api from '../api/client'
@@ -20,6 +20,7 @@ import {
   routeNumber,
   routeRowStatus,
   type AccountNeed,
+  type RouteRowStatus,
 } from '../yu/board'
 import './board.css'
 import { JustDelivered } from './JustDelivered'
@@ -697,10 +698,11 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
         subheader={<NextHaulLine status={overview.schedule_status} now={now} />}
         header={
           <>
-            <span>
-              {run ? `Departures · Haul ${run.id}${start ? ` · ${start}${end ? `–${end}` : ''}` : ''}` : 'Departures'}
+            <span className="board-header-haul">
+              {run ? <><span className="board-narrow-sr">Departures · </span>{`Haul ${run.id}${start ? ` · ${start}${end ? `–${end}` : ''}` : ''}`}</> : 'Departures'}
             </span>
-            {countdown !== null && <span>🎄 {countdown} {countdown === 1 ? 'day' : 'days'} to Christmas Eve</span>}
+            {countdown !== null && <span className="board-narrow-none">🎄 {countdown} {countdown === 1 ? 'day' : 'days'} to Christmas Eve</span>}
+            {countdown !== null && <NarrowCountdown days={countdown} />}
           </>
         }
       >
@@ -721,10 +723,10 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
               cells={[
                 <Link key="route" to={`/routes/${r.id}`}>
                   {num} {r.name}
-                  {r.is_final && <span className="board-tag"> LAST STOP</span>}
+                  {r.is_final && <span className="board-tag"> LAST<span className="board-narrow-sr"> STOP</span></span>}
                 </Link>,
                 <FlipNumber key="count" motion={motion} value={run ? (count === null ? 'Unknown' : count > 0 ? `+${count}` : '0') : '–'} />,
-                status ? <BoardStatus key="status" tone={status.tone}>{status.text}</BoardStatus> : '',
+                status ? <BoardStatus key="status" tone={status.tone}>{compactStatus(status)}</BoardStatus> : '',
               ]}
             />
           )
@@ -749,9 +751,9 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
         {run && (
           <BoardRow
             cells={[
-              <Link key="name" to={`/runs/${run.id}?outcome=rejected`}>Turned away / No entry</Link>,
+              <Link key="name" to={`/runs/${run.id}?outcome=rejected`}>Turned away / No entry<span className="board-narrow-only-sr">, see why</span></Link>,
               <FlipNumber key="count" motion={motion} value={`${run.videos_rejected} / ${run.videos_excluded}`} />,
-              <Link key="why" to={`/runs/${run.id}?outcome=excluded`} className="board-why">see why →</Link>,
+              <Link key="why" to={`/runs/${run.id}?outcome=excluded`} className="board-why board-narrow-none">see why →</Link>,
             ]}
           />
         )}
@@ -788,6 +790,46 @@ function PhaseList({ phase, motion }: { phase?: string; motion: MotionLevel }) {
   )
 }
 
+// "▲ NOTHING IN 14 DAYS" reads "▲ 14 DAYS" at 480 px and narrower, with the
+// left-out words visually hidden but read (§9.1 "The phone fold").
+function compactStatus(status: RouteRowStatus): ReactNode {
+  if (!status.narrowHidden) return status.text
+  const i = status.text.indexOf(status.narrowHidden)
+  if (i < 0) return status.text
+  return <>{status.text.slice(0, i)}<span className="board-narrow-sr">{status.narrowHidden}</span>{status.text.slice(i + status.narrowHidden.length)}</>
+}
+
+const NARROW = '(max-width: 480px)'
+
+// At 480 px and narrower the countdown sits at the right end of the header
+// line as "🎄 {n} DAYS"; when the line can't hold it, it isn't shown and the
+// haul's numbers win (§9.1 "The phone fold", rule 4).
+function NarrowCountdown({ days }: { days: number }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [fits, setFits] = useState(true)
+  useLayoutEffect(() => {
+    const header = ref.current?.parentElement
+    if (!header || typeof window.matchMedia !== 'function') return
+    const mq = window.matchMedia(NARROW)
+    const check = () => setFits(!mq.matches || header.scrollWidth <= header.clientWidth)
+    check()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : null
+    ro?.observe(header)
+    mq.addEventListener?.('change', check)
+    return () => {
+      ro?.disconnect()
+      mq.removeEventListener?.('change', check)
+    }
+  }, [days])
+  if (!fits) return null
+  return (
+    <span ref={ref} className="board-wide-none board-countdown--narrow">
+      <span aria-hidden="true">🎄 {days} {days === 1 ? 'DAY' : 'DAYS'}</span>
+      <span className="sr-only">{days} {days === 1 ? 'day' : 'days'} to Christmas Eve</span>
+    </span>
+  )
+}
+
 // Route id → its number on today's departures board (enabled routes in
 // evaluation order), as the postcards' route line and postmark use it.
 function boardRouteNumbers(routes: Route[] | null): Map<string, string> {
@@ -803,7 +845,13 @@ function NextHaulLine({ status, now }: { status: ScheduleStatus | null | undefin
   if (!line) return null
   return (
     <Link to="/settings#schedule" className={`board-next${line.warn ? ' board-next--warn' : ''}`}>
-      {line.content.map((p, i) => (typeof p === 'string' ? p : <time key={i} dateTime={p.dateTime}>{p.text}</time>))}
+      {line.content.map((p, i) =>
+        typeof p === 'string' ? p
+          : 'wide' in p ? (
+            // The zone by its place at 480 px and narrower (§9.1 "The phone fold").
+            <span key={i}><span className="board-narrow-none">{p.wide}</span><span className="board-wide-none">{p.narrow}</span></span>
+          )
+          : <time key={i} dateTime={p.dateTime}>{p.text}</time>)}
     </Link>
   )
 }

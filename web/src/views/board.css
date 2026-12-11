@@ -29,6 +29,12 @@
   color: var(--board-warn);
 }
 
+/* The phone fold (§9.1 "The phone fold (US-101)"): parts that read
+   differently at 480 px and narrower. Wider, the narrow forms aren't shown. */
+.board-wide-none,
+.board-narrow-only-sr,
+.postcards__counter--phone { display: none; }
+
 .board-tag {
   margin-left: 6px;
   font-size: 0.75rem;
@@ -261,7 +267,7 @@
   .board-wrap .ui-board__row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto auto;
-    align-items: baseline;
+    align-items: center;
     margin-bottom: 3px;
     font-size: 0.8125rem;
   }
@@ -269,12 +275,36 @@
     background: var(--board-cell);
     border-radius: 4px;
   }
+  /* Rule 1: 28 px rows, one 18 px line with 5 px above and below; the 3 px
+     gap between rows holds the focus ring. */
   .board-wrap .ui-board__row th,
-  .board-wrap .ui-board__row td { padding: 6px; background: transparent; border-top: 0; }
+  .board-wrap .ui-board__row td { padding: 5px 6px; line-height: 18px; background: transparent; border-top: 0; }
   .board-wrap .ui-board__row--separator { border-top: 2px dashed var(--board-muted); margin-top: 6px; }
-  .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; }
-  .board-wrap .ui-board { padding: 8px; margin-bottom: 12px; }
-  .board-wrap--christmas .ui-board { padding-top: 16px; }
+  /* The header is one line: the haul, and the compact countdown at its right end. */
+  .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; flex-wrap: nowrap; white-space: nowrap; }
+  .board-wrap .ui-board { padding: 8px; margin-bottom: 8px; }
+  .board-countdown--narrow { margin-left: auto; }
+  /* Compact words: left-out words stay readable (visually hidden), others go. */
+  .board-wide-none { display: inline; }
+  .board-narrow-none { display: none; }
+  .board-narrow-sr,
+  .board-narrow-only-sr {
+    display: inline;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* Seasonal decoration adds no height: the lights sit on the top border and
+     the snow cap overlaps the top edge. */
+  .board-wrap--christmas .ui-board {
+    border-top: 0;
+    padding-top: 8px;
+    box-shadow: inset 0 3px 0 #fbfdff, 0 -2px 0 #e6eef7;
+    background-position: 0 -2px, 18px -2px;
+  }
   /* The header already names the haul; the caption stays for screen readers. */
   .board-wrap .ui-board__caption {
     position: absolute;
@@ -284,11 +314,15 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .board-delivered { padding: 12px; }
+  .board-delivered { padding: 10px 12px 12px; }
   .board-delivered .ui-panel__title { margin-bottom: 8px; }
-  /* With the source label the heading sits in a row: keep the same 8 px gap (US-101 fold). */
-  .board-delivered .source-row { margin-bottom: 8px; }
-  .board-delivered .source-row > .ui-panel__title { margin-bottom: 0; }
+  /* The source label's line follows the heading with no extra gap (US-101 fold). */
+  .board-delivered .source-row { margin-bottom: 6px; row-gap: 0; column-gap: 8px; }
+  .board-delivered .source-row > .ui-panel__title { margin-bottom: 0; flex-basis: 100%; }
+  /* Rule 7: the counter on the label's line, at its left; the label at its right. */
+  .postcards__counter--phone { display: block; margin: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .board-delivered .source-row .source-label { flex-basis: auto; margin-left: auto; }
+  .postcards__info .postcards__counter { display: none; }
   .board-wrap .ui-board__row td { text-align: right; white-space: nowrap; }
   .board-wrap .ui-board__row td:nth-child(3) { font-size: 0.6875rem; }
   .board-wrap .board-tag { font-size: 0.625rem; }

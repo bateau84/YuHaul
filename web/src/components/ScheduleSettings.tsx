@@ -38,7 +38,7 @@ export interface ScheduleSettingsProps {
 }
 
 function Rich({ parts }: { parts: RichText }) {
-  return <>{parts.map((p, i) => (typeof p === 'string' ? p : <time key={i} dateTime={p.dateTime}>{p.text}</time>))}</>
+  return <>{parts.map((p, i) => (typeof p === 'string' ? p : 'wide' in p ? p.wide : <time key={i} dateTime={p.dateTime}>{p.text}</time>))}</>
 }
 
 export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: ScheduleSettingsProps) {

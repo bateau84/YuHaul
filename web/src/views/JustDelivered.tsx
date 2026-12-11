@@ -194,7 +194,15 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
       aria-label="Just delivered"
       // BR-048: titles and channel names are YouTube's, the pictures are
       // YuHaul's. A flip shows other items, so an open popover closes.
-      label={n > 0 && <SourceLabel text="from YouTube · art by YuHaul" details="Titles and channel names come from YouTube. Cover art is drawn by YuHaul." resetKey={at} />}
+      label={n > 0 && (
+        <>
+          {/* At 480 px and narrower the counter shares the label's line, at its left
+              (§9.1 "The phone fold", rule 7); wider, it sits beside the card. Only
+              one of the two is displayed at a width. */}
+          {n > 1 && <p className="postcards__counter--phone board-muted"><span aria-hidden="true">{at + 1} / {n}</span><span className="sr-only">Postcard {at + 1} of {n}</span></p>}
+          <SourceLabel text="from YouTube · art by YuHaul" details="Titles and channel names come from YouTube. Cover art is drawn by YuHaul." resetKey={at} />
+        </>
+      )}
     >
       {confetti && (
         <div className="board-confetti" aria-hidden="true" data-testid="board-confetti">
