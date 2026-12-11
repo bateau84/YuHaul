@@ -57,6 +57,15 @@ describe('Haul Detail: channel coverage block', () => {
     expect(document.body.textContent).not.toMatch(/\ball\b|\bevery\b|remaining|scanned successfully/i)
   })
 
+  it('credits YouTube beside the intro line when the list has no heading (list_only)', async () => {
+    vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([failure()]))
+    render(<ChannelCoverage run={{ ...baseRun, discovery_scan: null }} />)
+    const intro = await screen.findByText('Channels recorded as not scanned:')
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(intro.nextElementSibling).toHaveTextContent('from YouTube')
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAccessibleDescription('Channel names come from YouTube.')
+  })
+
   it('renders nothing at all for a haul with no recorded failure', async () => {
     const spy = vi.spyOn(sourceApi, 'getRunSourceFailures').mockResolvedValue(page([]))
     const { container } = render(<ChannelCoverage run={baseRun} />)
