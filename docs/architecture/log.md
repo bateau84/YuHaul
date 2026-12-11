@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**ARS-008 list action facts implemented (PR #36).** The status line of [ARS-008](spec/ars-008-causal-exclusion-capture-and-inspection.md) and its index entry now say that `action_counts`, `continued_decision_run_ids` and the counted in-row disclosure are implemented; the rest of ARS-008 keeps its earlier status.
+
 - **Updated:** ADR-010, ADR-016, ARS-003 and ARD-001 now note that the operator documentation they cite moved from the README to [Deploying YuHaul](/docs/user-docs/deployment.md) on 2026-12-11. No decision or contract changed.
 
 **ARS-008 aligned with the recorded specifier rulings (`ec6ea6e`).** [ARS-008](spec/ars-008-causal-exclusion-capture-and-inspection.md) now cites [OC-005](../requirements/obligation-contracts/oc-005-decision-evidence-attribution-and-availability.md) Guarantee 8, ruling (a), for the counted in-row disclosure. Before, it cited the ruling “as relayed”. Two of the ruling's conditions are made explicit: the count is visible text, and no row contradicts detail. The open item on OC-005 case 8 is closed by ruling (b). An overall-rejected row reads `no route matched` only when the item's `route_decisions` is non-empty and every decision is `not_matched`. Otherwise it reads `no route took it` or names the exclusions. This includes an absent or empty array and any skip or deferred decision. The list already carries `decision` and `skip_reason` on every summary, and `not_matched` comes only from condition evaluation, so no field changes. Verification row 8 and new web test 10 cover it. The designer items are marked resolved by `61e4f0c`, and the design's adoption of both rulings (`e96b2e8`) is recorded as consistent. No architecture item remains open on this list.
