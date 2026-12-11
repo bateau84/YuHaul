@@ -1,7 +1,7 @@
 ---
 type: decision
 title: ADR-044 — Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility
-description: The run-video metadata object gains thumbnail_url and thumbnail_url_availability, read from the thumbnail URL Store A already keeps under the 30-day lifecycle; no extra YouTube call, no new storage, no URL built from the video ID; the browser loads the image from YouTube's image host without a referrer and falls back to the parcel placeholder.
+description: Parked: not adopted (owner decision 2026-12-11, no YouTube thumbnails; Yu cover art instead). Original proposal: the run-video metadata object gains thumbnail_url and thumbnail_url_availability, read from the thumbnail URL Store A already keeps under the 30-day lifecycle; no extra YouTube call, no new storage, no URL built from the video ID; the browser loads the image from YouTube's image host without a referrer and falls back to the parcel placeholder.
 tags: [architecture, decision, metadata, thumbnails, youtube-compliance, privacy, api, web]
 timestamp: 2026-12-11T00:00:00Z
 ---
@@ -10,7 +10,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## Parked: owner decision, 2026-12-11
 
-**What was decided.** YuHaul shows **no YouTube thumbnails**. The Board's "Just delivered" postcard stack and the Journey header use generated Yu cover art instead, which needs no YouTube data. That design is in the Depot Board experience design §9.1 (design commit `549ec81` on `feat/yu-tv-cart-and-cover-art`). The [ARS-007](../spec/ars-007-current-local-run-video-metadata.md) contract therefore stays at eight keys, and no `thumbnail_url` field is added to the API.
+**What was decided.** YuHaul shows **no YouTube thumbnails**. The Board's "Just delivered" postcard stack and the Journey header use generated Yu cover art instead, which needs no YouTube data. That design is in the Depot Board experience design §9.1 (“Yu cover art”; PR #39 and PR #40). The [ARS-007](../spec/ars-007-current-local-run-video-metadata.md) contract therefore stays at eight keys, and no `thumbnail_url` field is added to the API.
 
 **What does not change.** Store A keeps its existing `thumbnail_url` column, which discovery fills and the 30-day lifecycle refreshes or clears as before ([ARD-002](../design/ard-002-yuhaul-youtube-compliance.md)). This decision neither removes nor exposes it.
 
@@ -23,7 +23,7 @@ The §III.F.2.a attribution gap for the YouTube titles YuHaul already shows rema
 
 ---
 
-*Original record (proposed 2026-12-11, `c89ee9b`):* An additive amendment of [ARS-007 — Current-Local Run-Video Metadata](../spec/ars-007-current-local-run-video-metadata.md), whose producer emits no thumbnail. Two conditions sat outside the decision and are recorded below: YouTube attribution on pages that show YouTube content, and the privacy-policy sentence about image loading.
+*Original record (proposed 2026-12-11):* An additive amendment of [ARS-007 — Current-Local Run-Video Metadata](../spec/ars-007-current-local-run-video-metadata.md), whose producer emits no thumbnail. Two conditions sat outside the decision and are recorded below: YouTube attribution on pages that show YouTube content, and the privacy-policy sentence about image loading.
 
 ## Decision
 
