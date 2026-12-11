@@ -33,6 +33,7 @@ package main
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -47,11 +48,15 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bateau84/YuHaul/internal/scheduler"
+	"github.com/bateau84/YuHaul/internal/state"
 )
 
 // scheduledTickBudget bounds the wait for a scheduled run. The scheduler
-// checks once a minute and an `@every 24h` schedule with no earlier firing is
-// due at the first check after each start.
+// checks once a minute. Since BR-016 AC4 (2026-12-11) a start runs nothing
+// unless a scheduled time was missed while the process was down, so each
+// journey makes its newest production start more than 24 h old before the
+// start (backdateForCatchUp, or legacy runs from 2026-10): the `@every 24h`
+// schedule then has a missed time and the first check is a catch-up.
 const scheduledTickBudget = 150 * time.Second
 
 // postLog records the video id of every playlistItems.insert the fake
@@ -208,7 +213,31 @@ func waitScheduledRun(t *testing.T, db *sql.DB, srv *serverProcess, after int64)
 		return scalar[string](t, db, `SELECT status FROM run WHERE id = ?`, run) != "running"
 	})
 	require.Equal(t, "completed", scalar[string](t, db, `SELECT status FROM run WHERE id = ?`, run), srv.out.String())
+	require.Contains(t, srv.out.String(), `"cause":"catch_up"`, "the scheduled run is a catch-up (BR-016 AC4)")
 	return run
+}
+
+// backdateForCatchUp moves the scheduler's durable time references 48 hours
+// back, as if the process had been down for two days: the production run's
+// start and, when recorded, the newest scheduled time already handled. The
+// restart then has a missed `@every 24h` time to catch up (BR-016 AC4).
+func backdateForCatchUp(t *testing.T, db *sql.DB, runID int64) {
+	t.Helper()
+	const shift = -48 * time.Hour
+	_, err := db.Exec(`UPDATE run SET started_at = ? WHERE id = ?`,
+		time.Now().UTC().Add(shift).Format(state.RunTimestampLayout), runID)
+	require.NoError(t, err)
+	var handled string
+	switch err := db.QueryRow(`SELECT value FROM scheduler_settings WHERE key = 'handled_slot'`).Scan(&handled); {
+	case errors.Is(err, sql.ErrNoRows):
+		return
+	case err != nil:
+		require.NoError(t, err)
+	}
+	at, err := time.Parse(time.RFC3339Nano, handled)
+	require.NoError(t, err)
+	_, err = db.Exec(`UPDATE scheduler_settings SET value = ? WHERE key = 'handled_slot'`, at.Add(shift).UTC().Format(time.RFC3339Nano))
+	require.NoError(t, err)
 }
 
 func run14ID(i int) string { return fmt.Sprintf("run14-%04d", i) }
@@ -390,6 +419,7 @@ func TestJ1_RequeueStrandedScheduledRunRestartOldestFirst(t *testing.T) {
 		before[id] = queueRow(t, db, id)
 	}
 	srv.sigterm()
+	backdateForCatchUp(t, db, run16)
 	reads, postsBefore := prov.seen(), posts.all()
 	srv = startServer(t, dbPath, yt.srv.URL, "YUHAUL_DAILY_QUOTA=10000")
 	srv.waitOverview()

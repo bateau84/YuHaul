@@ -24,8 +24,9 @@ package main
 //
 //	go test -tags=integration -count=1 -run '^TestK18' ./cmd/server
 //
-// It takes about a minute: the real scheduler checks once a minute and fires
-// on the first check after the process starts.
+// It takes about a minute: the real scheduler checks once a minute. Since
+// BR-016 AC4 (2026-12-11) the restart's first check runs only as a catch-up,
+// so run 40's start is moved 48 hours back before the restart.
 
 import (
 	"bytes"
@@ -260,6 +261,9 @@ func TestK18_PartlyDoneVideoFinishesAndFinalVideoStaysFinal(t *testing.T) {
 	// The user edits the routes so V would match nothing; the process stops.
 	k18DisableRoutes(t, srv)
 	srv.sigterm()
+	// The process stays down past the next `@every 24h` time, so the restart
+	// catches it up on its first check (BR-016 AC4).
+	backdateForCatchUp(t, db, run40)
 
 	// What production holds at the restart: W's stale deferred item (it was
 	// final before the item was written), one unfinished video in a legacy
