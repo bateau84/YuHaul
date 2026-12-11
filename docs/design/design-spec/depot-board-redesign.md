@@ -356,13 +356,75 @@ The regions, in reading order:
    - Separator, then the queue rows: **Holding bay (deferred)** {deferred_count} with "◷ AFTER {quota reset time}" when quota is 0, otherwise "◷ NEXT HAUL". **Errors** {error_count} with "● CLEAR" or "▲ NEEDS YOU". **Turned away / No entry** {rejected} / {excluded} from the latest haul, with "see why →".
    - Every row is a link to its page: the route's sheet, the Holding bay tab, the Errors tab, or the latest haul filtered by outcome.
    - Implemented as a semantic table: caption "Departures for haul {id}", column headers, and status text in the cell, never colour alone.
-4. **Just delivered:** up to 6 accepted videos of the latest finished production haul, directly under the board so a phone shows the first one right after it (order decided by General, 2026-12-10). Each shows a parcel placeholder (the run-videos API sends no thumbnail, §13), the title and channel from the video's current/local metadata (or the label saying why it is unavailable), "→ {route nn}" and a link to its journey. Empty state: "Nothing delivered in haul {id}."
+4. **Just delivered: the postcard stack** (owner's choice 2026-12-11; replaces "up to 6 cards with a parcel placeholder"). Directly under the board, as before. Defined in "Just delivered — the postcard stack" below. Empty state unchanged: "Nothing delivered in haul {id}." *Earlier wording:* up to 6 accepted videos of the latest finished production haul, each with a parcel placeholder, the title and channel, "→ {route nn}" and a link to its journey.
    - **Source label and Watch on YouTube** *(2026-12-11, BR-048; admin design, “YouTube Attribution — Source Label and Watch on YouTube”)*:
      - **Label:** the "Just delivered" heading row carries the muted label **"from YouTube ⓘ"** at its right end, on desktop and phones. Its popover reads "Titles and channel names come from YouTube." The parcel icon is an interface symbol, not cover art, so it gets no art credit. There is no label in the empty state or while the active-haul region is shown. The departures board needs none: nothing on it comes from YouTube.
      - **Watch on YouTube:** each video's meta line ends with **Watch on YouTube ↗**, which opens the video on YouTube in a new tab. The title still opens the journey.
      - **Postcard stack:** when it replaces this list (the postcard and Yu cover-art design), its heading row carries **"from YouTube · art by YuHaul ⓘ"**, with the popover "Titles and channel names come from YouTube. Cover art is drawn by YuHaul.". On phones that label takes its own line under the heading, about 24 px, so the US-101 fold is measured again and its fallback applied (admin design, "Phone fold"). Watch on YouTube goes in the info column after the meta line, and the card picture opens the journey. "YouTube" never appears in a stamp or postmark. This label is the only cover-art disclosure; there is no separate disclosure line.
 5. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions. Then the latest haul's status line (any type), then **Quota today**.
 6. The **active-haul region** (phase, stop control, stale status) replaces Just delivered, in the same place directly under the board, while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
+
+#### Just delivered — the postcard stack
+
+**Status and scope (accepted design, 2026-12-11; design only, not implemented).** The owner asked for a "Just delivered" that doesn't clutter the Board with 100 videos and does "interesting things with thumbnails … maybe a hero, just in miniature". From eight rendered directions the owner chose the postcard stack: "Postcard wins, because of how it saves space, and leaves it to the user to actually go through them if the user wants." Thumbnails come from [ADR-044](/docs/architecture/decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) (proposed): the stored thumbnail URL, zero quota. [Mock-up](depot-board-redesign-mockups/just-delivered-postcards.html) (0, 1, 6 and 100 deliveries; desktop and 360 px).
+
+**Walkthrough.** Haul 112 delivered 100 videos. Under the departures board, Mats sees one postcard: the thumbnail of "Angrybaby - WALK INTO MY MEMORIES" on a cream card with a red postmark "ROUTE 03 · 11 DEC" and, in December, a little tree stamp; three more cards peek out, fanned behind it. Beside it: "Postcard 1 of 100", the title (a link to its Journey), "Chill Nation · 4:12", "→ route 03 · Drum & Bass", **‹ Previous** and **Next ›**, the next three titles, and **All 100 in haul 112 ›**. He presses Next: the top card slides aside and "Congo Inti - Jah is a DJ" is on top; a screen reader hears "Postcard 2 of 100: Congo Inti - Jah is a DJ". Nothing else on the Board moved.
+
+##### Which haul, which cards, in which order
+
+- **Haul:** the latest finished production haul, as everywhere on the Board (§9.1). Simulations (test drive, replay, backtest) are never shown here.
+- **Cards:** the haul's videos with outcome Delivered, read with `GET /api/runs/{id}/videos?outcome=accepted`, in the order that list returns them (the haul's own order). The first row is the top card. The list carries no publication or delivery time, so the design does not call the top card "newest" or "latest"; it is "Postcard 1". If a later contract adds a delivery time, the order may change to newest first without changing anything else here.
+- **Reading:** the first page is read when the Board loads (the page size the list already uses for the Board); the total comes from the list response. Flipping past the last loaded card reads the next page (a local read; no YouTube call, no quota). While that read is in flight, the pressed button reads "Loading…" (`aria-disabled`, keeps focus); if it fails, the stack stays on the current card and a line under the buttons says "Couldn't load the next postcards. Try again." with **Try again**.
+
+##### The top postcard
+
+- **Picture:** the video's thumbnail in a 16:9 slot on a cream `#fffaf2` card with a 6 px border, tilted −2°. Desktop 288 × 162 px card (276 × 150 picture); phones 160 × 90. The duration sits in the picture's corner as today's thumbnails do.
+- **Image element** (ADR-044): `<img src="{current_local_metadata.thumbnail_url}" alt="" decoding="async" referrerpolicy="no-referrer">` with fixed width and height and `object-fit: cover` (trims the letterbox bars). The top card loads eagerly (it is on screen); the three cards behind and later cards use `loading="lazy"`.
+- **Parcel fallback:** when `thumbnail_url` is `null` (`thumbnail_url_availability` not `current_local`), or the image fires `error` (once, no retry), the picture is the parcel 📦 on the `board-cell` colour in the same slot. Nothing else changes.
+- **Postmark:** a red ring, top right, overlapping the card edge: "ROUTE {nn}" and the haul's finish date ("11 DEC"), in the device's locale. {nn} is the route's number on today's departures board for the first route whose addition succeeded (ARS-008 list facts, `action_counts.succeeded ≥ 1`); if that route no longer exists, its short ID. A video that continues an earlier haul's decision shows "HAUL {N}". A delivery with no succeeded addition in this haul shows "DELIVERED". The postmark is decorative (hidden from assistive technology); the text beside the card carries the same facts.
+- **Seasonal stamp** (only while Seasonal outfits is on): a small perforated stamp in the card's lower-left corner with the season's motif (Christmas tree, Lucia candle, New Year star, winter snowflake, spring flower, Easter chick, 17 May flag, Midsummer flower, summer sun, autumn leaf, Halloween pumpkin), decorative. It never covers the duration.
+- **Cards behind:** up to three, the next cards in order, fanned at +6°, −5° and +10°, showing their thumbnails (or parcels); decorative and not links. Fewer cards, fewer behind: 2 deliveries show one behind, 1 shows none.
+
+##### Beside the card (in reading order)
+
+1. "Postcard {i} of {n}" (only when n > 1), muted.
+2. The title, as the link to its Journey (the whole card is part of the same link: one tab stop). Titles wrap; nothing is truncated. Unavailable titles use the haul list's availability text plus `· Video ID {id}`.
+3. Channel · duration (muted), from `current_local_metadata`, with the haul list's availability rules.
+4. The route line: "→ route {nn} · {name}" for each route whose addition succeeded (after two, "+{n} more"), or "continues haul {N}'s decision", or "no playlist addition recorded in this haul", exactly as the haul list's Delivered reason ("Run Detail — Simplified Video Outcomes List" in the admin design).
+5. **‹ Previous** and **Next ›** (only when n > 1).
+6. Desktop only: the next three titles after the current card, as links to their Journeys (they move as you flip).
+7. **All {n} in haul {id} ›** (only when n > 1), to the haul page filtered to Delivered.
+
+##### States by count
+
+| Deliveries | Shows |
+|---|---|
+| 0 | "Nothing delivered in haul {id}." No card. |
+| 1 | One card, nothing behind; title, channel, route; no counter, buttons or "All" link. |
+| 2–4 | The top card and n − 1 behind; counter, buttons, next titles, "All n" link. |
+| 6 | The top card and three behind; "Postcard 1 of 6"; three next titles; "All 6 in haul 112 ›". |
+| 100 | The same as 6, with "of 100" and "All 100 …". The section's height never depends on the count. |
+
+##### Flipping
+
+- **Next** shows the next card; **Previous** the one before. No wrap-around: on the first card Previous, and on the last card Next, are `aria-disabled="true"` (visible, dimmed, focusable) and do nothing.
+- **Keyboard:** both are native buttons (Enter and Space). While focus is on either button, ← and → also flip (they don't scroll there). Focus stays on the pressed button. No other element takes arrow keys.
+- **Announcement:** a polite live region (`role="status"`) says "Postcard {i} of {n}: {title}" after each flip, once.
+- **Motion:** only on a press, only in Cozy and Lively: the top card slides 24 px aside and fades (about 200 ms) while the next one settles from its fanned angle. Still, reduced motion and Pause: an instant swap. Cards never flip by themselves, never on hover, and nothing moves over the text column.
+- The current card is page state; reloading or coming back to the Board starts at card 1.
+
+##### Board context
+
+- **Lively confetti** when new deliveries are first shown (§8): unchanged; it falls behind the cards and never over the text column.
+- **Christmas** board lights and snow cap: unchanged; the seasonal stamp is the only addition here.
+- **Phone layout (< 1024 px):** the 160 × 90 card on the left with the counter, title, channel and route beside it; the buttons and the "All" link on one full-width line under them; no next-titles list. **US-101 fold** at 360 × 740: the card's picture and the first line of its title must be above the bottom bar, like today's first card (check with the Next haul line shown). If they are not, the card shrinks to 144 × 81.
+- **Accessibility:** the section is a region labelled "Just delivered"; the card and title are one link named by the title; the counter is text; buttons ≥ 36 px high (≥ 44 px on phones) with visible, unobscured focus (SC 2.5.8, 2.4.7, 2.4.11); thumbnails `alt=""` (the title is adjacent; SC 1.1.1); postmark and stamp hidden; everything readable at 320 px and 200 % (SC 1.4.10, 1.4.4).
+
+##### Open items for other owners
+
+- **YouTube attribution (§III.F.2.a), requirements and design.** Every page that shows thumbnails must make clear that YouTube is the source, with YouTube Brand Features used per YouTube's Branding Guidelines (ADR-044 "Branding"; no BR covers §III.F.2 yet, and the interface already shows YouTube titles without attribution). Reserved place on the Board: the right end of the "Just delivered" heading row (under the heading on phones), as marked in the mock-up; the same on the Journey header and any other thumbnail. The exact asset, size, colour on the dark and light themes, and wording wait for a requirement and the Branding Guidelines check. Owner: specifier (requirement), then designer.
+- **Privacy policy (BR-047).** Loading thumbnails from `i.ytimg.com` sends the owner's IP address, browser details and the video IDs on screen to Google; the policy must say so before thumbnails ship (ADR-044 "Privacy"). Owner: owner and designer (text), architect (version).
+- **Haul page rows** stay without thumbnails (the owner-accepted simplified list). Not reopened here.
 
 ### 9.2 Routes (`/routes`) and the delivery sheet (`/routes/:id`)
 
@@ -385,7 +447,7 @@ The regions, in reading order:
 
 ### 9.4 Journey (`/runs/:id/video/:videoId`)
 
-- **Header:** a parcel placeholder (no thumbnail is available, §13), title, channel, duration, haul, and the final outcome chip. *(2026-12-11)* The header also has **Watch on YouTube ↗** after its meta line.
+- **Header:** the video's thumbnail (2026-12-11, ADR-044: the same `img` rules and parcel fallback as the postcard stack; the parcel while no thumbnail is held), title, channel, duration, haul, and the final outcome chip. *(2026-12-11)* The header also has **Watch on YouTube ↗** after its meta line.
 - **Source label:** the `h1` ("Journey of {title}") and Yu's bubble already quote the title, so the label sits in the `h1` row, before the Yu stage. With the parcel icon it reads **"from YouTube ⓘ"**, with the popover "Titles, channel names and durations come from YouTube." When the header shows generated cover art, it reads **"from YouTube · art by YuHaul ⓘ"** and the popover adds "Cover art is drawn by YuHaul.". This happens in the same release as on the Board. Admin design, “YouTube Attribution — Source Label and Watch on YouTube”.
 - **The road:** a vertical dotted line with one **stop** per recorded decision, in evaluation order. Each stop has a heading ("Route 02 · Ambient: didn't match") and its evidence panel, using the existing condition-audit rows ("Duration longer than 10 min → no (6:40)"). The stop kinds are:
   - Picked up. (No published time: the run-videos API does not send one, §13.)
@@ -499,6 +561,7 @@ These correct the mock-ups, which used white text on orange and a pale switch-of
 - [Depot Board refined: moods, desktop and phone](depot-board-redesign-mockups/depot-board-refined-v1.html)
 - [Christmas Yu by time of day, the decorated board, Yu's year](depot-board-redesign-mockups/yu-seasons-and-time-of-day.html)
 - [Delivery sheet, haul, journey, Settings, Midsummer and solstice scenes](depot-board-redesign-mockups/depot-board-screens-v1.html)
+- [Just delivered: the postcard stack](depot-board-redesign-mockups/just-delivered-postcards.html) (2026-12-11)
 - [Lucia day crown and gown, Halloween witch hat, night colours for "z z" and bats](depot-board-redesign-mockups/yu-lucia-and-halloween.html) (2026-12-11)
 
 These are HTML fragments made for the design companion. Opened directly they render without its frame styles. Where they disagree with this document (contrast tokens, Yu's prominence, the "8 would match" claim, the "duplicate 6" breakdown), this document wins.
@@ -537,7 +600,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 | Board route rows and statuses | `GET /api/routes` (order, enabled, final, `match_count`). The days since the last match come from the route match rates (`getRouteMatchRates`, daily buckets over the last 30 days): the newest bucket with `matched > 0`. No such bucket in 30 days reads "NOTHING IN 30+ DAYS". If the match rates cannot be read, the board omits the "QUIET" and "NOTHING IN {d} DAYS" statuses and Yu's second bubble, and shows only the latest haul's count |
 | The latest finished production haul | `GET /api/overview` `last_run` when it is one; otherwise `GET /api/runs` (newest finished scheduled or manual haul) |
 | Per-route delivered count in the latest haul | The latest haul's accepted videos with their matched routes (`GET /api/runs/{id}/videos?outcome=accepted`, `route_decisions`) |
-| Just delivered | Same request, first page, up to 6; title and channel from each video's `current_local_metadata` (the API sends no top-level title, channel, thumbnail or published time) |
+| Just delivered (postcard stack, 2026-12-11) | `GET /api/runs/{id}/videos?outcome=accepted`, first page and the list total; later pages while flipping (local reads); title, channel, duration and `thumbnail_url` from each video's `current_local_metadata` (ADR-044); the route line from ARS-008's list action facts. No published or delivery time is sent |
 | Journey | `GET /api/runs/{id}/videos/{videoId}` (decisions, condition audits, actions, causal exclusion, continued actions). No YouTube-backed request: "Added to the playlist of route {nn} · {name}" comes from the recorded decision |
 | Test drive this sheet | `POST /api/runs/dry-run` with `draft_configuration` |
 | Insights · Channels figures and channel detail (2026-12-11) | A channel-figures read for a period and the trend lengths, owned by the architect (fields listed in the design log, 2026-12-11). No YouTube request |
@@ -553,7 +616,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 
 - **Near-miss summary per route:** for example "all 11 failed duration longer than 10 min". It would let Yu explain *why* a route is quiet. It needs aggregation over decisions that does not exist today. Owner: product owner, then specifier and architect.
 - ~~**Next scheduled haul time**~~ *(moved into the design on 2026-12-11; see §9.1 and §6.3)*: BR-016 AC6 and AC7 now require the server to report the next scheduled start in a stored schedule zone. Earlier text: "the server would report its next firing time (it alone knows its time zone and last firing), so the Board header and Yu's Ready bubble could say "Next haul {time}" (§9.1). Owner: architect." The server-side read is still the architect's.
-- **Thumbnails for run videos:** `GET /api/runs/{id}/videos` and its detail send no `thumbnail_url`, so the Board, haul detail and Journey show a parcel placeholder. Owner: architect.
+- **Thumbnails for run videos:** *addressed 2026-12-11 by ADR-044 (proposed): `current_local_metadata.thumbnail_url`, used by the postcard stack (§9.1) and the Journey header (§9.4). Haul rows stay without thumbnails.* Earlier: the run-video API sent no `thumbnail_url`, so every surface showed a parcel placeholder.
 - **Published time for run videos:** the same endpoints send no published time, so the Journey's "Picked up" stop has none. Owner: architect.
 - **Kept videos on the channel detail:** a list of a channel's videos counted as kept, with their counted-at dates (BR-046 stores the marks). Not designed; owner: product owner, then architect.
 - **Duplicate count per haul:** the haul summary has no separate duplicate count, so the board shows only Turned away and No entry.
