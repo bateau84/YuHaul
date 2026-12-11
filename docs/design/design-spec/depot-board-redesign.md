@@ -29,9 +29,9 @@ relationships:
 
 ## 1. What this changes, in one walkthrough
 
-It is 08:40 on 9 December. Mats opens YuHaul on his phone. The top of the screen shows a pink morning sky over fresh snow. **Yu**, a small orange moving van with a face, is wearing a Santa hat and is asleep, with "z z" floating up. Next to Yu it says **"Yu · out of fuel"**, and the speech bubble says *"I used up today's YouTube quota. 12 videos are in the holding bay. I'll take them after 09:00."* Below is the dark **departures board**: route 01 New Discoveries **+2**, route 02 Ambient **0 · ▲ nothing in 14 days**, route 03 Rotation **+1**, Holding bay **12 · after 09:00**. Under the board, **Just delivered** shows the three videos. He taps "Late Night Jazz Mix", sees its **journey** (route 01 matched, added to the playlist of route 01 · New Discoveries) and closes the app. It took 30 seconds, and nothing needed him.
+It is 08:40 on 9 December. Mats opens YuHaul on his phone. The top of the screen shows a pink morning sky over fresh snow. **Yu**, a small orange TV on a rolling cart with its face on the screen and parcels on the cart's lower shelf (2026-12-11; until then a small orange moving van, still available as the Classic look, §6.0), is wearing a Santa hat and is asleep, with "z z" floating up. Next to Yu it says **"Yu · out of fuel"**, and the speech bubble says *"I used up today's YouTube quota. 12 videos are in the holding bay. I'll take them after 09:00."* Below is the dark **departures board**: route 01 New Discoveries **+2**, route 02 Ambient **0 · ▲ nothing in 14 days**, route 03 Rotation **+1**, Holding bay **12 · after 09:00**. Under the board, **Just delivered** shows the three videos. He taps "Late Night Jazz Mix", sees its **journey** (route 01 matched, added to the playlist of route 01 · New Discoveries) and closes the app. It took 30 seconds, and nothing needed him.
 
-At 23:10 the sky is dark with stars and Yu has its headlights on, but Yu is **not** asleep: sleeping only ever means the quota is used up. If something had needed him (for example the YouTube account needing reconnection), Yu would look worried, the label would say **"Yu · needs you"**, and the bubble would contain one sentence and one button.
+At 23:10 the sky is dark with stars and Yu's screen glows softly (with the Classic look, its headlights are on), but Yu is **not** asleep: sleeping only ever means the quota is used up. If something had needed him (for example the YouTube account needing reconnection), Yu would look worried, the label would say **"Yu · needs you"**, and the bubble would contain one sentence and one button.
 
 **The key design choice.** All the playfulness lives in Yu and a small scene behind Yu. The board, lists and forms stay calm, dense and readable. Yu's mood is never decoration: it is a truthful summary of system state, always written out in words as well.
 
@@ -61,6 +61,8 @@ Fifteen directions were shown on 2026-12-09, in three rounds: conventional (Cont
 | URLs | All existing paths kept | Renaming paths to `/hauls` and so on (churn with no user benefit) |
 
 ## 4. Vocabulary (the depot world)
+
+*Note 2026-12-11 (Yu becomes a TV on a cart, §6.0):* the depot words stay as they are. "Haul", "fuel" (the quota gauge), "on the road", "parked", "last stop" and "holding bay" name places and counts in the depot, not Yu's body, so they keep working when Yu is a TV on a cart that rolls the parcels around. Only descriptions of Yu change ("a small orange TV on a rolling cart" instead of "a small orange moving van").
 
 There is one rule: **depot words name places and counts; precise wording stays precise.** All accepted copy in the admin interface design is kept, with only these substitutions:
 
@@ -101,14 +103,26 @@ The number of top-level items goes from 9 to 5 plus Settings. All paths are unch
 
 ## 6. Yu
 
+### 6.0 Yu's look: TV cart (default) or Classic (owner decision 2026-12-11)
+
+The owner asked whether Yu is a van or a TV ("I was thinking he looks like an old-school TV, with knobs as 'wheels'"; Yu + TV = YouTube), saw four sketched directions and chose **B2**: "If it's a TV on wheels, then it needs to be on top of a table with wheels, not a TV with wheels." Yu is now **an orange CRT TV standing on a grey rolling AV cart**; the first look stays available as **Classic** "just in case I change my mind". [Sketches](depot-board-redesign-mockups/yu-tv-cart-and-cover-art.html).
+
+- **The TV cart** (drawing units in Yu's 140 × 110 box, the same box as before):
+  - *TV:* an orange casing x 26–114, y 28–76, radius 11, with a darker base band (y 68–76). The **screen is the face window**, unchanged at x 38–102, y 40–68 (radius 11) inside a dark `ink` bezel at 85 %, so every face carries over as drawn. A small glare at its upper left. **Two knobs** on the right bezel (x ≈ 108, y 49 and 60, light steel with an `ink` mark) and a **speaker grille** of five short lines on the left bezel (x 29–35). **No antennas**, so nothing on top competes with hats, crowns, "z z", "?" or the thermometer.
+  - *Cart:* grey metal (`#9ca3af` top, `#6b7280` and `#4b5563` legs and shelf). A top slab x 22–118, y 76–81 under the TV; four legs; a **lower shelf** at y 93–97; **four casters** (front pair r 4.2 at x 28.5 and 111.5, back pair r 3.2 at x 35 and 105), bottoms at about y 106.
+  - *Shelf slot* (new, x 40–100, y 78–93): **three parcels** by default; the page can put something else there (§7).
+- **Classic:** the first drawing (rounded orange van body, face window, two wheels, headlights), unchanged, with every rule of this document that names wheels, headlights or the ground toolbox applying to it. Both looks share the face, outfit, prop, mood-extra and scene layers.
+- **Implementation notes:** `web/src/yu/Yu.tsx` draws the TV, the cart and the shelf; the setting is `look` in `web/src/yu/prefs.ts`, shown in `YuLooksSettings.tsx`. The face, outfit and roof lights are one shared layer drawn on the TV's screen and top or on the van, so every mood, outfit and prop is the same drawing on both looks. The TV is the moving part (breathing, wobble, sway); the cart stays on the ground except in Lively's hop (§8), which lifts the whole of Yu. Hauling tilts the TV −3° on the cart and Stuck leans it the same way. The shelf toolbox is the Classic toolbox drawing at 62 % (`translate(55 32.36) scale(.62)`), which puts it where the accepted sketch drew it (its foot stands in front of the shelf board). The Hauls pages' five parcels end at x 95, left of the Lucia bow and its tails. The zone model (`stageLayout.ts` `propBoxes(prop, look)`, `shelfSlot`, `defaultShelfBox`) starts shelf boxes at y 81.5, under the top slab drawn in front of them. The night screen glow is left out while Offline, as the Classic headlights are.
+- **Choosing:** Settings → Yu & looks → **Yu's look**, a radio group: "TV cart" (default) and "Classic", each with a one-line description ("Yu as a TV on a rolling cart." / "Yu as the small orange van it started as."). Stored per browser like the other looks settings, applied at once without saving, and shown on the Settings stage, which is the wardrobe preview (§9.5). Every Yu stage, the Loading Yu and the postcard cover art (§9.1) use the chosen look.
+
 ### 6.1 Layers
 
 Yu is one drawing made of four independent layers:
 
-1. **Body:** the van, wheels and windshield. Its colour dims slightly at night.
+1. **Body:** the TV casing, screen bezel, knobs and speaker, and the cart with its legs and casters (Classic: the van, wheels and windshield). Its colour dims slightly at night.
 2. **Face (mood):** chosen from real state (§6.2).
 3. **Outfit (calendar):** chosen from the date (§6.4). Optional.
-4. **Prop (page):** chosen from the current page (§7).
+4. **Prop (page):** chosen from the current page (§7). It is held at Yu's left or right side as before, or stands on the cart's **shelf slot** (TV cart only; on Classic a shelf prop stands on the ground at Yu's left, as the toolbox did).
 
 The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of mood, outfit and prop must look right; outfits and props must never cover the eyes or mouth.
 
@@ -116,12 +130,12 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
 
 | Priority | Mood | Label shown | Chosen when | Face and animation |
 |---|---|---|---|---|
-| 1 | **Offline** | "Yu · can't reach the depot" | The page's main data request failed, on any page (not only the Board). Yu then says only the Offline sentence: no bubble states a count or an all-clear the page does not have | Greyed body, X eyes, slow breathing |
+| 1 | **Offline** | "Yu · can't reach the depot" | The page's main data request failed, on any page (not only the Board). Yu then says only the Offline sentence: no bubble states a count or an all-clear the page does not have | Greyed body (TV casing; Classic: van), X eyes, slow breathing |
 | 2 | **Needs you** | "Yu · needs you" | The account needs connecting or reconnecting (authorization state is not usable), or the error count is greater than 0, or *(2026-12-11)* scheduling is on and the saved schedule zone can't be loaded on this server (`schedule_status.state = zone_unavailable`), so scheduled hauls are stopped. A schedule with no time in the coming year (`no_upcoming_time`) is not a Needs you reason (admin design DD-28) | Worried brows, round eyes, wobble, a single sweat drop |
-| 3 | **Stuck** | "Yu · stuck" | The latest haul is endable, or the last Haul Now was refused with `resume_unavailable` | Head tilt, one squint, bobbing "?" |
-| 4 | **Hauling** | "Yu · hauling" | A production haul is executing (`status = running`, not endable) | Determined eyes, bounce, spinning wheels, speed lines |
+| 3 | **Stuck** | "Yu · stuck" | The latest haul is endable, or the last Haul Now was refused with `resume_unavailable` | Head tilt (the TV leans on its cart), one squint, bobbing "?" |
+| 4 | **Hauling** | "Yu · hauling" | A production haul is executing (`status = running`, not endable) | Determined eyes; the TV tilts −3° on the cart as it rolls, casters spin, speed lines (Classic: bounce, spinning wheels, speed lines) |
 | 5 | **Ill** *(2026-12-11)* | "Yu · ill" | The haul the page is about ended with status `failed`: on that haul's detail and its Journeys; on the Board, the latest finished production haul; on the Hauls list, the latest haul its bubble names. Never on other pages (see "Where Ill applies" below) | Paler body and a faint green face, droopy half-closed eyes, a small wavy mouth, green cheeks, a thermometer floating beside Yu; a slow sway |
-| 6 | **Out of fuel** | "Yu · out of fuel" | Quota remaining is 0 | Closed eyes, slow breathing, floating "z" |
+| 6 | **Out of fuel** | "Yu · out of fuel" | Quota remaining is 0 | Closed eyes, slow breathing, floating "z"; on the TV cart the screen dims (`#d9d2c8`) with five faint static lines, drawn static at every motion level |
 | 7 | **Proud** | "Yu · proud" | The latest finished production haul (scheduled or manual) delivered ≥ 1 video and this browser has not yet shown that haul as proud. A test drive, replay or backtest is a simulation and never counts as a delivery | Happy arc eyes, blush, a hop every ~2.6 s, two sparkles |
 | 8 | **Ready** | "Yu · ready" | Otherwise | Blinking, gentle breathing |
 
@@ -134,7 +148,7 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
   - *Body:* a paler, less saturated orange, day `#f2a66e` with bumper `#d98b52`, night `#dc935c` with bumper `#c27a45`; the face panel a faint green `#eef6e4` (night `#e4eedb`). Yu stays recognisably Yu and orange, unlike the grey Offline body.
   - *Face* (face layer, like every mood): half-closed droopy eyes (an `ink` lid line over a small lower half-circle, the outer ends lower than the inner), a small wavy `ink` mouth, two pale green cheek ovals `#a8d58a` at 0.8 opacity where Proud has its blush.
   - *Extra* (mood extras, beside Yu at the upper right, where "z z" and "?" already float): a small thermometer, white tube with an `ink` outline and a red bulb `#e5484d`, tilted about 20°. It sits outside the body, so no hat, crown, scarf, flag, sunglasses, lantern or roof lights can hide it or be hidden by it, and it never covers the eyes or mouth.
-  - Every outfit keeps its normal place; at night the headlights stay on (Yu is ill, not asleep).
+  - Every outfit keeps its normal place; at night the screen keeps glowing (Classic: the headlights stay on); Yu is ill, not asleep. The paler colours apply to the TV casing.
 - "Shown as proud" is remembered per browser (the latest haul id seen in local storage). The proud mood lasts until the person leaves the Board, so it doesn't repeat on every visit.
 - The mood **label** is always visible text next to Yu. Yu's drawing has `aria-hidden="true"`.
 - Mood is recalculated whenever the page's data refreshes. A change of mood plays its entry animation once (at most 1 s).
@@ -235,7 +249,7 @@ The scene behind Yu has four skies: **morning, day, dusk, night**. The sky is ch
 
 † In June and July "night" uses the **light-night** sky (pale blue twilight, no stars), because nights in southern Norway are not dark then.
 
-- **At night Yu turns its headlights on and is not asleep.** Only the Out-of-fuel mood closes Yu's eyes.
+- **At night Yu's screen glows and Yu is not asleep** (2026-12-11): a soft light-blue halo `#9fd8ff` at 35 % around the screen bezel, drawn under the casing's edge, never over the face or text. Classic: the headlights are on. Only the Out-of-fuel mood closes Yu's eyes.
 - The setting **Time-of-day sky** (on by default) is the only control: when it's off, the day sky is always used.
 - The sky is re-evaluated every minute and on page focus. A change crossfades over 2 s (Cozy and Lively only, §8).
 
@@ -254,15 +268,15 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 | Board | none (the board itself is the scene's foreground) | §6.3 |
 | Routes list | Clipboard | "You have {n} routes. I try them top to bottom; a last-stop route ends the trip." |
 | Delivery sheet | Clipboard and pencil | New route: "Tell me what to look for and where to take it." Existing route: "This route has added {match_count} video(s) so far." |
-| Hauls list | A stack of parcels in the back | "{n} hauls so far. The latest one {status phrase}." |
-| Haul detail | Parcels; while this haul is executing, the Hauling mood overrides. Another haul on the road elsewhere is not shown here | "Haul {id}: {picked up} picked up, {delivered} delivered." While running: the live phase sentence. When the haul failed: the Ill bubbles (§6.3), instead of the counts, which the count strip shows. |
-| Journey | Yu shown small, driving along the road to the final stop on page entry, then parked | "{title} {outcome phrase}." For example "…was turned away: no route matched." (only when every recorded route decision is a condition non-match; otherwise "…was turned away: no route took it.", and a Not evaluated video with recorded decisions "…was not finished in this haul."; see the admin design, “Run Detail — Simplified Video Outcomes List”, 2026-12-11) The "came closest" sentence only when exactly one route had two or more conditions and failed exactly one of them (all its others passed); a route with a single failed condition does not count. "It came closest on {route}: {condition} was not met.", where {condition} uses plain field, operator and value labels ("duration longer than 10 min"), never raw names such as `duration_seconds gt 600`. |
+| Hauls list | A stack of parcels in the back (TV cart: five parcels piled on the shelf, the hands free) | "{n} hauls so far. The latest one {status phrase}." |
+| Haul detail | Parcels (TV cart: on the shelf); while this haul is executing, the Hauling mood overrides. Another haul on the road elsewhere is not shown here | "Haul {id}: {picked up} picked up, {delivered} delivered." While running: the live phase sentence. When the haul failed: the Ill bubbles (§6.3), instead of the counts, which the count strip shows. |
+| Journey | Yu shown small, rolling along the road to the final stop on page entry (TV cart: casters turning; Classic: driving), then parked | "{title} {outcome phrase}." For example "…was turned away: no route matched." (only when every recorded route decision is a condition non-match; otherwise "…was turned away: no route took it.", and a Not evaluated video with recorded decisions "…was not finished in this haul."; see the admin design, “Run Detail — Simplified Video Outcomes List”, 2026-12-11) The "came closest" sentence only when exactly one route had two or more conditions and failed exactly one of them (all its others passed); a route with a single failed condition does not count. "It came closest on {route}: {condition} was not met.", where {condition} uses plain field, operator and value labels ("duration longer than 10 min"), never raw names such as `duration_seconds gt 600`. |
 | Videos | Magnifying glass | "Search by title, video ID or YouTube link." |
 | Insights · Channels | Binoculars | "{Period}: I picked up {P} videos from {c} channels, delivered {D}, and you kept {K}." While kept is not measured: "{Period}: I picked up {P} videos from {c} channels and delivered {D}. I don't know yet which ones you kept." with [Choose keeper playlists] when no keeper playlist is chosen. With no channels: "Nothing picked up yet." *(2026-12-11: replaces "Your most useful channel over 90 days is …", which ranked channels, used a false 90-day period and the retired retained count; BR-044 AC1 and AC5.)* |
 | Insights · Channel {name} | Binoculars | "{name}, {period}: {P} picked up, {D} delivered, {K} kept." While kept is not measured: "…{D} delivered. I don't know yet which you kept." |
 | Insights · Trends and Quota | Binoculars | No page bubble. |
 | Errors | Mood from §6.2 | "Needs you" or "all clear" sentence from the counts |
-| Settings | **A wrench and an open toolbox** (Yu the van in its workshop; owner decision 2026-12-11). **The mirror only while a wardrobe preview is active** ("Preview outfit" or "Preview sky" not on "Today's"); [Back to today] or leaving Settings brings the toolbox back. While Settings is offline, the toolbox. Drawing below the table. **Settings has exactly one Yu: this stage** (decision by General, 2026-12-10). The "Yu & looks" **wardrobe** controls, "Preview outfit" and "Preview sky", dress this stage in any outfit and sky (§9.5). | "This is how I look today." While a preview is chosen: "Preview only. Nothing is saved." [Back to today]. |
+| Settings | **A wrench and an open toolbox** (Yu in its workshop; on the TV cart the toolbox stands on the shelf at 62 % and the wrench stays in the left hand; owner decision 2026-12-11). **The mirror only while a wardrobe preview is active** ("Preview outfit" or "Preview sky" not on "Today's"); [Back to today] or leaving Settings brings the toolbox back. While Settings is offline, the toolbox. Drawing below the table. **Settings has exactly one Yu: this stage** (decision by General, 2026-12-10). The "Yu & looks" **wardrobe** controls, "Preview outfit" and "Preview sky", dress this stage in any outfit and sky (§9.5). | "This is how I look today." While a preview is chosen: "Preview only. Nothing is saved." [Back to today]. |
 | Not found (404) | Unfolded map, confused face (the Stuck face) | "I can't find that address." [Back to the board] |
 | Agreement ("Before you start" / "The privacy policy has changed"; 2026-12-11) | Clipboard. The mood is always Ready: no depot data is read before agreement, so no lead bubble | "Hi, I'm Yu. Before I haul anything for you, here's how I handle your data." / "Something changed in how I handle your data. Please have a look." |
 | Terms of use, Privacy policy | **No Yu stage** (2026-12-11; the documents stay calm reading pages; owner taste, admin design OQ-6) | — |
@@ -280,7 +294,7 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 
 | Zone | Where | What goes there |
 |---|---|---|
-| **Yu's box** | Yu's own 140 × 110 drawing (about 120 px wide on desktop, 72 px on phones) at the stage's bottom left | Yu, the outfit, the page prop and the mood extras. Inside it, fixed sides: the **left hand** holds clipboard, clipboard and pencil, parcels, mirror, map, and the wrench with its toolbox (drawing x 0–24; the toolbox stands on the ground); the **right hand** holds magnifier and binoculars (x 117–140, y 39–64); **mood extras float above the right hand** ("z z", "?", Ill's thermometer: x 110–130, y 0–34) and Proud's sparkles above both hands. One page prop per page, so the two hands never compete. No scene element is ever drawn inside Yu's box. |
+| **Yu's box** | Yu's own 140 × 110 drawing (about 120 px wide on desktop, 72 px on phones) at the stage's bottom left | Yu, the outfit, the page prop and the mood extras. Inside it, fixed sides: the **left hand** holds clipboard, clipboard and pencil, parcels, mirror, map, and the wrench with its toolbox (drawing x 0–24; on Classic the toolbox stands on the ground; on the TV cart it stands on the shelf slot, x 40–100, y 78–93, which only parcels and the toolbox use); the **right hand** holds magnifier and binoculars (x 117–140, y 39–64); **mood extras float above the right hand** ("z z", "?", Ill's thermometer: x 110–130, y 0–34) and Proud's sparkles above both hands. One page prop per page, so the two hands never compete. No scene element is ever drawn inside Yu's box. |
 | **Scenery slot** | Bottom-right corner of the stage, standing on the ground line: desktop 48 × 56 px, 16 px from the right edge; phones 28 × 34 px (the same drawings at 60 %), 8 px from the right edge | The season's ground **set pieces**: the Christmas tree, the solstice lantern (left of the tree, both fit: 30 + 4 + 14 px; on phones 18 + 2 + 8 px), the Midsummer bonfire, the Halloween pumpkin lantern, and any set piece added later. At most two per day, together no wider than the slot. While a set piece is shown, the talk column (label and bubbles) keeps a right margin of 64 px on desktop and 36 px on phones, so a bubble never covers it, however long it wraps. |
 | **Sky corner** | Top right: the Pause animation toggle in the corner, the moon or sun to its left (§7 below) | Nothing else. Halloween **bats** fly just left of the moon (desktop; on phones the moon, sun and bats move above Yu's box, see "Sky corner against the label and bubbles" below) (their right edge 8 px left of the moon's left edge), never across it. Clear of the scenery slot by at least 10 px at every width (desktop: the moon ends about 45 px from the top, the slot starts about 64 px down; phones: about 39 and 49 px). |
 | **Sky and ground textures** | The whole stage, behind everything | Falling snow, leaves, petals and confetti, the aurora band, May 17 bunting, stars and Lively's clouds. They are drawn behind Yu, the label, the bubbles, Pause and the scenery slot, never in front, so they never hide anything; they may pass behind the label or a bubble, which are opaque panels. |
@@ -307,7 +321,7 @@ Props are a decoration layer. The Yu stage on every page also offers a small **P
 | **Lively** | Cozy's animations plus **idle flourishes** (below) | Soft parts move more: the pompom swings ±16°, the May 17 flag and the scarf ends flutter, the spring flower and the Easter chick bob | Two to three times Cozy's particles across the whole stage (about 16 on desktop, 8 on phones), in two sizes and two speeds; an **ambient** layer for days and settings that have no particles (below) | Cozy's flip, plus particles across the top of the board and confetti once when new deliveries are first shown (as before) | On |
 
 **Idle flourishes (Lively only).** A short movement every 8–14 s, at a random point in that window so it doesn't feel mechanical, chosen from the mood's own set:
-- Ready: a small hop (at most 6 px, 0.5 s) with one turn of the wheels, or a look around (the eyes glance left, then right, 1 s). On Settings also a wrench turn (§7 workshop props).
+- Ready: a small hop (at most 6 px, 0.5 s) with one turn of the casters (Classic: wheels), or a look around (the eyes glance left, then right, 1 s). On Settings also a wrench turn (§7 workshop props).
 - Proud: a double hop in place of every third hop, and its sparkles twinkle twice as often (still at least 1.2 s a cycle).
 - Hauling: a small bump on the road every 3–5 s and longer speed lines.
 - Out of fuel, Ill, Needs you, Stuck and Offline: **no flourish.** A worried, ill or asleep Yu doesn't hop; their mood animation stays as in Cozy, so the mood reads the same. The outfit, scene and ambient layer still make Lively visible.
@@ -356,13 +370,132 @@ The regions, in reading order:
    - Separator, then the queue rows: **Holding bay (deferred)** {deferred_count} with "◷ AFTER {quota reset time}" when quota is 0, otherwise "◷ NEXT HAUL". **Errors** {error_count} with "● CLEAR" or "▲ NEEDS YOU". **Turned away / No entry** {rejected} / {excluded} from the latest haul, with "see why →".
    - Every row is a link to its page: the route's sheet, the Holding bay tab, the Errors tab, or the latest haul filtered by outcome.
    - Implemented as a semantic table: caption "Departures for haul {id}", column headers, and status text in the cell, never colour alone.
-4. **Just delivered:** up to 6 accepted videos of the latest finished production haul, directly under the board so a phone shows the first one right after it (order decided by General, 2026-12-10). Each shows a parcel placeholder (the run-videos API sends no thumbnail, §13), the title and channel from the video's current/local metadata (or the label saying why it is unavailable), "→ {route nn}" and a link to its journey. Empty state: "Nothing delivered in haul {id}."
+4. **Just delivered: the postcard stack** (owner's choice 2026-12-11; replaces "up to 6 cards with a parcel placeholder"). Directly under the board, as before. Defined in "Just delivered — the postcard stack" below. Empty state unchanged: "Nothing delivered in haul {id}." *Earlier wording:* up to 6 accepted videos of the latest finished production haul, each with a parcel placeholder, the title and channel, "→ {route nn}" and a link to its journey.
    - **Source label and Watch on YouTube** *(2026-12-11, BR-048; admin design, “YouTube Attribution — Source Label and Watch on YouTube”)*:
      - **Label:** the "Just delivered" heading row carries the muted label **"from YouTube ⓘ"** at its right end, on desktop and phones. Its popover reads "Titles and channel names come from YouTube." The parcel icon is an interface symbol, not cover art, so it gets no art credit. There is no label in the empty state or while the active-haul region is shown. The departures board needs none: nothing on it comes from YouTube.
      - **Watch on YouTube:** each video's meta line ends with **Watch on YouTube ↗**, which opens the video on YouTube in a new tab. The title still opens the journey.
      - **Postcard stack:** when it replaces this list (the postcard and Yu cover-art design), its heading row carries **"from YouTube · art by YuHaul ⓘ"**, with the popover "Titles and channel names come from YouTube. Cover art is drawn by YuHaul.". On phones that label takes its own line under the heading, about 24 px, so the US-101 fold is measured again and its fallback applied (admin design, "Phone fold"). Watch on YouTube goes in the info column after the meta line, and the card picture opens the journey. "YouTube" never appears in a stamp or postmark. This label is the only cover-art disclosure; there is no separate disclosure line.
 5. **Haul Now** (primary button) and **Test drive (dry run)** (secondary). Same confirmations, refusals and disabled rules as today's Run Now and Dry Run, with the §4 substitutions. Then the latest haul's status line (any type), then **Quota today**.
 6. The **active-haul region** (phase, stop control, stale status) replaces Just delivered, in the same place directly under the board, while a haul is executing. It shows the phase list: picking up → no-entry check → duplicate check → routes → playlists. Completed phases show ✓, the current phase a pulsing dot (static under Still), and later phases ○. A phase is marked completed only when the reported current phase is later in that fixed order. It keeps today's "Status checked at {time}" line and stale-status alert. There is no progress bar and no percentage.
+
+#### Just delivered — the postcard stack
+
+**Status and scope (accepted design, 2026-12-11; design only, not implemented).** The owner asked for a "Just delivered" that doesn't clutter the Board with 100 videos and does "interesting things with thumbnails … maybe a hero, just in miniature". From eight rendered directions the owner chose the postcard stack: "Postcard wins, because of how it saves space, and leaves it to the user to actually go through them if the user wants." **Pictures (owner decision 2026-12-11): no YouTube thumbnails; Yu cover art instead**, generated in the browser for each delivered video (“Yu cover art” below). *Earlier wording:* thumbnails from ADR-044's stored thumbnail URL. [Mock-up of the stack](depot-board-redesign-mockups/just-delivered-postcards.html) (0, 1, 6 and 100 deliveries; desktop and 360 px; drawn with placeholder pictures) and [cover-art sheet](depot-board-redesign-mockups/yu-tv-cart-and-cover-art.html).
+
+**Walkthrough.** Haul 112 delivered 100 videos. Under the departures board, Mats sees one postcard: Yu's cover art for "Angrybaby - WALK INTO MY MEMORIES" (Yu grinning with glow sticks in front of a speaker wall: the drum & bass theme, from its route "Drum & Bass") on a cream card with a red postmark "ROUTE 03 · 11 DEC" and, in December, a little tree stamp; three more cards peek out, fanned behind it. Beside it: "Postcard 1 of 100", the title (a link to its Journey), "Chill Nation · 4:12", "→ route 03 · Drum & Bass", **‹ Previous** and **Next ›**, the next three titles, and **All 100 in haul 112 ›**. He presses Next: the top card slides aside and "Congo Inti - Jah is a DJ" is on top; a screen reader hears "Postcard 2 of 100: Congo Inti - Jah is a DJ". Nothing else on the Board moved.
+
+##### Which haul, which cards, in which order
+
+- **Haul:** the latest finished production haul, as everywhere on the Board (§9.1). Simulations (test drive, replay, backtest) are never shown here.
+- **Cards:** the haul's videos with outcome Delivered, read with `GET /api/runs/{id}/videos?outcome=accepted`, in the order that list returns them (the haul's own order). The first row is the top card. The list carries no publication or delivery time, so the design does not call the top card "newest" or "latest"; it is "Postcard 1". If a later contract adds a delivery time, the order may change to newest first without changing anything else here.
+- **Reading:** the first page is read when the Board loads (the page size the list already uses for the Board); the total comes from the list response. Flipping past the last loaded card reads the next page (a local read; no YouTube call, no quota). While that read is in flight, the pressed button reads "Loading…" (`aria-disabled`, keeps focus); if it fails, the stack stays on the current card and a line under the buttons says "Couldn't load the next postcards. Try again." with **Try again**.
+
+##### The top postcard
+
+- **Picture:** the video's **Yu cover art** (below) in a 16:9 slot on a cream `#fffaf2` card with a 6 px border, tilted −2°. Desktop 288 × 162 px card (276 × 150 picture); phones 160 × 90. The duration sits on the card's paper margin under the picture, not over it, so the art never looks like a frame of the video.
+- **Fallback:** if the cover-art parts can't be loaded, the picture is the parcel 📦 on the `board-cell` colour in the same slot. Nothing else changes.
+- **Postmark:** a red ring, top right, overlapping the card edge: "ROUTE {nn}" and the haul's finish date ("11 DEC"), in the device's locale. {nn} is the route's number on today's departures board for the first route whose addition succeeded (ARS-008 list facts, `action_counts.succeeded ≥ 1`); if that route no longer exists, its short ID. A video that continues an earlier haul's decision shows "HAUL {N}". A delivery with no succeeded addition in this haul shows "DELIVERED". The postmark is decorative (hidden from assistive technology); the text beside the card carries the same facts.
+- **Seasonal stamp** (only while Seasonal outfits is on): a small perforated stamp on the card's **paper margin under the picture, at the left** (the duration is at the right), with the season's motif (Christmas tree, Lucia candle, New Year star, winter snowflake, spring flower, Easter chick, 17 May flag, Midsummer flower, summer sun, autumn leaf, Halloween pumpkin), decorative. It never covers the cover art (2026-12-11: moved off the picture, where it hid Yu on phones).
+- **Cards behind:** up to three, the next cards in order, fanned at +6°, −5° and +10°, showing their cover art; decorative and not links. Fewer cards, fewer behind: 2 deliveries show one behind, 1 shows none.
+
+##### Yu cover art (owner decision 2026-12-11)
+
+The owner: "posing in different outfits maybe related to title, tags … poses, facial expressions, clothes and a somewhat related background … if not dynamic, enough variety not to be repetitive." Each delivered video gets a small illustration of **Yu as the poster boy**: a pose, an expression, a theme prop and headwear, and a background, chosen from the video's words and seeded by its video ID. It is **YuHaul's own art**, made in the browser from a fixed parts library: no network request, no AI, no quota, no YouTube image. The same video always gets the same card; similar videos still look different.
+
+**Inputs** (all already on the list response): the title and channel name from `current_local_metadata` (an unavailable one counts as empty), the names of the routes whose addition succeeded (ARS-008 list facts), and the `video_id` (the seed). Nothing else is read.
+
+**Theme rules.**
+- *Normalising:* Unicode NFKD, combining marks removed, lower case (locale-independent, so "İ" or "ß" don't change by browser language), "&" read as "and", every other character that is not a letter or digit read as a space. Keywords match whole words or whole word sequences ("drum and bass" matches "Liquid Drum & Bass"; "rap" doesn't match "trap").
+- *Scoring:* each theme scores 3 points per distinct keyword found in the title, 2 in a route name and 1 in the channel name. The highest score wins. **Ties** between themes are broken by the seed (deterministic). **No match** (score 0): the **neutral** theme.
+- *Themes and keywords* (the starting library; adding a word or theme is a library change, not a design change):
+
+| Theme | Keywords (word or phrase) |
+|---|---|
+| Jazz & soul | jazz, swing, bebop, soul, blues, sax, saxophone, trumpet, bossa nova, smooth |
+| Lo-fi & chill | lofi, lo fi, chill, chillhop, study, relax, relaxing, rain, rainy, cozy, sleep, calm, chill nation |
+| House & disco | house, disco, party, dance, club, funk, groove, dj, nu disco |
+| Ambient & space | ambient, space, stars, cosmic, drone, meditation, dream, ethereal, atmospheric, nebula |
+| Drum & bass | drum and bass, drum n bass, dnb, d and b, jungle, liquid, neurofunk, breakbeat, 174 bpm, liquicity |
+| Live & stage | live, concert, tour, festival, unplugged, on stage |
+| Rock & metal | rock, metal, punk, grunge, guitar, riff, emo, hardcore |
+| Hip-hop & rap | rap, hip hop, hiphop, trap, boom bap, freestyle, drill |
+| Classical & piano | classical, piano, orchestra, symphony, sonata, concerto, nocturne, violin, cello, chopin, mozart, bach, beethoven |
+| Folk & acoustic | folk, acoustic, country, bluegrass, campfire, banjo, singer songwriter |
+| Electronic & synth | electronic, synth, synthwave, techno, trance, edm, electro, retrowave, dubstep, vital edm |
+| Pop | pop, hit, k pop, kpop, single |
+| Games & chiptune | game, gaming, chiptune, 8 bit, 8bit, ost, soundtrack, pixel |
+| Neutral | (no keywords) |
+
+- Channel names in the table (Chill Nation, Liquicity, Vital EDM) are examples of channel words; the owner can't edit the list in the interface (no requirement asks for it).
+
+**Parts library** (targets; the implementation may add parts but not go below):
+
+| Part | Per theme | Notes |
+|---|---|---|
+| Pose (framing) | 8, shared | centred, leaning left, leaning right, mid-hop with a shadow, close-up, low angle, off-centre left, off-centre right. Yu's box is placed by the pose; nothing is cropped through the face |
+| Expression | 6 of a shared set of 10 | happy, grin, wink, cool (shades on the screen), surprised, singing, bliss, starry eyes, determined, cheeky. **Never the mood faces** (worried, ill, asleep, offline, stuck): the art must not look like system state |
+| Theme item (hand or shelf) | 4 | e.g. jazz: saxophone, trumpet, microphone, vinyl; lo-fi: mug, notebook, cat, plant; house: disco ball, glow sticks, vinyl, mirror ball; drum & bass: speaker stack, subwoofer, headphones, mixer; neutral: parcel, music note, star, plant |
+| Headwear | 3 | e.g. fedora, beret, headphones; cap, beanie, sunglasses; crown of stars. Replaced by the season's outfit when one applies (below) |
+| Background | 3 | e.g. jazz: smoky bar, night street, brick stage; lo-fi: rainy window, desk lamp, rooftop at dusk; house: disco floor, light beams, club ceiling; ambient: star field, moon, aurora; drum & bass: speaker wall, laser grid, warehouse; live: stage lights, crowd silhouettes, festival tent; neutral: the depot, a parcel shelf, a plain sky |
+| Palette | 4 | colour variants of the background and props within the theme's mood |
+
+That is 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** and over 90,000 across the 14 themes, so even 100 deliveries of one genre rarely repeat a card.
+
+**Seeded selection.** `seed = FNV-1a 32-bit hash of the video ID`; a small deterministic generator (for example mulberry32) seeded with it draws, in this fixed order: the tie-break among top themes, pose, expression, theme item, headwear, background, palette. The same video ID gives the same card on every device and reload. Within one stack, if a card would repeat the previous card's background **and** theme item, its item index moves to the next one (still deterministic for that order). Changing the library changes the cards; that is acceptable (the art is decoration) and is noted in the release notes.
+
+**Seasons.** While Seasonal outfits is on and a season applies (§6.4), Yu on the card wears **the season's outfit instead of the theme headwear** (Santa hat and scarf, Lucia crown and gown, witch hat, …); the theme item and background stay, and the background gains **one** seasonal accent at most (snow for Christmas and deep winter, confetti for New Year, bats for Halloween at night-themed backgrounds, bunting for 17 May, petals for spring and Easter, leaves for autumn). The card's seasonal stamp (above) stays.
+
+**Look and motion.** Yu on the card uses the chosen look (§6.0, TV cart or Classic). The art is **static at every motion level**: no idle animation, no flourish, no confetti inside the card; the card itself slides only when flipped (below).
+
+**Accessibility and honesty.**
+- The art is decorative: the SVG is `aria-hidden="true"` with no title; the adjacent title text carries the meaning (SC 1.1.1). The theme is a guess from words and is never stated as a fact.
+- It never imitates a video frame or YouTube: no play button, no progress bar, no YouTube red or logo, no duration or text over the art, no photo-like images. Yu is always in the picture, so it reads as YuHaul's art.
+- The titles and channel names next to the card are still YouTube data shown on the page; the attribution gap (open items) remains for them.
+
+**Performance.** All parts are SVG symbols in one sprite loaded once with the Board (budget about 60 KB gzipped); each card is a small `<svg>` of `<use>` references (about 2 KB); selection runs in the browser in well under a millisecond per card and only for the cards shown (the top card, the three behind and the next page as flipped). No request per card; it works offline.
+
+**Checks.** (1) The same video ID gives the same parts across reloads and browsers. (2) Keyword cases: "Liquid Drum & Bass | Azure Mirage" → drum & bass; "Late Night Jazz Mix" → jazz; "Pop Hit 2026 (Live)" → pop (two pop words, 6 points, beat one live word, 3); "Ambient Study Session" → a seeded tie between ambient and lo-fi, the same every time; "dindee - BIG BIG BIG" on channel "Dindee" → neutral; "İ"/"ß" titles don't change theme with the browser language. (3) Over 1,000 generated IDs in one theme, no part is used more than twice its fair share, and no two adjacent cards in a stack share background and item. (4) No card shows a mood face. (5) With the sprite blocked, every card shows the parcel.
+
+##### Beside the card (in reading order)
+
+1. "Postcard {i} of {n}" (only when n > 1), muted.
+2. The title, as the link to its Journey (the whole card is part of the same link: one tab stop). Titles wrap; nothing is truncated. Unavailable titles use the haul list's availability text plus `· Video ID {id}`.
+3. Channel · duration (muted), from `current_local_metadata`, with the haul list's availability rules.
+4. The route line: "→ route {nn} · {name}" for each route whose addition succeeded (after two, "+{n} more"), or "continues haul {N}'s decision", or "no playlist addition recorded in this haul", exactly as the haul list's Delivered reason ("Run Detail — Simplified Video Outcomes List" in the admin design).
+5. **‹ Previous** and **Next ›** (only when n > 1).
+6. Desktop only: the next three titles after the current card, as links to their Journeys (they move as you flip).
+7. **All {n} in haul {id} ›** (only when n > 1), to the haul page filtered to Delivered.
+
+##### States by count
+
+| Deliveries | Shows |
+|---|---|
+| 0 | "Nothing delivered in haul {id}." No card. |
+| 1 | One card, nothing behind; title, channel, route; no counter, buttons or "All" link. |
+| 2–4 | The top card and n − 1 behind; counter, buttons, next titles, "All n" link. |
+| 6 | The top card and three behind; "Postcard 1 of 6"; three next titles; "All 6 in haul 112 ›". |
+| 100 | The same as 6, with "of 100" and "All 100 …". The section's height never depends on the count. |
+
+##### Flipping
+
+- **Next** shows the next card; **Previous** the one before. No wrap-around: on the first card Previous, and on the last card Next, are `aria-disabled="true"` (visible, dimmed, focusable) and do nothing.
+- **Keyboard:** both are native buttons (Enter and Space). While focus is on either button, ← and → also flip (they don't scroll there). Focus stays on the pressed button. No other element takes arrow keys.
+- **Announcement:** a polite live region (`role="status"`) says "Postcard {i} of {n}: {title}" after each flip, once.
+- **Motion:** only on a press, only in Cozy and Lively: the top card slides 24 px aside and fades (about 200 ms) while the next one settles from its fanned angle. Still, reduced motion and Pause: an instant swap. Cards never flip by themselves, never on hover, and nothing moves over the text column.
+- The current card is page state; reloading or coming back to the Board starts at card 1.
+
+##### Board context
+
+- **Lively confetti** when new deliveries are first shown (§8): unchanged; it falls behind the cards and never over the text column.
+- **Christmas** board lights and snow cap: unchanged; the seasonal stamp is the only addition here.
+- **Phone layout (< 1024 px):** the 160 × 90 card on the left with the counter, title, channel and route beside it; the buttons and the "All" link on one full-width line under them; no next-titles list. **US-101 fold** at 360 × 740: the card's picture and the first line of its title must be above the bottom bar, like today's first card (check with the Next haul line shown). If they are not, the card shrinks to 144 × 81.
+- **Accessibility:** the section is a region labelled "Just delivered"; the card and title are one link named by the title; the counter is text; buttons ≥ 36 px high (≥ 44 px on phones) with visible, unobscured focus (SC 2.5.8, 2.4.7, 2.4.11); cover art `aria-hidden` (the title is adjacent; SC 1.1.1); postmark and stamp hidden; everything readable at 320 px and 200 % (SC 1.4.10, 1.4.4).
+
+##### Open items for other owners
+
+- **ADR-044 (architect).** With no YouTube thumbnails on any page (owner decision 2026-12-11), the design no longer needs `thumbnail_url` / `thumbnail_url_availability`. The architect decides whether to withdraw or park ADR-044. Its privacy consequence (thumbnail loads from `i.ytimg.com`) no longer applies to the design.
+- **YouTube attribution (§III.F.2.a), requirements and design.** Thumbnails are gone, but the Board and other pages still show YouTube titles and channel names without attribution (an existing gap, ADR-044 "Branding"; no BR covers §III.F.2). The reserved place stays: the right end of the "Just delivered" heading row (under it on phones). Owner: specifier (requirement), then designer.
+- **Haul page rows** stay without thumbnails (the owner-accepted simplified list). Not reopened here.
 
 ### 9.2 Routes (`/routes`) and the delivery sheet (`/routes/:id`)
 
@@ -385,7 +518,7 @@ The regions, in reading order:
 
 ### 9.4 Journey (`/runs/:id/video/:videoId`)
 
-- **Header:** a parcel placeholder (no thumbnail is available, §13), title, channel, duration, haul, and the final outcome chip. *(2026-12-11)* The header also has **Watch on YouTube ↗** after its meta line.
+- **Header:** the video's Yu cover art (2026-12-11, owner decision: no YouTube thumbnails; the same art as its postcard, §9.1, at 160 × 90), title, channel, duration, haul, and the final outcome chip. *Earlier wording:* the ADR-044 thumbnail. *(2026-12-11)* The header also has **Watch on YouTube ↗** after its meta line.
 - **Source label:** the `h1` ("Journey of {title}") and Yu's bubble already quote the title, so the label sits in the `h1` row, before the Yu stage. With the parcel icon it reads **"from YouTube ⓘ"**, with the popover "Titles, channel names and durations come from YouTube." When the header shows generated cover art, it reads **"from YouTube · art by YuHaul ⓘ"** and the popover adds "Cover art is drawn by YuHaul.". This happens in the same release as on the Board. Admin design, “YouTube Attribution — Source Label and Watch on YouTube”.
 - **The road:** a vertical dotted line with one **stop** per recorded decision, in evaluation order. Each stop has a heading ("Route 02 · Ambient: didn't match") and its evidence panel, using the existing condition-audit rows ("Duration longer than 10 min → no (6:40)"). The stop kinds are:
   - Picked up. (No published time: the run-videos API does not send one, §13.)
@@ -404,7 +537,7 @@ The regions, in reading order:
 
 There is a section list on the left (desktop) or as stacked sections (phone):
 
-- **Yu & looks:** the wardrobe, **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group; each option carries a one-line description so the difference is known before choosing (2026-12-11): Still "Yu and the scene stay still." · Cozy "Yu breathes and blinks; a little snow, leaves or sparkle in season." · Lively "Yu hops and looks around now and then, more falls from the sky, and the Board celebrates new deliveries."), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
+- **Yu & looks:** the wardrobe, **Yu's look** (TV cart / Classic, a radio group, 2026-12-11, §6.0), **Seasonal outfits** (switch), **Time-of-day sky** (switch), **Motion** (Still / Cozy / Lively, a radio group; each option carries a one-line description so the difference is known before choosing (2026-12-11): Still "Yu and the scene stay still." · Cozy "Yu breathes and blinks; a little snow, leaves or sparkle in season." · Lively "Yu hops and looks around now and then, more falls from the sky, and the Board celebrates new deliveries."), **Yu's chattiness** (Chatty / Brief, a radio group). When the system's reduced-motion setting is on, the Motion group keeps the saved choice and its description says so: "Your device's reduced-motion setting is on, so Yu stays still whatever you choose here."
 - **YouTube account**, **Discovery** (initial lookback), **Quota**, **Duplicate scanner**, **Import old titles**: existing content, restyled only.
 - **Schedule** (amended 2026-12-11): the cron field with **Save schedule**, the zone line ("Times are in Europe/Oslo (UTC+01:00 now)"), the next haul in the schedule zone and, when different, in this browser's zone, and the checkbox "Use this browser's time zone ({zone})". Defined in the admin interface design, “Settings → Schedule and Its Time Zone”.
 - **Keeper playlists** (2026-12-11; the implemented heading "Retention playlists" becomes "Keeper playlists"): the keeper list with Counting / Not counting and last-checked lines, the "Add a keeper playlist" picker with its option groups, and the daily limit for keeper checks. Defined in the admin interface design, “Keeper Playlists — Settings, Delivery Sheet and Quota”; its picker's saved-list line in “Playlist Pickers — Saved List and Explicit Refresh”.
@@ -499,6 +632,7 @@ These correct the mock-ups, which used white text on orange and a pale switch-of
 - [Depot Board refined: moods, desktop and phone](depot-board-redesign-mockups/depot-board-refined-v1.html)
 - [Christmas Yu by time of day, the decorated board, Yu's year](depot-board-redesign-mockups/yu-seasons-and-time-of-day.html)
 - [Delivery sheet, haul, journey, Settings, Midsummer and solstice scenes](depot-board-redesign-mockups/depot-board-screens-v1.html)
+- [Just delivered: the postcard stack](depot-board-redesign-mockups/just-delivered-postcards.html) (2026-12-11)
 - [Lucia day crown and gown, Halloween witch hat, night colours for "z z" and bats](depot-board-redesign-mockups/yu-lucia-and-halloween.html) (2026-12-11)
 
 These are HTML fragments made for the design companion. Opened directly they render without its frame styles. Where they disagree with this document (contrast tokens, Yu's prominence, the "8 would match" claim, the "duplicate 6" breakdown), this document wins.
@@ -528,6 +662,8 @@ These are HTML fragments made for the design companion. Opened directly they ren
 
     *Check:* a screen reader focusing ⓘ on a haul page reads "About the sources, button, collapsed" and "Titles, channel names and durations come from YouTube."; Escape closes the open popover and focus stays on ⓘ.
 
+14. **Yu's look (2026-12-11):** the TV cart and Classic share the same accessibility: the drawing is `aria-hidden`, the mood label and bubbles are text. "Yu's look" is a radio group with a visible legend and visible option labels (SC 1.3.1, 4.1.2); changing it moves no focus and announces nothing beyond the radio state.
+
 ## 12. Data sources (no new backend capability needed)
 
 | Element | Source |
@@ -537,7 +673,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 | Board route rows and statuses | `GET /api/routes` (order, enabled, final, `match_count`). The days since the last match come from the route match rates (`getRouteMatchRates`, daily buckets over the last 30 days): the newest bucket with `matched > 0`. No such bucket in 30 days reads "NOTHING IN 30+ DAYS". If the match rates cannot be read, the board omits the "QUIET" and "NOTHING IN {d} DAYS" statuses and Yu's second bubble, and shows only the latest haul's count |
 | The latest finished production haul | `GET /api/overview` `last_run` when it is one; otherwise `GET /api/runs` (newest finished scheduled or manual haul) |
 | Per-route delivered count in the latest haul | The latest haul's accepted videos with their matched routes (`GET /api/runs/{id}/videos?outcome=accepted`, `route_decisions`) |
-| Just delivered | Same request, first page, up to 6; title and channel from each video's `current_local_metadata` (the API sends no top-level title, channel, thumbnail or published time) |
+| Just delivered (postcard stack, 2026-12-11) | `GET /api/runs/{id}/videos?outcome=accepted`, first page and the list total; later pages while flipping (local reads); title, channel and duration from each video's `current_local_metadata`; the route line and the cover art's route words from ARS-008's list action facts; the cover art computed in the browser from title, channel, route names and `video_id` (no thumbnail URL is used). No published or delivery time is sent |
 | Journey | `GET /api/runs/{id}/videos/{videoId}` (decisions, condition audits, actions, causal exclusion, continued actions). No YouTube-backed request: "Added to the playlist of route {nn} · {name}" comes from the recorded decision |
 | Test drive this sheet | `POST /api/runs/dry-run` with `draft_configuration` |
 | Insights · Channels figures and channel detail (2026-12-11) | A channel-figures read for a period and the trend lengths, owned by the architect (fields listed in the design log, 2026-12-11). No YouTube request |
@@ -553,7 +689,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 
 - **Near-miss summary per route:** for example "all 11 failed duration longer than 10 min". It would let Yu explain *why* a route is quiet. It needs aggregation over decisions that does not exist today. Owner: product owner, then specifier and architect.
 - ~~**Next scheduled haul time**~~ *(moved into the design on 2026-12-11; see §9.1 and §6.3)*: BR-016 AC6 and AC7 now require the server to report the next scheduled start in a stored schedule zone. Earlier text: "the server would report its next firing time (it alone knows its time zone and last firing), so the Board header and Yu's Ready bubble could say "Next haul {time}" (§9.1). Owner: architect." The server-side read is still the architect's.
-- **Thumbnails for run videos:** `GET /api/runs/{id}/videos` and its detail send no `thumbnail_url`, so the Board, haul detail and Journey show a parcel placeholder. Owner: architect.
+- **Thumbnails for run videos:** *not wanted (owner decision 2026-12-11): the Board and the Journey show Yu cover art instead (§9.1).* ADR-044 (proposed) made the stored thumbnail URL available; the design no longer uses it. Earlier: the run-video API sent no `thumbnail_url`, so every surface showed a parcel placeholder.
 - **Published time for run videos:** the same endpoints send no published time, so the Journey's "Picked up" stop has none. Owner: architect.
 - **Kept videos on the channel detail:** a list of a channel's videos counted as kept, with their counted-at dates (BR-046 stores the marks). Not designed; owner: product owner, then architect.
 - **Duplicate count per haul:** the haul summary has no separate duplicate count, so the board shows only Turned away and No entry.
@@ -561,7 +697,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 
 ## 14. Engineering economy
 
-- Build Yu once as a single SVG component taking `mood`, `outfit`, `prop`, `size` and `motion` props. Outfits and props are small separate SVG groups. A new season is one new group and one calendar row.
+- Build Yu once as a single SVG component taking `mood`, `outfit`, `prop`, `size`, `motion` and *(2026-12-11)* `look` (`tv-cart` | `classic`) props; the body and wheel layers switch on `look`, everything else is shared. Outfits and props are small separate SVG groups. A new season is one new group and one calendar row.
 - Move all colours, radii, shadows and type into CSS custom properties (§10.2). Replace per-view inline styles with a small set of shared components: `YuStage`, `Bubble`, `Board` and `BoardRow`, `Panel`, `Chip`, `Switch`, `SegmentedControl`, `Button`, `CountStrip`, `JourneyStop`, and *(2026-12-11)* `SourceLabel` (visible text plus the ⓘ button and popover) and `WatchOnYouTube`.
 - Keep the existing views' logic, API calls, tests and accessible-name rules. Most of the work is layout and component replacement, plus the §4 text substitutions (updating test expectations for "run" → "haul").
 - No route path, API or schema change.

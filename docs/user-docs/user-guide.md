@@ -10,7 +10,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 This guide describes the web interface as released in `v1.12.0`. Where something is planned but not released yet, it says **coming**.
 
-YuHaul checks the channels you subscribe to on a schedule, tests each new video against your routes, and adds the videos that pass to YouTube playlists. Each check is called a **haul**. The home page, the **Board**, shows the latest haul like a departures board, with **Yu**, a small orange moving van, telling you in words how things stand.
+YuHaul checks the channels you subscribe to on a schedule, tests each new video against your routes, and adds the videos that pass to YouTube playlists. Each check is called a **haul**. The home page, the **Board**, shows the latest haul like a departures board, with **Yu**, an orange old-school TV on a rolling cart, telling you in words how things stand.
 
 ![The Board on a desktop: Yu is proud of four deliveries in haul 42, the departures board lists three routes on time, three videos in the holding bay and no errors, and Just delivered shows four videos.](../assets/screenshot-board-desktop.png)
 
@@ -91,13 +91,15 @@ When several apply, the first one in this list wins:
 
 Yu says only what the data shows: no guessed causes, counts or promises.
 
-**Outfits follow the calendar** (New Year, deep winter, spring, Easter, 17 May, summer, Midsummer's Eve, autumn, Halloween (a witch hat, since `v1.9.0`), Christmas, and Lucia day on 13 December (a candle crown in place of the Santa hat, since `v1.9.0`), with a lantern and a greeting on the winter solstice), using your device's date. Small extras such as "z z", "?" and the bats are outlined so they stay readable on every sky. **The sky follows the time of day** (morning, day, dusk, night, and the light summer night) using a fixed light table for southern Norway; no location is asked for. At night Yu turns the headlights on but is not asleep.
+**Outfits follow the calendar** (New Year, deep winter, spring, Easter, 17 May, summer, Midsummer's Eve, autumn, Halloween (a witch hat, since `v1.9.0`), Christmas, and Lucia day on 13 December (a candle crown in place of the Santa hat, since `v1.9.0`), with a lantern and a greeting on the winter solstice), using your device's date. Small extras such as "z z", "?" and the bats are outlined so they stay readable on every sky. **The sky follows the time of day** (morning, day, dusk, night, and the light summer night) using a fixed light table for southern Norway; no location is asked for. At night Yu's screen glows (Classic: the headlights are on) but Yu is not asleep. When the YouTube quota is used up, the screen dims with a little static.
 
-Each page gives Yu a small prop (a clipboard on Routes, Backtest and History, binoculars on Insights, and so on). On Settings Yu is in the workshop with a wrench and an open toolbox; while you preview an outfit or a sky, Yu holds a mirror instead.
+Each page gives Yu a small prop (a clipboard on Routes, Backtest and History, binoculars on Insights, and so on). The cart's shelf holds three parcels, five on the Hauls pages. On Settings Yu is in the workshop with a wrench and an open toolbox on the shelf (Classic: on the ground); while you preview an outfit or a sky, Yu holds a mirror instead.
 
 ### Yu & looks settings
 
 In **Settings → Yu & looks**. These are saved in this browser only and apply at once, with no save button.
+
+- **Yu's look**: **TV cart** (default), Yu as an orange old-school TV on a rolling cart, or **Classic**, the small orange van Yu started as. The Settings scene shows the choice at once; every Yu, including the small one while a page loads, uses it.
 
 - **Seasonal outfits**: on by default. Off removes outfits and seasonal scene extras. Seasonal set pieces (the Christmas tree, the solstice lantern, the Midsummer bonfire, the Halloween pumpkin) stand in their own corner of Yu's scene, clear of Yu and the page prop, and show at every motion level.
 - **Time-of-day sky**: on by default. Off always shows the day sky.

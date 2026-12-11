@@ -24,6 +24,9 @@ import {
   type Box,
   yuProps,
   type YuProp,
+  shelfSlot,
+  yuLooks,
+  defaultShelfBox,
 } from './stageLayout'
 
 // The stage grows when the label or a bubble wraps (on phones it is often
@@ -185,11 +188,14 @@ describe("Yu's box: fixed prop sides (§7)", () => {
   const behindToolbox = (a: string, b: string) => [a, b].includes('prop workshop') && [a, b].includes('mood hauling')
   it('no prop, mood extra or outfit part overlaps another, for every prop × mood × outfit', () => {
     const failures: string[] = []
+    for (const look of yuLooks)
     for (const prop of props) {
       for (const mood of moods) {
         for (const outfit of [null, ...outfits]) {
           const items: Array<[string, Box]> = []
-          if (prop) for (const b of propBoxes(prop)) items.push([`prop ${prop}`, b])
+          if (prop) for (const b of propBoxes(prop, look)) items.push([`prop ${prop}`, b])
+          // The TV cart's default three parcels, wherever no prop takes the shelf.
+          if (look === 'tv-cart' && prop !== 'parcels' && prop !== 'workshop') items.push(['shelf parcels', defaultShelfBox])
           for (const b of moodExtraBox(mood)) items.push([`mood ${mood}`, b])
           for (const b of outfitBoxes(outfit)) items.push([`outfit ${outfit}`, b])
           for (let i = 0; i < items.length; i++)
@@ -201,9 +207,12 @@ describe("Yu's box: fixed prop sides (§7)", () => {
     expect([...new Set(failures)]).toEqual([])
   })
 
-  it('left-hand props stay in x 0–24, right-hand props in x 117–140', () => {
+  it('left-hand props stay in x 0–24, right-hand props in x 117–140, shelf props in the TV cart\'s shelf slot', () => {
+    const inShelf = (b: Box) => b.x >= shelfSlot.x && b.x + b.w <= shelfSlot.x + shelfSlot.w && b.y >= shelfSlot.y && b.y + b.h <= 97
+    for (const look of yuLooks)
     for (const prop of yuProps) {
-      for (const b of propBoxes(prop)) {
+      for (const b of propBoxes(prop, look)) {
+        if (look === 'tv-cart' && (prop === 'parcels' || prop === 'workshop') && inShelf(b)) continue
         // The wrench's head reaches x 26.5 beside the body's rounded corner,
         // below every hat brim (§7 workshop props).
         const left = b.x >= 0 && b.x + b.w <= (prop === 'workshop' ? 26.5 : 24)
@@ -213,15 +222,18 @@ describe("Yu's box: fixed prop sides (§7)", () => {
     }
   })
 
-  it('the workshop: wrench and toolbox inside the left-hand zone, the toolbox on the ground, the head below Proud\'s sparkle', () => {
-    const [head, handle, toolbox] = propBoxes('workshop')
+  it('the workshop: wrench in the left hand, the toolbox on the ground (Classic) or the shelf (TV cart), the head below Proud\'s sparkle', () => {
+    const [head, handle, toolbox] = propBoxes('workshop', 'classic')
     expect(toolbox.y + toolbox.h).toBeGreaterThanOrEqual(101)
     expect(toolbox.y + toolbox.h).toBeLessThanOrEqual(110)
+    const shelfBox = propBoxes('workshop', 'tv-cart')[2]
+    expect(shelfBox.x >= shelfSlot.x && shelfBox.x + shelfBox.w <= shelfSlot.x + shelfSlot.w).toBe(true)
+    expect(propBoxes('workshop', 'tv-cart').slice(0, 2)).toEqual([head, handle])
     const sparkle = moodExtraBox('proud')[0]
     for (const b of [head, handle]) expect(intersects(b, sparkle), fmt(b)).toBe(false)
     // Never over the eyes or mouth, never past the face window.
     const FACE: Box = { x: 38, y: 40, w: 64, h: 28 }
-    for (const b of propBoxes('workshop')) expect(intersects(b, FACE)).toBe(false)
+    for (const look of yuLooks) for (const b of propBoxes('workshop', look)) expect(intersects(b, FACE)).toBe(false)
   })
 
   it('the wrench turn (Ready, Lively) stays inside Yu\'s box and clear of every outfit part', () => {

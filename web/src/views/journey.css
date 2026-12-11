@@ -25,6 +25,8 @@
 
 /* Cozy and Lively only: drive down the road once, then stay parked. */
 .journey-yu--drive { animation: journey-drive 1.6s ease-out both; }
+/* The TV cart's casters (Classic: the wheels) turn while Yu rolls in (§7). */
+.journey-yu--drive .yu-wheel { animation: yu-spin 0.4s linear 4; transform-origin: center; transform-box: fill-box; }
 
 @keyframes journey-drive {
   from { bottom: calc(100% - 40px); }
@@ -32,7 +34,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .journey-yu--drive { animation: none; }
+  .journey-yu--drive,
+  .journey-yu--drive .yu-wheel { animation: none; }
 }
 
 /* §9.4 header thumbnail; a parcel placeholder when the video has none. */

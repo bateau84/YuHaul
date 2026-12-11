@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
@@ -875,6 +877,11 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
     const yu = await screen.findByTestId('journey-yu')
     expect(yu).toHaveAttribute('aria-hidden', 'true')
     expect(yu).toHaveClass('journey-yu--drive')
+    // The TV cart's four casters turn while it rolls in, then stop (§7).
+    expect(yu.querySelectorAll('.yu-wheel')).toHaveLength(4)
+    const css = readFileSync(join(process.cwd(), 'src/views/journey.css'), 'utf8')
+    expect(css).toMatch(/\.journey-yu--drive \.yu-wheel \{ animation: yu-spin [\d.]+s linear \d+;/)
+    expect(css.split('@media (prefers-reduced-motion: reduce)')[1]).toMatch(/\.journey-yu--drive \.yu-wheel \{ animation: none; \}/)
   })
 
   it('does not drive in when the system asks for reduced motion', async () => {

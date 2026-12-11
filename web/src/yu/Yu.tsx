@@ -1,12 +1,14 @@
-// Yu, the moving van (Depot Board design §6.1, §14): one SVG with independent
-// body, face (mood), outfit (calendar) and prop (page) layers. Purely
-// decorative: always aria-hidden. Outfits and props never cover eyes or mouth.
+// Yu (Depot Board design §6.0, §6.1, §14): one SVG with independent body,
+// face (mood), outfit (calendar) and prop (page) layers. The body is the TV on
+// a rolling cart (default) or the Classic van; both share every other layer.
+// Purely decorative: always aria-hidden. Outfits and props never cover eyes
+// or mouth.
 import type { ReactNode } from 'react'
 import type { Outfit } from './calendar'
 import type { Flourish } from './flourish'
 import type { Mood } from './mood'
 import { EXTRA, INK, WITCH } from './palette'
-import type { MotionLevel } from './prefs'
+import { useYuPrefs, type MotionLevel, type YuLook } from './prefs'
 import type { SkyState } from './sky'
 import './yu.css'
 
@@ -27,6 +29,8 @@ export interface YuProps {
   roofLights?: boolean
   // Lively's idle flourish in progress (§8), if any.
   flourish?: Flourish | null
+  // The chosen look; defaults to this browser's "Yu's look" setting.
+  look?: YuLook
 }
 
 const DAY: SkyState = { sky: 'day', lightNight: false }
@@ -335,6 +339,34 @@ function RoofLights() {
   )
 }
 
+// The workshop's wrench (§7 workshop props), held upright at Yu's left.
+// .yu-wrench turns about the ring in Lively's wrench-turn flourish.
+function Wrench() {
+  return (
+    <g className="yu-wrench">
+      <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke={INK} strokeWidth={6.2} fill="none" strokeLinecap="round" />
+      <circle cx={8.7} cy={74} r={3.6} fill="none" stroke={INK} strokeWidth={5} />
+      <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke="#d7dde6" strokeWidth={3.6} fill="none" strokeLinecap="round" />
+      <circle cx={8.7} cy={74} r={3.6} fill="none" stroke="#d7dde6" strokeWidth={2.4} />
+    </g>
+  )
+}
+
+// The open toolbox (§7 workshop props): on the ground at Yu's left on
+// Classic; on the TV cart's shelf at 62 %.
+function Toolbox({ transform }: { transform?: string }) {
+  return (
+    <g data-toolbox transform={transform}>
+      <path d="M1.5 86 L22.5 86 L24 78 L0 78 Z" fill="#7f1d1d" stroke={INK} strokeWidth={1} />
+      <rect x={6} y={77} width={3} height={10} rx={1} fill="#f5c518" stroke={INK} strokeWidth={0.8} />
+      <path d="M15 87 l2 -10 M18 87 l-1 -9" stroke="#9ca3af" strokeWidth={2} strokeLinecap="round" />
+      <rect x={0.5} y={86} width={23} height={16} rx={2} fill="#c1121f" stroke={INK} strokeWidth={1} />
+      <rect x={0.5} y={91} width={23} height={2.5} fill="#8f0d18" />
+      <rect x={10} y={89.5} width={4} height={4} rx={1} fill="#d1d5db" stroke={INK} strokeWidth={0.6} />
+    </g>
+  )
+}
+
 const propLayers: Record<YuProp, ReactNode> = {
   clipboard: (
     <g data-prop="clipboard">
@@ -384,23 +416,10 @@ const propLayers: Record<YuProp, ReactNode> = {
   // Settings (§7 workshop props, owner decision 2026-12-11): a wrench held
   // upright and an open toolbox on the ground. The wrench is the design's
   // drawing moved 3 units down, so its head clears Proud's left sparkle.
-  // .yu-wrench turns about the ring in Lively's wrench-turn flourish.
   workshop: (
     <g data-prop="workshop">
-      <g className="yu-wrench">
-        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke={INK} strokeWidth={6.2} fill="none" strokeLinecap="round" />
-        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke={INK} strokeWidth={5} />
-        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke="#d7dde6" strokeWidth={3.6} fill="none" strokeLinecap="round" />
-        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke="#d7dde6" strokeWidth={2.4} />
-      </g>
-      <g data-toolbox>
-        <path d="M1.5 86 L22.5 86 L24 78 L0 78 Z" fill="#7f1d1d" stroke={INK} strokeWidth={1} />
-        <rect x={6} y={77} width={3} height={10} rx={1} fill="#f5c518" stroke={INK} strokeWidth={0.8} />
-        <path d="M15 87 l2 -10 M18 87 l-1 -9" stroke="#9ca3af" strokeWidth={2} strokeLinecap="round" />
-        <rect x={0.5} y={86} width={23} height={16} rx={2} fill="#c1121f" stroke={INK} strokeWidth={1} />
-        <rect x={0.5} y={91} width={23} height={2.5} fill="#8f0d18" />
-        <rect x={10} y={89.5} width={4} height={4} rx={1} fill="#d1d5db" stroke={INK} strokeWidth={0.6} />
-      </g>
+      <Wrench />
+      <Toolbox />
     </g>
   ),
   map: (
@@ -410,6 +429,119 @@ const propLayers: Record<YuProp, ReactNode> = {
       <path d="M3 64 q6 -10 10 -4 t8 -8" stroke="#d62828" strokeWidth={1.5} strokeDasharray="2 2" fill="none" />
     </g>
   ),
+}
+
+// On the TV cart the toolbox stands on the shelf; the wrench stays in hand.
+// On the TV cart the toolbox stands on the shelf; the wrench stays in hand.
+const tvCartWorkshop = (
+  <g data-prop="workshop">
+    <Wrench />
+  </g>
+)
+
+function propLayer(prop: YuProp, look: YuLook): ReactNode {
+  if (look === 'tv-cart' && prop === 'parcels') return null
+  if (look === 'tv-cart' && prop === 'workshop') return tvCartWorkshop
+  return propLayers[prop]
+}
+
+// ---- The TV cart (§6.0) ----------------------------------------------------
+
+const PARCELS_3: Array<[number, number, number, number, string]> = [
+  [42, 82, 16, 11, '#c8955a'],
+  [61, 79, 18, 14, '#d9a86c'],
+  [82, 83, 14, 10, '#c8955a'],
+]
+// Hauls pages: five parcels piled on the shelf, the hands free. They end at
+// x 95, left of the Lucia bow and its tails.
+const PARCELS_5: Array<[number, number, number, number, string]> = [
+  [41, 84, 10, 9, '#c8955a'],
+  [52, 81, 11, 12, '#d9a86c'],
+  [64, 83, 10, 10, '#c8955a'],
+  [75, 80, 11, 13, '#d9a86c'],
+  [87, 84, 8, 9, '#c8955a'],
+]
+
+function Shelf({ prop }: { prop: YuProp | null }) {
+  if (prop === 'workshop') {
+    return (
+      <g data-shelf="toolbox">
+        <Toolbox transform="translate(55 32.36) scale(.62)" />
+      </g>
+    )
+  }
+  const parcels = prop === 'parcels' ? PARCELS_5 : PARCELS_3
+  return (
+    <g data-shelf={prop === 'parcels' ? 'parcels-5' : 'parcels-3'}>
+      {parcels.map(([x, y, w, h, fill]) => (
+        <g key={x} data-parcel>
+          <rect x={x} y={y} width={w} height={h} rx={1.5} fill={fill} stroke={INK} strokeWidth={0.8} />
+          <path d={`M${x + w / 2} ${y} v${h}`} stroke="#8a5a2b" strokeWidth={1.6} />
+        </g>
+      ))}
+    </g>
+  )
+}
+
+function Caster({ cx, cy, r, spin }: { cx: number; cy: number; r: number; spin: boolean }) {
+  return (
+    <g className={spin ? 'yu-wheel yu-spin' : 'yu-wheel'}>
+      <circle cx={cx} cy={cy} r={r} fill="#1b1a17" />
+      <circle cx={cx} cy={cy} r={r * 0.47} fill="#c9cdd3" />
+      <path d={`M${cx - r * 0.6} ${cy} h${r * 1.2}`} stroke="#6b7280" strokeWidth={0.8} />
+    </g>
+  )
+}
+
+// The cart: grey metal, four legs, a lower shelf with the shelf slot, four
+// casters (back pair smaller) and the top slab, drawn in front of the slot.
+function Cart({ prop, spin }: { prop: YuProp | null; spin: boolean }) {
+  return (
+    <g data-cart>
+      <rect x={27} y={80} width={3} height={18} fill="#6b7280" />
+      <rect x={110} y={80} width={3} height={18} fill="#6b7280" />
+      <rect x={34} y={80} width={2.4} height={15} fill="#4b5563" />
+      <rect x={103.6} y={80} width={2.4} height={15} fill="#4b5563" />
+      <rect x={26} y={93} width={88} height={4} rx={1.5} fill="#6b7280" />
+      <Shelf prop={prop} />
+      <Caster cx={35} cy={99} r={3.2} spin={spin} />
+      <Caster cx={105} cy={99} r={3.2} spin={spin} />
+      <Caster cx={28.5} cy={101.5} r={4.2} spin={spin} />
+      <Caster cx={111.5} cy={101.5} r={4.2} spin={spin} />
+      <rect x={22} y={76} width={96} height={5} rx={2} fill="#9ca3af" />
+      <rect x={22} y={80} width={96} height={1.5} fill="#6b7280" />
+    </g>
+  )
+}
+
+// The TV: orange casing, a darker base band, the screen (the face window) in
+// a dark bezel, a glare, two knobs and a speaker grille. No antennas.
+function TvSet({ c, mood, night, children }: { c: ReturnType<typeof bodyColours>; mood: Mood; night: boolean; children: ReactNode }) {
+  const dim = mood === 'out-of-fuel'
+  return (
+    // Hauling tilts the TV as it rolls; Stuck leans it on its cart (§6.2).
+    <g data-tv transform={mood === 'hauling' || mood === 'stuck' ? 'rotate(-3 70 76)' : undefined}>
+      <rect x={26} y={28} width={88} height={48} rx={11} fill={c.body} />
+      <rect x={26} y={68} width={88} height={8} rx={4} fill={c.bumper} />
+      {night && mood !== 'offline' && (
+        <rect data-screen-glow x={32} y={34} width={76} height={40} rx={14} fill="none" stroke="#9fd8ff" strokeWidth={8} opacity={0.35} />
+      )}
+      <rect x={36} y={38} width={68} height={32} rx={12} fill={INK} opacity={0.85} />
+      <rect data-screen x={38} y={40} width={64} height={28} rx={11} fill={dim ? '#d9d2c8' : c.face} />
+      {dim && <path data-static d="M42 46 h56 M42 51 h56 M42 56 h56 M42 61 h56 M42 66 h56" stroke="#6b7280" strokeWidth={0.8} opacity={0.25} />}
+      <path d="M44 44 l12 0 -14 12 0 -8z" fill="#fff" opacity={0.4} />
+      <g data-knob>
+        <circle cx={108} cy={49} r={3.4} fill="#d7dde6" stroke={INK} strokeWidth={0.9} />
+        <path d="M108 46.5 v2.5" stroke={INK} strokeWidth={1.1} />
+      </g>
+      <g data-knob>
+        <circle cx={108} cy={60} r={3.4} fill="#d7dde6" stroke={INK} strokeWidth={0.9} />
+        <path d="M106.3 58.3 l1.7 1.7" stroke={INK} strokeWidth={1.1} />
+      </g>
+      <path d="M29 46 h6 M29 50 h6 M29 54 h6 M29 58 h6 M29 62 h6" stroke={c.bumper} strokeWidth={1.5} strokeLinecap="round" />
+      {children}
+    </g>
+  )
 }
 
 const bodyMotion: Record<Mood, string> = {
@@ -423,10 +555,22 @@ const bodyMotion: Record<Mood, string> = {
   ready: 'yu-breathe',
 }
 
-export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'cozy', sky = DAY, roofLights = false, flourish = null }: YuProps) {
+export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'cozy', sky = DAY, roofLights = false, flourish = null, look }: YuProps) {
+  const chosen = useYuPrefs().look
+  const shape = look ?? chosen
   const night = sky.sky === 'night'
   const c = bodyColours(mood, night)
   const animated = motion !== 'still'
+  // Face, outfit and roof lights: shared by both looks, on the TV's screen
+  // and top or on the van's face window and roof.
+  const dressed = (
+    <>
+      <Face mood={mood} />
+      {/* The Halloween pumpkin stands in the scenery slot (§7); Yu wears the hat. */}
+      {outfit === 'halloween' ? <WitchHat /> : outfit && outfitLayers[outfit]}
+      {roofLights && <RoofLights />}
+    </>
+  )
   return (
     <svg
       className={`yu${animated ? ' yu--animated' : ''}${motion === 'lively' ? ' yu--lively' : ''}`}
@@ -435,6 +579,7 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
       height={(size * 110) / 140}
       aria-hidden="true"
       focusable="false"
+      data-look={shape}
       data-mood={mood}
       data-outfit={outfit ?? 'none'}
       data-prop={prop ?? 'none'}
@@ -443,31 +588,41 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
     >
       <MoodExtras mood={mood} />
       {/* In front of the mood extras: Hauling's speed lines pass behind the toolbox (§7). */}
-      {prop && propLayers[prop]}
+      {prop && propLayer(prop, shape)}
       <g className="yu-actor">
-      <g className={bodyMotion[mood]}>
-        {night && mood !== 'offline' && (
-          <g data-headlights>
-            <circle cx={34} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
-            <circle cx={106} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
-          </g>
+        {shape === 'tv-cart' ? (
+          <>
+            <Cart prop={prop} spin={mood === 'hauling'} />
+            <g className={bodyMotion[mood]}>
+              <TvSet c={c} mood={mood} night={night}>
+                {dressed}
+              </TvSet>
+            </g>
+          </>
+        ) : (
+          <>
+            <g className={bodyMotion[mood]}>
+              {night && mood !== 'offline' && (
+                <g data-headlights>
+                  <circle cx={34} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
+                  <circle cx={106} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
+                </g>
+              )}
+              <rect x={24} y={30} width={92} height={56} rx={18} fill={c.body} />
+              <rect x={24} y={74} width={92} height={12} rx={6} fill={c.bumper} />
+              <circle cx={34} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
+              <circle cx={106} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
+              <rect x={38} y={40} width={64} height={28} rx={11} fill={c.face} />
+              {dressed}
+            </g>
+            {[45, 95].map((cx) => (
+              <g key={cx} className={mood === 'hauling' ? 'yu-wheel yu-spin' : 'yu-wheel'}>
+                <circle cx={cx} cy={92} r={9} fill={INK} stroke="#c9b79a" strokeWidth={4} />
+                <path d={`M${cx - 5} 92 h10 M${cx} 87 v10`} stroke="#c9b79a" strokeWidth={1.5} />
+              </g>
+            ))}
+          </>
         )}
-        <rect x={24} y={30} width={92} height={56} rx={18} fill={c.body} />
-        <rect x={24} y={74} width={92} height={12} rx={6} fill={c.bumper} />
-        <circle cx={34} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
-        <circle cx={106} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
-        <rect x={38} y={40} width={64} height={28} rx={11} fill={c.face} />
-        <Face mood={mood} />
-        {/* The Halloween pumpkin stands in the scenery slot (§7); Yu wears the hat. */}
-        {outfit === 'halloween' ? <WitchHat /> : outfit && outfitLayers[outfit]}
-        {roofLights && <RoofLights />}
-      </g>
-      {[45, 95].map((cx) => (
-        <g key={cx} className={mood === 'hauling' ? 'yu-wheel yu-spin' : 'yu-wheel'}>
-          <circle cx={cx} cy={92} r={9} fill={INK} stroke="#c9b79a" strokeWidth={4} />
-          <path d={`M${cx - 5} 92 h10 M${cx} 87 v10`} stroke="#c9b79a" strokeWidth={1.5} />
-        </g>
-      ))}
       </g>
     </svg>
   )

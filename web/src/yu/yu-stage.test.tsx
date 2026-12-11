@@ -84,15 +84,19 @@ describe('outfit and sky layers (design §6.4, §6.5)', () => {
     expect(stage().querySelector('.yu-scene')).toHaveAttribute('data-sky', 'night')
   })
 
-  it('night never means asleep: headlights on, Ready face kept', () => {
+  it.each([
+    ['tv-cart', '[data-screen-glow]'],
+    ['classic', '[data-headlights]'],
+  ] as const)('night never means asleep (%s): the screen glows or the headlights are on, Ready face kept', (look, light) => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 9, 23, 10))
+    setYuPrefs({ look })
     renderStage(<YuStage mood="ready" />)
     const svg = stage().querySelector('svg.yu')!
     expect(svg).toHaveAttribute('data-mood', 'ready')
     expect(svg.querySelector('[data-face="ready"]')).not.toBeNull()
     expect(svg.querySelector('[data-face="out-of-fuel"]')).toBeNull()
-    expect(svg.querySelector('[data-headlights]')).not.toBeNull()
+    expect(svg.querySelector(light)).not.toBeNull()
   })
 
   it('uses the light-night sky on a June night', () => {
@@ -422,13 +426,14 @@ describe('YuStage Ill', () => {
   })
 
   it('the Ill drawing: droopy face and a thermometer beside Yu, with every outfit, day and night', () => {
+    for (const look of ['tv-cart', 'classic'] as const)
     for (const outfit of [null, ...outfits]) {
       for (const night of [false, true]) {
-        const { container, unmount } = render(<Yu mood="ill" outfit={outfit} sky={{ sky: night ? 'night' : 'day', lightNight: false }} roofLights={outfit === 'christmas' && night} />)
+        const { container, unmount } = render(<Yu look={look} mood="ill" outfit={outfit} sky={{ sky: night ? 'night' : 'day', lightNight: false }} roofLights={outfit === 'christmas' && night} />)
         expect(container.querySelector('[data-face="ill"]')).not.toBeNull()
         expect(container.querySelector('[data-extra-mood="thermometer"]')).not.toBeNull()
-        // Ill, not asleep: the headlights stay on at night.
-        expect(container.querySelector('[data-headlights]') !== null).toBe(night)
+        // Ill, not asleep: the screen keeps glowing (Classic: the headlights stay on) at night.
+        expect(container.querySelector(look === 'tv-cart' ? '[data-screen-glow]' : '[data-headlights]') !== null).toBe(night)
         unmount()
       }
     }
@@ -672,11 +677,14 @@ describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
     }
   })
 
-  it("Ready's hop turns the wheels once", () => {
-    setYuPrefs({ motion: 'lively' })
+  it.each([
+    ['tv-cart', 4],
+    ['classic', 2],
+  ] as const)("Ready's hop turns the casters or wheels once (%s)", (look, wheels) => {
+    setYuPrefs({ motion: 'lively', look })
     at(new Date(2026, 3, 14, 12, 0))
     renderStage(<YuStage mood="ready" greet={false} />)
-    expect(svg().querySelectorAll('.yu-wheel')).toHaveLength(2)
+    expect(svg().querySelectorAll('.yu-wheel')).toHaveLength(wheels)
     const rule = css.match(/\[data-flourish='hop'\] \.yu-wheel \{ animation: ([\w-]+) ([\d.]+)s \w+ 1;/)
     expect(rule).not.toBeNull()
     expect(keyframes(rule![1])).toMatch(/rotate\(360deg\)/)
@@ -875,12 +883,15 @@ describe("Yu's workshop on Settings (design §7 workshop props, §8)", () => {
   })
 
   it('draws a wrench and an open toolbox in front of the mood extras, with every mood', () => {
+    for (const look of ['tv-cart', 'classic'] as const)
     for (const mood of moods) {
-      const { container, unmount } = render(<Yu mood={mood} prop="workshop" outfit="christmas" />)
+      const { container, unmount } = render(<Yu look={look} mood={mood} prop="workshop" outfit="christmas" />)
       const ws = container.querySelector('g[data-prop="workshop"]')!
       expect(ws, mood).not.toBeNull()
       expect(ws.querySelector('.yu-wrench')).not.toBeNull()
-      expect(ws.querySelector('[data-toolbox]')).not.toBeNull()
+      // Classic: on the ground beside Yu; TV cart: on the shelf.
+      const box = container.querySelector(look === 'classic' ? 'g[data-prop="workshop"] [data-toolbox]' : '[data-shelf] [data-toolbox]')
+      expect(box, `${look} ${mood}`).not.toBeNull()
       // Drawn after the mood extras: Hauling's speed lines pass behind the toolbox.
       const extras = container.querySelector('[data-extra-mood], .yu-speed, .yu-twinkle')
       if (extras) expect(extras.compareDocumentPosition(ws) & Node.DOCUMENT_POSITION_FOLLOWING, mood).toBeTruthy()

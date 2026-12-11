@@ -15,6 +15,7 @@
 import type { CSSProperties } from 'react'
 import type { Outfit } from './calendar'
 import type { Mood } from './mood'
+import type { YuLook } from './prefs'
 import type { SkyState } from './sky'
 
 export interface Box {
@@ -150,8 +151,32 @@ const propBoxTable: Record<YuProp, Box[]> = {
   binoculars: [{ x: 118, y: 40, w: 20, h: 16 }],
 }
 
-export function propBoxes(prop: YuProp): Box[] {
-  return propBoxTable[prop]
+export const yuLooks = ['tv-cart', 'classic'] as const satisfies readonly YuLook[]
+
+// The TV cart's shelf slot (§6.0): between the top slab and the lower shelf.
+// Three parcels stand there by default; Hauls pages pile five there and
+// Settings puts the toolbox there. The slab (drawn in front) hides what is
+// above y 81.5, so the boxes start there.
+export const shelfSlot: Box = { x: 40, y: 78, w: 60, h: 15 }
+
+// The three parcels on the TV cart's shelf when no page prop stands there.
+export const defaultShelfBox: Box = { x: 42, y: 81.5, w: 54, h: 11.5 }
+
+// On the TV cart the parcels and the toolbox stand on the shelf instead of
+// being held; every other prop is held as on Classic.
+const tvCartShelf: Partial<Record<YuProp, Box[]>> = {
+  parcels: [{ x: 41, y: 81.5, w: 54, h: 11.5 }],
+  workshop: [
+    propBoxTable.workshop[0],
+    propBoxTable.workshop[1],
+    // The toolbox at 62 % on the shelf (translate(55 77) scale(.62)), as in
+    // the accepted sketch: its foot stands in front of the shelf board.
+    { x: 55, y: 81.5, w: 15, h: 14.1 },
+  ],
+}
+
+export function propBoxes(prop: YuProp, look: YuLook = 'tv-cart'): Box[] {
+  return (look === 'tv-cart' && tvCartShelf[prop]) || propBoxTable[prop]
 }
 
 // The wrench's head and handle through Lively's wrench turn (to −15° about
