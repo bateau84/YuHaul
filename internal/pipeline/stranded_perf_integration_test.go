@@ -6,10 +6,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"errors"
 	"net/url"
 	"os"
 	"runtime"
@@ -60,10 +60,10 @@ const (
 	// Ceilings, asserted only on a quiet host and never under -race. The
 	// phase B ceiling is also the hold under which the concurrent writer
 	// must succeed: 1 s under busy_timeout.
-	p1BusyTimeout     = store.BusyTimeout
-	p1PhaseBCeiling   = p1BusyTimeout - time.Second
-	p1PreviewCeiling  = 30 * time.Second
-	p1PageCeiling     = 400 * time.Millisecond
+	p1BusyTimeout    = store.BusyTimeout
+	p1PhaseBCeiling  = p1BusyTimeout - time.Second
+	p1PreviewCeiling = 30 * time.Second
+	p1PageCeiling    = 400 * time.Millisecond
 )
 
 // seedP1 builds the shape above and returns the id of one pending deferred
