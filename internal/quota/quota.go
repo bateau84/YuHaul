@@ -985,23 +985,33 @@ type Day struct {
 	Zone  string // IANA name of the reset schedule's zone.
 }
 
-// DayAt returns the quota day containing now. A provider-reported
-// reset_next_at does not move the interval (ARS-026 §4.3).
-func (l *Ledger) DayAt(ctx context.Context, now time.Time) (Day, error) {
-	loc, offset, err := l.scheduleLocation(ctx)
-	if err != nil {
-		return Day{}, err
-	}
-	return dayFor(bucketDateFor(now, loc, offset), loc, offset)
+// DaySchedule is the current effective reset schedule, read once, from which
+// any quota day's label and interval follow without another settings read.
+type DaySchedule struct {
+	loc    *time.Location
+	offset time.Duration
 }
 
-// DayOn returns the quota day labelled date (YYYY-MM-DD).
-func (l *Ledger) DayOn(ctx context.Context, date string) (Day, error) {
+// DaySchedule reads the effective reset schedule (stored, else midnight
+// America/Los_Angeles).
+func (l *Ledger) DaySchedule(ctx context.Context) (DaySchedule, error) {
 	loc, offset, err := l.scheduleLocation(ctx)
 	if err != nil {
-		return Day{}, err
+		return DaySchedule{}, err
 	}
-	return dayFor(date, loc, offset)
+	return DaySchedule{loc: loc, offset: offset}, nil
+}
+
+// At returns the quota day containing now. A provider-reported
+// reset_next_at does not move the interval (ARS-026 §4.3).
+func (s DaySchedule) At(now time.Time) Day {
+	d, _ := dayFor(bucketDateFor(now, s.loc, s.offset), s.loc, s.offset) // bucketDateFor yields a valid label
+	return d
+}
+
+// On returns the quota day labelled date (YYYY-MM-DD).
+func (s DaySchedule) On(date string) (Day, error) {
+	return dayFor(date, s.loc, s.offset)
 }
 
 // NextReset returns the next reset after now, honouring a provider-reported

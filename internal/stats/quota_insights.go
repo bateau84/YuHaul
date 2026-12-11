@@ -239,10 +239,12 @@ func (s *Service) QuotaInsights(ctx context.Context, date string, now time.Time)
 	if s.ledger == nil {
 		return nil, fmt.Errorf("stats: quota insights require a quota ledger")
 	}
-	today, err := s.ledger.DayAt(ctx, now)
+	// Read once, before the read transaction: every day below derives from it.
+	sched, err := s.ledger.DaySchedule(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("stats: quota day: %w", err)
+		return nil, fmt.Errorf("stats: quota day schedule: %w", err)
 	}
+	today := sched.At(now)
 	if date == "" {
 		date = today.Date
 	}
@@ -252,7 +254,7 @@ func (s *Service) QuotaInsights(ctx context.Context, date string, now time.Time)
 	}
 	day := today
 	if date != today.Date {
-		if day, err = s.ledger.DayOn(ctx, date); err != nil {
+		if day, err = sched.On(date); err != nil {
 			return nil, fmt.Errorf("stats: quota day %s: %w", date, err)
 		}
 	}
@@ -297,7 +299,7 @@ func (s *Service) QuotaInsights(ctx context.Context, date string, now time.Time)
 		return nil, err
 	}
 	out.Day.IsToday = date == today.Date
-	if out.Days, err = s.readQuotaDays(ctx, tx, first, today.Date); err != nil {
+	if out.Days, err = readQuotaDays(ctx, tx, sched, first, today.Date); err != nil {
 		return nil, err
 	}
 	if out.Day.IsToday {
@@ -788,7 +790,7 @@ func joinRuns(ctx context.Context, tx *sql.Tx, hauls map[int64]*QuotaSpender) er
 	return nil
 }
 
-func (s *Service) readQuotaDays(ctx context.Context, tx *sql.Tx, first, today string) ([]QuotaDaySummary, error) {
+func readQuotaDays(ctx context.Context, tx *sql.Tx, sched quota.DaySchedule, first, today string) ([]QuotaDaySummary, error) {
 	rows, err := tx.QueryContext(ctx, qDays, first, today)
 	if err != nil {
 		return nil, fmt.Errorf("stats: quota days: %w", err)
@@ -813,7 +815,7 @@ func (s *Service) readQuotaDays(ctx context.Context, tx *sql.Tx, first, today st
 	out := make([]QuotaDaySummary, 0, quotaDays)
 	for i := range quotaDays {
 		label := t0.AddDate(0, 0, i).Format("2006-01-02")
-		d, err := s.ledger.DayOn(ctx, label)
+		d, err := sched.On(label)
 		if err != nil {
 			return nil, fmt.Errorf("stats: quota day %s: %w", label, err)
 		}
