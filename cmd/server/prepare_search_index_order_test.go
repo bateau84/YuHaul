@@ -64,9 +64,9 @@ func TestMainPreparesSearchIndexBeforeWorkersAndListener(t *testing.T) {
 	require.Greater(t, prepare, open, "PrepareSearchIndex runs after store.Open")
 
 	// Only Open's error check, the deferred Close and the startup stage timing
-	// (the `stageStart = time.Now()` stamp and the `startup.finished(...)` log
-	// line) may sit between them, and nothing before PrepareSearchIndex,
-	// nested or not, may start a goroutine.
+	// (the `startup.finished(...)` and `startup.start(...)` log lines) may sit
+	// between them, and nothing before PrepareSearchIndex, nested or not, may
+	// start a goroutine.
 	for _, s := range body[open+1 : prepare] {
 		switch s.(type) {
 		case *ast.IfStmt, *ast.DeferStmt:
@@ -146,39 +146,21 @@ func TestMainPreparesSearchIndexBeforeWorkersAndListener(t *testing.T) {
 }
 
 // isStartupTiming reports whether s is part of the startup stage timing: a
-// call of a method on the `startup` timer, or the assignment of time.Now() to
-// `stageStart`. Neither starts work or a goroutine.
+// start or finished call on the `startup` timer. Neither starts work or a
+// goroutine.
 func isStartupTiming(s ast.Stmt) bool {
-	switch st := s.(type) {
-	case *ast.ExprStmt:
-		call, ok := st.X.(*ast.CallExpr)
-		if !ok {
-			return false
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return false
-		}
-		id, ok := sel.X.(*ast.Ident)
-		return ok && id.Name == "startup" && sel.Sel.Name == "finished"
-	case *ast.AssignStmt:
-		if len(st.Lhs) != 1 || len(st.Rhs) != 1 {
-			return false
-		}
-		lhs, ok := st.Lhs[0].(*ast.Ident)
-		if !ok || lhs.Name != "stageStart" {
-			return false
-		}
-		call, ok := st.Rhs[0].(*ast.CallExpr)
-		if !ok {
-			return false
-		}
-		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return false
-		}
-		id, ok := sel.X.(*ast.Ident)
-		return ok && id.Name == "time" && sel.Sel.Name == "Now"
+	st, ok := s.(*ast.ExprStmt)
+	if !ok {
+		return false
 	}
-	return false
+	call, ok := st.X.(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok {
+		return false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	return ok && id.Name == "startup" && (sel.Sel.Name == "start" || sel.Sel.Name == "finished")
 }

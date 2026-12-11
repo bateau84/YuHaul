@@ -670,9 +670,10 @@ func IsAccountingFault(err error) bool {
 
 // AccountingCause returns the accounting part of an error for which
 // IsAccountingFault is true, so a classifier sees the typed storage fact the
-// read wrapper keeps beside its primary cause. youtube.ReadError unwraps only
-// its Primary, which would hide an accounting SQLite error and let a provider
-// or generic result be reported for an accounting stop. A fault that is not
+// read wrapper keeps beside its primary cause. youtube.ReadError unwraps to
+// Accounting only when there is no Primary, so a primary cause would still
+// hide the accounting fact and let a provider or generic result be reported
+// for an accounting stop. A fault that is not
 // carried in a read wrapper (a failed preflight, an accounting error already
 // in the chain) is returned unchanged.
 func AccountingCause(err error) error {

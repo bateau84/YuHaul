@@ -123,7 +123,7 @@ func TestReceivingTransientFailureDiagnosticIsSafe(t *testing.T) {
 		},
 		"transport": {
 			err:  &youtube.ReadError{Primary: &youtube.ReadTransportError{}},
-			want: "diag:v1 phase=routing operation=load_metadata code=unknown_error",
+			want: "diag:v1 phase=routing operation=load_metadata code=transport_error",
 		},
 	}
 	for name, c := range cases {

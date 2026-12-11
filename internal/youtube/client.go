@@ -63,8 +63,11 @@ type ReadError struct {
 	Status       int
 }
 
-// ReadTransportError marks a failed admitted or refused transport operation
-// without retaining request URLs or untrusted transport error text.
+// ReadTransportError marks a failed admitted transport operation, a response
+// body that could not be read, or a request that returned no response,
+// without retaining request URLs or untrusted transport error text. Canceled
+// is true only when the caller's context had ended; a deadline that belongs to
+// the attempt alone is a transport failure (ARS-024 §2.2).
 type ReadTransportError struct{ Canceled bool }
 
 func (e *ReadTransportError) Error() string { return "youtube read transport failed" }
@@ -75,7 +78,16 @@ func (e *ReadError) Error() string {
 	}
 	return "youtube read accounting failed"
 }
-func (e *ReadError) Unwrap() error { return e.Primary }
+
+// Unwrap exposes the primary cause. Only when there is none does it expose
+// the accounting error, so a classifier finds a failed ledger write without
+// that secondary error ever overriding a primary cause (ARS-019).
+func (e *ReadError) Unwrap() error {
+	if e.Primary != nil {
+		return e.Primary
+	}
+	return e.Accounting
+}
 
 var providerReasons = map[string]struct{}{
 	"quotaExceeded": {}, "dailyLimitExceeded": {}, "rateLimitExceeded": {}, "userRateLimitExceeded": {},
@@ -1198,7 +1210,7 @@ func (c *Client) finishRead(ctx context.Context, resp *http.Response, transportE
 		if observation.admission.AdmittedAt.IsZero() {
 			primary = boundedRequestError(transportErr)
 		} else {
-			primary = &ReadTransportError{Canceled: errors.Is(transportErr, context.Canceled) || errors.Is(transportErr, context.DeadlineExceeded)}
+			primary = &ReadTransportError{Canceled: ctx.Err() != nil}
 		}
 	} else if resp != nil {
 		defer resp.Body.Close()
@@ -1227,13 +1239,13 @@ func (c *Client) finishRead(ctx context.Context, resp *http.Response, transportE
 					primary = invalidResponseError(nil, op)
 				}
 			} else {
-				primary = errors.New("read YouTube response body failed")
+				primary = &ReadTransportError{Canceled: ctx.Err() != nil}
 			}
 		} else if strict && status != http.StatusOK {
 			primary = invalidResponseError(nil, op)
 		}
 	} else {
-		primary = errors.New("youtube request returned no response")
+		primary = &ReadTransportError{}
 	}
 	accounting := observation.admission.Accounting
 	if observation.admission.Finalize != nil {

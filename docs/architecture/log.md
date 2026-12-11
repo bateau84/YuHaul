@@ -3,10 +3,24 @@ type: Log
 title: Architecture Change Log
 description: Chronological record of changes to the docs/architecture/ bundle.
 tags: [changelog, log, okf, architecture]
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # Architecture Update Log
+
+## 2026-12-11
+
+**PR #24 review items implemented (`a857200`, `e245b20`; status only).** `stageInterrupted` applies ADR-037 §3's exit rule at open, prepare and classification (V7); `failRun` logs `accounting_diagnostic` for a read failure with both a primary and an accounting error (ARS-019). Status lines in [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) and [ARS-019](spec/ars-019-safe-diagnostic-contract.md) updated. ADR-037 §3 now states a known exception: a SIGTERM just before a startup transaction commits yields `sql.ErrTxDone`, which logs ERROR and exits 1 after the WARN `startup interrupted` line; no data is affected. **Open follow-up for the architect:** treat `sql.ErrTxDone` after a signal as an interruption?
+
+**ARS-019 amended: YouTube read faults classify (haul 109 diagnosis; branch `fix/release-metadata-and-startup-logs`).** Production run 109 failed with `code=unknown_error` in discovery because `ReadError` unwrapped only `Primary` and the adapter's text-free transport, body-read and no-response failures had no registered type. [ARS-019](spec/ars-019-safe-diagnostic-contract.md) now registers `*youtube.ReadTransportError` (`Canceled=false`) as `transport_error`, states that `ReadError` unwraps to `Accounting` only when it has no primary cause (so an accounting-only ledger fault is `sqlite_error` and a primary cause still wins), and adds the `cause_shape` fingerprint on unclassified run failures. `Canceled` follows the caller's context, as ARS-024 §2 requires. Read timeouts and retries are unchanged (ARS-024).
+
+**PR #24 review dispositions (architect).** Three findings from the independent review of `21f00c6`:
+
+- `cause_shape` is **accepted** and registered in [ARS-019](spec/ars-019-safe-diagnostic-contract.md)'s log-boundary list, with its content stated exactly: `%T` type names, structure, at most 16 errors, only the `Status`/`Canceled`/`ReadError`-slot fields, log only.
+- A read failure with both a primary and an accounting error now **must** log `accounting_diagnostic` (`phase=unknown operation=account_quota`) beside the primary reason. ARS-019 already promised it; `failRun` only did it for a mutation failure. The coder implements it on the branch.
+- A signalled startup stage exits **0** without an ERROR line only when the error is the cancellation itself (`errors.Is(err, context.Canceled)`). Any other error after a signal keeps ERROR and exit 1. The rule also covers classification. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 records the rule, the Kubernetes effect (`lastState.terminated.reason` `Completed`, restarts unchanged), the rejected alternatives and test V7. It also notes that reconcile `held_ms + lock_wait_ms` excludes the between-batch pause. [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.4 now gives the new `PrepareSearchIndex`/`ReconcileSearchIndex` signature with options and the interrupted-stage exception in its Callers table.
+
+**ADR-037 §3 amended: startup interruption and reconcile progress lines (1.5.2 startup incident; branch `fix/release-metadata-and-startup-logs`).** A stage killed mid-way logged nothing and SIGTERM receipt was not logged. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 now adds `startup stage started`, an immediate `startup interrupted` (WARN, naming stage and signal) or `shutdown signal received` line, `signal` on `shutting down`, and a 10 s `title search reconcile progress` line separating lock wait from hold time. Same safe-field rules. Release images now also receive `VERSION`/`COMMIT`/`BUILT_AT` build-args, so they no longer report `unknown`.
 
 ## 2026-12-10
 

@@ -3,7 +3,7 @@ type: specification
 title: ARS-020 — Video Search — HTTP API, Input Classification, Matcher, Keyset Paging, Read Queries and Tests
 description: Exact contract for BR-038 and QS-001. GET /api/videos/search classifies the input (empty, too long, link, video ID, too short, name) and returns a tagged body; GET /api/videos/{videoId} returns the video view. Name search takes candidates from an FTS5 trigram index over Go-folded keys of held titles (migration 029, purge triggers, stable document map, reconcile at open and at the sweep, an incremental FTS5 optimize after each sweep), or from a full scan when the key is shorter than 3 code points, and decides every candidate in Go with NFC plus full case folding and the held rule; results use an opaque keyset cursor and total counts only re-checked matches. The view joins outcome, queue state and per-run decisions, with simulation kept apart. No YouTube call, no write by search. Includes the conformance, retention-proof and QS-001 timing tests.
 tags: [architecture, specification, videos, search, api, retention, sqlite, fts5, migration, paging, unicode, performance, simulation]
-timestamp: 2026-11-19T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 **Status:** accepted. This is the exact implementation contract.
@@ -777,7 +777,10 @@ Every production writer of `transient_metadata`:
 // Batches repeat until one finds less than a full batch of work across steps 1–4. The last
 // batch then sets title_search_state.key_version = titlekey.Version() and built_at = now
 // (RFC 3339 UTC). It returns counts only.
-func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time) (ReconcileStats, error)
+// opts may add WithReconcileProgress(every, report): report receives a
+// ReconcileProgress (phase, counts, lock wait, hold, elapsed) after a committed
+// batch at most once per interval. It changes no index behavior (ADR-037 §3).
+func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time, opts ...ReconcileOption) (ReconcileStats, error)
 
 type ReconcileStats struct{ OrphansRemoved, Purged, Added, Batches int }
 
@@ -804,7 +807,8 @@ func SearchIndexReady(ctx context.Context, tx *sql.Tx) (bool, error)
 //  3. if that reconcile removed any entry (OrphansRemoved + Purged > 0),
 //     OptimizeSearchIndex(ctx, db).
 // It returns at the first error. Steps already committed stay committed.
-func PrepareSearchIndex(ctx context.Context, db *sql.DB, now time.Time) (PrepareStats, error)
+// opts are passed to step 2.
+func PrepareSearchIndex(ctx context.Context, db *sql.DB, now time.Time, opts ...ReconcileOption) (PrepareStats, error)
 
 type PrepareStats struct {
     Recreated bool
@@ -821,7 +825,7 @@ Callers:
 
 | When | Where | On error |
 |---|---|---|
-| **Startup backfill and repair** | `cmd/server` `main` calls `metadata.PrepareSearchIndex(ctx, db, time.Now().UTC())` as the first statement after `store.Open` returns. `Open` has then already run the migrations and `BackfillRouteIdentities`. The call comes before any service is built and before the scheduler, the workers and the listener start. So the index is complete before any request, and no `transient_metadata` writer runs during it. At first start after 029, or after a recreate, this is the backfill: it folds and inserts every indexable title. | Startup aborts (log, exit 1), like a failed `store.Open`. Recovery is in §10.9. |
+| **Startup backfill and repair** | `cmd/server` `main` calls `metadata.PrepareSearchIndex(ctx, db, time.Now().UTC(), <progress option>)` (the progress line of [ADR-037](../decisions/adr-037-database-free-probes-and-startup-protection.md) §3) as the first statement after `store.Open` returns. `Open` has then already run the migrations and `BackfillRouteIdentities`. The call comes before any service is built and before the scheduler, the workers and the listener start. So the index is complete before any request, and no `transient_metadata` writer runs during it. At first start after 029, or after a recreate, this is the backfill: it folds and inserts every indexable title. | Startup aborts (ERROR line, exit 1), like a failed `store.Open`. Recovery is in §10.9. Exception: if a shutdown signal has cancelled `ctx` and the error is that cancellation (`errors.Is(err, context.Canceled)`), the stage was interrupted, not failed: no ERROR line, `main` returns with exit status 0, and the committed batches stay ([ADR-037](../decisions/adr-037-database-free-probes-and-startup-protection.md) §3). |
 | **Sweep** | `metadata.Manager.RunLifecycle`, in this order: (1) `ExpireStale`, whose `Expire` batches purge through the trigger; (2) `ReconcileSearchIndex(ctx, m.store.DB(), m.now().UTC())`, which runs even if `ExpireStale` failed or expired 0 rows; (3) `OptimizeSearchIndex(ctx, m.store.DB())`, which runs after every sweep, even if step 1 or 2 failed or removed nothing; (4) `RefreshRoutedNearExpiry`, which runs only if `ExpireStale` succeeded, as today. Errors are combined with `errors.Join`. | The pipeline already logs a warning and continues (`pipeline.go` line 408). Search stays correct: logical removal is enforced by the triggers and the re-check. Only a recall gap from a non-Go writer can last until the next reconcile. An optimize that fails or stops early leaves removed trigrams in the segments until the next complete optimize; this is logged with its counts. |
 
 **Package boundary (decided 2026-11-19).** `store` is the lowest internal layer and must not import `metadata` or any package that depends on it. The index lifecycle code (`Indexable`, `IndexTitleTx`, `ReconcileSearchIndex`, `OptimizeSearchIndex`, `PrepareSearchIndex`) stays in `metadata`, next to `Held`, `ProjectLocal`, `LocalRow` and `ParseLocalTime`, which it uses. `metadata` may import `store` (for `RecreateSearchIndex`). The composition root, `cmd/server`, wires the startup step.

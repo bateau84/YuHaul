@@ -178,8 +178,15 @@ const reconcileScanPage = 2000
 //
 // It returns ErrSearchIndexVersion when a stored key_version differs from
 // titlekey.Version(). Committed batches stay committed when a later one fails.
-func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time) (ReconcileStats, error) {
+func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time, opts ...ReconcileOption) (ReconcileStats, error) {
+	var cfg reconcileConfig
+	for _, o := range opts {
+		o(&cfg)
+	}
 	var stats ReconcileStats
+	var progress ReconcileProgress
+	began := time.Now()
+	lastReport := began
 	st := reconcileCursor{}
 	f := titlekey.NewFolder()
 	for {
@@ -189,6 +196,7 @@ func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time) (Recon
 		var batch ReconcileStats
 		var final bool
 		saved := st
+		attempt := time.Now()
 		held, err := inWriteTxHeld(ctx, db, func(c *sql.Conn) error {
 			var err error
 			batch, final, err = reconcileBatch(ctx, c, f, now.UTC(), &st, IndexWriteBatch)
@@ -210,6 +218,20 @@ func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time) (Recon
 		stats.Added += batch.Added
 		stats.Batches++
 		stats.LongestHold = max(stats.LongestHold, held)
+		if cfg.report != nil {
+			// Everything inWriteTxHeld spent outside the lock is the wait for
+			// a connection and for BEGIN IMMEDIATE to get the write lock.
+			progress.LockWait += max(time.Since(attempt)-held, 0)
+			progress.Held += held
+			progress.Batches = stats.Batches
+			progress.Added, progress.Purged, progress.OrphansRemoved = stats.Added, stats.Purged, stats.OrphansRemoved
+			progress.Phase = st.phase.String()
+			if time.Since(lastReport) >= cfg.every {
+				lastReport = time.Now()
+				progress.Elapsed = lastReport.Sub(began)
+				cfg.report(progress)
+			}
+		}
 		if final {
 			return stats, nil
 		}
@@ -227,6 +249,51 @@ const (
 	phaseRows
 	phaseDone
 )
+
+func (p reconcilePhase) String() string {
+	switch p {
+	case phaseFTS:
+		return "fts_orphans"
+	case phaseDocs:
+		return "doc_check"
+	case phaseRows:
+		return "add_missing"
+	default:
+		return "done"
+	}
+}
+
+// ReconcileProgress is a running snapshot of one ReconcileSearchIndex call. It
+// lets an operator tell a slow scan (Held grows) from contention (LockWait
+// grows). It holds a fixed phase name, counts and durations only.
+type ReconcileProgress struct {
+	// Phase is the phase the next batch works in: fts_orphans, doc_check,
+	// add_missing or done.
+	Phase string
+	// Batches counts committed batches so far.
+	Batches                       int
+	Added, Purged, OrphansRemoved int
+	// LockWait is the cumulative time spent acquiring a connection and the
+	// write lock; Held the cumulative time the lock was held.
+	LockWait, Held time.Duration
+	// Elapsed is the time since the reconcile began.
+	Elapsed time.Duration
+}
+
+// ReconcileOption configures ReconcileSearchIndex and PrepareSearchIndex.
+type ReconcileOption func(*reconcileConfig)
+
+type reconcileConfig struct {
+	every  time.Duration
+	report func(ReconcileProgress)
+}
+
+// WithReconcileProgress calls report after a committed batch when at least
+// every has passed since the reconcile began or since the previous report.
+// report runs on the reconcile goroutine and must be quick.
+func WithReconcileProgress(every time.Duration, report func(ReconcileProgress)) ReconcileOption {
+	return func(c *reconcileConfig) { c.every, c.report = every, report }
+}
 
 // reconcileCursor carries scan progress across the batches of one reconcile.
 // Rows behind a cursor stay correct through the triggers and IndexTitleTx.

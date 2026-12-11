@@ -37,7 +37,7 @@ type PrepareStats struct {
 // next sweep continues it, and the caller should log Optimize.Complete. An
 // optimize stopped by ctx or by a failed step returns an error and aborts the
 // startup. Stats are returned alongside an error for the steps that ran.
-func PrepareSearchIndex(ctx context.Context, db *sql.DB, now time.Time) (PrepareStats, error) {
+func PrepareSearchIndex(ctx context.Context, db *sql.DB, now time.Time, opts ...ReconcileOption) (PrepareStats, error) {
 	var stats PrepareStats
 
 	var version sql.NullString
@@ -52,7 +52,7 @@ func PrepareSearchIndex(ctx context.Context, db *sql.DB, now time.Time) (Prepare
 		stats.Recreated = true
 	}
 
-	rec, err := ReconcileSearchIndex(ctx, db, now)
+	rec, err := ReconcileSearchIndex(ctx, db, now, opts...)
 	stats.Reconcile = rec
 	if err != nil {
 		return stats, fmt.Errorf("metadata: reconcile search index: %w", err)
