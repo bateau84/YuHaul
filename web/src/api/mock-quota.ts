@@ -146,7 +146,7 @@ export function buildQuotaInsights(now: Date, date?: string | null, o: MockQuota
     : null
   return {
     budget: { daily_limit: limit, consumed_today: used, remaining, reset_at: resetAt },
-    breakdown: isToday ? day.operations.map((o) => ({ operation_type: o.operation_type, units_consumed: o.units, call_count: o.calls })) : [],
+    breakdown: isToday ? day.operations.map((o) => ({ date: todayLabel, operation_type: o.operation_type, units_consumed: o.units, call_count: o.calls })) : [],
     day,
     days,
     forecast,

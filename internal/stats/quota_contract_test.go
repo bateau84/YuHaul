@@ -1,85 +1,63 @@
 package stats
 
 import (
-	"context"
-	"database/sql"
 	"encoding/json"
-	"io"
-	"log/slog"
-	"net/http"
-	"net/http/httptest"
+	"flag"
 	"os"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/bateau84/YuHaul/internal/quota"
 )
 
-// quotaGoldenPath is shared with the web's Vitest contract test, so the
-// server's wire names and the web's QuotaBudget/QuotaBreakdown types are
-// checked against one document.
+// quotaGoldenPath is shared with the web's contract test
+// (web/src/api/analytics-quota.contract.test.tsx), which type-checks it
+// against QuotaInsights, compares its key paths with the web's mock and
+// renders the Quota page from it. One document, two sides: renaming a field
+// on either side fails a test.
 const quotaGoldenPath = "../../web/src/api/contracts/analytics-quota.golden.json"
 
-// TestHandler_QuotaWireContract seeds the real ledger, calls
-// GET /api/analytics/quota, and compares the decoded body with the golden.
-// The bucket date and reset time come from the wall clock, so those two
-// values are checked for form and then aligned with the golden; every key
-// and every other value of budget and breakdown must match exactly. The
-// quota insights parts (day, days, forecast; ARS-026) are covered by
-// quota_insights_test.go and only checked for presence here.
+var updateQuotaGolden = flag.Bool("update-quota-golden", false, "rewrite the quota wire golden from the real handler")
+
+// TestHandler_QuotaWireContract seeds a ledger with every response variant
+// (a haul and an outside-haul session, failed, refused and unrecorded calls,
+// a status-less failure, a quota refusal, an estimate), calls the real
+// handler at a fixed clock with the scheduler on, and compares the whole
+// decoded body with the golden. The clock is fixed, so no value needs
+// normalising.
 func TestHandler_QuotaWireContract(t *testing.T) {
-	ctx := context.Background()
-	db, statsStore, _, cleanup := setupStatsTest(t)
-	defer cleanup()
+	f := newQuotaFixture(t, oslo1540)
+	f.sched.st = scheduleOn("2026-12-11T18:00:00+01:00").st
+	for _, c := range []int{288, 400, 905} {
+		f.costedRun("completed", c)
+	}
+	haul := f.run("manual", "run_now", "completed", nil, nil)
+	f.row("2026-12-11", "playlists_list", 1, 1, nil, at(8, 42, 10), "success", 200)
+	f.row("2026-12-11", "playlist_items_list", 68, 68, haul, at(9, 12, 5), nil, nil)
+	f.row("2026-12-11", "playlist_items_insert", 400, 8, haul, at(9, 14, 0), "success", 200)
+	f.row("2026-12-11", "playlist_items_insert", 50, 1, haul, at(9, 15, 0), "transient", 500)
+	f.row("2026-12-11", "videos_list", 1, 1, haul, at(9, 15, 40), "transient", nil)
+	f.row("2026-12-11", "playlist_items_insert", 1, 1, haul, at(9, 15, 41), "quota", 403)
 
-	ledger := quota.New(db, quota.WithDefaultLimit(1000))
-	require.NoError(t, ledger.RecordCalls(ctx, sql.NullInt64{}, quota.OpVideosList, 51))
-	require.NoError(t, ledger.RecordCalls(ctx, sql.NullInt64{}, quota.OpPlaylistItemsInsert, 2))
-	service := NewService(statsStore, &fakeSettings{}, ledger)
-	handler := NewHandler(service, slog.New(slog.NewTextHandler(io.Discard, nil))).Handler()
-
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/analytics/quota", nil))
-	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
-
+	rec := f.request("")
+	require.Equal(t, 200, rec.Code, rec.Body.String())
 	var got map[string]any
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &got))
-	golden := readQuotaGolden(t)
 
-	budget, ok := got["budget"].(map[string]any)
-	require.True(t, ok, "budget object missing: %s", rec.Body.String())
-	resetAt, ok := budget["reset_at"].(string)
-	require.True(t, ok, "budget.reset_at missing: %s", rec.Body.String())
-	parsed, err := time.Parse(time.RFC3339, resetAt)
-	require.NoError(t, err)
-	assert.Equal(t, time.UTC, parsed.Location(), "reset_at must be UTC")
-	budget["reset_at"] = golden["budget"].(map[string]any)["reset_at"]
-
-	goldenDate := golden["breakdown"].([]any)[0].(map[string]any)["date"]
-	if rows, ok := got["breakdown"].([]any); ok {
-		for _, r := range rows {
-			if row, ok := r.(map[string]any); ok {
-				_, err := time.Parse(time.DateOnly, row["date"].(string))
-				require.NoError(t, err)
-				row["date"] = goldenDate
-			}
-		}
+	if *updateQuotaGolden {
+		pretty, err := json.MarshalIndent(got, "", "  ")
+		require.NoError(t, err)
+		require.NoError(t, os.WriteFile(quotaGoldenPath, append(pretty, '\n'), 0o644))
 	}
-
-	for _, part := range []string{"day", "days", "forecast"} {
-		assert.Contains(t, got, part)
-	}
-	assert.Equal(t, golden, map[string]any{"budget": got["budget"], "breakdown": got["breakdown"]})
-}
-
-func readQuotaGolden(t *testing.T) map[string]any {
-	t.Helper()
 	raw, err := os.ReadFile(quotaGoldenPath)
 	require.NoError(t, err)
 	var golden map[string]any
 	require.NoError(t, json.Unmarshal(raw, &golden))
-	return golden
+	assert.Equal(t, golden, got)
+
+	budget := got["budget"].(map[string]any)
+	reset, err := time.Parse(time.RFC3339, budget["reset_at"].(string))
+	require.NoError(t, err)
+	assert.Equal(t, time.UTC, reset.Location(), "reset_at must be UTC")
 }

@@ -132,7 +132,7 @@ export interface QuotaForecast {
 }
 export interface QuotaInsights {
   budget: QuotaBudget
-  breakdown: QuotaBreakdown[]
+  breakdown: (QuotaBreakdown & { date: string })[]
   day: QuotaDay
   days: QuotaDaySummary[]
   forecast: QuotaForecast | null
