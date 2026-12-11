@@ -6,7 +6,7 @@ tags: [architecture, specification, yuhaul, statistics, channels, keeper-playlis
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** proposed 2026-12-11, revised the same day after critic review of `a28adab` (findings 1 and 4–10) and again for the owner's decisions on finding 2 (cohort by ended run), the advisory-notes export and carried-over designations. Not implemented. Realizes [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) and [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md). The agreement gate that every endpoint here sits behind is [ARS-023](ars-023-terms-and-privacy-agreement.md).
+**Status:** proposed 2026-12-11, revised the same day after critic review of `a28adab` (findings 1 and 4–10) and again for the owner's decisions on finding 2 (cohort by ended run), the advisory-notes export and carried-over designations. WP1 implemented on branch `feat/insights-figures-wp1` (not merged; §10); WP2–WP4 not implemented. Realizes [ARD-012](../design/ard-012-channel-figures-and-keeper-keep-signal.md) and [ADR-040](../decisions/adr-040-keeper-check-by-item-count-gate-and-selective-rescan.md). The agreement gate that every endpoint here sits behind is [ARS-023](ars-023-terms-and-privacy-agreement.md).
 
 ## 1. Purpose and scope
 
@@ -564,6 +564,22 @@ The coder owns these tests. Use real migrated SQLite and, for YouTube, the count
 - W3. The keeper settings show the overlap as not counting and the refusal messages; the copy comes from the designer.
 
 **Composition (assembled binary):** see [ARD-012 Verification](../design/ard-012-channel-figures-and-keeper-keep-signal.md#verification-and-remaining-uncertainty).
+
+## 10. Implementation record
+
+### WP1 (2026-12-11, branch `feat/insights-figures-wp1`, not merged)
+
+**Realized.** §2.1 as migration `034_retire_channel_advisories`; the `total_retained` increment, `state.Store.IncrementChannelRetainedTx`, the advisory generator hook and `internal/advisory` are removed; §5.1 and §7 in `internal/stats/figures.go` (wire types with `not_measured` and `no_data` carrying no value); §5.4 trend keys in `internal/channeltrend` and `GET`/`PUT /api/settings` (all-or-nothing validation, `400 invalid_setting` with `field`); the §5.5 advisory and retention-signal endpoints answer `404`; §6.1 fragments `stats.EndedProductionRun` and `stats.DiscoveryFinished`, which `GetTemporalStats` now uses (its existing tests pass unchanged); §6.4 slow-read WARN; the web table, cards, detail and Settings → Channel trend per the admin interface design. `cmd/figurestiming` times both endpoints read-only on a database copy.
+
+**Choices within this specification.**
+
+- **Keep status before the keeper registry.** §6.3 reads `keeper_playlist`, which WP2 creates. Until then the designations are the active `retention_playlist` rows (the rows §2.2 carries over), evaluated with the §3.1 counting predicate. So `keep.reason` is `no_keeper_designated`, `no_counting_keeper` or `no_completed_check`, and kept is never measured. The Settings retention section carries the anchor `#keeper-playlists` so the Insights links land on it; WP2 renames it.
+- **Query restructured (§6.2 permits it).** The cohort's delivered and duplicate flags are computed once into a `MATERIALIZED` CTE and aggregated per channel before the join to the base set. The literal §6.2 shape indexed and grouped the whole materialized cohort, and, when restructured without `MATERIALIZED`, SQLite flattened the CTE and repeated the delivered probe per `SUM`. Both shapes return identical rows on the synthetic database (same checksum), and every F-test passes on the restructured SQL. The channel filter for the detail stays inside the cohort (P1).
+- **Remedy (1) of §6.4 measured, not applied.** The partial index `idx_executed_action_delivered` changed nothing measurable (sqlite3 CLI: 1.08–1.23 s with it, 1.09 s without), because each video has at most a few action rows. It is not part of migration `034`.
+
+**Tests.** M1 `internal/store` `TestMigration034RetiresChannelAdvisories`; M3 run by hand with the `sqlite3` 3.46.1 CLI (recorded in the [upgrade notes](../../user-docs/upgrade-notes.md#database-version-34-channel-advisories-retired-unreleased)); F1–F7, F9 and P1 `internal/stats/figures_test.go` (F4 covers the three reasons reachable in WP1; F8's measured parts wait for WP4); F10 `internal/pipeline` `TestPipeline_ActionExecutionUpdatesChannelCounters` plus F1/F4; F11 `internal/server` `TestAnalyticsRoutesReachable` and `internal/stats` `TestHandler_RetiredEndpointsAreGone`; slow-read WARN `TestHandler_ChannelFiguresSlowReadWarn`; trend settings `internal/config` `TestChannelTrendSettings`; W1 and W2 `web/src/lib/channelSort.test.ts` and `web/src/views/ChannelsView.test.tsx`.
+
+**Timing (§6.4).** Synthetic database built from migrations 001–034: 150,000 videos from 2,457 channels, 140 runs (run 14 failed with no scan outcome and 60,000 videos; 10 cut-short runs), 25,500 action rows, 250,000 fingerprints, 55,500 duplicate matches. Through the real handlers with `figurestiming --runs=10` (modernc driver, one laptop core): before the restructuring the table took median 2.04 s, slowest 2.29 s (over the gate); after it, **table median 1.28 s, slowest 1.33 s**; detail of the channel with the most videos (546) median 1.04 s, slowest 1.09 s, of which the figures statement is about 5 ms and the rest is the existing duplicate-credit reads. **The release gate is not yet met:** the timing on a copy of the production database is still owed (owner; command in the upgrade notes). Synthetic data does not reproduce the production channel skew or real duplicate density.
 
 ## Satisfies
 

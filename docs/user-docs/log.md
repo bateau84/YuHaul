@@ -3,10 +3,14 @@ type: Log
 title: User and Operator Documentation Change Log
 description: Changes to the user and operator documentation bundle.
 tags: [changelog, user-docs, operations]
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # User and Operator Documentation Change Log
+
+## 2026-12-11
+
+**Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md). Added **Database version 34: channel advisories retired (unreleased)** and its row in **Which section applies**, for branch `feat/insights-figures-wp1` (ARS-022 WP1): migration `034` deletes advisories with their "action taken" notes, retention signals, the advisory settings and `channel.total_retained`; step 3 is the exact advisory-notes export command of ARS-022 §2.1, between the backup and the deploy; rollback needs the version 33 backup. It also gives the owner's release-gate timing command (`go run ./cmd/figurestiming`). The export was checked on a disposable database, not on a production copy.
 
 ## 2026-12-10
 

@@ -3,7 +3,7 @@ type: guide
 title: Upgrade Notes
 description: Operator steps for releases that change the YuHaul database, including backups and rollback.
 tags: [operations, upgrade, rollback, migration, release-notes]
-timestamp: 2026-12-10T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 YuHaul upgrades its SQLite database automatically when a new image starts. Some upgrades cannot be undone by starting the older image again. This page lists those upgrades and what to do.
@@ -21,6 +21,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.3.0` (`41a1423`) | 32 | [Database version 32](#database-version-32-run-dispatch-stop-and-re-queue-of-stranded-videos-v130) |
 | `v1.4.0` (`7fee2be`) and `v1.4.1` (`d69dfc5`) | 32 (no migration) | [Initial upload lookback](#initial-upload-lookback-no-database-change-v140) |
 | Unreleased: branch `fix/playlist-list-quota` (saved playlist list) | 33 | [Database version 33](#database-version-33-saved-playlist-list-unreleased) |
+| Unreleased: branch `feat/insights-figures-wp1` (channel figures without advisories) | 34 | [Database version 34](#database-version-34-channel-advisories-retired-unreleased) |
 
 The release-to-version mapping was read from the migration files in each tag on 2026-12-09. Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
@@ -263,3 +264,43 @@ Written on 2026-12-10 for the change on branch `fix/playlist-list-quota` ([ADR-0
 **Rollback.** Migration `033` has no down file. An image that does not know version 33 (`v1.4.1` and earlier) refuses to start with `no migration found for version 33`, as older images did for versions 30 to 32. The independent reviewer rehearsed this rollback on 2026-12-10 with real binaries and a disposable database, and it behaved as described here. To roll back, stop YuHaul, restore all three files from the version 32 backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup is not in the restored database. Do not edit `schema_migrations` by hand to make an older image start.
 
 **Checked (2026-12-10, before merge).** Go and web test suites passed on the branch. On the real server binary with a local fake YouTube and a disposable database: opening Settings, a delivery sheet and the Backtest editor sent no request to YouTube and recorded no quota; one load sent one request per page (two pages, two ledger rows); with the daily limit used up, a refresh sent no request, answered `429` and wrote no ERROR log line. Not established: an upgrade of a real production version 32 database, and any run against YouTube or real OAuth.
+
+## Database version 34: channel advisories retired (unreleased)
+
+Written on 2026-12-11 for branch `feat/insights-figures-wp1` (ARS-022 work package 1, [§2.1](../architecture/spec/ars-022-channel-figures-and-keeper-playlists.md#21-migration-retire-channel-advisories-wp1)). It is not merged, tagged or deployed. Start from a version 33 database.
+
+**What changes.** Insights no longer flags channels. Migration `034` deletes the channel advisories ("Low usefulness", "Declining yield", "High duplicate rate"), **including any "action taken" note you wrote on one**, the never-written retention signals, the three advisory threshold settings and the channel's "retained" count (which was a copy of the routed count). Insights · Channels now shows, per channel, the videos picked up, delivered and kept, both keep rates, duplicates and a trend, computed from YuHaul's own records. Kept and the keep rates read *not measured* until keeper checks exist. Your retention playlists are not touched; a later release turns them into keeper playlists.
+
+**Upgrade steps.**
+
+1. Stop YuHaul, so no run is writing.
+2. Copy `yuhaul.db` together with its `yuhaul.db-wal` and `yuhaul.db-shm` files, if present, to a safe place, as under **Before any upgrade**. Label the copy `version 33`.
+3. **Save your advisory notes, if you want them.** This is the only chance before the notes are deleted. Run, with YuHaul stopped or on the copy from step 2:
+
+   ```sh
+   sqlite3 -readonly -batch -header -csv /data/yuhaul.db \
+     "SELECT a.id AS advisory_id, c.channel_id, c.channel_name, a.advisory_type, a.status,
+             a.generated_at, a.acted_upon_at, a.action_taken
+        FROM advisory a LEFT JOIN channel c ON c.id = a.channel_id
+       WHERE a.action_taken IS NOT NULL AND trim(a.action_taken) <> ''
+       ORDER BY a.acted_upon_at, a.id;" > yuhaul-advisory-notes.csv
+   ```
+
+   - Replace `/data/yuhaul.db` with your database path (`YUHAUL_DB_PATH`). Run the command with YuHaul stopped, or on the backup copy. `-readonly` makes it write nothing.
+   - The output is one CSV file with a header line. A file with only the header means there were no notes to keep.
+   - It contains your own notes and channel names from YouTube. Keep it private; YuHaul does not read it back.
+   - The command needs the `advisory` table, so it works only on a database from before this migration. If it prints `Error: in prepare, no such table: advisory` and leaves an empty file, the database was already migrated: run it on the backup copy from step 2, which keeps working for this after the upgrade.
+4. Deploy the new image.
+5. Check that the database is at version 34 and not dirty: `sqlite3 /data/yuhaul.db "SELECT version, dirty FROM schema_migrations;"` should print `34|0`. Open Insights · Channels: no channel carries a badge, and the line "These are YuHaul's own figures…" is at the top.
+
+**Rollback.** Migration `034` has no down file. An image that does not know version 34 refuses to start with `no migration found for version 34`. To roll back, stop YuHaul, restore all three files from the version 33 backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup is not in the restored database. Do not edit `schema_migrations` by hand.
+
+**Checked (2026-12-11, before merge).** The export command was run with the `sqlite3` 3.46.1 CLI on a disposable pre-migration database holding three advisories (one noted, with a comma and quotes in the channel name; one without a note; one whose note is only spaces): it exited 0 and wrote the header and exactly one row, correctly quoted. After `DROP TABLE advisory` it exited 1 with `Error: in prepare, no such table: advisory` and left an empty file. Migration test `TestMigration034RetiresChannelAdvisories` checks that the tables, settings and column are gone and every other channel value is unchanged. Not established: the export and the upgrade on a copy of the production database (ARS-022 test M3 asks for that before release).
+
+**Release gate: time the channel figures on a copy of the production database.** ARS-022 §6.4 requires this before the release ships. On a machine with Go and this branch checked out, run on a **copy** of the production database (never the live file; the command opens it read-only and applies no migration, so the version 33 backup works):
+
+```sh
+go run ./cmd/figurestiming --db=/path/to/copy/yuhaul.db --runs=10
+```
+
+It prints the median and the slowest of 10 requests for the channels table (all time, saved trend periods) and for the detail of the channel with the most videos, for example `table (all time): 10 requests, median 1.28s, slowest 1.333s`. The slowest table request must be under 2 s. A request of 2 s or more also logs `channel figures slow` to stderr. Add `--immutable` for a copy whose `-wal` file was checkpointed into the main file; without it SQLite may create empty `-wal`/`-shm` files beside the copy.
