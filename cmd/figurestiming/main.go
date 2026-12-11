@@ -118,7 +118,8 @@ func run(ctx context.Context, path string, immutable bool, runs int, channel str
 	handler := stats.NewHandler(stats.NewService(stats.NewStore(db), config.NewStore(db), nil), logger).Handler()
 
 	fmt.Fprintf(w, "database: %d videos from %d channels\n", videos, channels)
-	for _, target := range []struct{ name, path string }{
+	var tableSlowest time.Duration
+	for i, target := range []struct{ name, path string }{
 		{"table (all time)", "/api/analytics/channels"},
 		{"detail " + channel, "/api/analytics/channels/" + url.PathEscape(channel)},
 	} {
@@ -133,11 +134,26 @@ func run(ctx context.Context, path string, immutable bool, runs int, channel str
 			}
 		}
 		slices.Sort(times)
+		if i == 0 {
+			tableSlowest = times[len(times)-1]
+		}
 		fmt.Fprintf(w, "%s: %d requests, median %s, slowest %s\n", target.name, runs,
 			median(times).Round(time.Millisecond), times[len(times)-1].Round(time.Millisecond))
 	}
-	fmt.Fprintln(w, "release gate (ARS-022 §6.4): the slowest table request must be under 2s")
+	fmt.Fprintln(w, gateVerdict(tableSlowest))
 	return nil
+}
+
+// releaseGate is the ARS-022 §6.4 limit for the slowest table request.
+const releaseGate = 2 * time.Second
+
+// gateVerdict states whether the slowest table request meets the release gate.
+func gateVerdict(slowest time.Duration) string {
+	d := slowest.Round(time.Millisecond)
+	if slowest < releaseGate {
+		return fmt.Sprintf("release gate (ARS-022 §6.4): PASS: the slowest table request, %s, is under 2s", d)
+	}
+	return fmt.Sprintf("release gate (ARS-022 §6.4): FAIL: the slowest table request, %s, is not under 2s; do not release (see ARS-022 §6.4 for the next remedy)", d)
 }
 
 func median(sorted []time.Duration) time.Duration {
