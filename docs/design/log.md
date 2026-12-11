@@ -45,6 +45,41 @@ timestamp: 2026-12-11T00:00:00Z
     - (c) **AC6, wording beside YuHaul's own figures:** on Insights · Channels and the channel detail the label reads "names from YouTube ⓘ", with the popover "Channel names come from YouTube. The figures are YuHaul's own.", so the label can't be read as crediting the figures to YouTube. The same form is used where only playlist names are shown. AC6 may want to name this. Also, the design treats today's parcel placeholder as cover art for AC5 until Yu cover art ships, and the ⓘ's accessible name is "About the sources".
   - **For integration:** the postcard-stack and Yu cover-art designs (branches `feat/video-thumbnails` and `feat/yu-tv-cart-and-cover-art`) list YouTube attribution as an open gap. It is now designed here, and their §9.1 follows this entry when merged.
   - **Not verified:** the US-101 fold at 360 × 740 with the label on its own line (about 24 px) is untested, because nothing is implemented. The admin design's check 7 makes it a release check.
+- **Postcard stack and Yu cover art: rulings from the PR #40 review** (designer's decisions). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 “Just delivered — the postcard stack” and “Yu cover art”, §9.4, §13.
+  1. **Journey vs stack, option (c):** the neighbour rule is removed. A card depends only on its inputs and the library, so the Journey header shows exactly the postcard's art, with no extra read.
+     - Option (a) would have kept a visible mismatch on about 1 card in 12.
+     - Option (b) would have cost a read on every Journey.
+     - The repeat the rule prevented (the same background and item on neighbouring cards of one theme, about 1 in 12) is mild, because pose, expression, headwear and palette still differ.
+
+     Check 3's adjacency clause is gone; new check 7 compares the Journey with the postcard.
+  2. **"Chill Nation":** the walkthrough was a seeded tie (channel "chill" + "chill nation" = 2 against the route's 2). Keyword matching is now longest-first and non-overlapping, so "Chill Nation" scores 1 and drum & bass wins on the route. The same fix stops "Nu Disco", "Vital EDM" and "K-Pop" from counting twice. The walkthrough no longer names glow sticks, a house item; it says "for example … a mixer". Check 2 adds both cases.
+  3. **No doubled objects:** parts name the objects they show. Headwear that repeats an object of the item or the expression moves to the next headwear, so there are no headphones in the hand and on the head, and no shades face with sunglasses (new check 6).
+  4. **Narrow phones:**
+     - Below 400 px the picture is 128 × 72, the fan is at most 150 px wide, and the text column gets at least 120 px at 320 px.
+     - Titles wrap between words; a single word longer than the column breaks inside the word only as a last resort.
+     - "All {n} in haul {id} ›" gets its own line under the buttons below 400 px.
+     - The buttons start below the fanned stack (the 200 % zoom shot showed a card over ‹ Previous).
+     - The US-101 fold is measured with the source label on its own line. If it fails at 360 px, the picture shrinks to 128 × 72 there too.
+
+     Text under the card was rejected: it would push the first title about 130 px down and break the fold.
+  5. **For PR #41:**
+     - The stack's heading row carries "from YouTube · art by YuHaul ⓘ" (own line on phones; the fold is measured again with it), and the Journey `h1` row carries the same label.
+     - **Watch on YouTube ↗ goes on the top card only**, after channel · duration, and changes on each flip.
+     - The cards behind and the desktop next-titles list get none; each gets its link when on top.
+     - New subsection “YouTube attribution in the stack”. The attribution design on `feat/youtube-attribution-impl` already says the art label arrives with the cover art.
+  6. **User guide** (docs owner): "always gets the same picture" isn't accurate. Suggested: "The same video gets the same picture on any device. It can change if YuHaul no longer holds the video's title (titles are kept for 30 days without a refresh), if a route that delivered it is renamed, or when a new YuHaul version changes the pictures." "While YuHaul holds its title" alone would miss route renames. The design now states the inputs rule the same way.
+  - **Folded in as current truth** (#18 rule): the implementation notes become the rules.
+    - The stack reads the delivered list the Board already has, so a flip reads nothing; the "Loading…" and "Couldn't load the next postcards" states are removed.
+    - The parts are bundled SVG, with the parcel shown when a part can't be drawn.
+    - Items and headwear may be shared between themes, and backgrounds are marked night-themed.
+    - Lucia day adds snow; summer and Midsummer add nothing.
+
+    The "Implemented … notes" list, "Earlier wording" passages and the ADR-044 and attribution open items are removed, and §13 states that ADR-044 is parked.
+  - **Evidence from the coder's check, moved here from the spec:** headless Chrome at 1280 and 360 px with 0, 1, 6 and 100 deliveries, both looks, 20 Dec at dusk and 14 Apr at noon, and after pressing Next. The 360 × 740 fold kept the picture and the first title line. Not checked: a screen reader and 200 % zoom.
+  - **For the coder** (PR #40): remove the neighbour rule, add longest-first matching and the no-doubled-objects rule, and apply the < 400 px layout. Then measure the fold again with and without the source label.
+  - **For the specifier, if needed:** the stack shows Watch on YouTube for the top card only, reading BR-048 AC4's "each video shown … in a list, table, card" as each video shown as a card. Please confirm, or say if the desktop next-titles list needs its own links.
+  - Committed on `feat/just-delivered-postcards`, not `feat/yu-tv-cart`, because the rulings rewrite the §9.1 block that only that branch has.
+
 - **Implemented: the postcard stack and Yu cover art** (branch `feat/just-delivered-postcards`, stacked on `feat/yu-tv-cart`, not yet merged). Status and implementation notes in [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 “Just delivered — the postcard stack” and §9.4.
 
 - **Implemented: Yu as a TV on a cart, Classic selectable** (branch `feat/yu-tv-cart`, not yet merged). Status and implementation notes in [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §6.0. The postcard stack and the cover art are not part of this change.
