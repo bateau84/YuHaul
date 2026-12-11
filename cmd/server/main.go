@@ -220,8 +220,15 @@ func main() {
 		os.Exit(1)
 	}
 
+	// The scheduler is built here, before the handlers that report its status;
+	// it starts later, once startup recovery is done (ARS-025 §5.1).
+	sch := scheduler.NewScheduler(schedulerStore, pl, stateStore,
+		append([]scheduler.Option{scheduler.WithLogger(logger), scheduler.WithClock(scheduleClock)}, testSchedulerOptions...)...)
+
 	configHandler := config.NewHandler(configSvc, logger).
 		WithScheduleProvider(schedulerStore).
+		WithScheduleStatusProvider(sch).
+		WithClock(scheduleClock).
 		WithQuotaProvider(ledger).
 		WithAuthStatusProvider(authSvc)
 	statsHandler := stats.NewHandler(statsSvc, logger)
@@ -233,7 +240,7 @@ func main() {
 	if err := savedPlaylists.DeleteUnservable(ctx); err != nil {
 		logger.ErrorContext(ctx, "delete unservable saved playlist list failed", "error", err)
 	}
-	overview := &overviewProvider{stateStore: stateStore, ledger: ledger, queueSvc: queueSvc}
+	overview := &overviewProvider{stateStore: stateStore, ledger: ledger, queueSvc: queueSvc, schedule: sch, now: scheduleClock}
 	apiServer := server.NewServer(
 		pl,
 		broadcast,
@@ -275,7 +282,6 @@ func main() {
 
 	startup.finished(ctx, "recovered_runs", len(recovered))
 
-	sch := scheduler.NewScheduler(schedulerStore, pl, stateStore, scheduler.WithLogger(logger))
 	openProducers := func() {
 		pl.OpenProducers()
 		if err := sch.Start(ctx); err != nil {
@@ -482,6 +488,15 @@ func decodeKey(key string) ([]byte, error) {
 // Production leaves it nil.
 var testServerOptions []server.Option
 
+// scheduleClock stamps schedule saves and drives the scheduler; both must
+// read the same clock (ARS-025 §5.5). testSchedulerOptions are appended to
+// the scheduler's options. Tests that re-execute into main() replace them
+// to control time; production keeps time.Now and nil.
+var (
+	scheduleClock        = time.Now
+	testSchedulerOptions []scheduler.Option
+)
+
 func withTestServerOptions() server.Option {
 	return func(s *server.Server) {
 		for _, o := range testServerOptions {
@@ -556,6 +571,12 @@ type overviewProvider struct {
 	stateStore *state.Store
 	ledger     *quota.Ledger
 	queueSvc   *queue.Service
+	// schedule feeds schedule_status, the same object GET /api/settings
+	// serves (ARS-025 §2). Nil leaves it null.
+	schedule interface {
+		Status(ctx context.Context, now time.Time) (scheduler.Status, error)
+	}
+	now func() time.Time
 }
 
 func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, error) {
@@ -616,13 +637,27 @@ func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, erro
 	}
 	timings.PendingDeferredCount = len(pendingDeferred)
 
+	var scheduleStatus *scheduler.Status
+	if o.schedule != nil {
+		now := time.Now
+		if o.now != nil {
+			now = o.now
+		}
+		st, err := o.schedule.Status(ctx, now())
+		if err != nil {
+			return nil, fmt.Errorf("overview: schedule status: %w", err)
+		}
+		scheduleStatus = &st
+	}
+
 	return &server.Overview{
-		LastRun:       lastRun,
-		RunsToday:     runsToday,
-		Quota:         quotaResp,
-		ErrorCount:    len(activeErrors),
-		DeferredCount: len(pendingDeferred),
-		Timings:       &timings,
+		LastRun:        lastRun,
+		RunsToday:      runsToday,
+		Quota:          quotaResp,
+		ErrorCount:     len(activeErrors),
+		DeferredCount:  len(pendingDeferred),
+		ScheduleStatus: scheduleStatus,
+		Timings:        &timings,
 	}, nil
 }
 

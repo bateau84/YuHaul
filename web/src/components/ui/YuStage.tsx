@@ -13,7 +13,8 @@ import {
   useYuPrefs,
 } from '../../yu/prefs'
 import { skyForTime, type SkyState } from '../../yu/sky'
-import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, withGreeting, type BubbleData } from '../../yu/speech'
+import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, scheduleBubble, withGreeting, type BubbleData } from '../../yu/speech'
+import { scheduleNeedsYou } from '../../lib/schedule'
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
 import { useFlourish } from '../../yu/flourish'
@@ -170,6 +171,7 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
 function depotLead(mood: Mood | null, depot: Overview | null, account: AccountNeed | null, speaksForErrors: boolean): BubbleData[] {
   if (mood === 'needs-you') {
     if (account) return [accountBubble(account)]
+    if (depot && scheduleNeedsYou(depot.schedule_status)) return [scheduleBubble(depot.schedule_status!)]
     return speaksForErrors ? [] : boardBubbles('needs-you', { errorCount: depot?.error_count })
   }
   if (!depot || (mood !== 'stuck' && mood !== 'hauling' && mood !== 'out-of-fuel')) return []

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/bateau84/YuHaul/internal/auth"
 	"github.com/bateau84/YuHaul/internal/channeltrend"
@@ -17,10 +18,17 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
-// ScheduleProvider reads and writes the user-configured run schedule.
+// ScheduleProvider reads and saves the user-configured run schedule.
 type ScheduleProvider interface {
 	GetSchedule(ctx context.Context) (*scheduler.Schedule, error)
-	SetSchedule(ctx context.Context, sch *scheduler.Schedule) error
+	SaveSchedule(ctx context.Context, u scheduler.ScheduleUpdate, now func() time.Time) (bool, error)
+}
+
+// ScheduleStatusProvider reports the schedule's state, next start and zone,
+// and checks a browser's zone (ARS-025 §2, §4).
+type ScheduleStatusProvider interface {
+	Status(ctx context.Context, now time.Time) (scheduler.Status, error)
+	CheckZone(ctx context.Context, name string, now time.Time) (scheduler.ZoneCheck, error)
 }
 
 // QuotaProvider reads and writes the configured daily API quota limit.
@@ -39,8 +47,10 @@ type Handler struct {
 	service          *Service
 	logger           *slog.Logger
 	scheduleProvider ScheduleProvider
+	scheduleStatus   ScheduleStatusProvider
 	quotaProvider    QuotaProvider
 	authProvider     AuthStatusProvider
+	now              func() time.Time
 }
 
 // NewHandler returns a config-version HTTP handler.
@@ -48,7 +58,22 @@ func NewHandler(service *Service, logger *slog.Logger) *Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Handler{service: service, logger: logger}
+	return &Handler{service: service, logger: logger, now: time.Now}
+}
+
+// WithClock sets the clock that stamps schedule saves and status reads. The
+// scheduler must use the same clock (ARS-025 §5.5).
+func (h *Handler) WithClock(now func() time.Time) *Handler {
+	if now != nil {
+		h.now = now
+	}
+	return h
+}
+
+// WithScheduleStatusProvider wires schedule_status and the zone check.
+func (h *Handler) WithScheduleStatusProvider(p ScheduleStatusProvider) *Handler {
+	h.scheduleStatus = p
+	return h
 }
 
 // WithScheduleProvider wires the schedule source used by GET /api/settings.
@@ -83,6 +108,7 @@ func (h *Handler) Handler() http.Handler {
 	mux.HandleFunc("GET /api/settings/duplicate-threshold", h.handleGetThreshold)
 	mux.HandleFunc("PUT /api/settings/duplicate-threshold", h.handleSetThreshold)
 	mux.HandleFunc("PUT /api/settings/initial-upload-lookback", h.handleSetInitialUploadLookback)
+	mux.HandleFunc("GET /api/settings/schedule-zone-check", h.handleScheduleZoneCheck)
 	return mux
 }
 
@@ -348,6 +374,7 @@ func (h *Handler) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 
 	var body struct {
 		Schedule           *string  `json:"schedule"`
+		ScheduleZone       *string  `json:"schedule_zone"`
 		QuotaLimit         *int     `json:"quota_limit"`
 		DuplicateThreshold *float64 `json:"duplicate_threshold"`
 		DuplicateBehavior  *string  `json:"duplicate_behavior"`
@@ -372,15 +399,27 @@ func (h *Handler) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.Schedule != nil && h.scheduleProvider != nil {
-		expr := *body.Schedule
-		if expr != "" {
-			if _, err := scheduler.ParseSchedule(expr); err != nil {
-				writeError(w, http.StatusBadRequest, "invalid schedule expression")
-				return
-			}
+	if body.Schedule != nil && *body.Schedule != "" {
+		if _, err := scheduler.ParseSchedule(*body.Schedule, time.UTC); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid schedule expression")
+			return
 		}
-		if err := h.scheduleProvider.SetSchedule(ctx, &scheduler.Schedule{Expression: expr, Enabled: expr != ""}); err != nil {
+	}
+	if body.ScheduleZone != nil {
+		if _, err := scheduler.ValidZoneName(*body.ScheduleZone); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_setting", "field": "schedule_zone", "reason": "unknown_time_zone"})
+			return
+		}
+	}
+	if body.QuotaLimit != nil && *body.QuotaLimit < 0 {
+		writeError(w, http.StatusBadRequest, "quota_limit must be non-negative")
+		return
+	}
+	// Every field is valid; nothing has been written yet (ARS-025 §3 step 2).
+
+	if (body.Schedule != nil || body.ScheduleZone != nil) && h.scheduleProvider != nil {
+		u := scheduler.ScheduleUpdate{Expression: body.Schedule, Zone: body.ScheduleZone}
+		if _, err := h.scheduleProvider.SaveSchedule(ctx, u, h.now); err != nil {
 			h.logger.ErrorContext(ctx, "set schedule failed", "error", err)
 			writeError(w, http.StatusInternalServerError, "failed to update schedule")
 			return
@@ -388,10 +427,6 @@ func (h *Handler) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if body.QuotaLimit != nil && h.quotaProvider != nil {
-		if *body.QuotaLimit < 0 {
-			writeError(w, http.StatusBadRequest, "quota_limit must be non-negative")
-			return
-		}
 		if err := h.quotaProvider.SetDailyLimit(ctx, *body.QuotaLimit); err != nil {
 			h.logger.ErrorContext(ctx, "set quota limit failed", "error", err)
 			writeError(w, http.StatusInternalServerError, "failed to update quota limit")
@@ -449,6 +484,15 @@ func (h *Handler) settingsResponse(ctx context.Context) (map[string]any, error) 
 		}
 	}
 
+	var scheduleStatus *scheduler.Status
+	if h.scheduleStatus != nil {
+		st, err := h.scheduleStatus.Status(ctx, h.now())
+		if err != nil {
+			return nil, err
+		}
+		scheduleStatus = &st
+	}
+
 	quotaLimit := 0
 	if h.quotaProvider != nil {
 		limit, err := h.quotaProvider.DailyLimit(ctx)
@@ -495,6 +539,7 @@ func (h *Handler) settingsResponse(ctx context.Context) (map[string]any, error) 
 		"channel_trend_recent_days":  trendRecent,
 		"channel_trend_earlier_days": trendEarlier,
 		"schedule":                   schedule,
+		"schedule_status":            scheduleStatus,
 		"initial_upload_lookback":    initialLookback,
 		"quota_limit":                quotaLimit,
 		"duplicate_threshold":        threshold,
@@ -505,6 +550,28 @@ func (h *Handler) settingsResponse(ctx context.Context) (map[string]any, error) 
 		"authorization_state":  authorizationState,
 		"authorization_reason": authorizationReason,
 	}, nil
+}
+
+// handleScheduleZoneCheck tells the web whether a browser's zone is usable
+// for the schedule and whether it would change any scheduled instant.
+func (h *Handler) handleScheduleZoneCheck(w http.ResponseWriter, r *http.Request) {
+	zone := r.URL.Query().Get("zone")
+	if zone == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_setting", "field": "zone", "reason": "missing"})
+		return
+	}
+	if h.scheduleStatus == nil {
+		writeError(w, http.StatusServiceUnavailable, "schedule not available")
+		return
+	}
+	c, err := h.scheduleStatus.CheckZone(r.Context(), zone, h.now())
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "schedule zone check failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "failed to check time zone")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, c)
 }
 
 // wholeDays reports whether an optional JSON number is a whole number of days

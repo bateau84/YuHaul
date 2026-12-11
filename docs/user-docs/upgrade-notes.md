@@ -24,6 +24,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.5.2` (`e8b84be`, saved playlist list) to `v1.7.2` (`736d934`) | 33 | [Database version 33](#database-version-33-saved-playlist-list-v152) |
 | `v1.8.0` (`ff9f049`, channel figures without advisories, PR #25) | 34 | [Database version 34](#database-version-34-channel-advisories-retired-v180) |
 | `v1.8.1` (`7e49e1e`, discovery survives temporary YouTube faults, PR #26) and `v1.8.2` (`e094b89`, no migration) | 35 | [Database version 35](#database-version-35-discovery-keeps-what-it-found-v181) |
+| Unreleased (branch `feat/schedule-browser-timezone-impl`, schedule time zone) | 35 (no migration) | [Schedule time zone](#schedule-time-zone-no-database-change-unreleased) |
 
 The release-to-version mapping was read from the migration files in each tag on 2026-12-09, and for `v1.5.0` to `v1.8.1` on 2026-12-11. Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
@@ -306,6 +307,22 @@ go run ./cmd/figurestiming --db=/path/to/copy/yuhaul.db --runs=10
 ```
 
 It prints the median and the slowest of 10 requests for the channels table (all time, saved trend periods) and for the detail of the channel with the most videos, for example `table (all time): 10 requests, median 1.28s, slowest 1.333s`, and ends with a verdict line: `release gate (ARS-022 §6.4): PASS: the slowest table request, 1.333s, is under 2s`, or `FAIL: … is not under 2s; do not release`. The slowest table request must be under 2 s. The exit status says the same: **0** for PASS, **3** for FAIL, **1** if the timing could not run (for example a wrong path). **Status: met.** The owner ran it on 2026-12-11 on the production database (106,555 videos from 87 channels): table median 482 ms, slowest 861 ms; detail median 84 ms, slowest 92 ms; `PASS`. A request of 2 s or more also logs `channel figures slow` to stderr. Add `--immutable` for a copy whose `-wal` file was checkpointed into the main file; without it SQLite may create empty `-wal`/`-shm` files beside the copy.
+
+## Schedule time zone: no database change (unreleased)
+
+Written on 2026-12-11 for the branch `feat/schedule-browser-timezone-impl` ([BR-016](../requirements/requirements/br-016-configurable-scheduled-runs.md) AC7, [ADR-043](../architecture/decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md), [ARS-025](../architecture/spec/ars-025-schedule-zone-settings-and-next-run-api.md)). It adds no migration: the database stays at version 35, and no backup beyond the one in **Before any upgrade** is needed for this change.
+
+**What changes.** The schedule's times of day can follow a time zone you choose from your browser. The choice is two new rows in the existing `scheduler_settings` table: `schedule_zone` (for example `Europe/Oslo`) and `schedule_saved_at` (when the schedule, its on/off state or its zone last changed). Settings → Schedule shows which zone is in use and when the next haul is; the Board shows "Next haul …" under its header.
+
+**Nothing changes until you save a zone.** After the upgrade no zone is saved, so cron times are still read in the server's time zone (UTC in the published image), exactly as before, and Settings says "Times are in the server's time zone (UTC). YuHaul uses it until you choose a time zone for the schedule and save." One difference applies only to a server whose own zone has daylight saving (not the published image): a time in the skipped hour now runs once at the end of the gap, and a time in the repeated hour runs once, at its first occurrence.
+
+**How to switch.** Open **Settings → Schedule** in a browser set to the zone you want, tick **Use this browser's time zone ({zone})** and press **Save schedule**. Scheduled times that have already passed at that moment are skipped, including after a restart, so saving never starts a haul; the first haul is the next scheduled time after the save. Saving the schedule from another browser later does not change the zone unless that box is ticked there.
+
+**If scheduled hauls stop.** If the saved zone can't be loaded (for example after rolling back to a build that cannot read it), YuHaul does not fall back to the server's zone: cron hauls stop, Settings and the Board say "Scheduled hauls are stopped", and the log has `scheduler: saved schedule zone cannot be loaded` on every check. Haul Now still works, and an `@every` schedule keeps running. Tick the box in a browser with a recognised zone and save to start them again.
+
+**Rollback.** Start the older image. It ignores the two new rows, so the schedule goes back to the server's zone. Starting this build again restores the saved zone.
+
+**Checked (2026-12-11, before release).** The real server binary was run against disposable databases with `TZ=UTC` and a test clock: the 06:30 Oslo switch, a restart, the Oslo clock-change nights of 28 March and 31 October 2027, and the stopped states. Settings and the Board were checked in headless Chrome at 1280 and 360 px. Not run: a production upgrade, a screen reader, or 200 % zoom.
 
 ## Database version 35: discovery keeps what it found (`v1.8.1`)
 

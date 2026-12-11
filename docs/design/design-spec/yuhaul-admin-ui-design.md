@@ -11,7 +11,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 **Presentation amended 2026-12-09:** the [Depot Board redesign](depot-board-redesign.md) replaces this interface's navigation, layout and visual semantics, and applies a defined vocabulary substitution to its copy (for example "run" becomes "haul" and "Run Now" becomes "Haul Now"). Behavior, states, refusals, confirmations, recovery and all other copy in this document remain authoritative.
 
-**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-024; US-017 superseded on 2026-12-11) and Scenarios (SC-001 to SC-011) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-25), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
+**How this specification is organized.** It is the single, current design for the YuHaul web admin interface. Experience Context and the Workflow Map explain who it is for and which workflows it serves. User Stories (US-001 to US-025; US-017 superseded on 2026-12-11) and Scenarios (SC-001 to SC-012) state the human goals and concrete journeys. Since 2026-12-09 each story and scenario is its own file under [user-stories/](../user-stories/us-001-connect-youtube-account.md) and [scenarios/](../scenarios/sc-001-morning-coffee-check-in.md), with its text unchanged; the two sections below list them. The Behavioral Specification first defines every view (“Views”), then gives the detailed behavior of each feature in its own section, then the shared states, transitions, focus, layout and responsive rules. Accessibility Requirements, Visual Semantics, Design Decisions (DD-1 to DD-29), Open Design Questions and the accepted authorities (“Derived from”) follow. Four amendments that used to live in separate files were folded into this document on 2026-12-09: [route identity](amendment-route-uuid-identity-duplicate-names.md), [list fetch errors](amendment-list-fetch-error-handling.md), [corpus import](amendment-corpus-import-sqlite-reconciliation.md) and [corpus import recency](amendment-settings-corpus-import-recency-display.md). Those files remain only as superseded records. Sections that record a dated change keep their date and their implementation-status notes as written at that time; a status note is not current release evidence.
 
 ### Experience Context
 
@@ -124,6 +124,10 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 - [US-021: Review Configuration Changes](../user-stories/us-021-review-configuration-changes.md)
 
+#### Scheduling
+
+- [US-025: Hauls start at the time I mean](../user-stories/us-025-hauls-start-at-the-time-i-mean.md) (2026-12-11)
+
 #### Privacy and Terms
 
 - [US-024: Know and agree to what YuHaul does with my data](../user-stories/us-024-know-and-agree-to-what-yuhaul-does-with-my-data.md) (2026-12-11)
@@ -147,6 +151,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 - [SC-009: Is this channel worth it? (Desktop and phone)](../scenarios/sc-009-is-this-channel-worth-it.md)
 - [SC-010: Choosing a keeper playlist (Desktop)](../scenarios/sc-010-choosing-a-keeper-playlist.md)
 - [SC-011: Agreeing before first use and after a change (Phone and desktop)](../scenarios/sc-011-agreeing-before-first-use-and-after-a-change.md)
+- [SC-012: The 06:00 haul that ran at 07:00 (Desktop, then a phone abroad)](../scenarios/sc-012-the-six-oclock-haul-that-ran-at-seven.md) (2026-12-11)
 
 ---
 
@@ -372,7 +377,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
 
 **View: Settings** — System configuration; user job: configure scheduling, quota limits, account, data management, keeper playlists, the channel trend, and see the terms and privacy agreement.
 - **Regions:**
-  - Schedule region: cron-like schedule configuration
+  - Schedule region: cron-like schedule configuration with an explicit Save, the schedule's time zone, the next haul in the schedule zone and this browser's zone, and "Use this browser's time zone" (2026-12-11; see “Settings → Schedule and Its Time Zone”)
   - Discovery region: initial upload lookback (see Initial Upload Lookback — Settings)
   - Quota region: API quota limits, current usage, and quota ledger
   - Account region: usable access, renewal and recovery status; connect/reconnect when appropriate (see Account Access — Automatic Renewal and Safe Recovery)
@@ -382,7 +387,7 @@ Derived from the 32 acceptance criteria. Each workflow names the surfaces and en
   - Duplicate detection region: fuzzy matching threshold configuration
   - Data region: historical corpus import, data management, and the last corpus import time (see “Historical Corpus Import and Recency — Settings”)
   - Danger zone region: disconnect account
-- **Components:** Schedule form, initial upload lookback field with its own Save button, quota display with ledger breakdown, account status card, keeper playlist list and picker with the keeper-check limit, channel trend period inputs, terms and privacy links, threshold slider with numeric display and explanation, import controls, danger action buttons
+- **Components:** Schedule form with its own Save button and the browser time zone checkbox, initial upload lookback field with its own Save button, quota display with ledger breakdown, account status card, keeper playlist list and picker with the keeper-check limit, channel trend period inputs, terms and privacy links, threshold slider with numeric display and explanation, import controls, danger action buttons
 
 #### Route Identity — Short UUID Beside Every Route Name
 
@@ -1947,6 +1952,138 @@ For Deferred/Failed in simulations, visible adjacent explanation is respectively
 
 **Decision:** A bounded wording/precedence amendment wins over (a) globally preferring `final_outcome`, which erases genuine production lifecycle meaning, and (b) a disclaimer alone, which leaves false badges and execution headings intact. No new layout or brand direction is needed. Evidence: reviewer browser artifact `/tmp/opencode/followup-authority/browser-result.json` plus inspected RunDetailView, DecisionDetailView, outcome helper and response types. This design amendment is not a browser conformance approval; production code and post-fix browser/assistive-technology verification remain outstanding.
 
+#### Settings → Schedule and Its Time Zone
+
+**Status and scope (accepted design, 2026-12-11; implemented on branch `feat/schedule-browser-timezone-impl`, not yet merged: `web/src/components/ScheduleSettings.tsx`, wording in `web/src/lib/schedule.ts`; checked in headless Chrome at 1280 and 360 px; screen reader and 200 % zoom not checked).** Realizes [BR-016](/docs/requirements/requirements/br-016-configurable-scheduled-runs.md) AC6 and AC7 (owner decision of 2026-12-11: the schedule follows the browser's time zone) for Settings → Schedule, and the "Next haul" time on the Board and in Yu's Ready bubble ([Depot Board redesign](depot-board-redesign.md) §6.3, §9.1). It replaces the Schedule card's save-on-blur with an explicit Save. Copy is written in the Depot Board vocabulary ("haul"). Dates and times use the browser's locale, as everywhere else. The architect owns how the schedule zone is stored, recognised and reported; what the page needs is listed at the end. Story and scenario: [US-025](../user-stories/us-025-hauls-start-at-the-time-i-mean.md), [SC-012](../scenarios/sc-012-the-six-oclock-haul-that-ran-at-seven.md).
+
+**Walkthrough.** The owner's container runs in UTC, and their "06:00" haul has been starting at 07:00 Oslo time. After the upgrade they open Settings → Schedule. The field still says `0 6 * * *`. Under it: "Times are in the server's time zone (UTC). YuHaul uses it until you choose a time zone for the schedule and save." and "Next haul: tomorrow at 06:00 (UTC). In this browser's time zone, Europe/Oslo, that is tomorrow at 07:00." The second line explains the 07:00 hauls. Below is a checkbox, **Use this browser's time zone (Europe/Oslo)**. They tick it. The zone line adds "After you save, the schedule's times of day will be Europe/Oslo time (UTC+01:00 now).", and "Not saved yet." appears beside **Save schedule**. At 06:30 they press it. The card says "Saved. Times are now in Europe/Oslo. The next haul is today at 12:00." No haul starts: 06:00 Oslo time has just passed and is skipped. The Board now says "Next haul today at 12:00", and Yu says "All quiet. Next haul at 12:00." In February, on a trip to New York, they open the Board and read "Next haul tomorrow at 00:00 · America/New_York time". Settings still says "Times are in Europe/Oslo (UTC+01:00 now)" and offers **Use this browser's time zone (America/New_York)**, unticked. They fix a typo in the schedule and save; the zone stays Europe/Oslo, because they did not tick the box.
+
+**Words used.** *Schedule zone*: the time zone the schedule's times of day are in. On screen it is always named: an IANA name such as `Europe/Oslo`, "UTC", or "server time" when the server's zone has no known name. *This browser's time zone*: the IANA zone the viewing browser reports. A *UTC offset* is written `UTC+01:00`, `UTC-05:00` or `UTC+05:30`. The zones `UTC` and `Etc/UTC` are written "UTC" and get no offset.
+
+**Day and time format** (shared with the Board and Yu). A future time is written "{day} at {clock}", computed in the zone being described: "today at 06:00", "tomorrow at 06:00", otherwise the locale's short weekday, day and month, with the year only when it differs from the current year ("Fri 19 Dec at 06:00"). "Today" and "tomorrow" are that zone's dates, so one instant can read "tomorrow at 06:00" in Oslo and "today at 21:00" in Los Angeles; both are correct. {clock} uses the locale's hours and minutes (`toLocaleTimeString` with 2-digit hour and minute, as in Yu's bubbles). Each time is a `time` element whose `datetime` is the instant with its offset.
+
+**Content, in reading order.** The card keeps the heading "Schedule" (`h2`) and gets the anchor `#schedule`, which the Board links to.
+
+1. Label "Cron expression" (unchanged) and the text field (autocomplete off, spellcheck off).
+2. Muted hint, referenced by the field's `aria-describedby`: "Five fields: minute, hour, day of month, month, day of week. For example, 0 6 * * * is 06:00 every day and 0 */6 * * * is every 6 hours from midnight. @every 6h repeats every 6 hours. Leave the field empty to turn scheduling off."
+3. **The zone line** (see the first table below).
+4. **The next haul line** (see the second table below).
+5. **The browser zone control**: the checkbox, or one sentence explaining why it is not offered (third table).
+6. The button **Save schedule**, then "Not saved yet." while the form differs from what is saved, then one message line.
+7. Muted note: "Saving never starts a haul. When you change the schedule or its time zone, scheduled times that have already passed are skipped, and the first haul is the next scheduled time after you save." *(Amended 2026-12-11; earlier: "Saving never starts a haul. Scheduled times that have already passed are skipped. The first haul is the next scheduled time after you save." Only a save that changes the expression, the on/off flag or the zone counts, BR-016 AC7.6 and ARS-025 §1.1.)*
+
+When scheduled hauls can't start (`schedule_status.state` is `zone_unavailable`, `no_upcoming_time` or `expression_invalid`), a **warning block** sits directly under the heading, before item 1; see "When scheduled hauls can't start" below.
+
+**The zone line** (states the schedule zone as saved; BR-016 AC7.2, AC7.3):
+
+| Saved state | Zone line |
+|---|---|
+| A schedule zone is saved, for example `Europe/Oslo` | "Times are in Europe/Oslo (UTC+01:00 now)." For `UTC`: "Times are in UTC." |
+| None saved yet (an existing installation), server zone has an IANA name | "Times are in the server's time zone, Europe/Berlin (UTC+01:00 now). YuHaul uses it until you choose a time zone for the schedule and save." For a server in `UTC` or `Etc/UTC`: "Times are in the server's time zone (UTC). YuHaul uses it until …" |
+| None saved yet, server zone has no known name | "Times are in server time (UTC+00:00 now). YuHaul uses it until you choose a time zone for the schedule and save." |
+| The saved zone can't be loaded on this server (`zone_unavailable`) | "Times are in Europe/Oslo, which this YuHaul server can't load." No offset. |
+| The read does not report the zone facts | "The schedule's time zone is unavailable. Reload Settings." No checkbox. The expression can still be saved. |
+| The checkbox is ticked (any state above) | The line above, then "After you save, the schedule's times of day will be {browser zone} time (UTC+01:00 now)." |
+| The expression is `@every …` | The line above, then "This schedule repeats at a fixed interval, so the time zone doesn't change when it runs." |
+
+The offset is the one in effect now ("now" because daylight saving changes it). It comes from the server's read when the read supplies it, otherwise the browser computes it for the named zone; if neither can, the parenthesis is left out. The offset of unnamed "server time" must come from the server.
+
+**The next haul line** (BR-016 AC6, AC7.2):
+
+| State | Next haul line |
+|---|---|
+| Scheduling on, next time known, this browser's clock shows the same time at that instant (same zone, or an equivalent one such as Europe/Berlin) | "Next haul: tomorrow at 06:00 (Europe/Oslo)." |
+| Same, this browser's clock shows a different time at that instant (its UTC offset then differs from the offset in `next_run_at`) | "Next haul: tomorrow at 06:00 (Europe/Oslo). In this browser's time zone, America/New_York, that is tomorrow at 00:00." With an unnamed browser zone: "…In this browser's local time, that is …". With unnamed server time as the schedule zone, the label is "(server time)". |
+| Scheduling off (empty expression saved) | "Scheduling is off. No haul is scheduled." |
+| `zone_unavailable` (scheduling on) | "No haul is scheduled while the time zone can't be loaded." |
+| `no_upcoming_time` | "No haul is scheduled: this schedule doesn't match any date and time in the next 12 months." |
+| `expression_invalid` | "No haul is scheduled: the saved schedule isn't valid." |
+| Scheduling on, next time not reported | No line. The zone line still shows. |
+| The field or the checkbox differs from what is saved | The saved line, then "This is for the saved schedule. It changes when you save." The page never predicts the time of an unsaved schedule. |
+
+The time is when the next scheduled start is due, not a promise that it will start (quota and an active haul still apply; BR-016 AC4d). No wording here promises a start.
+
+**The browser zone control** (BR-016 AC7.1):
+
+| Situation | Shown |
+|---|---|
+| A zone is saved; the browser reports a recognised zone that keeps different time from it (`equivalent_to_schedule_zone: false`) | Checkbox, unticked: **Use this browser's time zone ({browser zone})** |
+| A zone is saved; the browser reports a recognised zone with another name that keeps the same time for the next ten years (`equivalent_to_schedule_zone: true`, for example Europe/Berlin with Europe/Oslo saved, or Asia/Calcutta with Asia/Kolkata) | No checkbox. Sentence: "This browser's time zone, Europe/Berlin, keeps the same time as Europe/Oslo, so there's nothing to change." The zone line still names the saved zone, so the owner sees which one is in use. *(2026-12-11, DD-29)* |
+| No schedule zone saved yet, the browser reports a recognised zone | The same checkbox, **even when it is equivalent to the server's zone or is the same zone**: saving makes the choice explicit and durable, so the schedule no longer follows the server if its zone changes later (DD-29) |
+| The browser's zone has the same name as the saved schedule zone | Nothing |
+| The saved zone can't be loaded (`equivalent_to_schedule_zone: null`) and the browser reports a recognised zone | The checkbox (it is the way out; see "When scheduled hauls can't start") |
+| The browser reports no zone | "This browser doesn't report its time zone, so it can't set the schedule's time zone. Open Settings in another browser to change it." |
+| The browser reports a zone YuHaul doesn't recognise | "This browser's time zone ({reported name}) isn't one YuHaul recognises, so it can't be used for the schedule." The name is shown as plain text, cut to 64 characters. |
+
+The browser's zone is read when Settings opens and again when the page becomes visible after being hidden. If it changed while the box was ticked, the box is unticked and its label updated; nothing is announced, and nothing was saved yet.
+
+**When scheduled hauls can't start** (2026-12-11; [BR-016](/docs/requirements/requirements/br-016-configurable-scheduled-runs.md) AC7.8, "scheduled hauls never stop silently": Settings and the Board say they are stopped and why; ARS-025 `schedule_status.state`, whose values are `on`, `off`, `zone_unavailable`, `expression_invalid` and `no_upcoming_time`, decided in that order after `off`). `on` and `off` are the ordinary states above. Three states mean the schedule is on but no scheduled haul will start; the first two were asked for in review and the third is a legacy case. Both can only be fixed by the owner, so the card leads with them and the Board and Yu say so (Depot Board redesign §6.2, §6.3, §9.1). Haul Now is not affected.
+
+*`zone_unavailable`: the saved zone can't be loaded on this server* (for example after going back to an older YuHaul version than the one that saved the zone). The server never falls back to another zone, so scheduled hauls are stopped. Warning block, under the heading: a "▲" and the bold first sentence, then the rest, in the warning style (text, not colour alone):
+
+> **Scheduled hauls are stopped.** This YuHaul server can't load the schedule's time zone, Europe/Oslo, so no scheduled haul starts. Haul Now still works.
+
+Then one recovery sentence, chosen by what this browser can do:
+
+| This browser | Recovery sentence | Control |
+|---|---|---|
+| Reports a recognised zone that differs from the saved one | "To start them again, tick Use this browser's time zone ({browser zone}) below and save. Hauls missed while they were stopped aren't made up." | The checkbox, as usual |
+| Reports the saved zone itself (the zone check also says it isn't recognised) | "This browser is set to that same time zone, so it can't fix this. Open Settings in a browser set to another time zone and use its zone, or run a YuHaul version that can load Europe/Oslo, such as the one that saved it." | None; the browser-zone sentence in item 5 is left out, because the block already says it |
+| Reports no zone, or another zone YuHaul doesn't recognise | "This browser's time zone can't be used either. Open Settings in a browser set to a time zone YuHaul recognises, or run a YuHaul version that can load Europe/Oslo." | None; item 5 keeps its own sentence |
+
+"Aren't made up" is true for the save path (a changed zone skips earlier times, AC7.6); it is not said for the version path, because a restart may make one catch-up haul (AC4).
+
+*`no_upcoming_time`: the expression matches no time within a year*, for example `0 0 31 2 *` (31 February). Warning block:
+
+> **Scheduled hauls are stopped.** This schedule doesn't match any date and time in the next 12 months, so it never comes round. Check the day of month, month and day of week, then save. For example, 0 6 * * * is 06:00 every day.
+
+The field is described by this block (`aria-describedby` adds it), but it is not `aria-invalid`: the expression is valid, it just never comes round.
+
+*`expression_invalid`: the saved expression doesn't parse* (only a value saved before validation existed). Warning block:
+
+> **Scheduled hauls are stopped.** The saved schedule, "{expression}", isn't one YuHaul understands. Enter a valid schedule, such as 0 6 * * * for 06:00 every day, and save.
+
+The field shows the saved text and is `aria-invalid`, described by the hint and the block. It is treated like `no_upcoming_time` on the Board and by Yu (Depot Board redesign §6.3, §9.1): a calm mood with a "▲" line, because nothing broke; the value never ran.
+
+*All three states:*
+- The block is shown when the page loads in that state and stays until a save or a fresh read ends it. It is not a live region: content present at load is read in order, after the `h2`. Changes caused by a save are announced by the save message below.
+- **Saves.** A save that ends the state: "Saved. Times are now in {zone}. Scheduled hauls start again; the next is today at 12:00." (zone fixed) or "Saved. The next haul is tomorrow at 06:00." (expression fixed), as a polite status; the block disappears. A save that leaves or causes such a state: "Saved, but scheduled hauls are still stopped: this server can't load Europe/Oslo." or "Saved, but scheduled hauls are stopped: this schedule doesn't match any time in the next 12 months." (`expression_invalid` can't follow a save, because the save validates the expression.) These "Saved, but" messages are alerts, because the person must notice that what they saved won't run; focus ends in the field, as after any save.
+- **Arriving to fix it.** The Board line and Yu's [Fix the schedule] open `/settings#schedule`. Once Settings has loaded, focus moves to the warning block (`tabindex="-1"`), or to the "Schedule" heading if the state has meanwhile ended. On Settings itself, [Fix the schedule] in Yu's bubble moves focus the same way.
+- **Scheduling off** (`state = off`): none of these states applies and there is no block; `off` is decided first, so the page can't tell whether a saved zone would load. If it doesn't, the save that turns scheduling on answers "Saved, but scheduled hauls are still stopped: …" and the block appears.
+- **Any other `state` value** than `on`, `off` and the three above (a newer server than this page): treated like `zone_unavailable`, "not starting, reason unknown", as ARS-025 §2 and §8 require, never as silence (AC7.8). Warning block: "**Scheduled hauls are stopped.** The reason is unknown: YuHaul reported one this page doesn't recognise. Reload the page; if this stays, YuHaul's log says why." Zone line as usual; next haul line: "No haul is scheduled. The reason is unknown." On the Board: "▲ Scheduled hauls stopped: reason unknown". Yu stays calm: "All quiet, but scheduled hauls are stopped, and I don't know why." [Open schedule]. It is not Needs you, because nobody can tell whether the owner can fix an unknown cause; the ▲ line and the bubble keep it visible. A read with no `state` at all (a server older than ARS-025) follows `enabled` and `next_run_at` as before. *(Amended 2026-12-11; first "treated as no state: the next haul line follows `next_run_at`, and with none, no line", which would have been silent; then reworded to say "reason unknown".)*
+
+**States and interactions.**
+
+| State or action | What the person sees | Resulting state |
+|---|---|---|
+| Idle, nothing changed | Save schedule disabled; no "Not saved yet." | — |
+| Edits the field or ticks the box | Save enabled; "Not saved yet." beside it; the next haul line adds "This is for the saved schedule…"; a ticked box adds its zone-line sentence. Unticking and undoing the edit returns to idle | Draft (page state only) |
+| Leaves the page, reloads, or another Settings card saves | The draft is dropped or kept as page state, as for the lookback. Another card's save sends neither the draft nor the saved schedule. Only a save that changes the expression, the on/off flag or the zone counts as a schedule save and skips passed times (BR-016 AC7.6, ARS-025 §1.1), so resending an unchanged schedule would skip nothing; it is still not sent, because a schedule read before another tab or browser saved a new one would be a change, and would silently put the old one back. There is no leave guard, as elsewhere in Settings. *(Amended 2026-12-11; earlier this row said a resent schedule "would count as a schedule save that skips passed times".)* | — |
+| Presses Save schedule or Enter in the field | Button "Saving…" and disabled, field read-only, form busy. One request sends the expression, and the browser zone only when the box is ticked | Saving |
+| Saved | The field shows the expression the server returns; the zone line, next haul line and checkbox follow the new saved state (the box disappears when the browser's zone is now the schedule zone). Message, polite status: "Saved. Times are now in Europe/Oslo. The next haul is today at 12:00." The middle sentence appears only when the zone changed, the last only when a next time is reported; with scheduling turned off: "Saved. Scheduling is off." No toast (toasts are live regions too and would announce twice). Focus ends in the field | Idle |
+| Refused: the expression is not valid | "Not saved. YuHaul doesn't understand this schedule. Use five fields, such as 0 6 * * * for 06:00 every day, or @every 6h. Nothing was changed." The field is `aria-invalid`, described by the hint and the message, and takes focus; the text and a ticked box are kept; the message clears at the next edit | Draft |
+| Refused: the browser's zone is not recognised | "Not saved. YuHaul doesn't recognise this browser's time zone ({zone}), so nothing was changed. Times are still in {saved zone label}." The checkbox is replaced by the "isn't one YuHaul recognises" sentence. An edited expression stays in the field and can be saved alone. Focus moves to the message (`tabindex="-1"`), because the control it describes is gone | Draft without the zone, or idle |
+| Outcome unknown (network failure, timeout, any other failure) | "Could not confirm the save. The schedule and its time zone may or may not have changed. Press Save schedule to try again, or reload Settings to check." Focus moves to the field, Save stays enabled. Saving the same values again is safe: it starts no haul | Draft |
+| Double press, Enter during saving | Ignored while saving; one request | Saving |
+
+"Not saved." and "Could not confirm the save." use form-error styling with their text prefix, never colour alone. "Saved." uses the success style.
+
+**Elsewhere.** Haul start times, logged scheduled times and every other instant keep being shown in the viewing browser's zone with its locale (BR-016 AC7.5); only the schedule's own times of day are in the schedule zone. The Board and Yu show the next haul in the viewer's zone (Depot Board redesign §6.3, §9.1).
+
+**Accessibility (WCAG 2.2 AA; to be verified in the rendered interface).**
+- The checkbox is a native `input type="checkbox"` with its visible label; its name includes the zone, for example "Use this browser's time zone (Europe/Oslo)" (1.3.1, 2.5.3, 4.1.2). Ticking it changes nothing until Save (3.2.2).
+- Validation happens only on Save (3.2.1, 3.2.2). The error names the field, says what is wrong and how to fix it (3.3.1, 3.3.3), and is not colour alone (1.4.1).
+- The message line is a polite live region (`role="status"`) for "Saved." and an alert for "Not saved." and "Could not confirm the save.", each announced once. The zone and next haul lines change after a save without their own announcement; the "Saved." message carries the new zone and next time. "Not saved yet." is not announced.
+- Tab order: field, checkbox, Save schedule. The button and checkbox targets are at least 24 × 24 px (2.5.8).
+- The `time` elements carry the instant; the visible text names the zone, so the time is never read without its zone when two zones are involved (1.3.1).
+- Text 4.5:1 in both themes; at 320 CSS px and 200 % zoom the long zone names and the next haul sentence wrap, and the button wraps under the field (1.4.3, 1.4.4, 1.4.10).
+- The warning block (`zone_unavailable`, `no_upcoming_time`) starts with "▲" and a bold sentence in words, so it is not colour alone (1.4.1); it comes right after the `h2` in reading and DOM order (1.3.2); it is a focus target only when the person arrives to fix it (2.4.3). It is not a live region; a "Saved, but …" alert announces a state the save caused (4.1.3).
+- *Check:* with a screen reader in a browser set to America/New_York and the schedule zone Europe/Oslo: the zone line, the next haul line with both zones, the checkbox name with "America/New_York", "Not saved yet." visible after ticking, and after Save one announcement "Saved. Times are now in America/New_York. …"; keyboard only, a refused zone moves focus to the message.
+
+**What the page needs (owner: architect; not invented here).** Free reads, with no YouTube call: (1) the saved schedule zone, or that none is saved yet; (2) the server's zone as YuHaul knows it, its IANA name if any, and its current UTC offset; (3) the current offset of the schedule zone; (4) the next scheduled start as an instant with offset, or none when scheduling is off; (5) whether the zone this browser reports is one YuHaul recognises, known before the checkbox is shown (BR-016 AC7.1 says an unrecognised zone is not offered; without this read the page could only learn it from a refused save), and whether it keeps the same time as the schedule zone in use (ARS-025 §4 `equivalent_to_schedule_zone`, DD-29); (6) a save that takes the expression and, optionally, the zone together, applies both or neither, and refuses an unrecognised zone with a reason code distinct from an invalid expression (today's `400 invalid schedule expression` has no code); the page never resends the schedule from another card (ARS-025 §1.1 also makes an unchanged resend count as no save); (7) the Board needs (1), (2) and (4) from a read it already makes, such as the overview or the settings read; (8) `schedule_status.state` (`on`, `off`, `zone_unavailable`, `expression_invalid`, `no_upcoming_time`). [ARS-025](/docs/architecture/spec/ars-025-schedule-zone-settings-and-next-run-api.md) supplies (1) to (7); (8) is in its 2026-12-11 revision (`5c11d87`).
+
+**Decisions.** DD-26 and DD-27.
+
 #### Initial Upload Lookback — Settings
 
 **Accepted design (2026-11-25):** the Settings interaction for [BR-002](/docs/requirements/requirements/br-002-subscription-discovery-without-live-monitoring.md) AC12 (designer result `7bd7ee24-9502-475e-bd4a-4845819b04b4`, Loom Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`). Realized in `SettingsView`; browser, keyboard, screen-reader and 320 px checks have not been run. **Release scope (2026-12-01):** the lookback-only release applies the setting to a channel's first scan but does not save a first-use window or per-channel completed coverage (BR-002 AC15 and AC16 are not implemented; see its release status). Notes 1 and 2 below were reworded for that release so they do not promise a kept window; the original note 2 (a saved scan point; an unfinished first scan keeps its window) is withdrawn until AC16 is implemented. The designer has not reviewed this wording.
@@ -2974,6 +3111,27 @@ The owner approves the final text (contact address supplied 2026-12-11: privacy@
 - Rationale: BR-047 AC2 forbids showing any feature before agreement, so a dialog over the app is out. Rendering in place keeps deep links. One labelled button with the consent sentence beside it is a clear, deliberate act without a redundant checkbox. Calm documents suit reading; Yu keeps the gate friendly.
 - Alternatives considered: A modal over the Board — rejected: shows the app before agreement. A redirect to `/welcome` — rejected: loses the requested page. A checkbox plus a button — rejected: two controls for one decision. A Decline button — rejected: it would lead nowhere; the waiting note says what not agreeing means.
 
+**DD-26: The schedule's time zone is a checkbox in a form with an explicit Save** *(2026-12-11; see “Settings → Schedule and Its Time Zone”)*
+- Decision: Settings → Schedule becomes a form with **Save schedule**, like the lookback card. "Use this browser's time zone ({zone})" is a native checkbox in that form, unticked by default, shown only when the browser's recognised zone differs from the saved one (or none is saved yet). Ticking it previews the change in words; only Save applies it, together with any edit to the expression, both or neither.
+- Rationale: BR-016 AC7.1 makes the zone change explicit and effective only on save, and AC7.6 makes every save that changes the schedule, its on/off flag or its zone skip the scheduled times already passed. A save therefore has a consequence and should be a deliberate act, never a side effect of Tab: today's card saves on every blur, even with nothing changed. A checkbox shows a pending, reversible choice with native semantics and no custom state, and it goes into the same single save.
+- Alternatives considered: A "Use this browser's time zone" button that saves at once — rejected: a second save path beside the field, and with save-on-blur still in place an edit and a zone change would be saved separately. A button that stages the change with an Undo link — rejected: a custom toggle whose label changes, where a checkbox already does this. Adopting the browser's zone on every save — rejected by BR-016 AC7.1 (any browser in another zone would move every haul silently). A list of all zones — out of scope (BR-016). Keeping save-on-blur — rejected for the reasons above and those of the lookback card.
+
+**DD-27: "Next haul" is shown in the viewer's zone and names a different zone; the page never predicts an unsaved schedule** *(2026-12-11)*
+- Decision: Every next haul time is the instant the server reports, written "{day} at {clock}" in the viewer's zone with the locale's formatting. When the viewer's clock differs from the schedule zone's at that instant (different UTC offsets then; an equivalent zone such as Europe/Berlin for Europe/Oslo shows the same clock and needs no label), the zone is named after the time ("· America/New_York time" on the Board, ", America/New_York time" in Yu's bubble, "In this browser's time zone, America/New_York, that is …" in Settings, which also gives the time in the schedule zone). While the form has unsaved changes, Settings shows the saved schedule's time and says it changes on save.
+- Rationale: BR-016 AC6 asks for the viewer's zone, labelled so it cannot be mistaken. Naming the IANA zone is unambiguous where "your time" or an abbreviation such as "EST" is not. Settings needs both zones because that is where the owner decides which one the schedule uses, and seeing "06:00 (UTC) … 07:00 in Europe/Oslo" explains the problem that started this change. Computing an unsaved schedule's next time in the browser would duplicate the server's cron and DST rules and could disagree with them.
+- Alternatives considered: Showing only the schedule zone's time on the Board — rejected by AC6. Labelling every time with its zone, even when the zones match — rejected: noise on the common case. A client-side preview of an unsaved schedule — rejected: a second scheduler that can be wrong.
+
+**DD-28: A time zone the server can't load makes Yu need you; a schedule that never comes round does not** *(2026-12-11; see “Settings → Schedule and Its Time Zone”, "When scheduled hauls can't start")*
+- Decision: `zone_unavailable` is a **Needs you** reason (Depot Board redesign §6.2), after the account and before errors, with "I can't start scheduled hauls: this server can't load their time zone, Europe/Oslo." [Fix the schedule]. `no_upcoming_time` (and the legacy `expression_invalid`) keeps the mood it would otherwise have; on Ready, Yu says "All quiet, but scheduled hauls are stopped: your schedule has no time in the coming year." [Fix the schedule]. Both show a "▲" line where "Next haul" goes on the Board and a warning block in Settings.
+- Rationale: Needs you is for something that went wrong that only the owner can fix. A zone that stops loading breaks a schedule that was working, outside the owner's control, and stops every scheduled haul silently; that is what Needs you is for, and burying it in a calm bubble would let days pass without hauls. A schedule that never comes round is the owner's own valid setting: they are told at the moment of saving ("Saved, but …"), it can't have been caused by YuHaul, and it is fixed by editing the expression. The Board's "▲" line and the Ready bubble keep it visible without raising an alarm mood for a deliberate input. Both are equally fixable only by the owner; what separates them is whether something broke.
+- Alternatives considered: Needs you for both — rejected: an alarm for the owner's own input, and Needs you would no longer mean "something went wrong". Needs you for neither — rejected: scheduled hauls stopping because of a server-side zone problem would show only as a missing time. A new mood — rejected: the eight moods already cover it, and a new face would need its own drawing and priority for a rare state.
+
+**DD-29: Equivalent time zones don't offer "Use this browser's time zone" once a zone is saved** *(2026-12-11; ARS-025 §4 `equivalent_to_schedule_zone`)*
+- Decision: With a zone saved, the checkbox is offered only when the browser's zone keeps different time from it in the next ten years. For an equivalent zone with another name (Europe/Berlin with Europe/Oslo saved; Asia/Calcutta, which Chrome reports, with Asia/Kolkata, which Firefox reports) Settings says "This browser's time zone, Europe/Berlin, keeps the same time as Europe/Oslo, so there's nothing to change." and keeps naming the saved zone. With no zone saved yet, the checkbox is offered even for a zone equivalent to the server's. The same idea decides labels: a next haul time names the viewer's zone only when the viewer's clock shows a different time at that instant.
+- Rationale: Switching between equivalent zones changes no scheduled instant, so offering it is a choice with no effect, and between Chrome and Firefox on the same machine it would offer a "change" on every visit. Naming the saved zone and saying why there is nothing to do answers "why isn't the action there?" in place. Before any zone is saved the schedule follows the server's zone, which can change when the container moves; saving the browser's zone has a real effect even when today's offsets match, so it stays offered. The specifier is asked to align BR-016 AC7.1 ("differs" read as "keeps different time over the next ten years", once a zone is saved) and AC6 ("when the two differ" read as "the clocks differ at the instant shown"); see the design log.
+- Alternatives considered: Offer it whenever the names differ — rejected: a no-op action, repeated across browsers. Hide the saved zone's name and show the browser's — rejected: the owner must see which zone is in use (AC7.2). Hide it also before a zone is saved — rejected: loses the protection against the server's zone changing.
+- Note: "equivalent" is judged under the server's current zone database (ARS-025 §4). If a later database update makes the two zones keep different time, the check answers false and the checkbox comes back by itself; nothing needs to be saved or remembered for that.
+
 ### Open Design Questions
 
 **OQ-1: Chart library selection**
@@ -3034,6 +3192,7 @@ Each entry names the accepted authority and the part of this specification that 
 - [BR-044 — Truthful Channel Figures and Advice](/docs/requirements/requirements/br-044-truthful-channel-figures-and-advice.md) and [BR-045 — Channel Keep Funnel and Trend](/docs/requirements/requirements/br-045-channel-keep-funnel-and-trend.md), with [BR-022 — User Retention and Value Signals](/docs/requirements/requirements/br-022-user-retention-and-value-signals.md) AC8–AC9 and [BR-031 — User Authority Over Policy Decisions](/docs/requirements/requirements/br-031-user-authority-over-policy-decisions.md): “Channel Figures — Insights · Channels and Channel Detail”, the retirement of the Advisory System, US-016 (revised), US-017 (superseded), Experience Context Scenario 6, SC-009, DD-22 and DD-23.
 - [BR-046 — Keeper Playlists as the Keep Signal](/docs/requirements/requirements/br-046-keeper-playlists-as-keep-signal.md): “Keeper Playlists — Settings, Delivery Sheet and Quota”, the Keeper checks ledger row, US-023, SC-010 and DD-24.
 - [BR-047 — Terms of Use and Privacy Policy](/docs/requirements/requirements/br-047-terms-of-use-and-privacy-policy.md): “Terms of Use, Privacy Policy and Agreement”, US-024, SC-011 and DD-25.
+- [BR-016 — Configurable Scheduled Runs](/docs/requirements/requirements/br-016-configurable-scheduled-runs.md) AC6, AC7 and AC7.8 (owner decision of 2026-12-11, the schedule follows the browser's time zone): “Settings → Schedule and Its Time Zone”, US-025, SC-012, DD-26 to DD-28, and the Board's “Next haul” in the [Depot Board redesign](depot-board-redesign.md).
 - [ADR-015 — Persist One Durable Corpus Import Completion Timestamp](/docs/architecture/decisions/adr-015-durable-corpus-import-completion-timestamp.md) and [ARS-002 — Web Corpus Import API Contract](/docs/architecture/spec/ars-002-web-corpus-import-api.md) (§Durable corpus import metadata): the recency display in “Historical Corpus Import and Recency — Settings” (carried over from the source authorities of the folded recency amendment).
 
 ---

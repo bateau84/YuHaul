@@ -64,7 +64,7 @@ From top to bottom:
 3. **Just delivered**: up to six videos from that haul, each linking to its journey. While a haul is running, this place shows the haul's phases and a stop control instead.
 4. **Haul Now** and **Test drive (dry run)**, the latest haul's status line and today's quota.
 
-The board does not show the time of the next scheduled haul. The browser cannot work it out correctly, so it is left out until the server can report it.
+Under the board's header, **Next haul** says when the next scheduled haul is due, in your browser's time zone, for example "Next haul today at 12:00". When your browser's clock differs from the schedule's zone at that time it adds the zone ("Next haul tomorrow at 00:00 · America/New_York time"). It says "Scheduling is off." when there is no schedule, and "▲ Scheduled hauls stopped: …" when the schedule can't start hauls. The line links to Settings → Schedule. *(Unreleased: branch `feat/schedule-browser-timezone-impl`.)*
 
 ![The Board on a phone: the same haul in a single column, with the bottom bar for Board, Routes, Hauls, Videos and More.](../assets/screenshot-board-phone.png)
 
@@ -125,7 +125,9 @@ A **journey** shows one video's path: one stop per route, in evaluation order, e
 
 ## Schedule and restarts
 
-Hauls run on the schedule set in **Settings → Schedule**. The schedule is either a 5-field cron expression (`minute hour day-of-month month day-of-week`, with exact values, `*` and `*/n`; for example `0 6 * * *`) or `@every <duration>` (for example `@every 6h`). Cron times are read in the **server's time zone**, which is UTC in the published image, so `0 6 * * *` means 06:00 UTC, not 06:00 where you are.
+Hauls run on the schedule set in **Settings → Schedule**. The schedule is either a 5-field cron expression (`minute hour day-of-month month day-of-week`, with exact values, `*` and `*/n`; for example `0 6 * * *`) or `@every <duration>` (for example `@every 6h`). Edit the field and press **Save schedule**; an empty field turns scheduling off.
+
+**Time zone** *(unreleased: branch `feat/schedule-browser-timezone-impl`)*. Cron times are read in the **schedule's time zone**. Until you choose one it is the server's zone, UTC in the published image, so `0 6 * * *` means 06:00 UTC. To use your own zone, tick **Use this browser's time zone ({zone})** and press **Save schedule**. The card then says, for example, "Times are in Europe/Oslo (UTC+01:00 now)" and when the next haul is. Saving never starts a haul: when you change the schedule or its zone, times that have already passed are skipped. On clock-change nights a time in the skipped hour runs once at the end of the gap, and a time in the repeated hour runs once. `@every` schedules don't depend on the zone. In released versions up to `v1.8.2`, cron times are always read in the server's time zone.
 
 Since `v1.7.2`, restarting YuHaul does not start a haul by itself:
 
@@ -157,7 +159,7 @@ These are figures, not advice: since `v1.8.0` YuHaul no longer flags channels as
 Planned and designed, but not in `v1.8.2`:
 
 - **Keeper playlists** and measured *Kept* figures on Insights.
-- Setting the schedule in **your browser's time zone** instead of the server's.
+- Setting the schedule in **your browser's time zone** instead of the server's (implemented on branch `feat/schedule-browser-timezone-impl`, not yet released).
 - **Terms of use and privacy policy** pages with an agreement screen.
 - More seasonal details, for example a Lucia day crown and a Halloween witch hat.
 

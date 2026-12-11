@@ -1,5 +1,6 @@
 import type { ConfigVersion, ConfigDiffResult, Settings } from '../types'
 import { api } from './core'
+import type { ZoneCheck } from '../lib/schedule'
 
 export async function listConfigVersions(): Promise<ConfigVersion[]> {
   const data = await api<{ versions: ConfigVersion[] }>('/api/config/versions')
@@ -33,11 +34,20 @@ export async function getSettings(): Promise<Settings> {
   return api<Settings>('/api/settings')
 }
 
-export async function updateSettings(settings: Partial<Settings>): Promise<Settings> {
+/**
+ * Saves settings. `schedule_zone` is sent only from Settings → Schedule's
+ * "Use this browser's time zone" (ARS-025 §3); the read never returns it.
+ */
+export async function updateSettings(settings: Partial<Settings> & { schedule_zone?: string }): Promise<Settings> {
   return api<Settings>('/api/settings', {
     method: 'PUT',
     body: JSON.stringify(settings),
   })
+}
+
+/** Whether this browser's zone can be used for the schedule (ARS-025 §4). */
+export async function checkScheduleZone(zone: string): Promise<ZoneCheck> {
+  return api<ZoneCheck>(`/api/settings/schedule-zone-check?zone=${encodeURIComponent(zone)}`)
 }
 
 export async function getDuplicateThreshold(): Promise<{

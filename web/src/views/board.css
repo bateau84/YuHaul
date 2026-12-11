@@ -11,6 +11,24 @@
   text-decoration: underline;
 }
 
+/* Next haul (§9.1, §11 item 13): a link like the board rows, ≥ 24 px tall. */
+.board-next {
+  /* inline-block, not flex: flex items would drop the spaces around <time>. */
+  display: inline-block;
+  min-height: 24px;
+  padding: 3px 0;
+  color: var(--board-text);
+  font: 600 0.875rem/1.3 var(--font-mono);
+  text-decoration: none;
+}
+.board-next:hover,
+.board-next:focus-visible {
+  text-decoration: underline;
+}
+.board-next--warn {
+  color: var(--board-warn);
+}
+
 .board-tag {
   margin-left: 6px;
   font-size: 0.75rem;

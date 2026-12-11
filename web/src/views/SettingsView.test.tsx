@@ -736,7 +736,7 @@ describe('SettingsView corpus import recency', () => {
     // Informational, not an error state, and it does not claim the corpus was
     // never imported.
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.queryByText(/never imported|no imports|empty/i)).toBeNull()
+    expect(within(value.closest('.card') as HTMLElement).queryByText(/never imported|no imports|empty/i)).toBeNull()
   })
 
   it('shows an explicit fetch error distinct from the recorded-null state, with retry', async () => {
@@ -972,9 +972,9 @@ describe('SettingsView initial upload lookback', () => {
     const input = await renderCard()
     fireEvent.change(input, { target: { value: '9 years' } })
 
-    const schedule = screen.getByLabelText('Cron expression')
-    fireEvent.change(schedule, { target: { value: '0 7 * * *' } })
-    fireEvent.blur(schedule)
+    const quota = screen.getByLabelText('Daily quota limit')
+    fireEvent.change(quota, { target: { value: '9000' } })
+    fireEvent.blur(quota)
 
     await waitFor(() => expect(update).toHaveBeenCalled())
     const sent = update.mock.calls[0][0] as Record<string, unknown>
@@ -1014,9 +1014,9 @@ describe('SettingsView initial upload lookback', () => {
     vi.spyOn(mock, 'setInitialUploadLookback').mockResolvedValue({ initial_upload_lookback: '2 days' })
     const input = await renderCard()
 
-    const schedule = screen.getByLabelText('Cron expression')
-    fireEvent.change(schedule, { target: { value: '0 7 * * *' } })
-    fireEvent.blur(schedule)
+    const quota = screen.getByLabelText('Daily quota limit')
+    fireEvent.change(quota, { target: { value: '9000' } })
+    fireEvent.blur(quota)
     await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
 
     fireEvent.change(input, { target: { value: '2 days' } })
@@ -1025,10 +1025,10 @@ describe('SettingsView initial upload lookback', () => {
 
     // The general save answers last, with the lookback it read before the save.
     await act(async () => {
-      answer({ ...BASE, schedule: '0 7 * * *', initial_upload_lookback: '1 year' } as never)
+      answer({ ...BASE, quota_limit: 9000, initial_upload_lookback: '1 year' } as never)
     })
     await waitFor(() => expect(document.querySelector('.toast-region')).toHaveTextContent('Settings saved'))
-    expect(screen.getByLabelText('Cron expression')).toHaveValue('0 7 * * *')
+    expect(screen.getByLabelText('Daily quota limit')).toHaveValue(9000)
     expect(screen.getByText('Saved lookback: 2 days')).toBeInTheDocument()
     expect(input).toHaveValue('2 days')
     expect(saveButton()).toBeDisabled()
@@ -1044,9 +1044,9 @@ describe('SettingsView initial upload lookback', () => {
     fireEvent.click(saveButton())
     await waitFor(() => expect(saveButton()).toHaveTextContent('Saving…'))
 
-    const schedule = screen.getByLabelText('Cron expression')
-    fireEvent.change(schedule, { target: { value: '0 7 * * *' } })
-    fireEvent.blur(schedule)
+    const quota = screen.getByLabelText('Daily quota limit')
+    fireEvent.change(quota, { target: { value: '9000' } })
+    fireEvent.blur(quota)
     await waitFor(() => expect(document.querySelector('.toast-region')).toHaveTextContent('Settings saved'))
     expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
 
@@ -1054,20 +1054,20 @@ describe('SettingsView initial upload lookback', () => {
       finish({ initial_upload_lookback: '2 days' })
     })
     expect(screen.getByText('Saved lookback: 2 days')).toBeInTheDocument()
-    expect(screen.getByLabelText('Cron expression')).toHaveValue('0 7 * * *')
+    expect(screen.getByLabelText('Daily quota limit')).toHaveValue(9000)
   })
 
   it('does not let a general save response change or damage the lookback state', async () => {
     const update = vi.spyOn(mock, 'updateSettings')
     const input = await renderCard()
-    const schedule = screen.getByLabelText('Cron expression')
+    const quota = screen.getByLabelText('Daily quota limit')
     let n = 0
     for (const reported of [null, '', undefined, 5] as unknown[]) {
       update.mockResolvedValueOnce({ ...BASE, initial_upload_lookback: reported } as never)
-      fireEvent.change(schedule, { target: { value: `0 ${++n} * * *` } })
-      fireEvent.blur(schedule)
+      fireEvent.change(quota, { target: { value: String(9000 + ++n) } })
+      fireEvent.blur(quota)
       await waitFor(() => expect(update).toHaveBeenCalledTimes(n))
-      await waitFor(() => expect(screen.getByLabelText('Cron expression')).toHaveValue('0 6 * * *'))
+      await waitFor(() => expect(screen.getByLabelText('Daily quota limit')).toHaveValue(10000))
       expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
       expect(input).toBeInTheDocument()
     }
@@ -1101,7 +1101,7 @@ describe('SettingsView initial upload lookback', () => {
     const input = await renderCard({ ...BASE, initial_upload_lookback: '1 year' })
     expect(input).toHaveValue('1 year')
     expect(screen.getByText('Saved lookback: 1 year')).toBeInTheDocument()
-    expect(screen.queryByText(/unreadable|unavailable/)).toBeNull()
+    expect(within(input.closest('.card') as HTMLElement).queryByText(/unreadable|unavailable/)).toBeNull()
   })
 })
 
@@ -1163,5 +1163,54 @@ describe('SettingsView channel trend', () => {
     const { save } = await renderTrend()
     fireEvent.click(save)
     expect(await screen.findByText("Couldn't save the trend periods. Nothing was changed.")).toBeInTheDocument()
+  })
+})
+
+// Settings → Schedule (admin design; BR-016 AC7.6, AC7.8).
+describe('SettingsView schedule', () => {
+  const BASE = {
+    schedule: '0 6 * * *',
+    initial_upload_lookback: '1 year',
+    quota_limit: 10000,
+    duplicate_threshold: 0.5,
+    duplicate_behavior: 'continue',
+    account_connected: true,
+    authorization_state: 'authorized',
+    schedule_status: { state: 'on', enabled: true, next_run_at: null, zone: { source: 'saved', name: 'Europe/Oslo', utc_offset_seconds: 3600 } },
+  }
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/settings')
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("never sends the schedule with another card's save", async () => {
+    vi.spyOn(mock, 'getSettings').mockResolvedValue({ ...BASE } as never)
+    const update = vi.spyOn(mock, 'updateSettings').mockImplementation(async (s) => ({ ...BASE, ...s }) as never)
+    renderWithToast(<SettingsView />)
+    const quota = await screen.findByLabelText('Daily quota limit')
+    fireEvent.change(screen.getByLabelText('Cron expression'), { target: { value: '0 9 * * *' } })
+    fireEvent.change(quota, { target: { value: '9000' } })
+    fireEvent.blur(quota)
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1))
+    const sent = update.mock.calls[0][0] as Record<string, unknown>
+    expect(sent).not.toHaveProperty('schedule')
+    expect(sent).not.toHaveProperty('schedule_status')
+    expect(sent).not.toHaveProperty('schedule_zone')
+    expect(sent.quota_limit).toBe(9000)
+    // The draft survives the other card's save.
+    expect(screen.getByLabelText('Cron expression')).toHaveValue('0 9 * * *')
+  })
+
+  it('makes Yu need you when the saved schedule zone cannot be loaded', async () => {
+    vi.spyOn(mock, 'getSettings').mockResolvedValue({
+      ...BASE,
+      schedule_status: { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { source: 'saved', name: 'Europe/Oslo', utc_offset_seconds: null } },
+    } as never)
+    renderWithToast(<SettingsView />)
+    expect(await screen.findByText(/I can't start scheduled hauls: this server can't load their time zone, Europe\/Oslo\./)).toBeInTheDocument()
+    expect(screen.getAllByText('Yu · needs you').length).toBeGreaterThan(0)
+    expect(document.getElementById('schedule-warning')).toHaveTextContent('▲ Scheduled hauls are stopped.')
   })
 })

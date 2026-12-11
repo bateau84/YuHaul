@@ -1,3 +1,5 @@
+import { scheduleNeedsYou, type ScheduleStatus } from '../lib/schedule'
+
 // Yu's mood is a truthful summary of system state (Depot Board design §6.2).
 // It never depends on the time of day: night is a sky, not a mood.
 
@@ -20,6 +22,9 @@ export interface MoodInput {
   offline?: boolean
   // The YouTube account needs connecting or reconnecting.
   accountNeedsYou?: boolean
+  // Scheduling is on and the saved schedule zone can't be loaded, so
+  // scheduled hauls are stopped (2026-12-11).
+  scheduleNeedsYou?: boolean
   errorCount?: number
   // The latest haul is saved as running but is endable (nothing executes it).
   latestRunEndable?: boolean
@@ -38,7 +43,7 @@ export interface MoodInput {
 
 export function selectMood(input: MoodInput): Mood {
   if (input.offline) return 'offline'
-  if (input.accountNeedsYou || (input.errorCount ?? 0) > 0) return 'needs-you'
+  if (input.accountNeedsYou || input.scheduleNeedsYou || (input.errorCount ?? 0) > 0) return 'needs-you'
   if (input.latestRunEndable || input.resumeUnavailable) return 'stuck'
   if (input.productionRunExecuting) return 'hauling'
   if (input.haulFailed) return 'ill'
@@ -52,6 +57,7 @@ export interface OverviewLike {
   last_run: { status: string; endable?: boolean | null; run_type?: string } | null
   quota: { remaining: number }
   error_count: number
+  schedule_status?: ScheduleStatus | null
 }
 
 export function moodInputFromOverview(o: OverviewLike): MoodInput {
@@ -59,6 +65,7 @@ export function moodInputFromOverview(o: OverviewLike): MoodInput {
   const running = run?.status === 'running'
   return {
     errorCount: o.error_count,
+    scheduleNeedsYou: scheduleNeedsYou(o.schedule_status),
     latestRunEndable: running && run?.endable === true,
     productionRunExecuting:
       running && run?.endable !== true && (run?.run_type === 'scheduled' || run?.run_type === 'manual'),

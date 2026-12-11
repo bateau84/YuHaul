@@ -23,6 +23,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/playlists"
 	"github.com/bateau84/YuHaul/internal/queue"
 	"github.com/bateau84/YuHaul/internal/router"
+	"github.com/bateau84/YuHaul/internal/scheduler"
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
@@ -123,6 +124,9 @@ type Overview struct {
 	Quota         any        `json:"quota"`
 	ErrorCount    int        `json:"error_count"`
 	DeferredCount int        `json:"deferred_count"`
+	// ScheduleStatus is the same object GET /api/settings serves as
+	// schedule_status (ARS-025 §2); null when no scheduler is wired.
+	ScheduleStatus *scheduler.Status `json:"schedule_status"`
 
 	// Timings is how long each provider step took. It feeds only the
 	// slow-overview log line and is never serialized, so the response body is
