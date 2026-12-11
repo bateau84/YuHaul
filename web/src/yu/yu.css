@@ -211,9 +211,6 @@
   --yu-slot-gap: var(--yu-slot-gap-desktop);
   --yu-talk-margin: var(--yu-talk-margin-desktop);
 }
-/* While a set piece stands in the slot, the talk column keeps clear of it,
-   however long a bubble wraps (§7). Pause stays in the corner. */
-.yu-stage--slot .yu-stage__talk { padding-right: var(--yu-talk-margin); }
 .yu-stage__yu { position: relative; flex-shrink: 0; line-height: 0; }
 .yu-stage__talk {
   position: relative;
@@ -308,10 +305,23 @@
   .yu-stage .yu-stage__bubbles--paged .yu-stage__lead { display: none; }
   .yu-stage .yu-stage__bubbles--paged > :not(.yu-stage__lead) ~ :not(.yu-stage__lead) { display: none; }
   .yu-stage .yu-stage__label--desktop { display: none; }
+  /* Sky corner part 2 (§7): the moon or sun and the bats move into the strip
+     above Yu's box, so no label or bubble can cover them; the top-right
+     corner holds only Pause. */
+  .yu-celestial { top: 6px; left: 52px; right: auto; width: 20px; height: 20px; }
+  .yu-celestial--moon { box-shadow: -4px -3px 0 0 #12204a inset; }
+  .yu-bats { top: 10px; left: 12px; right: auto; width: 28px; height: 11px; }
+  /* While a set piece stands in the slot, the bubbles keep clear of it,
+     however long they wrap; the label row (at the top) keeps only Pause's room. */
+  .yu-stage--slot .yu-stage__bubbles { padding-right: var(--yu-talk-margin); }
 }
 
 @media (min-width: 1024px) {
   .yu-stage .yu-stage__label--phone { display: none; }
+  /* The talk column always keeps 152 px on the right (§7 part 2): clear of
+     Pause, the moon or sun, the bats beside it and the scenery slot. */
+  .yu-stage__talk { padding-right: var(--yu-talk-margin); }
+  .yu-stage__top:has(.yu-stage__pause) { padding-right: 0; }
 }
 
 a.yu-stage__label--phone,

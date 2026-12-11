@@ -636,11 +636,11 @@ describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
     expect(stage().querySelector('.yu-scene-slot [data-extra="pumpkin"]')).not.toBeNull()
   })
 
-  it('a set piece gives the talk column its right margin so bubbles never cover it', () => {
+  it('a set piece gives the bubbles their right margin on phones so they never cover it (desktop keeps 152 px always)', () => {
     at(new Date(2026, 11, 9, 12, 0))
     renderStage(<YuStage mood="ready" />)
     expect(stage()).toHaveClass('yu-stage--slot')
-    expect(css).toMatch(/\.yu-stage--slot \.yu-stage__talk \{[^}]*padding-right: var\(--yu-talk-margin\)/)
+    expect(css).toMatch(/\.yu-stage--slot \.yu-stage__bubbles \{[^}]*padding-right: var\(--yu-talk-margin\)/)
     expect(css).toMatch(/\.yu-scene-slot \{[^}]*z-index/)
   })
 

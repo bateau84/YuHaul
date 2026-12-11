@@ -14,6 +14,7 @@ import {
   moodExtraBox,
   outfitBoxes,
   propBox,
+  type StageLayout,
   setPiecesFor,
   STAGE_WIDTHS,
   skyCorner,
@@ -57,8 +58,10 @@ describe('stage zones never overlap (§7)', () => {
           const zones: Array<[string, Box | null]> = [
             ['yu', s.yu],
             ['talk', s.talk],
+            ['label row', s.labelRow],
             ['pause', s.pause],
             ['celestial', s.celestial],
+            ['bats', s.bats],
           ]
           for (const piece of s.pieces) {
             if (!(piece.box.x >= s.slot.x - 0.01 && piece.box.x + piece.box.w <= s.slot.x + s.slot.w + 0.01)) failures.push(`${width}/${day.label}: ${piece.id} wider than the slot`)
@@ -72,6 +75,12 @@ describe('stage zones never overlap (§7)', () => {
           if (s.celestial && s.pieces.length > 0 && s.slot.y - (s.celestial.y + s.celestial.h) < 10) failures.push(`${width}: sky corner within 10 px of the slot`)
           if (intersects(s.yu, s.talk)) failures.push(`${width}: Yu overlaps the talk column`)
           if (s.celestial && intersects(s.celestial, s.pause)) failures.push(`${width}: moon/sun under Pause`)
+          // §7 part 2: no label or bubble ever covers the moon, sun or bats.
+          for (const [name, box] of [['celestial', s.celestial], ['bats', s.bats]] as const) {
+            if (!box) continue
+            for (const [tn, t] of [['talk', s.talk], ['label row', s.labelRow], ['pause', s.pause]] as const)
+              if (intersects(box, t)) failures.push(`${width}/${day.label}/${sky.sky}+${extra}: ${name} ${fmt(box)} under ${tn} ${fmt(t)}`)
+          }
           }
         }
       }
@@ -92,6 +101,49 @@ describe('stage zones never overlap (§7)', () => {
   it('the Halloween pumpkin stands in the slot, not in Yu\'s hand', () => {
     expect(setPiecesFor('halloween', { sky: 'day', lightNight: false }, false).map((p) => p.id)).toEqual(['pumpkin'])
     expect(outfitBoxes('halloween').every((b) => b.x + b.w <= 117)).toBe(true)
+  })
+})
+
+describe('the sky corner on phones and the desktop talk margin (§7 part 2)', () => {
+  const halloweenNight: SkyState = { sky: 'night', lightNight: false }
+  const day: SkyState = { sky: 'day', lightNight: false }
+  const phoneStage = (width: number, sky: SkyState, extra = 0) => layoutStage(width, setPiecesFor('halloween', sky, false), sky, 'halloween', extra)
+
+  it.each([360, 320])('%i px: the moon (20 px) and the bats sit in the strip above Yu, at least 5 px clear of its box', (width) => {
+    for (const extra of STAGE_EXTRA_HEIGHTS) {
+      const s = phoneStage(width, halloweenNight, extra)
+      expect(s.celestial).toEqual({ x: 52, y: 6, w: 20, h: 20 })
+      expect(s.bats).toEqual({ x: 12, y: 10, w: 28, h: 11 })
+      for (const b of [s.celestial!, s.bats!]) {
+        expect(b.y + b.h + 5, `${width}+${extra}`).toBeLessThanOrEqual(s.yu.y)
+        expect(b.x >= s.yu.x && b.x + b.w <= s.yu.x + s.yu.w).toBe(true)
+      }
+    }
+    // The sun takes the moon's place by day; the top-right corner holds only Pause.
+    expect(phoneStage(width, day).celestial).toEqual({ x: 52, y: 6, w: 20, h: 20 })
+  })
+
+  it('phones: the label row keeps only Pause\'s 36 px; bubbles keep the slot\'s 36 px only while a set piece is shown', () => {
+    const withPiece = phoneStage(360, halloweenNight)
+    const none = layoutStage(360, [], day, null)
+    const right = (b: Box) => b.x + b.w
+    expect(right(withPiece.labelRow)).toBe(withPiece.width - phoneMetrics.pad - 36)
+    expect(right(none.labelRow)).toBe(none.width - phoneMetrics.pad - 36)
+    expect(right(withPiece.talk)).toBe(withPiece.width - phoneMetrics.pad - 36)
+    expect(right(none.talk)).toBe(none.width - phoneMetrics.pad)
+  })
+
+  it('desktop: the talk column always keeps 152 px on the right, clear of Pause, the moon, the bats and the slot', () => {
+    for (const width of [1280, 1024]) {
+      for (const sky of allSkies) {
+        for (const outfit of [null, 'halloween', 'christmas'] as const) {
+          const s: StageLayout = layoutStage(width, setPiecesFor(outfit, sky, false), sky, outfit, 120)
+          expect(s.talk.x + s.talk.w).toBe(s.width - desktopMetrics.pad - 152)
+          expect(s.labelRow.x + s.labelRow.w).toBe(s.width - desktopMetrics.pad - 152)
+          for (const z of [s.pause, s.celestial, s.bats, s.slot]) if (z) expect(intersects(s.talk, z)).toBe(false)
+        }
+      }
+    }
   })
 })
 
@@ -165,5 +217,18 @@ describe('the model and yu.css agree (§7)', () => {
     expect(css).toMatch(new RegExp(`\\.yu-stage \\{[^}]*min-height: ${desktopMetrics.minHeight}px;\\s*padding: 10px ${desktopMetrics.pad}px;`))
     expect(css).toContain(`.yu-stage { min-height: ${phoneMetrics.minHeight}px; padding: ${phoneMetrics.pad}px; gap: ${phoneMetrics.gap}px; }`)
     expect(css).toContain(`.yu-stage__yu svg { width: ${phoneMetrics.yuWidth}px; height: auto; }`)
+    const p = skyCorner.phone
+    expect(css).toContain(`.yu-celestial { top: ${p.celestial.y}px; left: ${p.celestial.x}px; right: auto; width: ${p.celestial.w}px; height: ${p.celestial.h}px; }`)
+    expect(css).toContain(`.yu-bats { top: ${p.bats.y}px; left: ${p.bats.x}px; right: auto; width: ${p.bats.w}px; height: ${p.bats.h}px; }`)
+  })
+
+  it('the talk margins are applied where the model puts them', () => {
+    expect(desktopMetrics.talkMargin).toBe(152)
+    expect(phoneMetrics.talkMargin).toBe(36)
+    const desktop = css.split('@media (min-width: 1024px) {')[1].split('\n}\n')[0]
+    const phone = css.split('@media (max-width: 1023px) {')[1].split('\n}\n')[0]
+    expect(desktop).toContain('.yu-stage__talk { padding-right: var(--yu-talk-margin); }')
+    expect(phone).toContain('.yu-stage--slot .yu-stage__bubbles { padding-right: var(--yu-talk-margin); }')
+    expect(css).not.toMatch(/\.yu-stage--slot \.yu-stage__talk \{/)
   })
 })
