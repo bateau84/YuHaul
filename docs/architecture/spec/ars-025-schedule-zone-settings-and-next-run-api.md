@@ -31,6 +31,7 @@ In scope: `internal/scheduler` (store, parser, scheduler), `internal/config` set
 | BR-016 AC7.6, AC4a | §1, §3 step 4, §5.2, §5.5 |
 | BR-016 AC7.7, AC5 | §1 |
 | BR-016 AC4e | §5.4 |
+| BR-016 AC7.8 (added at `ad98c85`) | §2 `state`, §5.2 steps 3, 4 and 7, §5.3 |
 
 ## 1. Storage
 
@@ -265,12 +266,13 @@ Owned by the implementing coder change. All clock-dependent tests use an injecte
 13a. Expression `0 0 31 2 *` (no slot within a year): ERROR on each check, no run; `state = "no_upcoming_time"`, `next_run_at = null`, `enabled = true`.
 13b. A stored expression that does not parse (written directly): ERROR, no run, `state = "expression_invalid"`.
 13c. `state = "on"` if and only if `next_run_at` is non-null, over all the scheduler tests above (assert in a shared helper).
+13d. In each failure state of 13–13b, Run Now still starts a run (AC7.8).
 14. Server-zone description (§7) as a table test over a pure function taking `L.String()`, a symlink resolver and the offset check: `UTC`; `Europe/Oslo` from `TZ`; `/etc/localtime → /usr/share/zoneinfo/Europe/Oslo`; a regular-file `/etc/localtime` (null name); a link whose zone's offsets disagree with `L` (null name).
 
 **HTTP**
 
 15. §3 table rows, each asserting the stored keys afterwards (quota unchanged on the refused zone row; schedule expression, `schedule_saved_at` and quota unchanged on the `quota_limit: -1` row).
-16. Round trip: `GET /api/settings` body sent back unchanged as the `PUT` body → 200; `schedule_zone` and `schedule_saved_at` unchanged; the GET body has no top-level `schedule_zone` key.
+16. Round trip: `GET /api/settings` body sent back unchanged as the `PUT` body → 200; `schedule_zone` and `schedule_saved_at` unchanged; the GET body has no top-level `schedule_zone` key. Variant: with the scheduler stopped after a slot passed unrun, the unchanged resend happens, then a restart still makes the one catch-up run (BR-016 AC4a note, AC7.6 note).
 17. §4: `Europe/Oslo` → recognised with offset; `Etc/Unknown` and `Europe//Oslo` → not recognised; missing `zone` → 400. With `Asia/Kolkata` saved, `Asia/Calcutta` → `equivalent_to_schedule_zone: true` (both names are in Go 1.26's embedded database); with `Europe/Oslo` saved, `Europe/London` → `false` and `Europe/Berlin` → `true`; with an unrecognised zone → `null`.
 18. `schedule_status` equal in `GET /api/settings` and `GET /api/overview`; `next_run_at = null` when disabled.
 19. **Composition:** with the real scheduler wired into both handlers, read `next_run_at`, advance the clock past it, run the minute check, and assert the logged `slot` string equals the earlier `next_run_at`.

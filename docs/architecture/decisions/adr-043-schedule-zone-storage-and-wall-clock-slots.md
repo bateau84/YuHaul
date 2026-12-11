@@ -50,6 +50,7 @@ BR-016 was amended on 2026-12-11 after the owner's "06:00" haul started at 07:00
 | BR-016 AC7.6, AC4a | `schedule_saved_at` bounds every slot computation, survives restarts and is written atomically with the change (part 2). Saves and slot claims are serialized by the write lock and the claim is conditional, so every slot acted on before a save is before the save moment and every slot considered afterwards is after it; none is acted on twice ([ARS-025 §5.5](../spec/ars-025-schedule-zone-settings-and-next-run-api.md#55-why-a-save-and-a-minute-check-cannot-produce-an-unplanned-or-repeated-haul)). |
 | BR-016 AC7.7, AC5 | Both keys live in SQLite; absence of `schedule_zone` is itself the durable "none saved yet". |
 | BR-016 AC4e | The start and skip log lines carry the slot with its offset and the zone (part 6). |
+| BR-016 AC7.8 (added at `ad98c85`) | `schedule_status.state` reports `zone_unavailable`, `expression_invalid` or `no_upcoming_time` with no next time; the minute check logs ERROR, never falls back, and Run Now is unaffected (part 5). |
 | BR-016 AC4b–d | Unchanged; the save mark only removes candidate slots. |
 
 ## Decision drivers
@@ -143,7 +144,7 @@ Reconsider if: the owner wants zones other than the browser's (a list picker wou
 
 ## For the owner
 
-Nothing blocks. One interpretation was made within BR-016's wording and can be changed cheaply: **only a save that changes the schedule or its zone counts as "saving" for AC7.6.** The web resends the unchanged schedule on every Settings save, so treating those as saves would only ever drop a slot that fell due in the minute before the scheduler noticed it. If the owner wants every save to count, ARS-025 §3 step 4 changes from "if anything changed" to "always".
+Nothing open. The one interpretation this decision made (only a save that *changes* the schedule, its on/off state or its zone counts as a save for AC4a and AC7.6) is now BR-016's accepted wording (notes added at `ad98c85`), as is the rule that AC7.4 applies to the server zone too (AC7.3 note).
 
 ## Derived from
 
