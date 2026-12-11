@@ -124,17 +124,49 @@ describe('ChannelsView', () => {
     expect(row.textContent).not.toMatch(/0\.0%/)
   })
 
-  it('states that the figures are YuHaul’s own before the table and again after it (BR-045 AC11)', async () => {
+  // BR-045 AC11, General's decision: the statement sits directly under the h1,
+  // before the Yu stage, so it precedes every figure including Yu's bubble.
+  it('puts the own-figures statement directly under the h1, before Yu, and again after the table', async () => {
     vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
     renderView()
     await screen.findByRole('table')
+    const h1 = screen.getByRole('heading', { level: 1 })
     const statement = screen.getByText("These are YuHaul's own figures, counted from its own hauls and keeper checks. They don't come from YouTube.")
-    const table = screen.getByRole('table')
-    expect(statement.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'About these figures' })).toContainElement(statement)
+    const stage = document.querySelector('.yu-stage') as HTMLElement
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(h1, statement)).toBe(true)
+    expect(follows(statement, stage)).toBe(true)
+    expect(follows(statement, screen.getByRole('table'))).toBe(true)
+    // Nothing but the page header lies between the h1 and the statement.
+    expect(statement.previousElementSibling).toBe(h1.closest('.page-header'))
     const closing = screen.getAllByText("YuHaul's own figures, not from YouTube.")
-    expect(closing.length).toBeGreaterThan(0)
-    expect(table.compareDocumentPosition(closing[closing.length - 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(follows(screen.getByRole('table'), closing[closing.length - 1])).toBe(true)
+  })
+
+  it('shows not measured and no data in the muted ink, and no flow bar for a row with nothing picked up', async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity, quiet]))
+    renderView()
+    await screen.findByRole('table')
+    const quietRow = rowOf('quiet')
+    expect(quietRow.querySelector('.flow-bar')).toBeNull()
+    expect(rowOf('Proximity').querySelector('.flow-bar')).not.toBeNull()
+    for (const el of within(quietRow).getAllByText(/^(no data|not measured)$/)) expect(el).toHaveClass('figure-unknown')
+    for (const el of within(rowOf('Proximity')).getAllByText(/^not measured$/)) expect(el).toHaveClass('figure-unknown')
+    expect(within(rowOf('Proximity')).getByText('2,269')).not.toHaveClass('figure-unknown')
+  })
+
+  it('renders a trend with an empty period as no data with the period named', async () => {
+    const halfEmpty = figures('half', {
+      picked_up: 10,
+      delivery_trend: { recent: rate(4, 10), earlier: rate(0, 0), direction: null, change: null, left_out_initial_backlog: null },
+    })
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([halfEmpty]))
+    renderView()
+    await screen.findByRole('table')
+    const cell = rowOf('half').querySelector('[data-label="Delivery trend"]') as HTMLElement
+    expect(within(cell).getByText('no data')).toHaveClass('figure-unknown')
+    expect(within(cell).getByText('nothing picked up in the 90 days before')).toBeInTheDocument()
+    expect(cell.textContent).not.toContain('40.0%')
   })
 
   it('says once why kept is not measured and links to the keeper playlists', async () => {
@@ -361,6 +393,9 @@ describe('ChannelsView', () => {
       expect(screen.getByText('Down from 0.3% to 0.0%.')).toBeInTheDocument()
       const statement = screen.getByText(/^These are YuHaul's own figures/)
       expect(statement.compareDocumentPosition(screen.getByText('Picked up 2,269')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Directly under the h1 and before Yu's stage (General, BR-045 AC11).
+      expect(statement.previousElementSibling).toBe(screen.getByRole('heading', { level: 1 }).closest('.page-header'))
+      expect(statement.compareDocumentPosition(document.querySelector('.yu-stage') as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
       expect(screen.getByText("YuHaul's own figures, not from YouTube.")).toBeInTheDocument()
       expect(screen.getByRole('link', { name: 'Change trend periods in Settings' })).toHaveAttribute('href', '/settings#channel-trend')
     })
@@ -378,6 +413,15 @@ describe('ChannelsView', () => {
       for (const gone of ['User-added', 'YuHaul-routed', 'Retention Signal Provenance', 'Advisories', 'Usefulness', 'Yield']) {
         expect(screen.queryByText(gone)).not.toBeInTheDocument()
       }
+    })
+
+    it('labels a recent video without a final outcome as not decided yet', async () => {
+      vi.spyOn(api, 'getChannel').mockResolvedValue(
+        detail({ recent_videos: [{ id: 2, video_id: 'v2', channel_id: 'UCProximity', title: 'Still on its way', processing_state: 'discovered', final_outcome: null, discovered_at: '2026-12-10T19:39:57Z' }], recent_video_provenance: [] }),
+      )
+      renderView('/analytics/channels/UCProximity')
+      await screen.findByText('Still on its way')
+      expect(screen.getByText('Not decided yet')).toBeInTheDocument()
     })
 
     it('says when YuHaul has no figures for the channel', async () => {

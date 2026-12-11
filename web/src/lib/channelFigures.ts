@@ -36,6 +36,9 @@ export function rateCounts(r: FigureRate, denominatorNoun: string): string | nul
   return null
 }
 
+/** Whether a cell's text is an unknown value, shown in the muted ink. */
+export const isUnknownText = (text: string): boolean => text === NOT_MEASURED || text === NO_DATA
+
 export function countText(c: FigureCount): string {
   return c.status === 'measured' ? formatCount(c.value) : NOT_MEASURED
 }
@@ -150,8 +153,10 @@ export const KEEPER_SETTINGS = '/settings#keeper-playlists'
 
 const ARROWS = { up: '↑', down: '↓', unchanged: '=' } as const
 
-/** The visible trend line: `↓ 12.0% → 3.0%`, earlier period first. */
+/** The visible trend line: `↓ 12.0% → 3.0%`, earlier period first. A period
+ *  with nothing picked up makes the whole trend no data; trendCounts names it. */
 export function trendText(t: FigureTrend): string {
+  if (t.recent.status === 'no_data' || t.earlier.status === 'no_data') return NO_DATA
   const arrow = t.direction ? `${ARROWS[t.direction]} ` : ''
   return `${arrow}${rateText(t.earlier)} → ${rateText(t.recent)}`
 }
@@ -170,6 +175,15 @@ export function trendCounts(t: FigureTrend, w: TrendWindows): string | null {
 
 /** The sentence a screen reader hears instead of the arrow and symbols. */
 export function trendSentence(t: FigureTrend, w: TrendWindows): string {
+  if (t.recent.status === 'no_data' || t.earlier.status === 'no_data') {
+    const where =
+      t.recent.status === 'no_data' && t.earlier.status === 'no_data'
+        ? 'in either period'
+        : t.recent.status === 'no_data'
+          ? `in the last ${w.recent.days} days`
+          : `in the ${w.earlier.days} days before`
+    return `No data: nothing was picked up ${where}.`
+  }
   const part = (r: FigureRate) =>
     r.status === 'measured' ? `${formatPercent(r.value)} (${formatCount(r.numerator)} of ${formatCount(r.denominator)})` : rateText(r)
   const before = `in the ${w.earlier.days} days before`

@@ -20,6 +20,7 @@ import {
   dayMonthYear,
   formatCount,
   formatPercent,
+  isUnknownText,
   keepLine,
   parsePeriod,
   periodName,
@@ -62,7 +63,7 @@ function parseTrendMode(params: URLSearchParams): TrendMode {
 function Stacked({ main, sub, extra }: { main: string; sub?: string | null; extra?: string | null }) {
   return (
     <>
-      <span className="figure-main">{main}</span>
+      <span className={isUnknownText(main) ? 'figure-main figure-unknown' : 'figure-main'}>{main}</span>
       {sub && <span className="figure-sub">{sub}</span>}
       {extra && <span className="figure-sub">{extra}</span>}
     </>
@@ -159,11 +160,11 @@ interface FiguresHeaderProps {
   children?: ReactNode
 }
 
-/** "About these figures": the own-figures statement first, then period, keep and trend lines. */
+/** "About these figures": period, keep and trend lines. The own-figures
+ *  statement is not here: it sits directly under the h1 (OwnFiguresStatement). */
 function FiguresHeader({ choice, idPrefix, keep, onPreset, onCustom, children }: FiguresHeaderProps) {
   return (
     <section className="card u-mb-16 figures-header" aria-label="About these figures">
-      <p className="figures-statement">{OWN_FIGURES_STATEMENT}</p>
       <PeriodControl choice={choice} idPrefix={idPrefix} onPreset={onPreset} onCustom={onCustom} />
       <p className="figures-line">{periodSentence(choice.range)}</p>
       <p className="figures-line">{CUT_SHORT_SENTENCE}</p>
@@ -171,6 +172,12 @@ function FiguresHeader({ choice, idPrefix, keep, onPreset, onCustom, children }:
       {children}
     </section>
   )
+}
+
+/** BR-045 AC11 (General's placement): directly under the page h1, before the
+ *  Yu stage, so it precedes every figure, Yu's bubble included. */
+function OwnFiguresStatement() {
+  return <p className="figures-statement figures-statement--lead">{OWN_FIGURES_STATEMENT}</p>
 }
 
 function TrendSwitch({ mode, onChange }: { mode: TrendMode; onChange: (m: TrendMode) => void }) {
@@ -239,7 +246,7 @@ function ProvenanceBadge({ type, label }: { type: 'discovery' | 'relevance'; lab
   )
 }
 
-function outcomeLabel(outcome?: string | null): string | null {
+function outcomeLabel(outcome: string | null | undefined): string | null {
   switch (outcome) {
     case 'accepted':
       return 'Delivered'
@@ -253,6 +260,8 @@ function outcomeLabel(outcome?: string | null): string | null {
       return 'Returned'
     case 'not_yet_evaluated':
       return 'Not evaluated'
+    case null:
+      return 'Not decided yet'
     default:
       return null
   }
@@ -264,7 +273,7 @@ function VideoProvenanceRow({ video, provenance }: { video: { video_id: string; 
     <li className="u-flex u-center u-between u-gap-12 u-rule">
       <span>{video.title ?? video.video_id}</span>
       <div className="u-flex u-gap-8 u-wrap">
-        {label && <span className={`badge badge--${video.final_outcome === 'accepted' ? 'accepted' : video.final_outcome === 'failed' ? 'failed' : 'deferred'}`}>{label}</span>}
+        {label && <span className={`badge badge--${video.final_outcome === 'accepted' ? 'accepted' : video.final_outcome === 'failed' ? 'failed' : video.final_outcome === null ? 'not-evaluated' : 'deferred'}`}>{label}</span>}
         {provenance?.duplicate_credit === 'discovery' && <ProvenanceBadge type="discovery" label="First discovered" />}
         {provenance?.duplicate_credit === 'relevance' && <ProvenanceBadge type="relevance" label="Also published elsewhere" />}
       </div>
@@ -399,6 +408,7 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
       <div className="page-header">
         <h1 className="page-title" tabIndex={-1}>Insights · Channel <span>{name}</span></h1>
       </div>
+      <OwnFiguresStatement />
       <YuStage prop="binoculars" bubbles={bubbles} offline={state === 'failed'} onRetry={() => { setState('loading'); setRefresh((n) => n + 1) }} />
       <button className="button u-mb-16" onClick={onBack}>
         Back to channels
@@ -565,7 +575,7 @@ function ChannelsTable({ report, sort, setSort, trend, search, firstRowRef }: {
               </td>
               <td role="cell" className="num figures-wide-only" data-label="Picked up">{formatCount(c.picked_up)}</td>
               <td role="cell" className="num figures-wide-only" data-label="Delivered">{formatCount(c.delivered)}</td>
-              <td role="cell" className="num figures-wide-only" data-label="Kept">{countText(c.kept)}</td>
+              <td role="cell" className="num figures-wide-only" data-label="Kept"><Stacked main={countText(c.kept)} /></td>
               <td role="cell" className="num" data-label="Kept of picked up"><RateCell rate={c.kept_of_picked_up} noun="picked up" /></td>
               <td role="cell" className="num" data-label="Kept of delivered"><RateCell rate={c.kept_of_delivered} noun="delivered" /></td>
               <td role="cell" className="num" data-label="Duplicates">
@@ -675,6 +685,7 @@ export function ChannelsView() {
       <div className="page-header">
         <h1 className="page-title">Insights · Channels</h1>
       </div>
+      <OwnFiguresStatement />
       <YuStage prop="binoculars" bubbles={pageBubbles(report, choice)} offline={fetchError && !report} onRetry={handleRetry} />
       <InsightsTabs />
       {/* A failed reload keeps the chosen period on screen above the error. */}

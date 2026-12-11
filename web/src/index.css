@@ -1518,6 +1518,16 @@ button.bottom-nav-link:focus-visible {
   font-size: 0.8125rem;
 }
 
+/* Not measured and no data are words in the muted ink (design: Unknown values). */
+.figure-unknown {
+  color: var(--ink-muted);
+}
+
+/* Directly under the h1, before Yu (BR-045 AC11). */
+.figures-statement--lead {
+  margin: 0 0 12px;
+}
+
 .table--figures .num {
   text-align: right;
   font-variant-numeric: tabular-nums;

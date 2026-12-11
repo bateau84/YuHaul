@@ -431,7 +431,8 @@ export interface ChannelVideoSummary {
   channel_id: string
   title?: string
   processing_state: string
-  final_outcome: string
+  /** Null while the video has no final outcome yet. */
+  final_outcome: string | null
   published_at?: string
   discovered_at: string
   completed_at?: string
