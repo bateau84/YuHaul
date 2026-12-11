@@ -215,7 +215,8 @@ func requeuePlan(t *testing.T, db *sql.DB, query string) (top, all []string) {
 // requeuePlanViolations applies ARS-017 §10 invariant 8 to a plan: the only
 // SCAN steps are the JSON decode, the materialized pairs and the per-video
 // co-routine, and every access to a queue, guard or action table (by name or
-// by its alias in the shared predicates) is an index search.
+// by its alias in the shared predicates) is an index search keyed on the
+// video (video_id=), so it reads one video's rows.
 func requeuePlanViolations(all []string) []string {
 	queueTables := map[string]bool{
 		"deferred_item": true, "error_entry": true, "playlist_send_guard": true, "executed_action": true,
@@ -232,7 +233,8 @@ func requeuePlanViolations(all []string) []string {
 		case verb == "SCAN" && !(strings.HasPrefix(line, "SCAN j VIRTUAL TABLE") || line == "SCAN subject" || line == "SCAN q"):
 			bad = append(bad, line)
 		case (verb == "SCAN" || verb == "SEARCH") && queueTables[table] &&
-			!(verb == "SEARCH" && (strings.Contains(line, " USING INDEX ") || strings.Contains(line, " USING COVERING INDEX "))):
+			!(verb == "SEARCH" && (strings.Contains(line, " USING INDEX ") || strings.Contains(line, " USING COVERING INDEX ")) &&
+				strings.Contains(line, "(video_id=")):
 			bad = append(bad, line)
 		}
 	}
@@ -293,6 +295,33 @@ func TestRequeuePlanCheckRejectsScansAndLostIndexes(t *testing.T) {
 			if len(requeuePlanViolations(all)) == 0 {
 				t.Errorf("without %s the plan check passes; plan: %q", index, all)
 			}
+		}
+	})
+	t.Run("search by an index without video_id", func(t *testing.T) {
+		for _, line := range []string{
+			"SEARCH d USING INDEX deferred_item_status_only (status=?)",
+			"SEARCH e USING COVERING INDEX error_entry_status (status=?)",
+			"SEARCH s USING INDEX idx_executed_action_run_id (run_id=?)",
+		} {
+			if len(requeuePlanViolations([]string{line})) == 0 {
+				t.Errorf("%q passes the plan check", line)
+			}
+		}
+		if bad := requeuePlanViolations([]string{"SEARCH d USING COVERING INDEX deferred_item_video_status (video_id=? AND status=?)"}); len(bad) > 0 {
+			t.Errorf("a video_id search is reported: %q", bad)
+		}
+	})
+	t.Run("only a status index is left", func(t *testing.T) {
+		db := newTestStore(t).db
+		if _, err := db.Exec(`DROP INDEX deferred_item_video_status; CREATE INDEX deferred_item_status_only ON deferred_item(status)`); err != nil {
+			t.Fatal(err)
+		}
+		_, all := requeuePlan(t, db, insertRequeuedSQL)
+		if !slices.ContainsFunc(all, func(l string) bool { return strings.Contains(l, "deferred_item_status_only") }) {
+			t.Fatalf("the mutation is vacuous: the plan does not use the status index; plan: %q", all)
+		}
+		if len(requeuePlanViolations(all)) == 0 {
+			t.Errorf("a search by status alone passes the plan check; plan: %q", all)
 		}
 	})
 	t.Run("recheck that scans a table", func(t *testing.T) {
