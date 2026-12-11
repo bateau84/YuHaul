@@ -1,0 +1,391 @@
+---
+type: specification
+title: ARS-022 — Incremental Discovery Admission and Transient Read Recovery
+description: Exact contract for ADR-040. Read attempt deadline and typed transient facts; one explicit discovery retry; transient channel isolation and the outage stop; per-page commits into run ownership with the scan point only in a channel's last page; best-effort enrichment; readiness before evaluating the run's own discoveries; handoff of saved work to the Deferred queue; migration for discovery_processing_pending; Run Detail handoff count; tests.
+tags: [architecture, specification, discovery, resilience, retry, timeout, queue, readiness, migration]
+timestamp: 2026-12-11T00:00:00Z
+---
+
+**Status:** accepted contract for [ADR-040](../decisions/adr-040-discovery-survives-transient-read-faults.md), 2026-12-11. Not implemented; no test below has run. Its migration number is assigned at integration. Independent critique is recommended before implementation.
+
+## Purpose and scope
+
+Discovery and the rest of the run must agree on three things:
+
+- when a YouTube read counts as a transient failure and may be retried once;
+- what a committed uploads page means: whose work it is and when a channel's scan point may move;
+- what happens to saved videos when the run cannot process them.
+
+**Example of the whole contract.** Channel B's first uploads page lists V1 and V2. Discovery commits both in one transaction: they become `not_yet_evaluated` members of the run, with their listing title in Store A. Page 2 resets the connection. Discovery waits 3 s and asks again. The retry stalls past the 30 s deadline, so B is skipped: one `transient` source row, no scan point. B's two attempts are two ledger rows, category `transient`. The other channels complete. Enrichment fetches details for V1, V2 and the other new videos in batches of 50. Before exclusion, the readiness check finds every video current, and the run routes V1 and V2 with the rest. The next run polls B again from its old scan point. V1 and V2 already exist, so they are skipped there, not admitted twice.
+
+Out of scope:
+
+- mutations (`playlistItems.insert`): no deadline or retry change;
+- the legacy unguarded `Engine.Run` path, which has no production caller;
+- simulations (dry-run, Replay, Backtest);
+- ARS-009's sealed scope, run assessment, `has_committed_page` and `discovery_acquisition`, which stay proposed (§14).
+
+## Implements
+
+- [ADR-040](../decisions/adr-040-discovery-survives-transient-read-faults.md), including the owner's direction of 2026-12-11 that discovery progress is saved and queued as it is found.
+- [ARD-006](../design/ard-006-isolate-uploads-source-failures.md) §2–3 (page admission; the scan point only after completion) and the transient row of its read-disposition table.
+- [ARS-009](ars-009-durable-discovery-page-handoff.md) §1 (commit boundary), §2 (origin ownership and release, rows "Mixed/complete", "All-local failure" and "Global quota/auth or terminal local failure") and §3 (readiness before evaluation), in the narrower form stated here.
+
+## Satisfies
+
+- [OC-001](../../requirements/obligation-contracts/oc-001-youtube-api-quota-and-failure-semantics.md) items 3, 4, 6 and "Transient error": transient work is retained and other work continues; every attempt is charged once with its category; quota is never retried.
+- [BR-002](../../requirements/requirements/br-002-subscription-discovery-without-live-monitoring.md) AC3, AC4, AC6–AC10.
+- [BR-030](../../requirements/requirements/br-030-temporary-failure-work-preservation.md) AC1, AC2, AC5, AC7.
+- [BR-013](../../requirements/requirements/br-013-quota-limited-work-deferral.md) AC1, AC2, AC6.
+- [BR-019](../../requirements/requirements/br-019-quota-aware-processing.md) AC1, AC7.
+- [BR-028](../../requirements/requirements/br-028-historical-run-inspection.md).
+- [OC-002](../../requirements/obligation-contracts/oc-002-route-evaluation-outcome-semantics.md).
+- [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md).
+
+## 1. Constants
+
+Package constants, not user settings. Tests inject them.
+
+| Name | Value | Meaning |
+|---|---|---|
+| `readAttemptDeadline` | 30 s | Upper bound of one authorized read attempt, from dispatch to the end of the body read. |
+| `transientRetryDelay` | 3 s | Wait before the one retry. The wait ends early if the run's context ends. |
+| attempts per request | 2 | The first attempt plus at most one retry. |
+| `retryBudget` | 20 | Retries one discovery execution may make in total. A resumed execution starts a new budget. |
+| `outageThreshold` | 3 | Consecutive channels ending in a transient skip that stop the scan (§4.3). |
+
+Worst case for one channel: 30 + 3 + 30 = 63 s. The outage stop comes at the latest after about 3 × 63 s.
+
+## 2. Read adapter: attempt deadline and typed facts
+
+This applies to every read sent through `getByID` on a client built by `youtube.NewAuthorizedClient`: discovery, metadata readiness and playlist listing.
+
+1. **Attempt context.** `getByID` derives `attemptCtx` from the caller's context with `context.WithTimeoutCause(ctx, readAttemptDeadline, errReadAttemptDeadline)`. The request is created with `attemptCtx`, so the deadline also bounds dispatch: renewal, admission and the round trip. `cancel` runs only after the body has been read and closed.
+2. **The caller's context decides interruption.** `finishRead` sets `ReadError.Interruption` and `ReadTransportError.Canceled` only when the **caller's** context has ended, never because `attemptCtx` expired.
+3. **Finalization uses the caller's context.** `Finalize` (the ledger write), the read recorder and `ObserveAccessRejection` run with the caller's context. An expired attempt must not turn into an accounting failure.
+4. **Typed facts after admission.** When the attempt ended because `context.Cause(attemptCtx) == errReadAttemptDeadline` while the caller's context is live:
+   - The primary error is `*ReadTransportError` with `Canceled=false` and a new field `Timeout=true`.
+   - The ledger row is category `transient`. Its status is 0, or the status already received if headers arrived before the body stalled.
+   - The read is not a `*ReadError` unless accounting, renewal or a real interruption also failed.
+5. **2xx body failure.** On the non-strict path (`strict=false`), a 2xx whose body read fails while the caller's context is live returns `*ReadTransportError{Body: true}` instead of today's untyped error. The ledger category stays `success` with the real status, as ADR-032 rule 4 requires. The strict by-ID path keeps its `InvalidResponseError`.
+6. **Before admission.** A deadline that expires before admission, for example during a stalled renewal, gives no ledger row. Its error keeps the existing authorization classification. It is not a transient read and is not retried.
+7. **The adapter never retries.** The single-attempt transport of [ADR-033](../decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md) is unchanged.
+
+**Predicate.** `youtube.IsTransientRead(err error) bool` is true exactly when all of these hold:
+
+- `errors.As(err, *ReadError)` is false;
+- and one of:
+  - `errors.As(err, *ReadTransportError)` with `Canceled=false`;
+  - an `*APIError` with `Status` 429 or 500–599;
+  - an `*APIError` with `Status` 403, `Complete`, at least one reason, and every reason `rateLimitExceeded` or `userRateLimitExceeded`.
+
+It never classifies by error text. Quota reasons, `authError`, 401, other 4xx and `InvalidResponseError` are never transient.
+
+**Coordination.** A parallel change types read faults as transport or SQLite. If that change already provides the `Timeout` and `Body` facts, reuse them. Do not create a second type. The run's stored diagnostic for an outage stop (§4.3) must be a registered transport code, never `unknown_error`.
+
+## 3. Discovery retry
+
+One helper in `internal/discovery` wraps every discovery read:
+
+- each `ListSubscriptions` page;
+- each `GetChannels` batch;
+- each `ListPlaylistItems` page;
+- each enrichment batch (§6).
+
+The helper:
+
+1. Calls the read once.
+2. Returns the error unchanged unless `ctx.Err() == nil`, `IsTransientRead(err)` and `retryBudget > 0`.
+3. Logs `discovery: read retried` (§12), decrements the budget, then waits `transientRetryDelay`. If `ctx` ends during the wait, it returns `ctx.Err()`, wrapped as today.
+4. Calls `requireBudget` for the operation. A refusal is handled exactly like any other refusal at that call site (the quota stop). It is not a transient failure.
+5. Calls the read a second time, with the same page token or IDs. This is a new request: new admission, new hold, new ledger row. The second result is final.
+
+Never retried: quota (`ErrQuotaRefused`, `quotaExceeded`, `dailyLimitExceeded`), authorization, permanent, invalid response, any `*ReadError`, cancellation and local errors.
+
+## 4. Channel isolation and the outage stop
+
+### 4.1 Pre-scan reads
+
+A subscriptions page or channels batch that still fails after §3 returns its error as today. The run fails in discovery. §9 hands off any saved work, which on a first execution is none.
+
+### 4.2 Uploads reads
+
+`fetchNewVideos` extends ADR-020 D1. On an uploads read error `err` for channel `ch`, after §3, apply the first matching row:
+
+| Condition | Disposition |
+|---|---|
+| `quotaStop(err)` | As today: `ScanStopped`, break the page loop. |
+| `isolate && isSourceLocal(ctx, err) && ValidSourceChannelID(ch.ID)` | As today: permanent row, skip. |
+| `isolate && ctx.Err() == nil && IsTransientRead(err) && ValidSourceChannelID(ch.ID)` | **Transient skip.** In one short transaction, insert a `discovery_source_failure` row with `category='transient'`, `operation='playlist_items_list'`, `http_status` = the `APIError` status or NULL for a transport fault, and `reason` = the single vetted rate-limit or backend reason when `APIError.Reasons` has exactly one registered reason, otherwise NULL. Then `SourcesFailedLocal++`, log the skip record (§12) and continue with the next channel. A failed insert fails the run (ARS-010 §2). |
+| anything else | Return the error as today. |
+
+On the same run's resume, only `permanent` rows mark a channel as already failed (`PermanentSourceFailureChannels`). A transiently skipped channel is polled again. More than one transient row may exist for the same run and channel.
+
+Pages committed before the skip stay as they are (§5). The scan point does not move.
+
+### 4.3 Outage stop
+
+- `consecutiveTransient` counts channels ending in a transient skip, in scan order.
+- It resets to 0 when a channel completes, or ends in a permanent skip (a complete provider answer proves the connection works).
+- Channels refused by budget do not change it.
+- When it reaches `outageThreshold`, discovery stops scanning and returns `fmt.Errorf("discovery: %w", ErrDiscoveryReadOutage)` joined with the last transient error. The stored diagnostic therefore carries the transport or provider code.
+- `discovery_scan_outcome` stays `cut_short`, written at scan start (ARS-010 §4.5 write 1).
+- AC8 is not evaluated.
+- Enrichment does not run.
+- The pipeline fails the run (§9).
+
+### 4.4 AC8
+
+The AC8 condition is unchanged: attempted ≥ 1, completed 0, every attempted channel failed locally, and `!ScanStopped`. "Failed locally" now includes transient skips. The outage stop returns an error before AC8 is checked, so with three or more attempted channels an all-transient scan is an outage, not `no_source_scanned`. With one or two attempted channels that all fail, AC8 applies.
+
+## 5. Page admission and the scan point
+
+### 5.1 Page transaction
+
+After a page decodes successfully and its items pass today's filters (scan point, first-use bound, undated first-use items), discovery commits the page in **one writer transaction with no network I/O**, before the next provider request. For each eligible item:
+
+1. **Existence check inside the transaction.** If `video.video_id` exists, do nothing for this item: no second origin, no count, no fingerprint or eligibility change, no run membership. This covers final and partly done videos ([ARS-018](ars-018-final-outcomes-are-never-reprocessed.md)) and videos admitted by an earlier page, channel or execution. A uniqueness violation that still occurs is an integrity error and fails the run.
+2. Otherwise, `Machine.DiscoverVideoTx(ctx, tx, runID, videoID, channelID)` creates the video and its `not_yet_evaluated` run membership.
+3. If the listing title is non-empty:
+   - `duplicate.SaveFingerprint(ctx, tx, videoID, channelID, "api_discovery", title, false, nil)`;
+   - the Store A row through the existing writer: title, channel name, published time and thumbnail from the listing, `description` and `duration_seconds` NULL, the title index updated.
+
+   If the listing title is empty, write neither; readiness (§8) fetches them.
+4. Upsert the video's channel row as today (name, `first_discovered_at`, `total_discovered + 1`), **without** a scan point.
+
+### 5.2 Scan point
+
+If this page is the channel's last page (empty `nextPageToken`), the same transaction also sets the scanned channel's scan point. All of these must hold:
+
+- the channel's pagination completed;
+- `unresolved == 0`;
+- at least one in-window item whose snippet channel equals the scanned channel either was admitted by this execution's scan of the channel or is already a member of this run.
+
+The value is this execution's `runStart`. The scan point **never moves backward**: keep the later of the stored and the new value. No other write sets `channel.last_discovered_at`. A channel that completes with nothing eligible keeps today's behavior: no scan point (BR-002 AC15 is still not implemented).
+
+### 5.3 Failures
+
+A page transaction that fails returns the classified SQLite error, and the run fails in discovery (§9). A failure on page *n* leaves pages 1…*n*−1 committed and the scan point unchanged.
+
+### 5.4 Removed and kept
+
+- The end-of-scan `persist` is removed.
+- `Result.VideosDiscovered` counts videos admitted by this execution.
+- The in-memory `listed` map may stay as an optimization. SQLite uniqueness is the authority.
+- ADR-020 D2's "discard the buffer on a source-local failure" no longer applies: earlier pages are already committed. D3's per-video scan-point write is replaced by §5.2.
+
+## 6. Enrichment (best effort)
+
+After the scan loop ends, discovery fetches details for the video IDs this execution admitted. This happens on a normal end, with isolated skips or after a quota break; it does not happen after an outage stop or a returned error.
+
+- It sends at most 50 IDs per guarded by-ID read and retries per §3.
+- For each returned detail, in one transaction per batch, it:
+  - updates Store A with the same merged values today's `persist` computes: present fields from the detail, listing values otherwise, and description and duration only when `Present`;
+  - calls `SaveFingerprint` again when the detail title is present. The upsert keeps ADR-013's eligibility rule.
+
+| Batch result | Disposition |
+|---|---|
+| success | Update as above; continue. |
+| unusable or invalid response | Not supplied for this batch; continue (today's rule). |
+| quota refusal | Stop enrichment; no error. |
+| transient after §3 | Stop enrichment; one WARN; no error. |
+| `*ReadError`, local or SQLite error | Return the error (run-wide; §9). |
+
+Enrichment never decides whether a video may be evaluated. §8 does.
+
+## 7. Saved work whose channel is no longer subscribed
+
+This realizes BR-002 AC10 without ARS-009's sealed scope.
+
+**Applies to** an execution that starts with at least one committed native member of the run: `video.discovered_in_run_id = run` and the run's `run_video_outcome` still `not_yet_evaluated`. That is a resumed run.
+
+**When:** after the subscription list was enumerated completely and the scan loop ended without returning an error.
+
+**What happens:** in one writer transaction, discovery hands off (§9.2) every such member whose `video.channel_id` is not in the current subscription list, with reason `discovery_processing_pending`. Those videos:
+
+- are not routed by this run, because the pending queue item makes them queue-held for `withoutUnroutableVideos`;
+- keep `not_yet_evaluated` in this run;
+- get no source or video failure, and their channel's scan point does not move;
+- are not polled.
+
+The run then continues normally. In AC10's own case (the only source became ineligible, with no completed scan, failure or stop) nothing else remains, and the run ends **Completed** after the handoff has committed. §11 reports the handoff.
+
+**Known cost.** A video listed by a subscribed channel under another channel's ID (rare) is handed off instead of routed on resume. Its processing is delayed by one run.
+
+## 8. Readiness before evaluating the run's own discoveries
+
+**Where.** In `Pipeline.Execute`, for production runs only, when the pass enters `PhaseExclusion` (fresh, or resumed at that phase). It runs after `withoutRetryVideos`, `withoutUnroutableVideos` and `captureSelectedCount`, and before `phaseExclusion`.
+
+**Selected count.** Selected is captured **before** this step, so a video deferred here is still counted as selected. Its outcome is `deferred`.
+
+**Fetch.**
+1. Build `inputRequirement(routes, video.VideoID)` from the run snapshot's routes for each video in the pass.
+2. Call `FetchForEvaluation(ctx, *p.executionBinding, reqs)`. Videos already current make no call; the rest go in batches of 50.
+3. If the run has no execution binding, make no fetch and treat every video that is not current as `authorization_pending`.
+
+**Disposition per status:**
+
+| Status | Disposition |
+|---|---|
+| `current`, `fetched` | Evaluate. The context carries `requireInputsKey`, so a degraded fallback cannot be used later in the pass. |
+| `quota_refused` | Defer: outcome reason `quota_exhausted`, queue reason `quota_exhausted`. |
+| `rate_limited` | Defer: `api_rate_limited` / `api_rate_limited`. |
+| `authorization_pending` | Defer: `authorization_pending` / `authorization_pending`. |
+| `unusable`, `failed`, `absent` | Defer: outcome reason `metadata_unavailable`, queue reason `discovery_processing_pending`. The origin never finalizes a video as unavailable. A receiving run decides absence on its own path ([ARS-017](ars-017-requeue-stranded-videos.md) §6.2). |
+| returned error | The existing fail-closed path (`failClosed`); the run ends through W3. |
+
+**Defer writer** (`retainNativeTx`): one transaction that
+- moves the run's `run_video_outcome` to `deferred` with the outcome reason;
+- creates one due pending `deferred_item` (`run_id` = this run, `retry_after` NULL, `retry_count` 0), unless a pending item for the video already exists, in which case that item is kept unchanged;
+- recomputes counters.
+
+A resumed pass skips videos that already have an outcome.
+
+## 9. When a run fails during discovery
+
+### 9.1 Retention choice
+
+When `phaseDiscovery` returns an error for a production run, `failRun` keeps its current order:
+
+- Stop goes to the Stop path.
+- An `authorityError` keeps its path.
+- A canceled context interrupts the run and keeps ownership.
+- `retainThenFail` stays, including AC8's `no_source_scanned`.
+
+Inside `retainThenFail` the retention function is `sweepDiscoveryFailure` instead of `sweepStrandedWork`. For each unfinished member:
+
+| Member | Retention |
+|---|---|
+| Claimed retry work (`retryOwned`) | Unchanged: `RequeueRetryGroupTx`. |
+| Native member of this run (`discovered_in_run_id = run`), outcome `not_yet_evaluated`, no route-decision row in this run | Handoff (§9.2). The queue reason is `quota_exhausted` if the run's effective dispatch stop is `quota`, `authorization_pending` if it is `authorization`, and otherwise `discovery_processing_pending`. |
+| Anything else | Unchanged: `RetainRunSinkTx`. |
+
+A failure in any later phase keeps `sweepStrandedWork` unchanged.
+
+### 9.2 Handoff writer
+
+`queue.Store.HandOffDiscoveredTx(ctx, tx, runID, reason, videoIDs)`:
+
+- Creates one due pending `deferred_item` per named video (`run_id` = runID, `retry_after` NULL, `retry_count` 0).
+- If a pending item already exists for the video, keeps it unchanged.
+- Creates nothing for a video that is final or whose queue item the user removed.
+- Leaves `run_video_outcome` unchanged (`not_yet_evaluated`), releases no claim and makes no network call.
+- Accepts only `discovery_processing_pending`, `quota_exhausted` and `authorization_pending`. Any other reason is a programming error.
+
+`HandOffUnfinishedTx` keeps its user-reason restriction.
+
+**Receiving.** A receiving run claims these items like any deferred item: `ClaimDeferredGroupReceiptTx`, BR-039 classification, ARS-017 §6.2 readiness, evaluation under its own snapshot. `discovery_processing_pending` is not `requeued_by_user`, so BR-037's absence outcome does not apply.
+
+## 10. Migration and the new Deferred reason
+
+**Migration `0NN_discovery_processing_pending`.** The number is assigned at integration: the next free number after the highest applied (currently `033`), coordinated with `feat/playlist-capacity` under ARS-010 §6.
+
+It rebuilds `deferred_item` from the **current integrated DDL** with `'discovery_processing_pending'` added to the `deferral_reason` CHECK. The rebuild preserves:
+
+- every row, ID and timestamp, and the AUTOINCREMENT high-water mark;
+- `closed_reason` (027), claim provenance columns and every index, trigger and foreign key.
+
+There is no down migration. The release notes require a backup taken before the first deploy, as for `030`.
+
+**Registration:**
+- `queue.DeferredReasonDiscoveryProcessingPending`;
+- queue validation;
+- the safe reader;
+- the Deferred projection, filter and label (designer owns the copy).
+
+It must never be rewritten to an older reason.
+
+`run_video_outcome.deferred_reason` is free text and needs no migration for `metadata_unavailable`.
+
+## 11. Run inspection
+
+`GET /api/runs/{id}` adds `discovery_handoff_count`, read in the same read view as `status`:
+
+- `null` for simulations;
+- for production runs, an integer ≥ 0: the number of videos with `discovered_in_run_id = id` whose `run_video_outcome` in run `id` is `not_yet_evaluated` and that have a `deferred_item` with `run_id = id` and reason in (`discovery_processing_pending`, `quota_exhausted`, `authorization_pending`), whatever that item's current status. It counts what this run handed off, so it does not change when a later run processes the items. Stop and Discard handoffs (`stopped_by_user`, `discarded_by_user`) and readiness deferrals (outcome `deferred`) are not counted.
+
+Runs from before this change read 0, which is true: no such handoff existed.
+
+**Run Detail (designer owns the copy):**
+
+| Run | Proposed text |
+|---|---|
+| `failed` with count > 0 | "N videos found before the failure were saved and queued for the next run." |
+| `completed` with count > 0 | "Discovery coverage is incomplete: N saved videos were queued for a later run instead of being processed in this run." This is AC10's explicit incomplete coverage. |
+| A `transient` source row (ARS-010 §4.3 run list) | Needs its own label, for example "could not be read (temporary problem); polled again next run". |
+| `cut_short` | Keeps ARS-010 §4.5's rule. |
+
+## 12. Logs
+
+Logs never include a URL, page token, playlist ID, channel title or `err.Error()`.
+
+| Record | Level | Attributes |
+|---|---|---|
+| `discovery: read retried` | WARN | `run_id`, `operation`, `diagnostic` (`diag.Encode` of the first error), `retries_left`. |
+| `discovery: uploads source skipped` | WARN | The ADR-020 D7 record. Adds `category` (`permanent` or `transient`). `source_channel_id` stays the G3 exception for this record only. |
+| `discovery: read outage, scan stopped` | WARN | `run_id`, `consecutive_channels`, `diagnostic`. |
+| `discovery: enrichment stopped` | WARN | `run_id`, `reason` (`quota` or `transient`), `unenriched` (count). |
+
+## 13. Conformance verification
+
+None of these has run. The coder writes them. The assembled cases use a **fault-injecting fake YouTube**: an `httptest` server reached through the guarded client and the real auth, quota and ledger path, as in `newBoundHarness`, plus one case through the binary via `YUHAUL_YOUTUBE_BASE_URL`. The fake can, per request:
+
+- answer normally;
+- reset the connection after the headers (hijack and close mid-body);
+- reset before the headers;
+- stall before the headers;
+- stall mid-body;
+- return 503 `backendError` or 429 `rateLimitExceeded`.
+
+It counts the requests it received, independently of the ledger. Inject the constants (deadline about 200 ms, delay about 10 ms).
+
+| ID | Case | Required observation |
+|---|---|---|
+| T1 | Reset mid-body on page 2 of channel B, normal on retry | Run Completed; B completed; 2 requests and 2 ledger rows for that page (`success`/200 then `success`/200); no source row; B's videos routed. |
+| T2 | Stall past the deadline on B page 1, normal on retry | Two ledger rows: `transient` with status 0, then `success`. No source row. The attempt is **not** an interruption: run still running, no `ReadError`. Finalization committed after the deadline. |
+| T3 | B page 2 fails twice (any transient form) | B skipped with one `transient` row; page 1 videos committed and routed; B's scan point unchanged; no further B request; later channels scanned; run Completed, `discovery_scan=completed`. Next run polls B; page-1 IDs are not admitted again. |
+| T4 | 503 then 503; 429 then 200 | Correct categories and reason. 403 `quotaExceeded`, 403 `forbidden` and 404 `notFound` are not retried (exactly 1 request each). |
+| T5 | Three consecutive channels fail twice | Run Failed, transport diagnostic (not `unknown_error`), `discovery_scan=cut_short`, no enrichment request. Every committed native video has one pending `discovery_processing_pending` item and keeps `not_yet_evaluated`; `discovery_handoff_count` equals that number; Selected is NULL. A permanent 404 between failures resets the count (no stop). |
+| T6 | A later fresh run after T5, with the saved IDs not listed again | It claims and processes the saved videos through receiving readiness and routes them under its own snapshot, without counting them as discovered a second time. |
+| T7 | Budget: more than 20 transient failures | The 21st is not retried; total requests are at most first attempts + 20. |
+| T8 | A retry refused by local quota | No second request; scan stopped by quota (`cut_short`); no transient row. |
+| T9 | Accounting failure (`Finalize` fails) on a transient attempt | Not retried; the run fails as today; the saved work is handed off. |
+| T10 | Kill the process after a page commit, before the next request; also between the last page's commit and enrichment | After restart and resume: no lost or duplicated video, one origin each, scan point never past an unsaved video, and readiness fetches the unenriched videos before evaluation. |
+| T11 | Enrichment refused by quota, or transient twice | The affected videos are deferred at readiness (`quota_exhausted` or `metadata_unavailable` + `discovery_processing_pending`), never evaluated on listing data. Other videos route. |
+| T12 | AC8 with two channels, both transient twice | Run Failed `no_source_scanned`; saved pages handed off. |
+| T13 | AC10: one subscription, page 1 committed, kill; restart with that channel unsubscribed | No uploads request for it; saved video handed off; run Completed; `discovery_handoff_count` = 1; no source or video failure; scan point unchanged. |
+| T14 | Stop while a read is stalled | The run stops promptly (cancellation, not a timeout); Stop handoff unchanged. |
+| T15 | Mixed run, ADR-020 G2 closed | B fails permanently on page 3 after two pages; B's pages 1–2 are routed in this run. |
+| T16 | Logs and API | No URL, token, playlist ID, title or error text in any log, diagnostic, SSE or API field. A `transient` row appears in the run's source list and not in `GET /api/errors/sources`. |
+| T17 | Migration | Upgrade an integrated pre-change database: rows, IDs, sequence and columns preserved; the new reason round-trips through the Deferred API. |
+| T18 | Simulations | Dry-run, Replay and Backtest make no new reads, handoffs or readiness fetches. |
+
+## 14. Compatibility and relation to other contracts
+
+- **[ADR-020](../decisions/adr-020-interim-channel-granular-uploads-isolation.md):**
+  - D1 is widened by §4.2 (transient skip).
+  - D2's buffer and discard are replaced by §5.
+  - D3's scan-point write is replaced by §5.2.
+  - G2 is closed.
+  - D4, D5 and D7 stand, with §4.4 and §12's additions.
+- **[ARS-010](ars-010-durable-source-failure-record.md):** the table and readers already accept `transient` rows. This contract is their first writer. §4.5's scan outcome values and writes are unchanged; the outage stop leaves `cut_short`.
+- **[ARS-009](ars-009-durable-discovery-page-handoff.md):** this contract realizes its page commit, origin ownership, readiness and handoff in a narrower form:
+  - no `video.discovery_page_observation` column, because readiness checks every origin member against its route inputs instead;
+  - no sealed scope or run assessment;
+  - AC10 is realized by §7.
+
+  Its sealed scope, assessment states, `has_committed_page`, `discovery_acquisition` and AC15–AC16 coverage remain proposed. When they land, they refine this contract without replacing it. ARS-009 §1's `deferred_item` reason and §3's origin pairing are the ones used here.
+- **[ADR-032](../decisions/adr-032-read-adapter-owns-actual-call-accounting.md) and [ADR-033](../decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md):** unchanged. A retry is a new admitted request with its own row. The deadline makes no attempt count twice.
+
+## Write boundary
+
+- `internal/youtube/client.go`: §2.
+- `internal/discovery/engine.go` (and new tests): §3–§7 and §12.
+- `internal/pipeline/pipeline.go`, `retry_readiness.go` and `authority.go`: §8 and §9.1.
+- `internal/queue`: §9.2 and §10 registration.
+- `internal/state`: the transient source row writer, beside `RecordUploadsSourceFailureTx`.
+- The migration: §10.
+- Run read query and handler: §11.
+- `web/`: the Deferred label and the Run Detail copy, after the designer.
+
+Nothing else changes: no quota or auth policy, mutation path, simulation, Errors video list or command.

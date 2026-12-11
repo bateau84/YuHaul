@@ -72,6 +72,8 @@ The error/report is not retry permission. A caller must not rerun a provider cal
 
 [ADR-033](adr-033-atomic-quota-admission-and-single-attempt-transport.md) realizes the subsequently demonstrated concurrent-admission/HTTP2 retry gaps with shared process-local capacity holds and explicit HTTP/1-only transport. Its exact contract supersedes any interpretation that moving a non-atomic preflight alone is sufficient. Sole actual-call owners remain unchanged; capacity holds are not consumption entries or a new durable reservation system.
 
+**Attempt deadline (2026-12-11).** [ARS-022](../spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md) §2 bounds each authorized read attempt with a 30 s context deadline. An admitted attempt that hits it is recorded once as `transient`; it is not an interruption. Its finalization uses the caller's context. A 2xx whose body fails to read keeps category `success` (rule 4 above), but now returns a typed transient read failure instead of an untyped error. Accounting ownership is unchanged.
+
 ## Consequences
 
 Immediate benefit: failures and local-save failures no longer disappear from consumption, and successful requests are not double charged. Fetcher callers do not acquire HTTP/admission knowledge. Concrete cost: coordinated manager/wiring changes, request-local admission capture, outcome-aware ledger append/migration and updated tests. No new service, queue, reservation system, background retry loop or distributed exactly-once protocol is justified.

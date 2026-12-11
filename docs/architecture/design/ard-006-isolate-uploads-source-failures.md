@@ -8,6 +8,8 @@ timestamp: 2026-11-18T00:00:00Z
 
 **Status:** proposed — scoped technical correction for accepted behavior. No implementation, live query, deployment or recovery of Run 52.
 
+**2026-12-11:** [ADR-040](../decisions/adr-040-discovery-survives-transient-read-faults.md) and [ARS-022](../spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md) accept this design's page admission (§2), its scan-point rule (§3) and the transient row of the read-disposition table. A transient uploads failure is retried once and then skips only its channel; three channels in a row stop the scan. The rest of this design stays proposed.
+
 If YouTube lists uploads for A, returns `404 playlistNotFound` for B, and lists uploads for C, the run keeps A's videos, records why B is incomplete, and continues C through the ordinary pipeline. If B fails after a successful page, the mixed run can process its already committed videos too, but B's coverage marker does not move. The next eligible fresh run polls B again from its previous coverage boundary if B is still an eligible subscription. Run inspection will explain the gap without pretending a video or destination playlist failed.
 
 ## Derived from

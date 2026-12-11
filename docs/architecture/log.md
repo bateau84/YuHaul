@@ -59,6 +59,39 @@ CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the
 - A signalled startup stage exits **0** without an ERROR line only when the error is the cancellation itself (`errors.Is(err, context.Canceled)`). Any other error after a signal keeps ERROR and exit 1. The rule also covers classification. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 records the rule, the Kubernetes effect (`lastState.terminated.reason` `Completed`, restarts unchanged), the rejected alternatives and test V7. It also notes that reconcile `held_ms + lock_wait_ms` excludes the between-batch pause. [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.4 now gives the new `PrepareSearchIndex`/`ReconcileSearchIndex` signature with options and the interrupted-stage exception in its Callers table.
 
 **ADR-037 §3 amended: startup interruption and reconcile progress lines (1.5.2 startup incident; branch `fix/release-metadata-and-startup-logs`).** A stage killed mid-way logged nothing and SIGTERM receipt was not logged. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 now adds `startup stage started`, an immediate `startup interrupted` (WARN, naming stage and signal) or `shutdown signal received` line, `signal` on `shutting down`, and a 10 s `title search reconcile progress` line separating lock wait from hold time. Same safe-field rules. Release images now also receive `VERSION`/`COMMIT`/`BUILT_AT` build-args, so they no longer report `unknown`.
+**Discovery survives transient read faults and saves its progress page by page (decision and contract; not implemented).**
+
+*Why.* Production run 109 (v1.5.2) failed in discovery after 6 min 13 s and 895 units with `unknown_error`. The debugger's evidence points to one transport fault on one admitted read. Source facts at `686d426`:
+- no per-request bound on headers or body;
+- no retry;
+- discovery buffered everything until `persist`;
+- only `404 playlistNotFound` was isolated per channel.
+
+*Owner direction, recorded as the source of the saving rule.* "Progress in discovery should probably be saved. It should just be put straight on the queue."
+
+*New documents.*
+- [ADR-040](decisions/adr-040-discovery-survives-transient-read-faults.md):
+  - a 30 s per-attempt read deadline;
+  - one explicit, separately charged retry of a transient discovery read (at most 20 per execution);
+  - transient channel skip with a `transient` source row, and an outage stop after 3 consecutive such channels (run Failed, `cut_short`);
+  - per-page commits into run ownership, with the scan point only in a channel's last page;
+  - best-effort enrichment;
+  - phase-ordered processing with a readiness check before evaluating the run's own discoveries;
+  - handoff of saved work to Deferred (`discovery_processing_pending`) when the run fails in discovery, and in BR-002 AC10's resumed case.
+
+  Rejected: `http.Client.Timeout` (it reads as an interruption), a retry inside the adapter for all callers, several retries, failing the run on any transient error, per-channel commits, per-page metadata fetches (quota), enqueuing every found video as a Deferred item, and routing during discovery (needs ARD-005's coordinator).
+- [ARS-022](spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md): the exact contract, the write boundary and tests T1–T18 with a fault-injecting fake YouTube.
+
+*Dated notes added* (no other content changed): [ADR-020](decisions/adr-020-interim-channel-granular-uploads-isolation.md) (D1 widened, D2/D3 replaced, G2 closed), [ARS-009](spec/ars-009-durable-discovery-page-handoff.md) (partly realized; the rest stays proposed), [ARS-010](spec/ars-010-durable-source-failure-record.md) (first transient writer), [ARD-006](design/ard-006-isolate-uploads-source-failures.md), [ADR-032](decisions/adr-032-read-adapter-owns-actual-call-accounting.md) (attempt deadline) and [ADR-033](decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md) (the retry is explicit read recovery; ADR-033 is unchanged).
+
+*Index.* The [index](index.md) gains the two entries and ID-table rows.
+
+*Open.*
+- The migration number is assigned at integration.
+- Designer copy is needed for the new Deferred reason, the Run Detail handoff sentence and the `transient` source row label.
+- The send-guard owner should consider a response bound for POSTs.
+- No requirement changed.
+- Not yet independently critiqued.
 
 **ARS-022 WP1 implemented (branch `feat/insights-figures-wp1`, not merged).** Migration `034_retire_channel_advisories` (§2.1); retained increment, advisory generation, `internal/advisory` and the advisory and retention-signal endpoints removed (§5.5); channel figures read model and wire types (§5.1, §6, §7) in `internal/stats/figures.go` with `stats.EndedProductionRun` and `stats.DiscoveryFinished`; trend settings (§5.4) in `internal/channeltrend`; slow-read WARN (§6.4); `cmd/figurestiming` for the production-copy timing. Choices recorded in [ARS-022](spec/ars-022-channel-figures-and-keeper-playlists.md) §10: keep status reads the active retention playlists until WP2; the §6.2 SQL is restructured (identical rows, about half the cost); remedy (1) of §6.4 was measured and gave no gain, so it is not applied. Synthetic production-size timing: table median 1.28 s, slowest 1.33 s. **Release gate still open:** the production-copy timing (owner). Updated [ARD-001](design/ard-001-yuhaul-system-architecture.md) (implemented-by-WP1 markings, API table, channel statistics, advisory section), [ARD-012](design/ard-012-channel-figures-and-keeper-keep-signal.md) and ARS-022 status lines.
 

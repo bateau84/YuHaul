@@ -77,6 +77,8 @@ Custom TLS dialers, alternate-protocol registrations and wrappers cannot bypass 
 
 Keep redirect refusal. Connection/TLS establishment attempts before issuing an HTTP request are not additional Data API calls; an additional HTTP request/stream is. Explicit read recovery, if used, re-enters auth/quota admission and records separately. POST is never automatically replayed. Reconsider HTTP/2 only with a supported per-actual-request boundary and equal proof, not merely better reuse.
 
+**Read deadline and explicit discovery retry (2026-12-11, no change to this decision).** [ADR-040](adr-040-discovery-survives-transient-read-faults.md) adds a 30 s per-attempt context deadline to authorized reads. It also adds one retry of a transient discovery read. The retry is made by the discovery engine as a **new** request that re-enters authorization and quota admission and gets its own ledger row. That is this decision's "explicit read recovery", not a hidden transport retry. The transport stays single-attempt. The exact rules are in [ARS-022](../spec/ars-022-incremental-discovery-admission-and-transient-read-recovery.md) §2–§3.
+
 ## Consequences
 
 The repair necessarily spans competing spenders, not just metadata preflight. Shared wiring and owner-specific hold finalization need implementation/review/tests; no migration is needed for local arbitration. Quota denial stays existing operational deferral, not auth failure or consumption. Failed accounting can conservatively reduce capacity until the bucket changes or process exits; this avoids known overspend without claiming crash recovery. HTTP/1/no reuse costs connections/latency. Multiple writers and crash-complete evidence would reopen persistence design, not waive accepted accounting guarantees.

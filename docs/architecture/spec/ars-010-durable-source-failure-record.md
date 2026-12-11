@@ -172,6 +172,8 @@ These obligations come from the existing design; copy and layout stay with the d
 
 **Remaining design gap, routed to the designer, not blocking.** This record cannot distinguish "a run on this build with no failed channel" from "an older run without scan evidence". Only ARS-009's later assessment can. Until then, Run Detail shows no coverage sentence for a run with zero rows. It does not show "Channel scan details are unavailable for this run.", and it never says that all channels were scanned or that no new videos were found. The designer confirms this or supplies alternative copy that is true in both cases.
 
+**First transient writer (2026-12-11).** [ARS-022](ars-022-incremental-discovery-admission-and-transient-read-recovery.md) §4.2 writes `category='transient'` rows for an uploads channel that still fails after one retry. It adds no schema change: §1's CHECKs and §4's readers already accept them. Transient rows appear in the run-scoped list, not in `GET /api/errors/sources`. A same-run resume polls the channel again, because only `permanent` rows skip. Not implemented.
+
 ### 4.5 Per-run channel-scan outcome (added 2026-11-20, review `833a06fb` MAJOR-1)
 
 The design's "Scan cut short" variant needs a saved fact that channel scanning stopped early because of a run-wide cause. The in-memory `ScanStopped` and error paths are lost on restart. One nullable column on `run` holds the fact (§1).
