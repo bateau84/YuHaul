@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { RouteDecisionSummary, RunType, VideoOutcome } from '../types'
+import { WatchOnYouTube } from './SourceAttribution'
 import { Badge } from './Badge'
 import { formatDuration } from '../lib/outcome'
 import { currentLocalText, currentLocalUnavailableLabel, heldText } from '../lib/current-local-metadata'
@@ -111,7 +112,9 @@ export function VideoOutcomeRow({ video, runId, runType, simulation, repeatedTit
           {title}
         </Link>
         {showId && <span className="haul-row__sid"> {`· Video ID ${video.video_id}`}</span>}
-        <div className="haul-row__meta">{metaLine(video)}</div>
+        <div className="haul-row__meta">
+          <span>{metaLine(video)}</span> · <WatchOnYouTube videoId={video.video_id} title={heldText(video.current_local_metadata, 'title')} />
+        </div>
       </td>
       <td data-label="What happened" className="haul-row__out">
         <Badge state={video.processing_state} finalOutcome={video.final_outcome} mode={runType} />{' '}

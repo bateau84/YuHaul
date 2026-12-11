@@ -1,3 +1,4 @@
+import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Play, FlaskConical } from 'lucide-react'
@@ -821,7 +822,11 @@ function JustDelivered({ runId, videos, routes, motion }: {
   const numbers = new Map<string, string>()
   if (routes) boardRouteOrder(routes).filter((r) => r.is_enabled).forEach((r, i) => numbers.set(r.id, routeNumber(i)))
   return (
-    <Panel title="Just delivered" className="board-delivered">
+    <Panel
+      title="Just delivered"
+      className="board-delivered"
+      label={videos !== null && shown.length > 0 && <SourceLabel text="from YouTube" details="Titles and channel names come from YouTube." />}
+    >
       {confetti && (
         <div className="board-confetti" aria-hidden="true" data-testid="board-confetti">
           {Array.from({ length: 8 }, (_, i) => (
@@ -849,6 +854,7 @@ function JustDelivered({ runId, videos, routes, motion }: {
                   <Link to={`/runs/${runId}/video/${encodeURIComponent(v.video_id)}`}>{title}</Link>
                   {channel && <span className="board-muted">{channel}</span>}
                   {num && <span className="board-muted">→ route {num}</span>}
+                  <WatchOnYouTube videoId={v.video_id} title={heldText(v.current_local_metadata, 'title')} />
                 </span>
               </li>
             )

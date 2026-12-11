@@ -118,6 +118,10 @@
   color: var(--warn-text);
   font-size: 0.875rem;
 }
+.haul-row .watch-yt {
+  position: relative;
+  z-index: 1;
+}
 .haul-row__disclosure {
   position: relative;
   z-index: 1;
