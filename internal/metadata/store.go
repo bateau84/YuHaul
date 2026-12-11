@@ -263,15 +263,21 @@ func (s *Store) ListActiveRoutedBefore(ctx context.Context, cutoff time.Time, li
 
 // Expire marks the given records as expired, clearing raw metadata fields.
 func (s *Store) Expire(ctx context.Context, videoIDs []string, now time.Time) error {
+	_, err := s.expire(ctx, videoIDs, now)
+	return err
+}
+
+// expire is Expire that also reports how long it held the write lock.
+func (s *Store) expire(ctx context.Context, videoIDs []string, now time.Time) (time.Duration, error) {
 	if len(videoIDs) == 0 {
-		return nil
+		return 0, nil
 	}
 	// The UPDATE fires the title-search triggers, which read the FTS table. A
 	// deferred transaction would take a read snapshot first and then fail its
 	// write upgrade with SQLITE_BUSY without waiting, so take the write lock
 	// up front (the connection's busy_timeout then applies).
 	expiredAt := now.UTC()
-	err := inWriteTx(ctx, s.db, func(c *sql.Conn) error {
+	held, err := inWriteTxHeld(ctx, s.db, func(c *sql.Conn) error {
 		stmt, err := c.PrepareContext(ctx, `
 		UPDATE transient_metadata
 		SET title = NULL,
@@ -293,9 +299,9 @@ func (s *Store) Expire(ctx context.Context, videoIDs []string, now time.Time) er
 		return nil
 	})
 	if err != nil {
-		return fmt.Errorf("metadata: expire transaction: %w", err)
+		return held, fmt.Errorf("metadata: expire transaction: %w", err)
 	}
-	return nil
+	return held, nil
 }
 
 // Refresh updates Store A records with fresh metadata, resetting TTL fields.

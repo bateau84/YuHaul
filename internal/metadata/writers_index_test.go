@@ -202,7 +202,7 @@ func TestR7TransientMetadataWriterCensus(t *testing.T) {
 		"internal/metadata/store.go: Store.Upsert":                     true,
 		"internal/metadata/store.go: Store.UpsertFetched":              true,
 		"internal/metadata/store.go: Store.Refresh":                    true,
-		"internal/metadata/store.go: Store.Expire":                     false, // triggers purge; adds nothing
+		"internal/metadata/store.go: Store.expire":                     false, // Expire's body; triggers purge; adds nothing
 		"internal/metadata/store.go: Store.CleanupExpired":             false, // delete only
 	}
 
