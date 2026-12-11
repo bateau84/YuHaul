@@ -8,6 +8,22 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **YouTube attribution: the parcel icon is not cover art, and the build's accepted differences become the rules** (review of PR #41, findings 3 and 4; designer's decisions). [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) “YouTube Attribution — Source Label and Watch on YouTube” and DD-30, [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 and §9.4, [SC-013](/docs/design/scenarios/sc-013-where-did-this-title-come-from.md), [US-026](/docs/design/user-stories/us-026-know-what-comes-from-youtube.md).
+  - **Finding 3, option (b):** the 📦 parcel in the thumbnail frame (`Overview.tsx`, `DecisionDetailView.tsx`) is an interface icon, not cover art. Just delivered and the Journey read "from YouTube ⓘ", and their popovers leave out "Cover art is drawn by YuHaul." The art label "from YouTube · art by YuHaul ⓘ" applies only with generated Yu cover art (PR #40), in the same release, and the US-101 fold is measured again then. Reasons:
+    - a generic icon, the same for every video, can't pass for YouTube content;
+    - "drawn by YuHaul" wouldn't describe a stock parcel;
+    - the fold keeps its 1 px.
+
+    SC-013 steps 1, 2 and 4 now show the plain label, with a branch for cover art.
+  - **Finding 4:** "close on paging" stands. Paging Videos results closes a pinned popover even when the new page still lists videos. The behaviour table and check 2 say so; the coder fixes the build.
+  - **Re-queue stranded videos:** no label. Its rows show only video IDs, and the rule now says IDs are identifiers, not credited data. Watch on YouTube stays on each blocked video.
+  - **Errors and Deferred:** "Titles come from YouTube." is accepted. Their rows show titles but not channel names, so it follows the rule that the popover names exactly what the section shows. The label shows while at least one listed row has a title.
+  - **Folded in as rules** (current truth under #18's documentation rule): Backtest carries the label on Proposed configuration only; Settings' playlist section carries it under its current heading. The section's "Implementation status" list of differences and its verification notes are removed. The verification evidence stays in PR #41, and the measured fold (title ends at 675 px, bottom bar at 676 px) is stated in "Phone fold".
+  - **For the specifier** (owner: specifier):
+    - Please amend BR-048 AC5. It defines cover art as "the parcel pictures shown in place of YouTube thumbnails"; it should define it as YuHaul's generated cover art, and say that a generic placeholder icon, the same for every video, is not cover art.
+    - Please confirm under AC1 that video and channel IDs on their own are identifiers, not YouTube data needing the credit. AC1 now reads "any other text … obtained from YouTube".
+  - Until the specifier amends AC5, BR-048 and this design disagree on the parcel icon. PR #41 follows this design.
+
 - **YouTube attribution implemented (branch `feat/youtube-attribution-impl`, unreleased).** [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md), “YouTube Attribution — Source Label and Watch on YouTube”: “Design only; not implemented” replaced by an implementation status note listing where the build differs (plain label on Board and Journey until the cover art lands; Errors/Deferred wording; Re-queue without a label; Retention playlists; Backtest credited once) and what was checked, including the measured US-101 fold (first title ends 675 px, bar at 676 px).
 - **YouTube attribution: a short source label with details on demand, and Watch on YouTube** (owner decisions of 2026-12-11: text only with no logo (option A); link option II; then the short label with an ⓘ; realizes [BR-048](/docs/requirements/requirements/br-048-youtube-attribution-and-own-content-disclosure.md) at `bb832d0`; design only, not implemented).
   - [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md):

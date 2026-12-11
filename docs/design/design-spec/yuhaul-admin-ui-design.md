@@ -2586,37 +2586,32 @@ The owner approves the final text (contact address supplied 2026-12-11: privacy@
 
 #### YouTube Attribution — Source Label and Watch on YouTube
 
-**Status and scope.** Accepted design, 2026-12-11. This section realizes [BR-048](/docs/requirements/requirements/br-048-youtube-attribution-and-own-content-disclosure.md) (at `bb832d0`), which rests on the YouTube API Services Developer Policies §III.F.2.a–b. Copy is shown after the Depot Board §4 substitutions.
+**Status and scope.** Accepted design (owner decisions of 2026-12-11). This section realizes [BR-048](/docs/requirements/requirements/br-048-youtube-attribution-and-own-content-disclosure.md), which rests on the YouTube API Services Developer Policies §III.F.2.a–b. Copy is shown after the Depot Board §4 substitutions.
 
-It follows these owner decisions of 2026-12-11:
-1. Text-only attribution, with no YouTube logo (option A).
-2. Titles keep opening the Journey, and a separate "Watch on YouTube ↗" link is added for each item (link option II).
-3. Later the same day, a refinement: the visible credit becomes a short label, and its details are given on demand by an ⓘ button.
+The owner's decisions:
+1. YouTube is credited in text only, never with a YouTube logo.
+2. Titles open the Journey, and each video also has a separate "Watch on YouTube ↗" link.
+3. The visible credit is a short label, and its details are given on demand by an ⓘ button.
 
 **How the YouTube rules are read here.** The Branding Guidelines describe only logos. Crediting YouTube in plain text, without a logo, is therefore a reasonable but **unverified** reading of them. The owner has accepted that risk. Revisit it under BR-048 AC7: if YouTube indicates otherwise, for example in an audit, a compliance notice or a policy change.
 
 Story and scenario: [US-026](../user-stories/us-026-know-what-comes-from-youtube.md), [SC-013](../scenarios/sc-013-where-did-this-title-come-from.md).
 
-**Implementation status (2026-12-11, branch `feat/youtube-attribution-impl`, not yet merged).** Built as `SourceLabel` and `WatchOnYouTube` in `web/src/components/SourceAttribution.tsx`, with the popover wording from `web/src/lib/source-sentence.ts`. Where it differs from the table below, and why:
-- **Board and Journey read "from YouTube", not "from YouTube · art by YuHaul".** The cover art is not on `main` yet (it is built with the postcard stack). The parcel placeholder is not treated as cover art, so the popover leaves out "Cover art is drawn by YuHaul." The postcard stack switches the Board label to "from YouTube · art by YuHaul ⓘ" when it lands; the Journey should follow at the same time.
-- **Errors and Deferred** say "Titles come from YouTube.", because their rows show titles but no channel names. The label appears while at least one listed row has a title. Watch on YouTube appears on rows that carry a YouTube video ID (`external_video_id`).
-- **Re-queue stranded videos** has no label: its rows hold no title or channel name. Each blocked video still has Watch on YouTube, by ID.
-- **Settings:** on `main` the keeper section is still **Retention playlists**; it carries the "names from YouTube" label while a playlist is listed.
-- **Backtest:** the label is on Proposed configuration only. The delivery sheets embedded there share that list and don't repeat it under Deliver to.
-- **Re-render:** an open popover closes when its section stops showing YouTube data (loading, filtering to nothing). Paging to another page of results that still lists videos leaves it open.
-- **Checked:** component and view tests (keyboard focus, hover, click and tap, Escape, outside tap, one open at a time, accessible names, Watch link `href`/`target`/`rel`, titles still opening the Journey, no label without YouTube data, none on Trends or Quota). Headless Chrome at 1280 and 360 px on every listed view: label present, ⓘ 24 × 24 px, no horizontal overflow, no YouTube logo; on the haul page focus opened the popover, Escape closed it with focus kept, a tap outside closed it, Watch on YouTube opened `https://www.youtube.com/watch?v={id}` in a new tab and a click elsewhere on the row opened the Journey. **US-101 fold, measured** at 360 × 740 with four delivered videos and a two-line first title: the title ends at 675 px and the bottom bar starts at 676 px (674 px without the label), so the fold holds with 1 px to spare and no fallback was needed. Not checked: a real screen reader, 200 % zoom, and the keyboard order beyond the DOM order the tests assert.
+**Implementation:** `SourceLabel` and `WatchOnYouTube` in `web/src/components/SourceAttribution.tsx`; the popover's first sentence comes from `web/src/lib/source-sentence.ts`.
 
 **Walkthrough.** Mats opens a haul on his phone. At the right of "Video outcomes" a muted label says **from YouTube ⓘ**. He taps ⓘ, and a small popover says *"Titles, channel names and durations come from YouTube."* Tapping elsewhere closes it. Under the first video's channel and duration there is **Watch on YouTube ↗**. Tapping it opens the video on YouTube in a new tab. Tapping the title opens the video's Journey, as before.
 
-On the Board, Just delivered shows each video's picture, which YuHaul draws itself. Its label says **from YouTube · art by YuHaul ⓘ** without his doing anything, and the ⓘ adds *"Cover art is drawn by YuHaul."* No YouTube logo appears anywhere, and the word "YouTube" is never styled like one.
+On the Board, Just delivered shows a parcel icon for each video, and its label says **from YouTube ⓘ**. When the Board shows Yu cover art (the postcard and cover-art design), the label says **from YouTube · art by YuHaul ⓘ** without his doing anything, and the ⓘ adds *"Cover art is drawn by YuHaul."* No YouTube logo appears anywhere, and the word "YouTube" is never styled like one.
 
 ##### The source label
 
-One label per **section that shows YouTube data**: video titles, channel names, durations or playlist names. It sits at the top-right of the section's heading row.
+One label per **section that shows YouTube data**: video titles, channel names, durations or playlist names. It sits at the top-right of the section's heading row. Video and channel IDs alone don't count: they are identifiers YuHaul uses to refer to a video or channel, not content. A section whose rows show only IDs (for example Re-queue stranded videos) has no label.
 
 - **Visible text** (always shown, no interaction):
   - **"from YouTube"**: the default.
-  - **"from YouTube · art by YuHaul"**: in a section that shows a cover-art picture. This covers the parcel placeholder that stands where a thumbnail would be, and the Yu cover art that replaces it once that design ships. It keeps the disclosure that the picture is YuHaul's own visible without interaction (BR-048 AC5).
+  - **"from YouTube · art by YuHaul"**: in a section that shows **generated cover art**, the Yu cover art of the postcard and cover-art design. It keeps the disclosure that the picture is YuHaul's own visible without interaction (BR-048 AC5).
+    - **The parcel icon is not cover art.** While no cover art exists, Just delivered and the Journey header show a 📦 parcel in the thumbnail frame. It is the same for every video, carries no content, and can't be mistaken for a frame from the video. Like the other interface symbols, it gets no credit: those sections read "from YouTube", and their popovers leave out "Cover art is drawn by YuHaul."
+    - The art label replaces the plain label in the same place, in the same release that shows generated cover art there.
   - **"names from YouTube"**: where the section also shows YuHaul's own figures and a bare "from YouTube" could be read as crediting those figures to YouTube (BR-048 AC6). That is Insights · Channels and the channel detail. It is also used where only playlist names are shown (Settings → Keeper playlists, the delivery sheet's Deliver to, and Backtest's Proposed configuration), so the label is not read as "this feature comes from YouTube".
   - **Styling:** plain text in the section's secondary-text style, `ink-muted` (6.4:1 on paper, 6.7:1 on panel), at body size or one step smaller, never below 12 px, normal weight. "YouTube" is never coloured, bold, boxed, given a background or icon, or set in another typeface. It is never placed inside a stamp, postmark, badge or other YuHaul art.
 - **The ⓘ button**, directly after the text:
@@ -2649,7 +2644,7 @@ One label per **section that shows YouTube data**: video titles, channel names, 
 | Escape while open, in any mode | Closes without moving the pointer or focus. Focus stays on ⓘ if it was there (SC 1.4.13 dismissible) | Closed until the next trigger |
 | Click or tap anywhere outside the button and the popover | Closes | Closed |
 | Another label's ⓘ opens | This one closes. Only one popover is open at a time | Closed |
-| The page re-renders (paging, filter, period change) | A label whose section still shows YouTube data stays; an open popover closes | Closed |
+| The section's items are replaced (paging, including to another page that still lists videos; filter; period or day change) | A label whose section still shows YouTube data stays; an open popover closes, even when pinned | Closed |
 
 - **Placement of the popover:** below the button, flipping above it when there is no room below. It is at most 280 px wide and never wider than the viewport minus 16 px. It never covers its own button (SC 2.4.11).
 - **Popover styling:** `panel` background, `ink` text at 13 px, a 1 px `ink-muted` border, 10 px radius and the §10.2 shelf shadow.
@@ -2682,29 +2677,31 @@ Per view, at 1280 px and at 360 px:
 
 | View | Section and visible label | 1280 px | 360 px | Popover |
 |---|---|---|---|---|
-| Board (Depot Board §9.1) | **Just delivered**: "from YouTube · art by YuHaul" | Right end of the "Just delivered" row | Own line under the heading (about 327 px needed, 324 available). Costs one line, about 24 px | "Titles and channel names come from YouTube. Cover art is drawn by YuHaul." |
+| Board (Depot Board §9.1) | **Just delivered**: "from YouTube" while it shows the parcel icon; "from YouTube · art by YuHaul" with generated cover art | Right end of the "Just delivered" row | Plain label: same row. Art label: own line under the heading (about 327 px needed, 324 available), one line of about 24 px | "Titles and channel names come from YouTube.", plus "Cover art is drawn by YuHaul." with generated cover art |
 | Board, departures board and active-haul region | None: route names, counts and phases are YuHaul's | — | — | — |
 | Haul detail (Run Detail, compact rows) | **Video outcomes**: "from YouTube" | Right end of the list heading row, before the persistent note | Same row (about 258 px) | "Titles, channel names and durations come from YouTube." |
 | Haul detail, Incomplete channel scans, when it names channels | That block's heading: "from YouTube" | Right end of its heading row | Same row | "Channel names come from YouTube." |
-| Journey (Decision Detail) | Page: "from YouTube · art by YuHaul", in the `h1` row, before the Yu stage | Right end of the `h1` row; the long `h1` wraps beside it | Own line under the `h1` | "Titles, channel names and durations come from YouTube. Cover art is drawn by YuHaul." |
+| Journey (Decision Detail) | Page: "from YouTube" while the header shows the parcel icon; "from YouTube · art by YuHaul" with generated cover art. In the `h1` row, before the Yu stage | Right end of the `h1` row; the long `h1` wraps beside it | Own line under the `h1` | "Titles, channel names and durations come from YouTube.", plus "Cover art is drawn by YuHaul." with generated cover art |
 | Videos, search results | **Videos whose titles contain "…"**: "from YouTube" | Right end of the results heading row, before "Showing …" | Own line under the heading (the heading quotes the search) | "Titles and channel names come from YouTube." |
 | Video page (`/videos/:id`) | Page: "from YouTube", in the `h1` row | Right end of the `h1` row | Own line under the `h1` | The kinds the page shows, for example "Titles, channel names and durations come from YouTube." |
 | Insights · Channels | Table or cards: "names from YouTube", in the `h1` row after "Insights · Channels", before the own-figures statement | Right end of the `h1` row | Own line under the `h1` (about 355 px needed) | "Channel names come from YouTube. The figures are YuHaul's own." |
 | Channel detail | Page: "names from YouTube", in the `h1` row | Right end of the `h1` row | Own line under the `h1` | "Channel names and titles come from YouTube. The figures are YuHaul's own." (titles from Recent videos) |
-| Errors (Errors tab) | **Video errors** and **Channel scan errors**: "from YouTube" on each heading that lists titles or channel names | Right end of each heading row | Same row | "Titles and channel names come from YouTube.", or "Channel names come from YouTube." |
-| Deferred tab and Re-queue stranded videos | The list heading: "from YouTube" | Right end of the heading row | Same row | "Titles and channel names come from YouTube.", or "Titles come from YouTube." |
-| Settings → Keeper playlists | **Keeper playlists** (h2): "names from YouTube", while at least one keeper is listed by name | Right end of the h2 row | Same row (about 300 px) | "Playlist names come from YouTube." |
-| Delivery sheet, Deliver to; Backtest, Proposed configuration | The panel or card title: "names from YouTube", while any playlist name is shown (a loaded list or a saved target's name) | Right end of the title row | Same row | "Playlist names come from YouTube." |
+| Errors (Errors tab) | **Video errors**: "from YouTube" while at least one listed row has a title. **Channel scan errors**: "from YouTube" while it names a channel | Right end of each heading row | Same row | Video errors: "Titles come from YouTube." (the rows show titles, not channel names). Channel scan errors: "Channel names come from YouTube." |
+| Deferred tab | **Deferred queue**: "from YouTube" while at least one listed row has a title | Right end of the heading row | Same row | "Titles come from YouTube." (the rows show titles, not channel names) |
+| Re-queue stranded videos | None: its rows show only video IDs. Each blocked video still has Watch on YouTube | — | — | — |
+| Settings → Keeper playlists (headed "Retention playlists" until Insights WP2 renames it) | The section's h2: "names from YouTube", while at least one playlist is listed by name | Right end of the h2 row | Same row (about 300 px) | "Playlist names come from YouTube." |
+| Delivery sheet, Deliver to | The panel title: "names from YouTube", while any playlist name is shown (a loaded list or a saved target's name) | Right end of the title row | Same row | "Playlist names come from YouTube." |
+| Backtest | **Proposed configuration** only: "names from YouTube", under the same rule. The delivery sheets inside it share that list and don't repeat the label under Deliver to | Right end of the card title row | Same row | "Playlist names come from YouTube." |
 
 Not credited, because nothing on them comes from YouTube: the departures board, route names, Yu's counts, Analytics (Insights · Trends), Insights · Quota, Configuration History, the Routes list and Settings → YouTube account ("Connected as {email}" is the Google account's address, not data from the YouTube API). The picker's existing line "Playlists from YouTube as of {when}." stays unchanged; it is the saved list's status, not the credit.
 
 ##### Watch on YouTube ↗
 
-- **On every video item** listed with YouTube data: Just delivered (and the postcard stack once it ships), haul rows, the Journey header, Videos results and the video page, Errors and Deferred rows, Re-queue stranded videos, and the channel detail's Recent videos.
+- **On every listed video that has a YouTube video ID**: Just delivered (and the postcard stack), haul rows, the Journey header, Videos results and the video page, Errors and Deferred rows, Re-queue stranded videos, and the channel detail's Recent videos.
 - **Visible text:** "Watch on YouTube" followed by "↗" (`aria-hidden`). It uses the ordinary link style (`orange-text`, underlined). It has no YouTube colour or logo.
 - **Target:** `https://www.youtube.com/watch?v={video_id}`, with `target="_blank"` and `rel="noopener noreferrer"`. The video ID is always held, so the link is always present, including when the title is unavailable and for a video YouTube no longer returns (YouTube then shows its own page).
 - **Accessible name:** **"Watch on YouTube: {title} (opens in a new tab)"**, or "Watch on YouTube: video {video_id} (opens in a new tab)" when no title is held. The name starts with the visible words, so a speech-input user can say "click Watch on YouTube" (SC 2.5.3 Label in Name).
-  - *Changed from the owner's example*, "Watch {title} on YouTube (opens YouTube)": that example splits the visible words, which fails SC 2.5.3.
+  - The visible words are never split by the title ("Watch {title} on YouTube" would fail SC 2.5.3).
   - "Opens in a new tab" says what actually happens.
 - **Placement:**
   - **List items** (Just delivered, haul rows, Videos results, Errors and Deferred rows, Recent videos): at the end of the item's muted meta line (channel · duration · route), after a "·". When it doesn't fit, it wraps to the next line. In the DOM it comes after the title link and the meta text, and before the outcome chip, reason, disclosure or row buttons.
@@ -2730,7 +2727,8 @@ The label's text is not focusable; only its ⓘ is. Each view's order:
 US-101 requires that at 360 × 740 the Board shows the mood label, every board and queue row, and the first Just delivered video above the bottom bar.
 
 - **Cost on the Board:** the label usually takes its own line under "Just delivered", about 24 px. Watch on YouTube adds one line per item, but only below the first title, so the first title is unaffected.
-- **Measured (2026-12-11, branch `feat/youtube-attribution-impl`):** at 360 × 740 the plain "from YouTube ⓘ" fits beside the heading, and the first title ends at 675 px with the bottom bar at 676 px. The longer "from YouTube · art by YuHaul" of the postcard stack has not been measured. The check is part of “Checks for the implemented experience” below.
+- **With the plain label** (the parcel icon): "from YouTube ⓘ" fits beside "Just delivered" and costs nothing. At 360 × 740, with four delivered videos and a two-line first title, the first title ends at 675 px and the bottom bar starts at 676 px.
+- **With the art label** (generated cover art): "from YouTube · art by YuHaul ⓘ" takes its own line, about 24 px. The fold must then be measured again and the fallback below applied as needed, in the release that ships the cover art.
 - **If the fold fails**, make up the 24 px in this order:
   1. Drop the visible "Departures · " prefix of the board header below 480 px (the existing Depot Board §9.1 rule).
   2. Reduce the gap between the board and the Just delivered heading.
@@ -2740,7 +2738,7 @@ US-101 requires that at 360 × 740 the Board shows the mood label, every board a
 
 ##### Accessibility (WCAG 2.2 AA)
 
-- **Visible credit:** the label's text is real text, visible without interaction, and precedes the data in reading order (1.3.2). The cover-art part, "art by YuHaul", is visible wherever a cover-art picture is shown. The picture itself stays `aria-hidden` (1.1.1).
+- **Visible credit:** the label's text is real text, visible without interaction, and precedes the data in reading order (1.3.2). The cover-art part, "art by YuHaul", is visible wherever generated cover art is shown. The picture, and the parcel icon, stay `aria-hidden` (1.1.1).
 - **Content on hover or focus (1.4.13):** the popover can be dismissed with Escape without moving the pointer or focus, stays open while the pointer is over it, and stays until dismissed, blurred or left.
 - **Name, role, value (4.1.2):** ⓘ is a button named "About the sources" with `aria-expanded`. Its description is the popover text. Each Watch link's name contains its visible label at the start (2.5.3).
 - **No change of context (3.2.1, 3.2.2):** focus and hover open only the popover. A new tab opens only on activating Watch on YouTube, and its name says so.
@@ -2752,17 +2750,23 @@ US-101 requires that at 360 × 740 the Board shows the mood label, every board a
 ##### Checks for the implemented experience
 
 1. **Every listed view shows its label, with the right wording.** For each view in the table above, with YouTube data present: the label's visible text matches; the popover opens on hover, focus, click and tap; and the popover text matches the data shown. With no YouTube data (loading, empty, failed), the label is absent.
-2. **Escape and outside clicks.** With the popover pinned open, Escape closes it and focus stays on ⓘ. A tap outside closes it. Opening a second label closes the first.
+2. **Escape, outside clicks and paging.** With the popover pinned open, Escape closes it and focus stays on ⓘ. A tap outside closes it. Opening a second label closes the first. Paging Videos results to another page that still lists videos closes it.
 3. **Screen reader.** Focusing ⓘ on the haul page reads "About the sources, button, collapsed, Titles, channel names and durations come from YouTube." (wording varies by screen reader). The Watch link on a row whose title is unavailable reads "Watch on YouTube: video {id} (opens in a new tab)".
 4. **Whole-row click and the Watch link.** On a haul row, clicking Watch on YouTube opens `https://www.youtube.com/watch?v={id}` in a new tab with `rel="noopener noreferrer"`. Clicking the row elsewhere opens the Journey.
 5. **No logo, no styled "YouTube".** A greyscale screenshot of every listed view shows no YouTube logo, play-button mark or red. The computed style of "YouTube" in each label matches the surrounding muted text.
 6. **Insights wording.** On Insights · Channels and the channel detail the label reads "names from YouTube", and the own-figures statement still reads first after the label.
-7. **US-101 fold.** At 360 × 740, with the Board in a typical state (three routes, all queue rows, three or more delivered videos), the first Just delivered title is fully visible above the bottom bar. If it isn't, apply the fallback order above and measure again. Record the measurement.
-8. **Keyboard order** on each view matches the list above.
+7. **US-101 fold.** At 360 × 740, with the Board in a typical state (three routes, all queue rows, three or more delivered videos), the first Just delivered title is fully visible above the bottom bar, with the plain label and again with the art label. If it isn't, apply the fallback order above and measure again.
+8. **Parcel icon and IDs.** With the parcel icon, Just delivered and the Journey read "from YouTube" and their popovers don't mention cover art. Re-queue stranded videos has no label, and each blocked video has Watch on YouTube.
+9. **Keyboard order** on each view matches the list above.
 
 ##### Design decisions and the alternatives that lost
 
-- **A full sentence "Titles and channel names from YouTube" next to the data**, with a separate line "Cover art drawn by YuHaul. It is not from the video." under the postcard stack and the Journey header. This was the owner's first choice of 2026-12-11 and was superseded the same day by the short label. The short label keeps the views calmer and puts the full explanation one tap away, while the words "from YouTube" and "art by YuHaul" stay visible without interaction.
+- **A full sentence "Titles and channel names from YouTube" next to the data**, with a separate line "Cover art drawn by YuHaul. It is not from the video." under the postcard stack and the Journey header. Heavier on every view; the short label keeps the views calmer and puts the full explanation one tap away, while the words "from YouTube" and "art by YuHaul" stay visible without interaction.
+- **Crediting the parcel icon as art** ("from YouTube · art by YuHaul" while only the parcel shows). Rejected:
+  - The icon is a generic interface symbol, the same for every video, so it can't pass for YouTube content (BR-048 AC5's concern).
+  - "Cover art is drawn by YuHaul" wouldn't describe a stock parcel.
+  - It would cost the phone fold about 24 px for no user benefit.
+- **Crediting video IDs.** Rejected: an ID is a reference, not content, and the haul page, Videos and Errors would all need labels for IDs alone.
 - **Text plus the official logo (option B).** Rejected by the owner. It costs about 125–150 px on every view that shows YouTube titles, and it would be larger than the section headings, against the guideline that it must not be the most prominent element.
 - **Titles open YouTube, with a separate "Journey ›" link (link option I).** Rejected by the owner. It would break the accepted whole-row click to the Journey and add a link per row.
 - **A tooltip that shows only on hover.** Rejected: it doesn't work on touch, keyboard or switch access, and a tooltip can't hold the pinned, tap-to-open behaviour needed on phones. The popover follows the disclosure pattern instead (a button with `aria-expanded`), and its text is also the button's description.
@@ -3318,9 +3322,9 @@ US-101 requires that at 360 × 740 the Board shows the mood label, every board a
 - Note: "equivalent" is judged under the server's current zone database (ARS-025 §4). If a later database update makes the two zones keep different time, the check answers false and the checkbox comes back by itself; nothing needs to be saved or remembered for that.
 
 **DD-30: YouTube is credited by a short visible label with details on demand, never by a logo** *(2026-12-11; see “YouTube Attribution — Source Label and Watch on YouTube”)*
-- Decision: each section that shows YouTube data carries the muted label "from YouTube ⓘ". It reads "from YouTube · art by YuHaul ⓘ" where a cover-art picture is shown, and "names from YouTube ⓘ" where YuHaul's own figures or only playlist names are shown. The ⓘ is a button that opens a short popover on hover, focus, click or tap. Each video has a separate "Watch on YouTube ↗" link, and titles keep opening the Journey. No YouTube logo.
-- Rationale: these are the owner's decisions of 2026-12-11 (text only; link option II; then the short label). The words naming the source, and the disclosure of YuHaul's own art, stay visible without interaction, as BR-048 AC1 and AC5 require; the full sentence is one tap away. A text credit without a logo is a reasonable but unverified reading of the Branding Guidelines, which describe only logos. The owner accepted that risk (BR-048 AC7).
-- Alternatives considered: a full credit sentence beside the data, plus a separate cover-art line (the owner's first choice, superseded the same day as heavier); text plus the official logo (about 125–150 px per view, and more prominent than the headings); titles linking to YouTube with a separate Journey link (breaks the whole-row click); a hover-only tooltip (fails on touch and keyboard).
+- Decision: each section that shows YouTube data carries the muted label "from YouTube ⓘ". It reads "from YouTube · art by YuHaul ⓘ" where generated cover art is shown (a parcel icon is not cover art), and "names from YouTube ⓘ" where YuHaul's own figures or only playlist names are shown. The ⓘ is a button that opens a short popover on hover, focus, click or tap. Each video has a separate "Watch on YouTube ↗" link, and titles keep opening the Journey. No YouTube logo.
+- Rationale: these are the owner's decisions of 2026-12-11 (text only; a separate Watch link; a short label). The words naming the source, and the disclosure of YuHaul's own art, stay visible without interaction, as BR-048 AC1 and AC5 require; the full sentence is one tap away. A text credit without a logo is a reasonable but unverified reading of the Branding Guidelines, which describe only logos. The owner accepted that risk (BR-048 AC7).
+- Alternatives considered: a full credit sentence beside the data, plus a separate cover-art line (heavier on every view); crediting the parcel icon as art (it is an interface symbol); text plus the official logo (about 125–150 px per view, and more prominent than the headings); titles linking to YouTube with a separate Journey link (breaks the whole-row click); a hover-only tooltip (fails on touch and keyboard).
 
 ### Open Design Questions
 
