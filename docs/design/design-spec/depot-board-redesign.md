@@ -398,7 +398,7 @@ The first item in Just delivered is identified by its title. The card's picture 
 Each extra route row costs one line, and the fold moves by that much; a board with more routes is expected to scroll.
 
 **Layout at 480 px and narrower.** These rules always apply at those widths; they are not fallbacks.
-1. **One line per board row** (§11 item 10), **28 px high**: one text line with 5 px above and below it. That is still at least 24 px of target, with the §10.2 focus ring drawn in the gap between rows. Compact status words:
+1. **One line per board row** (§11 item 10), **28 px high**: one text line with 5 px above and below it. That is still at least 24 px of target. A focused row shows the §10.2 `focus-on-dark` ring **inside** the row, on its edge, so focus changes neither the layout nor the fold. Compact status words:
    - "● ON TIME", "○ QUIET", "▲ {d} DAYS" and "▲ 30+ DAYS", whose words "NOTHING IN" are visually hidden but read;
    - "PARKED";
    - the last-stop tag reads "LAST" (accessible text "last stop");
@@ -730,7 +730,22 @@ Warm, rounded and toy-like around the edges (Yu, the logo, buttons, chips), with
 | `neutral-chip` | `#5b4a33` on `#f3efe8` | Turned away | 7.4:1 |
 | `ok-text` / `warn-text` / `bad-text` / `neutral-text` / `info-text` | Light: the chip foregrounds (`#14532d` / `#7a4b00` / `#9b1c1c` / `#5b4a33` / `#1d4e89`). Dark: `#6ee7a0` / `#fbbf24` / `#ff8a7a` / `#d8bf98` / `#8cc4ff` | Status colour used as text, an icon, a chart series or a border on paper or panel | ≥ 4.5:1 on paper and panel in both themes |
 | `switch-on` | `#22a35a` | Switch track (non-text) | 3.1:1 on paper (meets SC 1.4.11) |
-| `focus` | 2 px `ink` outline, 2 px offset | All focusable elements | 16:1 |
+| `focus` | 2 px `ink` outline, 2 px offset | Focusable elements on light surfaces (paper, panel) | 16:1 on paper in light; in dark, `ink` is `#fff3e0`, 15.9:1 on `#17130e` |
+| `focus-on-dark` | 2 px `#fff3e0` outline | Focusable elements on the board surfaces (`board`, `board-cell`) in both themes: board rows, the Next haul line, the haul page's count strip and any other dark panel | 13.1:1 on `board-cell`, 15.9:1 on `board` |
+
+**Focus on the board surfaces.** The board is dark in both themes, so `ink` (`#2b1a05`) is about 1.2:1 there and can't be the ring.
+- **Rows and other block-shaped controls** (board rows, count-strip items) draw `focus-on-dark` **inside** their own edge: `outline: 2px solid #fff3e0; outline-offset: -2px`, following the row's corner radius.
+  - The ring touches the row's own fill (`board-cell`, 13.1:1) on the inside and the gap or panel (`board`, 15.9:1) on the outside.
+  - In a 28 px phone row it leaves 3 px between the ring and the text.
+  - It takes no space, so the layout and the fold don't move.
+- **Inline links on the board** (the Next haul line) use the same colour, outside: 2 px with a 2 px offset.
+- The text underline on focus stays as a second cue.
+
+**What this meets:**
+- **SC 2.4.7:** focus is visible.
+- **SC 1.4.11:** the ring has at least 3:1 against both colours it touches.
+- **SC 2.4.13:** it is a solid 2 px line around the whole control, and the pixels it covers change by at least 3:1 (13.1:1 or more).
+- **SC 2.4.11:** the ring sits on the focused row itself, so a neighbour never covers it.
 
 These correct the mock-ups, which used white text on orange and a pale switch-off track; both fail. Chip foregrounds belong only on their own chip background (which stays light in dark mode); anywhere else, status colour uses the `*-text` tokens.
 
@@ -762,7 +777,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 4. **Pause, Stop, Hide (2.2.2) and Animation from Interactions (2.3.3):** the Pause animation toggle, the Motion setting, and reduced motion forcing Still. *Check:* with reduced motion on, no element has a running CSS animation (computed `animation-name: none` or paused), no flourish fires during 60 s, and no Lively-only element is present; with Lively and Pause pressed, the same holds.
 5. **Three flashes (2.3.1):** no cycle is shorter than 1.2 s.
 6. **Info and relationships (1.3.1):** the board is a table, the journey is an ordered list with stop headings, the settings use radio groups and switches with labels.
-7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 outline. The Yu stage's only focusable elements are its reply buttons, Pause animation and, on phones, the mood label when it links to a fix (§7).
+7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 `focus` outline on light surfaces and `focus-on-dark` on the board surfaces. The Yu stage's only focusable elements are its reply buttons, Pause animation and, on phones, the mood label when it links to a fix (§7).
 8. **Focus not obscured (2.4.11):** the phone bottom bar and Yu stage never cover the focused element. The Yu stage is not sticky. Below 1024 px the layout reserves the bar's height under the scroll area, so no content can scroll beneath the bar.
 9. **Target size (2.5.8):** buttons, chips and nav items are ≥ 24 × 24 CSS px. Primary actions are ≥ 44 px tall on a phone.
 10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below each board row is one compact line: the route, then its count and its compact status (§9.1 “The phone fold (US-101)”), so that at 360 × 740 everything US-101 names is above the bottom bar. A route name too long for the line wraps rather than being cut off. The caption is visually hidden there because the board header already names the haul. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
