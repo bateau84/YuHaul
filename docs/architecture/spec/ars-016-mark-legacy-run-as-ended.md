@@ -116,7 +116,7 @@ It does one `SELECT run_type, status, mutation_safety_version FROM run WHERE id=
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
 2. `p.initiationMu.Lock(); defer p.initiationMu.Unlock()`.
-3. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`; `defer p.productionMu.Unlock()`. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "end_legacy")`, which waits up to 2 s for a holder that has already ended. `registeredRunIDs()` skips controls whose terminal state is committed (`hasEnded`). See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
+3. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`; `defer p.productionMu.Unlock()`. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "end_legacy")`, which waits for a holder that has already ended, never refusing on its account (BR-017 AC23). `registeredRunIDs()` skips controls whose terminal state is committed (`hasEnded`). See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
 4. `stored := diag.Facts{Phase:"unknown", Operation:"end_legacy_run", Code:"ended_by_user"}.String()`.
 5. `runTx(ctx, func(tx) error { … })` (`endTx` or `qs.WithRetryTx`). In order:
    1. `SELECT run_type, status, mutation_safety_version FROM run WHERE id=?`. Apply `classifyEndRow` and return any refusal. Remember `status` as `prior`.

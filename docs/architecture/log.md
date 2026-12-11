@@ -91,6 +91,15 @@ The harness was throwaway and is not committed.
 
 **Run-video thumbnails decided ([ADR-044](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md); proposed, not implemented).** Answers the Depot Board design's §13 "Thumbnails for run videos" (owner: architect). The thumbnail URL Store A already keeps is released in ARS-007's `current_local_metadata` as `thumbnail_url` and `thumbnail_url_availability`, under the title's eligibility rules plus an `https` `*.ytimg.com` validity test. It costs no quota and adds no storage. The rejected options are a URL built from the video ID (bypasses the 30-day lifecycle; undocumented path) and a server image proxy. [ARS-007](spec/ars-007-current-local-run-video-metadata.md) gains a dated note, and the [index](index.md) gains an entry and an ID row. Open conditions: the BR-047 privacy text must mention image loading from YouTube; YouTube attribution (§III.F.2.a) is missing on pages that show YouTube content and is routed to design and requirements; the haul-row display is the designer's and owner's call.
 
+**ADR-045 aligned with BR-017 AC23.** The specifier recorded the owner's rule as [BR-017](../requirements/requirements/br-017-manual-run-initiation.md) AC23 (`fbed265`, `fe1ebf9`): the answer may take longer, but it is never a refusal because of the ended run.
+
+- [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1 no longer end the wait with `409` at 2 s. The wait ends only on the gate's release or the admission's context. At 2 s it logs WARN `production admission still waiting for an ended run` once.
+- Requeue maps its 2-minute deadline to its existing not-applied response.
+- Test A15 now asserts a long wait that is admitted.
+- The pointers in ADR-022, ARS-014, ARS-016 and ARS-017, and the index, drop “up to 2 s”.
+- The “not yet in BR-017” notes are resolved.
+- Routed to the specifier: AC23's test line (“press Run Now and Discard at once … no answer is a concurrent-run refusal”) is stricter than the criterion. When no discardable run exists and Run Now starts a new run first, the Discard is refused because of that new working run, which AC23 and AC21 allow.
+
 **ADR-045 revised after critic review (SOUND WITH CHANGES).** The gate stands. The ended mark was too late. The terminal row is visible about 270 µs (median, 214–451 µs, `completed`; critic probe) before `machine.CompleteRun` or `FailRunWithScanOutcome` returns, because they read the row back and a failed run also recomputes its counters. Marking after they return would have closed only about 6 % of the window.
 
 Changes in [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1 and §8.3:
