@@ -32,6 +32,13 @@ func NewHandler(service *Service, logger *slog.Logger) *Handler {
 	return &Handler{service: service, logger: logger, now: time.Now, slowRead: slowFiguresRead}
 }
 
+// WithClock sets the clock the handler reads "now" from (the quota day and the
+// forecast's next start must use the scheduler's clock, ARS-026 §7 Q13).
+func (h *Handler) WithClock(now func() time.Time) *Handler {
+	h.now = now
+	return h
+}
+
 // Handler returns the HTTP handler for analytics routes.
 func (h *Handler) Handler() http.Handler {
 	mux := http.NewServeMux()
@@ -251,16 +258,29 @@ func (h *Handler) handleDuplicateProvenance(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
-	budget, breakdown, err := h.service.QuotaStatus(r.Context())
+	date, given := r.URL.Query()["date"]
+	if given && date[0] == "" {
+		writeError(w, http.StatusBadRequest, "invalid_date")
+		return
+	}
+	day := ""
+	if given {
+		day = date[0]
+	}
+	insights, err := h.service.QuotaInsights(r.Context(), day, h.now())
 	if err != nil {
-		h.logger.ErrorContext(r.Context(), "quota status failed", "error", err)
+		if errors.Is(err, ErrInvalidDate) {
+			writeError(w, http.StatusBadRequest, "invalid_date")
+			return
+		}
+		if r.Context().Err() != nil {
+			return
+		}
+		h.logger.ErrorContext(r.Context(), "quota status failed", "diagnostic", diag.Encode(err, "unknown", "account_quota"))
 		writeError(w, http.StatusInternalServerError, "failed to load quota status")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"budget":    budget,
-		"breakdown": breakdown,
-	})
+	writeJSON(w, http.StatusOK, insights)
 }
 
 func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {

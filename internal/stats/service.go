@@ -20,12 +20,20 @@ type Service struct {
 	store    *Store
 	settings SettingsReader
 	ledger   *quota.Ledger
+	schedule ScheduleStatusProvider
 }
 
 // NewService returns an analytics service. ledger may be nil; quota endpoints
 // will return an error in that case.
 func NewService(store *Store, settings SettingsReader, ledger *quota.Ledger) *Service {
 	return &Service{store: store, settings: settings, ledger: ledger}
+}
+
+// WithScheduleStatus wires the scheduler whose next start the quota forecast
+// checks. Without it the forecast reports scheduling as off (ARS-026 §5).
+func (s *Service) WithScheduleStatus(p ScheduleStatusProvider) *Service {
+	s.schedule = p
+	return s
 }
 
 // RunStats returns statistics for a run.
