@@ -91,7 +91,7 @@ Yu says only what the data shows: no guessed causes, counts or promises.
 
 **Outfits follow the calendar** (New Year, deep winter, spring, Easter, 17 May, summer, Midsummer's Eve, autumn, Halloween and Christmas, with a lantern and a greeting on the winter solstice), using your device's date. **The sky follows the time of day** (morning, day, dusk, night, and the light summer night) using a fixed light table for southern Norway; no location is asked for. At night Yu turns the headlights on but is not asleep.
 
-Each page gives Yu a small prop (a clipboard on Routes, binoculars on Insights, a mirror on Settings, and so on).
+Each page gives Yu a small prop (a clipboard on Routes, Backtest and History, binoculars on Insights, and so on). On Settings Yu is in the workshop with a wrench and an open toolbox; while you preview an outfit or a sky, Yu holds a mirror instead.
 
 ### Yu & looks settings
 

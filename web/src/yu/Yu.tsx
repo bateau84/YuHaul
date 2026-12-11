@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import type { Outfit } from './calendar'
 import type { Flourish } from './flourish'
 import type { Mood } from './mood'
-import { INK, WITCH, moodExtraColour, witchRim } from './palette'
+import { EXTRA, INK, WITCH } from './palette'
 import type { MotionLevel } from './prefs'
 import type { SkyState } from './sky'
 import './yu.css'
@@ -22,7 +22,6 @@ export interface YuProps {
   motion?: MotionLevel
   // The sky actually shown behind Yu (the clock's or a Settings preview).
   // Night: headlights on and a slightly dimmer body; never closes the eyes.
-  // The witch hat's rim and "z z" / "?" take their colours from it.
   sky?: SkyState
   // Christmas string lights on the roof (dusk and night).
   roofLights?: boolean
@@ -118,19 +117,29 @@ function Face({ mood }: { mood: Mood }) {
   }
 }
 
+// "z z" and "?" (§6.4, revised 2026-12-11): a light fill over an ink outline
+// painted under it, so the glyph reads anywhere on every sky.
+const outlined = {
+  fill: EXTRA.fill,
+  stroke: EXTRA.outline,
+  strokeWidth: EXTRA.outlineWidth,
+  paintOrder: 'stroke',
+  strokeLinejoin: 'round',
+} as const
+
 // Decorations floating around Yu that belong to the mood.
-function MoodExtras({ mood, sky }: { mood: Mood; sky: SkyState }) {
+function MoodExtras({ mood }: { mood: Mood }) {
   switch (mood) {
     case 'out-of-fuel':
       return (
-        <g className="yu-float" data-extra-mood="zz" fill={moodExtraColour(sky)} fontFamily="ui-rounded, system-ui" fontWeight={800}>
+        <g className="yu-float" data-extra-mood="zz" {...outlined} fontFamily="ui-rounded, system-ui" fontWeight={800}>
           <text x={110} y={26} fontSize={12}>z</text>
           <text x={120} y={14} fontSize={9}>z</text>
         </g>
       )
     case 'stuck':
       return (
-        <text className="yu-bob" data-extra-mood="question" x={116} y={26} fontSize={18} fontWeight={800} fill={moodExtraColour(sky)} fontFamily="ui-rounded, system-ui">
+        <text className="yu-bob" data-extra-mood="question" x={116} y={26} fontSize={18} fontWeight={800} {...outlined} fontFamily="ui-rounded, system-ui">
           ?
         </text>
       )
@@ -153,7 +162,8 @@ function MoodExtras({ mood, sky }: { mood: Mood; sky: SkyState }) {
       )
     case 'hauling':
       return (
-        // Low behind Yu, under any left-hand prop (§7 Yu's box).
+        // Low behind Yu; the prop layer (the workshop's toolbox) is drawn in
+        // front of it (§7 workshop props).
         <g className="yu-speed" stroke="#c9b79a" strokeWidth={3} strokeLinecap="round">
           <path d="M6 88 h12 M2 94 h16 M6 100 h12" />
         </g>
@@ -167,19 +177,27 @@ function MoodExtras({ mood, sky }: { mood: Mood; sky: SkyState }) {
 // wreath. Each flame flickers on its own; the halos never pulse.
 const LUCIA_CANDLES = [44, 57, 70, 83, 96]
 
-// Halloween witch hat: the rim depends on the sky (light at dusk and night).
-function WitchHat({ rim }: { rim: string }) {
+// Halloween witch hat (§6.4, revised 2026-12-11): on every sky a light rim
+// over a dark edge, the edges drawn first, on brim, cone and the bent tip.
+const CONE = 'M52 29 Q60 16 60 6 Q70 14 84 29 Z'
+const TIP = 'M60 6 q-4 -5 -12 -2 q-3 1 -2 4'
+function WitchHat() {
   return (
     <g data-outfit="halloween">
-      <path data-rim d="M52 29 Q60 16 60 6 Q70 14 84 29 Z" fill={WITCH.fill} stroke={rim} strokeWidth={1.5} strokeLinejoin="round" />
+      <path data-rim-edge d={CONE} fill="none" stroke={WITCH.edge} strokeWidth={5.8} strokeLinejoin="round" />
+      <ellipse data-rim-edge cx={68} cy={31} rx={33} ry={4.5} fill="none" stroke={WITCH.edge} strokeWidth={5.8} />
       <g className="yu-witch-tip">
-        <path d="M60 6 q-4 -5 -12 -2 q-3 1 -2 4" stroke={WITCH.fill} strokeWidth={4} fill="none" strokeLinecap="round" />
-        <path data-rim d="M60 6 q-4 -5 -12 -2 q-3 1 -2 4" stroke={rim} strokeWidth={1} fill="none" strokeLinecap="round" />
+        <path data-rim-edge d={TIP} stroke={WITCH.edge} strokeWidth={7.5} fill="none" strokeLinecap="round" />
+      </g>
+      <path data-rim d={CONE} fill={WITCH.fill} stroke={WITCH.rim} strokeWidth={1.8} strokeLinejoin="round" />
+      <g className="yu-witch-tip">
+        <path d={TIP} stroke={WITCH.fill} strokeWidth={4} fill="none" strokeLinecap="round" />
+        <path data-rim d={TIP} stroke={WITCH.rim} strokeWidth={1} fill="none" strokeLinecap="round" />
         <circle cx={46} cy={8} r={2} fill="#ffd166" />
       </g>
       <path d="M55 25 Q68 22 82 25 L83 28.5 Q68 25.5 54 28.5 Z" fill="#f28c1a" />
       <rect x={65} y={23.5} width={6} height={5} rx={1} fill="none" stroke="#ffd166" strokeWidth={1.5} />
-      <ellipse data-rim cx={68} cy={31} rx={33} ry={4.5} fill={WITCH.fill} stroke={rim} strokeWidth={1.5} />
+      <ellipse data-rim cx={68} cy={31} rx={33} ry={4.5} fill={WITCH.fill} stroke={WITCH.rim} strokeWidth={1.8} />
       <path d="M73 14 l1 2.2 2.3 .3 -1.7 1.6 .4 2.3 -2 -1.1 -2 1.1 .4 -2.3 -1.7 -1.6 2.3 -.3z" fill="#ffd166" />
     </g>
   )
@@ -363,6 +381,28 @@ const propLayers: Record<YuProp, ReactNode> = {
       <path d="M12 69 v14 M6 84 h12" stroke="#a0703a" strokeWidth={3} />
     </g>
   ),
+  // Settings (§7 workshop props, owner decision 2026-12-11): a wrench held
+  // upright and an open toolbox on the ground. The wrench is the design's
+  // drawing moved 3 units down, so its head clears Proud's left sparkle.
+  // .yu-wrench turns about the ring in Lively's wrench-turn flourish.
+  workshop: (
+    <g data-prop="workshop">
+      <g className="yu-wrench">
+        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke={INK} strokeWidth={6.2} fill="none" strokeLinecap="round" />
+        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke={INK} strokeWidth={5} />
+        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke="#d7dde6" strokeWidth={3.6} fill="none" strokeLinecap="round" />
+        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke="#d7dde6" strokeWidth={2.4} />
+      </g>
+      <g data-toolbox>
+        <path d="M1.5 86 L22.5 86 L24 78 L0 78 Z" fill="#7f1d1d" stroke={INK} strokeWidth={1} />
+        <rect x={6} y={77} width={3} height={10} rx={1} fill="#f5c518" stroke={INK} strokeWidth={0.8} />
+        <path d="M15 87 l2 -10 M18 87 l-1 -9" stroke="#9ca3af" strokeWidth={2} strokeLinecap="round" />
+        <rect x={0.5} y={86} width={23} height={16} rx={2} fill="#c1121f" stroke={INK} strokeWidth={1} />
+        <rect x={0.5} y={91} width={23} height={2.5} fill="#8f0d18" />
+        <rect x={10} y={89.5} width={4} height={4} rx={1} fill="#d1d5db" stroke={INK} strokeWidth={0.6} />
+      </g>
+    </g>
+  ),
   map: (
     <g data-prop="map">
       <path d="M0 48 l8 -3 8 3 8 -3 v26 l-8 3 -8 -3 -8 3z" fill="#fff4d6" stroke="#a0703a" strokeWidth={1.5} />
@@ -401,8 +441,9 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
       data-motion={motion}
       data-flourish={animated && flourish ? flourish : undefined}
     >
+      <MoodExtras mood={mood} />
+      {/* In front of the mood extras: Hauling's speed lines pass behind the toolbox (§7). */}
       {prop && propLayers[prop]}
-      <MoodExtras mood={mood} sky={sky} />
       <g className="yu-actor">
       <g className={bodyMotion[mood]}>
         {night && mood !== 'offline' && (
@@ -418,7 +459,7 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
         <rect x={38} y={40} width={64} height={28} rx={11} fill={c.face} />
         <Face mood={mood} />
         {/* The Halloween pumpkin stands in the scenery slot (§7); Yu wears the hat. */}
-        {outfit === 'halloween' ? <WitchHat rim={witchRim(sky)} /> : outfit && outfitLayers[outfit]}
+        {outfit === 'halloween' ? <WitchHat /> : outfit && outfitLayers[outfit]}
         {roofLights && <RoofLights />}
       </g>
       {[45, 95].map((cx) => (

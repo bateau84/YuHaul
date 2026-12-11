@@ -114,7 +114,7 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
   const drawnMood: Mood = offline ? 'offline' : face ?? resolvedMood ?? 'ready'
   // No flourish while focus is inside the stage (§8 limits).
   const [focusInside, setFocusInside] = useState(false)
-  const flourish = useFlourish(drawnMood, motion, focusInside)
+  const flourish = useFlourish(drawnMood, motion, focusInside, prop === 'workshop')
   const hasSetPiece = setPiecesFor(outfit, sky, solstice).length > 0
 
   return (
