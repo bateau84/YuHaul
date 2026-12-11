@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	"github.com/golang-migrate/migrate/v4/database/sqlite"
@@ -59,12 +60,17 @@ func Open(ctx context.Context, path string) (*sql.DB, error) {
 	return db, nil
 }
 
+// BusyTimeout is how long a connection waits for another connection's lock
+// (SQLite busy_timeout) before the statement fails with SQLITE_BUSY. Callers
+// that reason about that limit use this value, not a copy of it.
+const BusyTimeout = 5 * time.Second
+
 func sqliteDSN(path string) string {
 	b := &strings.Builder{}
 	b.WriteString(path)
 	b.WriteString("?_fk=1")
 	b.WriteString("&_journal_mode=WAL")
-	b.WriteString("&_busy_timeout=5000")
+	fmt.Fprintf(b, "&_busy_timeout=%d", BusyTimeout.Milliseconds())
 	b.WriteString("&_foreign_keys=1")
 	return b.String()
 }

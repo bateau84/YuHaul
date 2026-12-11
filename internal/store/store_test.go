@@ -491,3 +491,20 @@ func TestFTS5VirtualTableExistsAndIndexes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 1, count)
 }
+
+// The connection's busy_timeout is store.BusyTimeout, read back from SQLite,
+// so code that reasons about the limit uses the value actually in force.
+func TestOpenSetsBusyTimeoutToBusyTimeout(t *testing.T) {
+	db, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "busy.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	var ms int64
+	if err := db.QueryRow(`PRAGMA busy_timeout`).Scan(&ms); err != nil {
+		t.Fatal(err)
+	}
+	if got := time.Duration(ms) * time.Millisecond; got != store.BusyTimeout {
+		t.Fatalf("PRAGMA busy_timeout = %s, want store.BusyTimeout %s", got, store.BusyTimeout)
+	}
+}

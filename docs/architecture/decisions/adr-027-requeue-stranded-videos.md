@@ -2,11 +2,11 @@
 type: decision
 title: ADR-027 — Re-queue Stranded Videos with a Two-Phase Scan-and-Insert Under the Initiation Locks
 description: Realize BR-037 as a preview read plus a confirm that scans the stranded set in a read snapshot and inserts every deferred item in one short write transaction, under initiationMu and the production lock. Blocked follows the send-time veto (branch 3 evaluated as at send time) through one shared SQL predicate. Runs claim deferred work in the existing created-at order, in quota-gated batches. Retried videos are never routed on missing or expired metadata, and a re-queued video whose id is absent from YouTube's raw response ends with the final outcome unavailable_on_youtube. A paged GET /api/deferred is a prerequisite.
-tags: [architecture, decision, runs, deferred-queue, recovery, run-14, send-guard, stranded, metadata, quota, outcomes, paging, concurrency, migration]
-timestamp: 2026-11-23T00:00:00Z
+tags: [architecture, decision, runs, deferred-queue, recovery, run-14, send-guard, stranded, metadata, quota, outcomes, paging, concurrency, migration, performance]
+timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted — technical realization of [BR-037](../../requirements/requirements/br-037-requeue-stranded-videos.md) AC1–AC19, of [BR-035](../../requirements/requirements/br-035-stop-active-run.md) AC14 as amended 2026-11-11, and of [BR-032](../../requirements/requirements/br-032-processing-outcome-distinction.md) AC1 as amended 2026-11-11. Revised 2026-11-11 after those amendments, then corrected the same day after critic review `ses_e33a11010ffe4XP0Rmw0ZVtQBs` (CHANGES REQUIRED; F1, F2 and minors applied, F3 prepared in two variants): see "Revisions" below. Reconciled 2026-11-11 (Plan revision 19) with the user's decisions: F3 is decided as **variant K** (BR-035 AC14 unchanged); F4 does not apply to production data; the paged deferred read gains page jumps, positions and a reason filter (Decision 9). Not implemented when this decision was written; the current implementation state is recorded in ARS-017's status, §12 and §16. The exact contract is [ARS-017](../spec/ars-017-requeue-stranded-videos.md). It reuses the Discard and Mark-as-ended locking ([ADR-024](adr-024-discard-unusable-time-limit-run.md), [ADR-026](adr-026-mark-legacy-run-as-ended.md)), the claim and processing path of the stop handoff ([ADR-025](adr-025-stop-active-run-and-deferred-handoff.md)), and ADR-025's guarded `writable_schema` procedure. Independent critique is recommended before implementation. **Amended 2026-11-12 for [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md):** Decision 10 adds the final and partly done exceptions to Decision 6. The mechanism is [ADR-028](adr-028-final-outcomes-are-never-reprocessed.md). **Corrected 2026-11-23 (finding F7, reviewer assessment `771112e4`, Loom Action b820f6ca):** Decision 5 said a resumed run continues the claim loop. That contradicted BR-035 AC14, which says the handed-over items wait for the next new run when Run Now resumes a run. Now only the execution that created a run claims more work. A resumed execution settles only the claims it already holds. This restores accepted behavior and makes no new behavior decision. See Revisions.
+**Status:** accepted — technical realization of [BR-037](../../requirements/requirements/br-037-requeue-stranded-videos.md) AC1–AC19, of [BR-035](../../requirements/requirements/br-035-stop-active-run.md) AC14 as amended 2026-11-11, and of [BR-032](../../requirements/requirements/br-032-processing-outcome-distinction.md) AC1 as amended 2026-11-11. Revised 2026-11-11 after those amendments, then corrected the same day after critic review `ses_e33a11010ffe4XP0Rmw0ZVtQBs` (CHANGES REQUIRED; F1, F2 and minors applied, F3 prepared in two variants): see "Revisions" below. Reconciled 2026-11-11 (Plan revision 19) with the user's decisions: F3 is decided as **variant K** (BR-035 AC14 unchanged); F4 does not apply to production data; the paged deferred read gains page jumps, positions and a reason filter (Decision 9). Not implemented when this decision was written; the current implementation state is recorded in ARS-017's status, §12 and §16. The exact contract is [ARS-017](../spec/ars-017-requeue-stranded-videos.md). It reuses the Discard and Mark-as-ended locking ([ADR-024](adr-024-discard-unusable-time-limit-run.md), [ADR-026](adr-026-mark-legacy-run-as-ended.md)), the claim and processing path of the stop handoff ([ADR-025](adr-025-stop-active-run-and-deferred-handoff.md)), and ADR-025's guarded `writable_schema` procedure. Independent critique is recommended before implementation. **Amended 2026-11-12 for [BR-039](../../requirements/requirements/br-039-final-outcomes-are-never-reprocessed.md):** Decision 10 adds the final and partly done exceptions to Decision 6. The mechanism is [ADR-028](adr-028-final-outcomes-are-never-reprocessed.md). **Corrected 2026-11-23 (finding F7, reviewer assessment `771112e4`, Loom Action b820f6ca):** Decision 5 said a resumed run continues the claim loop. That contradicted BR-035 AC14, which says the handed-over items wait for the next new run when Run Now resumes a run. Now only the execution that created a run claims more work. A resumed execution settles only the claims it already holds. This restores accepted behavior and makes no new behavior decision. See Revisions. **Amended 2026-12-11 (Decision 11, re-queue timing):** the 2-second phase B figure, the 30-second preview figure and the 200 ms page figure are design targets for a quiet host, not pass/fail gates. The limit that protects behavior is SQLite's `busy_timeout` of 5 seconds: a writer that waits longer than that fails. Test P1 now checks the query plan deterministically and asserts timing only where the measurement means something. Production logs how long phase B held the writer lock.
 
 ## Summary
 
@@ -45,7 +45,7 @@ removed_by_user: 3
 retained_without_queue_item: {videos: 150}
 ```
 
-The user confirms with `{"expected_requeue": 70000}`. The server holds the initiation and production locks for the scan, a few seconds. It holds the writer lock for the insert, with a target of under 2 seconds. It answers `200` with `requeued: 70000`.
+The user confirms with `{"expected_requeue": 70000}`. The server holds the initiation and production locks for the scan, a few seconds. It holds the writer lock for the insert, with a target of under 2 seconds on a quiet host; the hard limit is `busy_timeout` (5 seconds), after which other writers fail (Decision 11). It answers `200` with `requeued: 70000`.
 
 The Deferred view then opens on the first 50 of 70,000. The next scheduled run claims the 500 oldest eligible items and fetches their metadata in 10 calls. It evaluates them and adds the matching ones to playlists. It claims the next 500, and so on until quota runs out. It may use the whole day's quota, so new uploads wait (BR-037 AC17). Of the re-queued videos, 300 are deleted or private. Each of these ends as `unavailable_on_youtube`, has its own count in the run, and never reaches the Errors queue.
 
@@ -207,6 +207,12 @@ The confirm runs under a context detached from the request (`context.WithoutCanc
   - it has no guard without a success.
 
   Target: under 2 seconds at 100,000 rows. Other writers wait at most 5 seconds (`busy_timeout`).
+
+  *Note 2026-12-11 (Decision 11):* the 2-second figure is a design target on a quiet host, not a gate. The limit that matters is `busy_timeout`. A writer that waits longer than 5 seconds for the lock gets `SQLITE_BUSY` and its action fails. So phase B must stay well under 5 seconds on the production host. Measured on one development laptop with 8 CPUs:
+
+- 1.5–2.1 s at a 1-minute load average of about 1–3;
+- 1.8–3.2 s on a shared host whose load samples were 2.8–12.7. In two more runs, both next to load samples of about 12, the hold outlasted `busy_timeout` and the concurrent writer failed.
+- up to 32 s with added busy loops.
 
 **Why phase B does not repeat the full scan.** With `initiationMu` and `productionMu` held, the gate open and no production run registered, nothing can change the inputs of the legacy veto or of the "runs ended" test:
 
@@ -441,7 +447,7 @@ Costs:
 - the position is one count over the same index range;
 - the reason filter is checked row by row (no index on `deferral_reason`).
 
-At 70,000 rows these are expected well under the 200 ms page target `[unverified]`. Test P1 measures them. An index on `(status, deferral_reason, id)` is the revisit if they are slow.
+At 70,000 rows these are expected well under the 200 ms page target `[unverified]`. Test P1 measures them. An index on `(status, deferral_reason, id)` is the revisit if they are slow. *Note 2026-12-11 (Decision 11):* 200 ms is a quiet-host target, not a gate. On one development laptop, the slowest page median was 120–175 ms on a quiet host and up to 373 ms on a loaded one.
 
 **Reason filter.** The value must be one of the stored reasons: `quota_exhausted`, `api_rate_limited`, `authorization_pending`, `stopped_by_user`, `discarded_by_user` or `requeued_by_user`. There is no "Other" value. `total`, positions and pages describe the filtered set. `queue_total` and `by_reason` let the view say how many items are in the whole queue.
 
@@ -464,6 +470,90 @@ The response keeps the key `deferred` and the item shape. Dismiss (`POST /api/de
 
 The BR-037 scan, the blocked set and the re-queue action are unchanged. A partly done stranded video is re-queued like any other, and BR-039 decides how it is processed. Decision 5's batches count a closed claim as not claimed.
 
+## Decision 11 — what the re-queue timing figures mean (2026-12-11)
+
+**Decision.** One timing limit protects behavior: SQLite's `busy_timeout` of 5 seconds. While phase B holds the writer lock, every other writer waits. One that waits longer than 5 seconds gets `SQLITE_BUSY`, and its action fails. The other figures are **design targets for a quiet host**, not pass/fail gates:
+
+- phase B under 2 s;
+- preview under 30 s;
+- a Deferred page under 200 ms.
+
+Test P1 (ARS-017 §11.9 test 38) checks three things that stay true however busy the host is. It checks the insert's query plan, so a missing index cannot make phase B grow quadratically. It checks that a concurrent writer succeeds whenever the measured hold is clearly under `busy_timeout`. It always reports every figure against its target. P1 asserts generous ceilings (phase B ≤ 4 s, preview ≤ 30 s, page median ≤ 400 ms) only when the host is quiet. Production logs the phase B lock wait and hold with the row count, and logs a warning when the hold reaches `busy_timeout`.
+
+No product behavior changes. BR-037 sets no timing requirement, so these figures belong to this architecture. No accepted Quality Scenario covers them.
+
+**Problem.** `TestStrandedP1Scale` failed again and again on its hard 2-second phase B assertion and on its 200 ms page assertion. No code change caused it. The diagnosis (debugger, confirmed, 2026-12-11) found:
+
+- Phase B is one transaction that inserts 100,000 `deferred_item` rows and rechecks each one under the writer lock. 98.8 % of the time is CPU work in SQLite's statement engine. There is no disk, fsync or lock waiting.
+- On a quiet host (1-minute load average 2.1–3.3), phase B took 1.68–2.13 s in 24 runs on the development laptop (8 CPUs). The 2026-11-24 runs in ARS-017 §12 measured 1.5–2.0 s. The 2-second assertion therefore had no headroom, and any other CPU work on the host failed it. ARS-017 §12 already recorded 3 of 12 base runs over 2 s.
+- On the same host shared with other agent sessions, 22 of 24 runs held the lock for 1.82–3.22 s, with load samples between pairs of 2.8–12.7. 20 of those 22 runs failed the 2 s assertion, and one failed a 200 ms page read at 409 ms. In the other 2 runs, both next to load samples of about 12, the hold outlasted `busy_timeout` and the concurrent Discard got `SQLITE_BUSY`. With added busy loops (loads 7–36), wall time reached 2.6–32 s.
+- **CPU time is not stable either.** In those busy-loop runs, the statement's CPU time was 2.6–5.3 s, against about 1.8 s on a quiet host. Busy cores, shared caches and clock speed slow the same work.
+- The page reads (slowest of five on a quiet host 111–175 ms, ARS-017 §12) are just as close to their 200 ms target.
+
+So the test failed whenever the host was busy, and a pass proved nothing about the production host. Meanwhile, the regression that actually happened (a plain `JOIN` that made the insert quadratic, ARS-017 §12) shows up deterministically in the query plan.
+
+**Decision drivers.**
+
+1. A failed test must mean a defect, not a busy host.
+2. Real regressions must still be caught. Two kinds have been seen or are plausible:
+   - Structural: a join order or missing index that makes per-row work scan a table. One case took 27 s for 4,001 pairs and grows quadratically. Decision 4 also warns that a `deferred_item` rebuild drops indexes.
+   - Gross constant-factor slowdowns: extra per-row work added under rule 4, or a SQLite or driver change.
+3. The guarantee that matters to other actions is "no other writer fails because of the re-queue". It holds exactly while the hold stays under `busy_timeout`.
+4. The production host's speed has not been measured `[unverified]`. The only durable evidence for production is a production measurement.
+5. BR-037 AC9 requires one transaction, so splitting phase B is not an option.
+
+**Options.**
+
+| Option | Mechanism | For | Against | Verdict |
+|---|---|---|---|---|
+| A. Keep hard wall-clock targets | Status quo | Simple | Fails on any busy host. Its 2 s figure is not the real limit (5 s). It cannot see a 20 % regression through the noise anyway. | Rejected |
+| B. Assert the CPU time of the phase B statement, with 1.5–2× headroom | Per-thread CPU accounting around the statement | Leaves out time spent waiting to be scheduled | Measured CPU time itself rose up to about 3× under contention (1.8 → 5.3 s), so a 4 s ceiling still fails on a loaded host. It also needs per-thread CPU accounting around a cgo/transpiled SQLite call. | Rejected |
+| C. Log only, no timing assertions | Report numbers | Never fails spuriously | Unattended suite runs would not notice a gross slowdown | Rejected as the whole answer. Its logging is kept. |
+| D. Compare against a reference workload | Time a bare insert next to phase B and assert a ratio | Normalizes host speed | More code. The ratio's variance under bursty contention is unmeasured, so it could fail spuriously too. | Rejected |
+| E. Shorten the hold (fewer index probes or rechecks per row) | Change the SQL | Lower production risk | The quiet-host hold already leaves about 2.4× headroom under `busy_timeout` at 100,000 rows, and BR-037's example is 70,000. Nothing shows the production hold is a problem. | Deferred to the revisit trigger |
+| F. Raise `busy_timeout` (globally or during the re-queue) | Other writers wait longer instead of failing | Removes the failure mode | Changes how long every other user action can hang. That is a user-visible trade-off. | Not decided here; see "For the product owner" |
+| **G. Deterministic plan check + hold-conditioned writer check + quiet-host ceilings + always-on report + production log (chosen)** | See below | Each check holds on any host. Structural regressions fail deterministically in the ordinary suite. Gross regressions fail on a quiet host. Production gets the one figure that matters. | Constant-factor regressions under about 2× go unnoticed in a single run and need a paired comparison (as in ARS-017 §12). The quiet gate depends on the Linux load average. | **Chosen** |
+
+**What option G specifies.** The exact rules are in ARS-017 §4 (log line) and §11.9 test 38 (P1).
+
+1. **Plan check (deterministic; runs without the integration tag).** In the insert's `EXPLAIN QUERY PLAN`, every table access other than the decoded pairs is an index or primary-key search. The only `SCAN` lines allowed are the JSON decode, the materialized pairs and the per-video co-routine. This extends `TestInsertRequeuedSQLWalksThePairsThenLooksUpEachVideo`. It catches the demonstrated quadratic failure and a lost index on any host.
+2. **Writer check (every run, `-race` included).** If the measured hold is at most `busy_timeout − 1 s` (4 s), the concurrent writer must succeed. Its wait cannot have reached the timeout, because SQLite's busy handler counts only time it actually slept, and that is never more than the wall time. If the writer fails, the error must be `SQLITE_BUSY`. Any other error fails the test. When the hold is longer, either outcome is accepted and logged. This replaces the special case for `-race`.
+3. **Ceilings, asserted only on a quiet host.** Phase B ≤ 4 s (about 2× the quiet maximum, and 1 s under `busy_timeout`). Preview ≤ 30 s. Each Deferred page shape's median of 5 ≤ 400 ms (2× the target; a median ignores one burst). A host is quiet when two samples of the Linux 1-minute load average are both ≤ `0.5 × NumCPU + 1`: one just before phase A, one after the page reads. The `+ 1` allows for the test's own thread. If the load average cannot be read, the host is not treated as quiet.
+4. **Report (every run).** Each figure with its target, its ceiling, and whether the ceilings were asserted, plus the load samples and `NumCPU`.
+5. **Production log.** The existing `stranded videos requeued` line gains `phase_a_ms`, `lock_wait_ms` (waiting for the writer lock) and `writer_lock_held_ms` (from the start of the phase B body, when the lock is already held, until the commit returns). Together with `requeued`, that gives the row count. The two phase B failure lines carry the same fields. The line is logged at WARN instead of INFO when `writer_lock_held_ms` ≥ 5,000, because concurrent writes may then have failed with `SQLITE_BUSY`.
+
+**Consequences.**
+
+- *Positive.* P1 fails only for a structural defect, a broken busy handler, or a gross slowdown on a quiet host. The plan check moves the most likely regression into the ordinary, untagged test run (`go test ./...`, which CI runs). Production evidence replaces guesses about the production host.
+- *Negative.* A constant-factor regression under about 2× is not caught by a single P1 run. Detecting one needs a paired base-versus-candidate comparison, as ARS-017 §12 did. On a host without `/proc/loadavg`, or on a busy one, P1 asserts behavior and structure only. This is reported in the test output, never hidden.
+- *Neutral.* The test fixture, the counts it asserts and the transaction are unchanged. No requirement changes.
+
+**For the product owner (not decided here).** If production logs show the hold approaching `busy_timeout`, the choices are:
+
+- accept that other actions may rarely fail during this one-off admin action;
+- raise `busy_timeout`, so other actions wait longer instead of failing;
+- spend engineering effort on option E.
+
+The first two change what users experience, so they need a product decision. The third is an architecture task. Splitting the transaction is excluded by BR-037 AC9.
+
+**Confirmation.** This decision is confirmed when all of the following hold:
+
+1. The extended plan test fails when one `(video_id, status)` index is dropped, and when `CROSS JOIN` becomes `JOIN`.
+2. P1 passes on a loaded host (load above the gate), with the ceilings reported as not asserted.
+3. P1 still fails on a quiet host when phase B is artificially slowed past 4 s.
+4. The writer check fails when a non-`SQLITE_BUSY` writer error is injected.
+5. A production re-queue logs `writer_lock_held_ms`.
+
+Items 1–4 are the coder's and reviewer's evidence. Item 5 needs a production run, so the evidence comes from the operator.
+
+**Reconsider when:**
+
+- a production log shows `writer_lock_held_ms` ≥ 2,500 (half of `busy_timeout`) or a WARN line;
+- a different production scale is expected (more than 100,000 stranded videos);
+- `busy_timeout` changes;
+- the plan check needs an exception for a new correlated subquery;
+- the quiet gate is seen to fail P1 on a host that was quiet when checked.
+
 ## Rules the implementation must preserve
 
 1. Only the confirm handler calls `RequeueStranded`. Only `InsertRequeuedTx` writes `deferral_reason='requeued_by_user'`.
@@ -482,6 +572,7 @@ The BR-037 scan, the blocked set and the re-queue action are unchanged. A partly
 7. Claims follow the existing created-at order. A claim transaction claims at most 500 groups. A run never claims a video twice and stops claiming only under the Decision 5 conditions of the chosen variant. Only the creating execution claims. A resumed execution (Run Now resume or startup recovery) never lists or claims candidates. It settles only the exact claims it already holds.
 8. `unavailable_on_youtube` is written only by `commitUnavailableTx`. Every outcome list treats it as a finished, separate category, and readers map stored outcomes by identity.
 9. Migration 026 lands before any other migration and owns both `(video_id, status)` indexes. The action ships only with the paged deferred read and view.
+10. *(Added 2026-12-11, Decision 11.)* Phase B's per-row work is index lookups only: no correlated recheck may scan a table. The plan test enforces this. Phase B must finish well within `busy_timeout` on the production host. The 2-second, 30-second and 200 ms figures are quiet-host targets; tests report them but do not fail on them alone.
 
 ## Findings
 
@@ -502,11 +593,22 @@ The BR-037 scan, the blocked set and the re-queue action are unchanged. A partly
 | Decision 6 applies to every retried video. It spends about 1 unit per 50 retried videos with expired metadata. | Decided: BR-032 AC2–3 forbid the false rejection for all of them. | — | No |
 | Rolling back the binary after `unavailable_on_youtube` rows exist is unsafe (Decision 4 release note). | Release note. | Release owner | No |
 | Freshly discovered videos still route on empty metadata when it cannot be read. | Outside BR-037; existing behavior. | Requirements / Architect | No |
-| Timing targets (phase B under 2 s; preview under 30 s) are estimates. | Test P1 measures them. If they are missed, escalate before release; do not split the transaction. | Implementer | Blocks release if missed |
+| Timing targets (phase B under 2 s; preview under 30 s) are estimates. | Test P1 measures them. If they are missed, escalate before release; do not split the transaction. **Superseded 2026-12-11 by Decision 11:** they are quiet-host targets and are reported, not gated. The release-relevant limit is `busy_timeout`. P1 gates the plan, the writer's success when the hold is under 4 s, and the quiet-host ceilings. A missed target alone no longer blocks release. A failed P1 check still does. | Implementer | Only through a failed P1 check |
+| Spurious P1 failures (debugger diagnosis, 2026-12-11): phase B is CPU-bound. It costs 1.7–2.1 s on a quiet laptop against a 2 s assertion, and up to 3.2 s on a shared host. In 2 of 24 shared-host runs (load samples about 12), the hold outlasted `busy_timeout` and a concurrent writer got `SQLITE_BUSY`. CPU time also rises up to about 3× under contention. | **Decided: Decision 11, option G.** The test change and the production log line are specified in ARS-017 §4 and §11.9 test 38. | Architect (decided); Implementer and Reviewer (build and proof) | No |
+| Whether other user actions may fail, or should wait longer, if a production re-queue holds the lock near `busy_timeout`. | **Open product question, raised only if production evidence shows it** (Decision 11, "For the product owner"). Not raised now, because no production measurement shows a risk. | Product owner | No |
 | An uncertain `executed_action` row without its guard cannot arise. | The report follows the veto, and a test seeds the invariant. | — | No |
 | `selected_video_count` reflects membership at capture time. | Existing approximation (ARD-010). | Run outcome diagnostics | No |
 
 ## Revisions
+
+**2026-12-11, re-queue timing semantics (Decision 11).** After repeated spurious failures of `TestStrandedP1Scale`, the debugger's confirmed diagnosis (CPU-bound phase B, no I/O, a quiet-host cost at the 2 s target, CPU time not stable under contention) led to Decision 11. Changes:
+
+- the timing figures are now quiet-host targets;
+- `busy_timeout` is named as the protecting limit;
+- P1 gains a deterministic plan check, a writer check that depends on the measured hold, quiet-host ceilings and an always-on report;
+- production logs the phase B lock wait and hold.
+
+Decision 3's target sentence, Decision 9's page note, the Summary example, rule 10, the Findings and the revisit triggers were updated. The 2-second phase B trigger was replaced by a production-log trigger. ARS-017 §4, §11.9 test 38 and §12 follow. No requirement changes. The debugger's evidence is in session scratch files that are not kept. Its numbers are quoted in Decision 11.
 
 **2026-11-23, F7 (resumed runs claim nothing new).** Reviewer assessment `771112e4` (concern `ef7815e7`) and the specifier's handoff `2d76fcfc` found that Decision 5's "a resumed run of these types continues the loop" contradicted BR-035 AC14. AC14 says a Run Now press that resumes a run "does not have to claim them, and they wait for the next new run". BR-037 AC11 applies the same boundary to re-queued items. The requirements are unchanged, and this correction makes no new behavior decision. Changes:
 
@@ -547,7 +649,7 @@ The BR-037 scan, the blocked set and the re-queue action are unchanged. A partly
 
 ## Confirmation
 
-[ARS-017](../spec/ars-017-requeue-stranded-videos.md) §11 is the test list. ARS-017 §12 records what is built and its deviations, and §16 the resumed-execution claim correction (F7). The scan, preview, confirm and HTTP gates run on synthetic fixtures shaped like run 14, not on a copy of the production database (ARS-017 §0 step 7).
+[ARS-017](../spec/ars-017-requeue-stranded-videos.md) §11 is the test list. ARS-017 §12 records what is built and its deviations, and §16 the resumed-execution claim correction (F7). The scan, preview, confirm and HTTP gates run on synthetic fixtures shaped like run 14, not on a copy of the production database (ARS-017 §0 step 7). Since 2026-12-11, P1 is the gate described in Decision 11, and Decision 11's own confirmation list says what proves that change.
 
 ## Revisit triggers
 
@@ -556,9 +658,9 @@ The BR-037 scan, the blocked set and the re-queue action are unchanged. A partly
 - The legacy future-`retry_after` count is non-zero.
 - The send-guard owner narrows or changes veto branch 3 (keep `assume_acted` aligned).
 - More than one process or writer.
-- Measured phase B over 2 seconds, or measured metadata spend that is material next to additions.
+- A production `stranded videos requeued` line with `writer_lock_held_ms` ≥ 2,500 or at WARN, or a P1 ceiling failure on a quiet host (Decision 11). *This replaced "measured phase B over 2 seconds" on 2026-12-11.* Measured metadata spend that is material next to additions.
 - A guard released by any path other than `ResolvePlaylistSendTx`.
 - A persistently `unusable` video shows up in the logs.
 - The requirements change BR-035 AC14 again (F3 was decided as variant K), or the user extends `unavailable_on_youtube` beyond re-queued videos.
 - A requirement asks a resumed run, or a startup-recovered run, to claim new work. The F7 rule (only the creating execution claims) then needs a durable per-run claim-authority fact instead of the execution's resume flag.
-- The deferred page jump or count (Decision 9) measures over 200 ms at 70,000 items: then add an index on `deferred_item(status, deferral_reason, id)` in a later migration.
+- The deferred page jump or count (Decision 9) measures over 200 ms at 70,000 items **on a quiet host** (median of repeated reads; clarified 2026-12-11, Decision 11): then add an index on `deferred_item(status, deferral_reason, id)` in a later migration.
