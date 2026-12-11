@@ -3,11 +3,13 @@
 // decorative: always aria-hidden. Outfits and props never cover eyes or mouth.
 import type { ReactNode } from 'react'
 import type { Outfit } from './calendar'
+import type { Flourish } from './flourish'
 import type { Mood } from './mood'
 import type { MotionLevel } from './prefs'
 import './yu.css'
 
-export type YuProp = 'clipboard' | 'clipboard-pencil' | 'parcels' | 'magnifier' | 'binoculars' | 'mirror' | 'map'
+import type { YuProp } from './stageLayout'
+export type { YuProp }
 
 export interface YuProps {
   mood: Mood
@@ -20,6 +22,8 @@ export interface YuProps {
   night?: boolean
   // Christmas string lights on the roof (dusk and night).
   roofLights?: boolean
+  // Lively's idle flourish in progress (§8), if any.
+  flourish?: Flourish | null
 }
 
 const INK = '#2b1a05'
@@ -145,8 +149,9 @@ function MoodExtras({ mood }: { mood: Mood }) {
       )
     case 'hauling':
       return (
+        // Low behind Yu, under any left-hand prop (§7 Yu's box).
         <g className="yu-speed" stroke="#c9b79a" strokeWidth={3} strokeLinecap="round">
-          <path d="M2 46 h14 M0 58 h18 M4 70 h12" />
+          <path d="M6 88 h12 M2 94 h16 M6 100 h12" />
         </g>
       )
     default:
@@ -185,28 +190,34 @@ const outfitLayers: Record<Outfit, ReactNode> = {
   ),
   spring: (
     <g data-outfit="spring">
+      <g className="yu-soft-bob">
       <path d="M92 30 v-8" stroke="#2f8a4d" strokeWidth={2} />
       {[0, 72, 144, 216, 288].map((a) => (
         <circle key={a} cx={92 + 5 * Math.cos((a * Math.PI) / 180)} cy={18 + 5 * Math.sin((a * Math.PI) / 180)} r={4} fill="#ff9ecf" />
       ))}
       <circle cx={92} cy={18} r={3} fill="#ffd166" />
+      </g>
     </g>
   ),
   easter: (
     <g data-outfit="easter">
       <rect x={24} y={72} width={92} height={9} rx={4} fill="#f5c518" />
-      <circle cx={80} cy={23} r={8} fill="#ffe14d" />
-      <circle cx={87} cy={14} r={5} fill="#ffe14d" />
-      <path d="M91 14 l4 1.5 -4 1.5z" fill="#ff8c1a" />
-      <circle cx={88} cy={13} r={1} fill={INK} />
+      <g className="yu-soft-bob">
+        <circle cx={80} cy={23} r={8} fill="#ffe14d" />
+        <circle cx={87} cy={14} r={5} fill="#ffe14d" />
+        <path d="M91 14 l4 1.5 -4 1.5z" fill="#ff8c1a" />
+        <circle cx={88} cy={13} r={1} fill={INK} />
+      </g>
     </g>
   ),
   may17: (
     <g data-outfit="may17">
       <path d="M36 31 V4" stroke="#6b3d1a" strokeWidth={2} />
-      <rect x={37} y={4} width={24} height={16} fill="#ba0c2f" />
-      <path d="M37 12 h24 M45 4 v16" stroke="#fff" strokeWidth={4} />
-      <path d="M37 12 h24 M45 4 v16" stroke="#00205b" strokeWidth={2} />
+      <g className="yu-flag">
+        <rect x={37} y={4} width={24} height={16} fill="#ba0c2f" />
+        <path d="M37 12 h24 M45 4 v16" stroke="#fff" strokeWidth={4} />
+        <path d="M37 12 h24 M45 4 v16" stroke="#00205b" strokeWidth={2} />
+      </g>
       <path d="M100 76 l-6 -4 v8z M100 76 l6 -4 v8z" fill="#ba0c2f" stroke="#fff" strokeWidth={1} />
       <circle cx={100} cy={76} r={2} fill="#00205b" />
     </g>
@@ -236,16 +247,12 @@ const outfitLayers: Record<Outfit, ReactNode> = {
     <g data-outfit="autumn">
       <rect x={24} y={72} width={92} height={9} rx={4} fill="#b5452a" />
       <path d="M44 72 v9 M58 72 v9 M72 72 v9 M86 72 v9" stroke="#e0a43a" strokeWidth={3} />
-      <rect x={106} y={76} width={8} height={20} rx={2} fill="#b5452a" />
+      <rect className="yu-scarf-end" x={106} y={76} width={8} height={20} rx={2} fill="#b5452a" />
     </g>
   ),
-  halloween: (
-    <g data-outfit="halloween">
-      <path d="M128 60 q0 -6 4 -8" stroke="#6b3d1a" strokeWidth={2} fill="none" />
-      <ellipse cx={128} cy={72} rx={11} ry={10} fill="#f28c1a" />
-      <path d="M122 70 l3 -3 3 3z M130 70 l3 -3 3 3z M122 76 q6 4 12 0" fill={INK} stroke={INK} strokeWidth={1} />
-    </g>
-  ),
+  // The pumpkin lantern stands in the scenery slot (§6.4, §7), not in Yu's
+  // hand, where it collided with the magnifier and binoculars.
+  halloween: <g data-outfit="halloween" />,
 }
 
 function RoofLights() {
@@ -326,12 +333,12 @@ const bodyMotion: Record<Mood, string> = {
   ready: 'yu-breathe',
 }
 
-export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'cozy', night = false, roofLights = false }: YuProps) {
+export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'cozy', night = false, roofLights = false, flourish = null }: YuProps) {
   const c = bodyColours(mood, night)
   const animated = motion !== 'still'
   return (
     <svg
-      className={`yu${animated ? ' yu--animated' : ''}`}
+      className={`yu${animated ? ' yu--animated' : ''}${motion === 'lively' ? ' yu--lively' : ''}`}
       viewBox="0 0 140 110"
       width={size}
       height={(size * 110) / 140}
@@ -341,9 +348,11 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
       data-outfit={outfit ?? 'none'}
       data-prop={prop ?? 'none'}
       data-motion={motion}
+      data-flourish={animated && flourish ? flourish : undefined}
     >
       {prop && propLayers[prop]}
       <MoodExtras mood={mood} />
+      <g className="yu-actor">
       <g className={bodyMotion[mood]}>
         {night && mood !== 'offline' && (
           <g data-headlights>
@@ -366,6 +375,7 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
           <path d={`M${cx - 5} 92 h10 M${cx} 87 v10`} stroke="#c9b79a" strokeWidth={1.5} />
         </g>
       ))}
+      </g>
     </svg>
   )
 }

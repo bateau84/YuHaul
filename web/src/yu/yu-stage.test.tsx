@@ -210,10 +210,15 @@ describe('motion (design §8, §11.4)', () => {
 
   it('every animation is gated on the animated class, and no cycle is under 1.2 s', () => {
     const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
-    const rules = [...css.matchAll(/([^{}]+)\{[^{}]*?animation:\s*([\w-]+)\s+([\d.]+)s/g)]
+    const rules = [...css.matchAll(/([^{}]+)\{[^{}]*?animation:\s*([\w-]+)\s+([\d.]+)s([^;]*)/g)]
     expect(rules.length).toBeGreaterThan(10)
-    for (const [, selector, , seconds] of rules) {
+    for (const [, selector, name, seconds, rest] of rules) {
       expect(selector).toMatch(/\.yu--animated|\.yu-scene--animated/)
+      // Lively's flourishes play once (§8); they are movements, not cycles.
+      if (name.startsWith('yu-flourish-')) {
+        expect(rest.trim().split(/\s+/)).toContain('1')
+        continue
+      }
       expect(Number(seconds)).toBeGreaterThanOrEqual(1.2)
     }
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)[\s\S]*animation: none !important/)
@@ -440,5 +445,210 @@ describe('YuStage Ill', () => {
     expect(stage().querySelector('.yu--animated')).toBeNull()
     const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
     expect(css).toMatch(/\.yu--animated \.yu-sway \{ animation: yu-sway 4s/)
+  })
+})
+
+// Lively vs Cozy (design §8, 2026-12-11): Lively differs on every page, every
+// day, in every mood; Still keeps the set pieces but moves nothing.
+describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
+  const svg = () => stage().querySelector('svg.yu')!
+  const flourish = () => svg().getAttribute('data-flourish')
+  const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+  // Elements that move: the target of every yu.css rule whose keyframes
+  // change position (transform), read from the stylesheet itself. Opacity-only
+  // twinkles and glows don't move.
+  const movingKeyframes = new Set([...css.matchAll(/@keyframes ([\w-]+) \{([^@]*?)\}\s*\n/g)].filter((m) => m[2].includes('transform')).map((m) => m[1]))
+  const movingTargets = [...css.matchAll(/([^{}]+)\{[^{}]*?animation:\s*([\w-]+)/g)]
+    .filter((m) => movingKeyframes.has(m[2]))
+    .map((m) => m[1].trim().split(/\s+/).pop()!.replace(/\[data-flourish=[^\]]+\]/, ''))
+  // Only under the animated gates: under Still the same elements stand still.
+  const moving = () => [...stage().querySelectorAll([...new Set(movingTargets)].join(','))].filter((e) => e.closest('.yu--animated, .yu-scene--animated'))
+
+  function at(date: Date) {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
+    vi.setSystemTime(date)
+  }
+  const advance = (ms: number) => act(() => { vi.advanceTimersByTime(ms) })
+  // Every flourish name seen while time passes.
+  function watch(ms: number, step = 100): Set<string> {
+    const seen = new Set<string>()
+    for (let t = 0; t < ms; t += step) {
+      advance(step)
+      const f = flourish()
+      if (f) seen.add(f)
+    }
+    return seen
+  }
+
+  beforeEach(() => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('Lively plays an idle flourish 8–14 s apart in Ready, then returns to rest', () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 3, 14, 12, 0))
+    renderStage(<YuStage mood="ready" greet={false} />)
+    expect(svg()).toHaveClass('yu--lively')
+    advance(7_900)
+    expect(flourish()).toBeNull()
+    advance(200)
+    expect(['hop', 'look']).toContain(flourish())
+    advance(1_000)
+    expect(flourish()).toBeNull()
+    // The next one comes again within the window.
+    expect(watch(14_000).size).toBeGreaterThan(0)
+  })
+
+  it('Proud double-hops and Hauling bumps every 3–5 s', () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 3, 14, 12, 0))
+    const { unmount } = renderStage(<YuStage mood="proud" greet={false} />)
+    expect([...watch(15_000)]).toEqual(['double-hop'])
+    unmount()
+    renderStage(<YuStage mood="hauling" greet={false} />)
+    advance(2_900)
+    expect(flourish()).toBeNull()
+    advance(200)
+    expect(flourish()).toBe('bump')
+  })
+
+  it('no flourish in a worried, ill or asleep mood, nor in Cozy', () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 3, 14, 12, 0))
+    for (const mood of ['out-of-fuel', 'ill', 'needs-you', 'stuck', 'offline'] as const) {
+      const { unmount } = renderStage(<YuStage mood={mood} greet={false} />)
+      expect(watch(30_000, 500).size, mood).toBe(0)
+      // Lively is still visible: the outfit and scene move more.
+      expect(svg()).toHaveClass('yu--lively')
+      unmount()
+    }
+    setYuPrefs({ motion: 'cozy' })
+    renderStage(<YuStage mood="ready" greet={false} />)
+    expect(watch(60_000, 500).size).toBe(0)
+    expect(svg()).not.toHaveClass('yu--lively')
+  })
+
+  it('Pause cancels a pending flourish and ends one in progress at once', () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 3, 14, 12, 0))
+    renderStage(<YuStage mood="ready" greet={false} />)
+    advance(8_100)
+    expect(flourish()).not.toBeNull()
+    act(() => fireEvent.click(within(stage()).getByRole('button', { name: 'Pause animation' })))
+    expect(flourish()).toBeNull()
+    expect(watch(60_000, 500).size).toBe(0)
+    expect(stage().querySelector('.yu-ambient, .yu-particle')).toBeNull()
+    expect(moving()).toHaveLength(0)
+  })
+
+  it('no flourish while keyboard focus is inside the stage', () => {
+    setYuPrefs({ motion: 'lively' })
+    at(new Date(2026, 3, 14, 12, 0))
+    renderStage(<YuStage mood="ready" greet={false} bubbles={[{ text: 'x', actions: [{ label: 'Open errors', to: '/errors' }] }]} />)
+    const link = within(stage()).getByRole('link', { name: 'Open errors' })
+    act(() => link.focus())
+    expect(watch(30_000, 500).size).toBe(0)
+    act(() => link.blur())
+    expect(watch(14_100).size).toBeGreaterThan(0)
+  })
+
+  it('Lively has two to three times the particles, and an ambient layer on days without any', () => {
+    at(new Date(2026, 11, 9, 12, 0))
+    setYuPrefs({ motion: 'cozy' })
+    const cozy = renderStage(<YuStage mood="ready" greet={false} />)
+    const cozyCount = stage().querySelectorAll('.yu-particle').length
+    expect(cozyCount).toBeGreaterThan(0)
+    cozy.unmount()
+    setYuPrefs({ motion: 'lively' })
+    const lively = renderStage(<YuStage mood="ready" greet={false} />)
+    const livelyCount = stage().querySelectorAll('.yu-particle').length
+    expect(livelyCount).toBeGreaterThanOrEqual(2 * cozyCount)
+    expect(livelyCount).toBeLessThanOrEqual(16)
+    lively.unmount()
+
+    const ambient = (outfit: string | null, date: Date, kind: string) => {
+      vi.setSystemTime(date)
+      setYuPrefs({ motion: 'lively', seasonalOutfits: outfit !== null })
+      const r = renderStage(<YuStage mood="out-of-fuel" greet={false} />)
+      expect(stage().querySelector(`[data-ambient="${kind}"]`), `${outfit} ${kind}`).not.toBeNull()
+      r.unmount()
+      setYuPrefs({ motion: 'cozy' })
+      const c = renderStage(<YuStage mood="out-of-fuel" greet={false} />)
+      expect(stage().querySelector('[data-ambient]'), `cozy ${kind}`).toBeNull()
+      c.unmount()
+    }
+    ambient('spring', new Date(2026, 3, 20, 12, 0), 'petals')
+    ambient('may17', new Date(2026, 4, 17, 12, 0), 'flag-confetti')
+    ambient('summer', new Date(2026, 6, 10, 12, 0), 'seeds')
+    ambient('summer', new Date(2026, 6, 10, 23, 50), 'fireflies')
+    ambient(null, new Date(2026, 6, 10, 12, 0), 'clouds')
+    ambient(null, new Date(2026, 0, 10, 23, 0), 'shooting-star')
+  })
+
+  it('at most about 24 moving elements, on every day and sky, Lively included', () => {
+    const dates = [
+      new Date(2026, 0, 1), new Date(2026, 1, 10), new Date(2026, 3, 1), new Date(2026, 3, 20), new Date(2026, 4, 17),
+      new Date(2026, 6, 10), new Date(2026, 5, 23), new Date(2026, 9, 10), new Date(2026, 9, 28), new Date(2026, 11, 9), new Date(2026, 11, 21),
+    ]
+    setYuPrefs({ motion: 'lively' })
+    for (const d of dates) {
+      for (const hour of [9, 12, 16, 23]) {
+        for (const seasonal of [true, false]) {
+          at(new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour, 0))
+          setYuPrefs({ seasonalOutfits: seasonal })
+          const r = renderStage(<YuStage mood="proud" greet={false} />)
+          expect(movingTargets.length).toBeGreaterThan(15)
+          expect(moving().length, `${d.toDateString()} ${hour}h ${seasonal}`).toBeLessThanOrEqual(24)
+          r.unmount()
+        }
+      }
+    }
+  })
+
+  it('Still: set pieces stand at rest and nothing moves; reduced motion does the same to Lively', () => {
+    at(new Date(2026, 11, 21, 23, 0))
+    setYuPrefs({ motion: 'still' })
+    const still = renderStage(<YuStage mood="ready" prop="mirror" />)
+    expect(stage().querySelector('[data-extra="tree"]')).not.toBeNull()
+    expect(stage().querySelector('[data-extra="lantern"]')).not.toBeNull()
+    expect(stage().querySelector('.yu-scene-slot [data-extra="tree"]')).not.toBeNull()
+    expect(stage().querySelectorAll('.yu--animated, .yu-scene--animated')).toHaveLength(0)
+    expect(stage().querySelector('.yu-particle, [data-ambient], [data-flourish]')).toBeNull()
+    still.unmount()
+    mockReducedMotion(true)
+    setYuPrefs({ motion: 'lively' })
+    renderStage(<YuStage mood="ready" prop="mirror" />)
+    expect(stage()).toHaveAttribute('data-motion', 'still')
+    expect(stage().querySelector('[data-extra="tree"]')).not.toBeNull()
+    expect(stage().querySelectorAll('.yu--animated, .yu-scene--animated, .yu--lively')).toHaveLength(0)
+    expect(stage().querySelector('.yu-particle, [data-ambient]')).toBeNull()
+    expect(watch(60_000, 1_000).size).toBe(0)
+  })
+
+  it('the Halloween pumpkin stands in the scenery slot, not in Yu\'s hand', () => {
+    at(new Date(2026, 9, 28, 12, 0))
+    setYuPrefs({ motion: 'still' })
+    renderStage(<YuStage mood="ready" prop="magnifier" />)
+    expect(svg().querySelector('ellipse[fill="#f28c1a"]')).toBeNull()
+    expect(stage().querySelector('.yu-scene-slot [data-extra="pumpkin"]')).not.toBeNull()
+  })
+
+  it('a set piece gives the talk column its right margin so bubbles never cover it', () => {
+    at(new Date(2026, 11, 9, 12, 0))
+    renderStage(<YuStage mood="ready" />)
+    expect(stage()).toHaveClass('yu-stage--slot')
+    expect(css).toMatch(/\.yu-stage--slot \.yu-stage__talk \{[^}]*padding-right: var\(--yu-talk-margin\)/)
+    expect(css).toMatch(/\.yu-scene-slot \{[^}]*z-index/)
+  })
+
+  it('Settings describes each Motion option before choosing (§9.5)', () => {
+    render(<MemoryRouter><YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} /></MemoryRouter>)
+    const group = screen.getByRole('group', { name: 'Motion' })
+    expect(within(group).getByRole('radio', { name: 'Still' })).toHaveAccessibleDescription('Yu and the scene stay still.')
+    expect(within(group).getByRole('radio', { name: 'Cozy' })).toHaveAccessibleDescription('Yu breathes and blinks; a little snow, leaves or sparkle in season.')
+    expect(within(group).getByRole('radio', { name: 'Lively' })).toHaveAccessibleDescription('Yu hops and looks around now and then, more falls from the sky, and the Board celebrates new deliveries.')
   })
 })
