@@ -3,10 +3,14 @@ type: Log
 title: User and Operator Documentation Change Log
 description: Changes to the user and operator documentation bundle.
 tags: [changelog, user-docs, operations]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 # User and Operator Documentation Change Log
+
+## 2026-12-12
+
+- **Cross-origin requests refused (branch `fix/csrf-same-origin`, ADR-050):** [Deploying YuHaul](/docs/user-docs/deployment.md) lists `YUHAUL_TRUSTED_ORIGINS` and explains the refusal; [Upgrade notes](/docs/user-docs/upgrade-notes.md) has a no-migration section and table row saying to set it behind a proxy that rewrites `Host`.
 
 ## 2026-12-11
 

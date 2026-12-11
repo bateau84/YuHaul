@@ -3,7 +3,7 @@ type: guide
 title: Deploying YuHaul
 description: How to build, release and deploy the YuHaul container on Kubernetes behind Traefik BasicAuth and cert-manager TLS, with probes, environment variables, OAuth setup and a plain docker run alternative.
 tags: [operations, deployment, kubernetes, traefik, release]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 # Deploying YuHaul
@@ -545,6 +545,11 @@ and must not be reported as an ingress-auth failure.
 | `YUHAUL_OAUTH_CLIENT_SECRET` | yes | — | Google OAuth2 client secret |
 | `YUHAUL_OAUTH_REDIRECT_URL` | yes | — | Absolute OAuth callback URL |
 | `YUHAUL_ENCRYPTION_KEY` | yes | — | 32-byte AES-256-GCM key (raw or base64) |
+| `YUHAUL_TRUSTED_ORIGINS` | no | — | Comma-separated exact origins (`scheme://host[:port]`) whose state-changing requests are accepted even though the browser marks them cross-origin. Set it to the public origin, for example `https://yuhaul.example.com`, when a proxy rewrites the `Host` header. An invalid entry stops startup. See [Cross-origin requests](#cross-origin-requests). |
+
+### Cross-origin requests
+
+YuHaul refuses a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) that a browser sends from another site, so a web page you visit cannot start, stop or discard a haul or disconnect your account. Such a request gets `403` with `{"error":"cross_origin_request"}`, and the log shows `cross-origin request refused` (at most one line a minute; `suppressed` counts the rest). YuHaul's own pages, `curl` and scripts that send no `Origin` header are not affected. There are no exempt paths ([ADR-050](../architecture/decisions/adr-050-same-origin-rule-for-state-changing-requests.md)).
 
 ## OAuth callback hostname and client-secret provisioning
 

@@ -3,10 +3,10 @@ type: decision
 title: ADR-050 — Same-Origin Rule for State-Changing Requests
 description: "Every HTTP request with a state-changing method passes Go's net/http.CrossOriginProtection before any handler. A browser request that is cross-site (by Sec-Fetch-Site, or by Origin not matching Host) is refused with 403 cross_origin_request; requests without either header (curl, scripts, tests) are allowed. No endpoint is exempt. Optional exact trusted origins come from YUHAUL_TRUSTED_ORIGINS. Refusals are logged at WARN, at most once a minute with a count. This fixes an existing CSRF defect: any web page the owner visited could trigger Run Now, Stop or Discard, and ingress BasicAuth does not prevent it."
 tags: [architecture, decision, security, csrf, http, middleware]
-timestamp: 2026-12-12T00:00:00Z
+timestamp: 2026-12-12T12:00:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-12. Not implemented. It fixes an existing defect independently of first-run setup, so it can ship ahead of the guide. ADR-049's setup endpoints (branch `docs/first-run-setup-arch`) rely on it.
+**Status:** implemented, 2026-12-12 (accepted the same day). `cmd/server/cross_origin.go` builds the guard and `cmd/server/main.go` wraps the root handler in it. It fixes an existing defect independently of first-run setup. ADR-049's setup endpoints (branch `docs/first-run-setup-arch`) rely on it.
 
 ## Decision
 
@@ -85,10 +85,12 @@ Ingress BasicAuth ([ADR-010](adr-010-traefik-basic-auth-ingress-boundary.md)) do
 - **Composition (the real `cmd/server` root handler and test database):**
   - `POST /api/runs` with `Sec-Fetch-Site: cross-site` and a BasicAuth header gives 403, and no `run` row is created.
   - The same request with `same-origin` reaches the handler.
-  - `DELETE /api/auth/` cross-site gives 403, and the token is kept.
+  - `DELETE /api/account/` (disconnect) cross-site gives 403, and the token is kept. `/api/auth/` has no `DELETE` route; a cross-site `DELETE` there is refused too.
   - `GET /api/auth/callback` cross-site still reaches the callback handler.
 - **Logging:** 50 refused requests within a minute produce one WARN, and the next minute's line reports `suppressed` = 49. The line has no query string.
 - **No state-changing `GET`:** a review list of every `GET` route, recorded in the PR, confirming none writes except the OAuth callback.
+
+Where these live: the unit table, the 403 body, invalid configuration and the logging test are in `cmd/server/cross_origin_test.go`; the composition tests and startup failure are in `cmd/server/cross_origin_composition_integration_test.go` (tag `integration`).
 - **Web:** the existing web end-to-end and component tests pass unchanged.
 
 **Owner:** a coder. Review before merge.

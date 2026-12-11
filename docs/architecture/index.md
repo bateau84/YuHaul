@@ -146,7 +146,7 @@ The overall design is **accepted for the amended scope** (2026-11-10), and the c
 
 ## Cross-origin protection
 
-**Summary (accepted 2026-12-12; not implemented).** Fixes an existing CSRF defect: any web page the owner visited could make the browser start or stop hauls, and BasicAuth does not prevent it. The root handler is wrapped in Go's `net/http.CrossOriginProtection`. State-changing requests that a browser marks as cross-site (`Sec-Fetch-Site`, or `Origin` not matching `Host`) are refused with `403 cross_origin_request`; non-browser clients without those headers are unaffected. There are no exempt paths, `YUHAUL_TRUSTED_ORIGINS` is optional, and refusals are logged at WARN, rate-limited.
+**Summary (implemented 2026-12-12).** Fixes an existing CSRF defect: any web page the owner visited could make the browser start or stop hauls, and BasicAuth does not prevent it. The root handler is wrapped in Go's `net/http.CrossOriginProtection`. State-changing requests that a browser marks as cross-site (`Sec-Fetch-Site`, or `Origin` not matching `Host`) are refused with `403 cross_origin_request`; non-browser clients without those headers are unaffected. There are no exempt paths, `YUHAUL_TRUSTED_ORIGINS` is optional, and refusals are logged at WARN, rate-limited.
 
 - [ADR-050 — Same-Origin Rule for State-Changing Requests](decisions/adr-050-same-origin-rule-for-state-changing-requests.md) — the rule, proxies and non-browser clients, the alternatives rejected, and the tests.
 
@@ -446,7 +446,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-041 | [Terms and Privacy Agreement Gate](decisions/adr-041-terms-and-privacy-agreement-gate.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-042 | [Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-042-discovery-survives-transient-read-faults.md) | Decision | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ADR-043 | [Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) | Decision | accepted | [Schedule time zone](#schedule-time-zone) |
-| ADR-050 | [Same-Origin Rule for State-Changing Requests](decisions/adr-050-same-origin-rule-for-state-changing-requests.md) | Decision | accepted | [Cross-origin protection](#cross-origin-protection) |
+| ADR-050 | [Same-Origin Rule for State-Changing Requests](decisions/adr-050-same-origin-rule-for-state-changing-requests.md) | Decision | implemented | [Cross-origin protection](#cross-origin-protection) |
 | ADR-044 | [Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) | Decision | not adopted (parked) | [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles) |
 | ADR-047 | [Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) | Decision | accepted | [Quota insights](#quota-insights) |
 | ADR-048 | [Paced Write Loops with a Bounded Hold and Fixed Gaps](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) | Decision | accepted | [Video search](#video-search) |
