@@ -5,7 +5,9 @@ import type { ReactNode } from 'react'
 import type { Outfit } from './calendar'
 import type { Flourish } from './flourish'
 import type { Mood } from './mood'
+import { INK, WITCH, moodExtraColour, witchRim } from './palette'
 import type { MotionLevel } from './prefs'
+import type { SkyState } from './sky'
 import './yu.css'
 
 import type { YuProp } from './stageLayout'
@@ -18,15 +20,17 @@ export interface YuProps {
   // Rendered width in CSS px; height follows the 140 × 110 drawing.
   size?: number
   motion?: MotionLevel
-  // Night sky: headlights on and a slightly dimmer body. Never closes the eyes.
-  night?: boolean
+  // The sky actually shown behind Yu (the clock's or a Settings preview).
+  // Night: headlights on and a slightly dimmer body; never closes the eyes.
+  // The witch hat's rim and "z z" / "?" take their colours from it.
+  sky?: SkyState
   // Christmas string lights on the roof (dusk and night).
   roofLights?: boolean
   // Lively's idle flourish in progress (§8), if any.
   flourish?: Flourish | null
 }
 
-const INK = '#2b1a05'
+const DAY: SkyState = { sky: 'day', lightNight: false }
 
 function bodyColours(mood: Mood, night: boolean) {
   if (mood === 'offline') return { body: '#a39d94', bumper: '#857f77', face: '#f1eee9' }
@@ -115,18 +119,18 @@ function Face({ mood }: { mood: Mood }) {
 }
 
 // Decorations floating around Yu that belong to the mood.
-function MoodExtras({ mood }: { mood: Mood }) {
+function MoodExtras({ mood, sky }: { mood: Mood; sky: SkyState }) {
   switch (mood) {
     case 'out-of-fuel':
       return (
-        <g className="yu-float" fill={INK} fontFamily="ui-rounded, system-ui" fontWeight={800}>
+        <g className="yu-float" data-extra-mood="zz" fill={moodExtraColour(sky)} fontFamily="ui-rounded, system-ui" fontWeight={800}>
           <text x={110} y={26} fontSize={12}>z</text>
           <text x={120} y={14} fontSize={9}>z</text>
         </g>
       )
     case 'stuck':
       return (
-        <text className="yu-bob" x={116} y={26} fontSize={18} fontWeight={800} fill={INK} fontFamily="ui-rounded, system-ui">
+        <text className="yu-bob" data-extra-mood="question" x={116} y={26} fontSize={18} fontWeight={800} fill={moodExtraColour(sky)} fontFamily="ui-rounded, system-ui">
           ?
         </text>
       )
@@ -159,7 +163,56 @@ function MoodExtras({ mood }: { mood: Mood }) {
   }
 }
 
-const outfitLayers: Record<Outfit, ReactNode> = {
+// Lucia day crown (§6.4 "Holiday outfits"): five candles in a lingonberry
+// wreath. Each flame flickers on its own; the halos never pulse.
+const LUCIA_CANDLES = [44, 57, 70, 83, 96]
+
+// Halloween witch hat: the rim depends on the sky (light at dusk and night).
+function WitchHat({ rim }: { rim: string }) {
+  return (
+    <g data-outfit="halloween">
+      <path data-rim d="M52 29 Q60 16 60 6 Q70 14 84 29 Z" fill={WITCH.fill} stroke={rim} strokeWidth={1.5} strokeLinejoin="round" />
+      <g className="yu-witch-tip">
+        <path d="M60 6 q-4 -5 -12 -2 q-3 1 -2 4" stroke={WITCH.fill} strokeWidth={4} fill="none" strokeLinecap="round" />
+        <path data-rim d="M60 6 q-4 -5 -12 -2 q-3 1 -2 4" stroke={rim} strokeWidth={1} fill="none" strokeLinecap="round" />
+        <circle cx={46} cy={8} r={2} fill="#ffd166" />
+      </g>
+      <path d="M55 25 Q68 22 82 25 L83 28.5 Q68 25.5 54 28.5 Z" fill="#f28c1a" />
+      <rect x={65} y={23.5} width={6} height={5} rx={1} fill="none" stroke="#ffd166" strokeWidth={1.5} />
+      <ellipse data-rim cx={68} cy={31} rx={33} ry={4.5} fill={WITCH.fill} stroke={rim} strokeWidth={1.5} />
+      <path d="M73 14 l1 2.2 2.3 .3 -1.7 1.6 .4 2.3 -2 -1.1 -2 1.1 .4 -2.3 -1.7 -1.6 2.3 -.3z" fill="#ffd166" />
+    </g>
+  )
+}
+
+const outfitLayers: Record<Exclude<Outfit, 'halloween'>, ReactNode> = {
+  lucia: (
+    <g data-outfit="lucia">
+      <path d="M33 31 q36 -10.5 72 0" stroke="#2f6b3a" strokeWidth={5} fill="none" strokeLinecap="round" />
+      <path d="M38 29 l-4 -3 M50 26 l-3 -4 M62 24.5 l-2 -4 M78 24.5 l2 -4 M90 26 l3 -4 M102 29 l4 -3" stroke="#3f8a4d" strokeWidth={3} strokeLinecap="round" />
+      <circle cx={44} cy={29} r={1.8} fill="#c1121f" />
+      <circle cx={68} cy={26} r={1.8} fill="#c1121f" />
+      <circle cx={96} cy={28} r={1.8} fill="#c1121f" />
+      {LUCIA_CANDLES.map((x) => (
+        <g key={x}>
+          <rect x={x - 2.5} y={12} width={5} height={15} rx={1.5} fill="#fffdf5" stroke="#d9cfae" strokeWidth={0.8} />
+          <path d={`M${x} 11 v-1.5`} stroke={INK} strokeWidth={0.8} />
+          <circle className="yu-halo" cx={x} cy={6} r={5} fill="#ffd166" opacity={0.25} />
+          <g className="yu-flame-candle">
+            <path d={`M${x} 2 q4 5 0 8 q-4 -3 0 -8z`} fill="#ffb703" />
+            <path d={`M${x} 5 q2 3 0 4.5 q-2 -1.5 0 -4.5z`} fill="#fff3b0" />
+          </g>
+        </g>
+      ))}
+      <rect x={24} y={72} width={92} height={9} rx={4} fill="#fffdf5" stroke="#e5dcc0" strokeWidth={0.8} />
+      <path d="M24 75 L116 79" stroke="#c1121f" strokeWidth={5} />
+      <path d="M104 78 l-7 -5 v10z M104 78 l7 -5 v10z" fill="#c1121f" />
+      <g className="yu-lucia-tails">
+        <path d="M105 80 l3 10 M106 79 l7 8" stroke="#c1121f" strokeWidth={2.5} strokeLinecap="round" />
+      </g>
+      <circle cx={104} cy={78} r={2} fill="#8f0d18" />
+    </g>
+  ),
   christmas: (
     <g data-outfit="christmas">
       <path d="M30 34 L74 2 L92 30 Z" fill="#d62828" />
@@ -250,9 +303,6 @@ const outfitLayers: Record<Outfit, ReactNode> = {
       <rect className="yu-scarf-end" x={106} y={76} width={8} height={20} rx={2} fill="#b5452a" />
     </g>
   ),
-  // The pumpkin lantern stands in the scenery slot (§6.4, §7), not in Yu's
-  // hand, where it collided with the magnifier and binoculars.
-  halloween: <g data-outfit="halloween" />,
 }
 
 function RoofLights() {
@@ -333,7 +383,8 @@ const bodyMotion: Record<Mood, string> = {
   ready: 'yu-breathe',
 }
 
-export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'cozy', night = false, roofLights = false, flourish = null }: YuProps) {
+export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'cozy', sky = DAY, roofLights = false, flourish = null }: YuProps) {
+  const night = sky.sky === 'night'
   const c = bodyColours(mood, night)
   const animated = motion !== 'still'
   return (
@@ -351,7 +402,7 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
       data-flourish={animated && flourish ? flourish : undefined}
     >
       {prop && propLayers[prop]}
-      <MoodExtras mood={mood} />
+      <MoodExtras mood={mood} sky={sky} />
       <g className="yu-actor">
       <g className={bodyMotion[mood]}>
         {night && mood !== 'offline' && (
@@ -366,7 +417,8 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
         <circle cx={106} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
         <rect x={38} y={40} width={64} height={28} rx={11} fill={c.face} />
         <Face mood={mood} />
-        {outfit && outfitLayers[outfit]}
+        {/* The Halloween pumpkin stands in the scenery slot (§7); Yu wears the hat. */}
+        {outfit === 'halloween' ? <WitchHat rim={witchRim(sky)} /> : outfit && outfitLayers[outfit]}
         {roofLights && <RoofLights />}
       </g>
       {[45, 95].map((cx) => (

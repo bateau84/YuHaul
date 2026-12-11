@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 220" width="480" height="220" role="img" aria-labelledby="t">
+<title id="t">Yu, YuHaul's orange moving-van mascot, smiling and ready under a daytime sky</title>
+<style>@keyframes yu-breathe { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-1.5px) scaleY(1.015); } }
+@keyframes yu-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+@keyframes yu-wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-2deg); } 75% { transform: rotate(2deg); } }
+@keyframes yu-sway { 0%, 100% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-1.5deg) translateY(-1px); } 75% { transform: rotate(1.5deg) translateY(-1px); } }
+@keyframes yu-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes yu-hop { 0%, 80%, 100% { transform: translateY(0); } 88% { transform: translateY(-6px); } }
+@keyframes yu-spin { to { transform: rotate(360deg); } }
+@keyframes yu-float { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-8px); opacity: 0.3; } }
+@keyframes yu-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes yu-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@keyframes yu-pom { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(8deg); } }
+@keyframes yu-speed { 0% { transform: translateX(0); opacity: 0.9; } 100% { transform: translateX(-6px); opacity: 0.2; } }
+@keyframes yu-fall { from { transform: translateY(-10px); } to { transform: translateY(140px); } }
+@keyframes yu-leaf { 0% { transform: translate(0, -10px) rotate(0); } 100% { transform: translate(30px, 140px) rotate(320deg); } }
+@keyframes yu-flicker { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.85); } }
+.yu--animated .yu-breathe { animation: yu-breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+.yu--animated .yu-breathe-slow { animation: yu-breathe 5s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+.yu--animated .yu-blink { animation: yu-blink 4.5s infinite; transform-origin: center; transform-box: fill-box; }
+.yu--animated .yu-wobble { animation: yu-wobble 1.6s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+.yu--animated .yu-sway { animation: yu-sway 4s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+.yu--animated .yu-bounce { animation: yu-bounce 1.2s ease-in-out infinite; }
+.yu--animated .yu-hop { animation: yu-hop 2.6s ease-in-out infinite; }
+.yu--animated .yu-spin { animation: yu-spin 1.2s linear infinite; transform-origin: center; transform-box: fill-box; }
+.yu--animated .yu-float { animation: yu-float 2.4s ease-in-out infinite alternate; }
+.yu--animated .yu-bob { animation: yu-bob 1.8s ease-in-out infinite; }
+.yu--animated .yu-twinkle { animation: yu-twinkle 2.5s ease-in-out infinite; }
+.yu--animated .yu-bulb { animation: yu-twinkle 1.8s ease-in-out infinite; }
+.yu--animated .yu-delay { animation-delay: 0.9s; }
+.yu--animated .yu-pom { animation: yu-pom 3.2s ease-in-out infinite; transform-origin: 0% 100%; transform-box: fill-box; }
+.yu--animated .yu-speed { animation: yu-speed 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }</style>
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe0ff"/><stop offset="0.6" stop-color="#e6f3ff"/><stop offset="1" stop-color="#f4f9ff"/></linearGradient>
+<clipPath id="r"><rect width="480" height="220" rx="14"/></clipPath><filter id="g" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="6"/></filter></defs>
+<g clip-path="url(#r)"><rect width="480" height="220" fill="url(#sky)"/>
+<circle cx="410" cy="50" r="20" fill="#ffcf7a" filter="url(#g)"/><circle cx="410" cy="50" r="16" fill="#ffcf7a"/>
+<rect y="172" width="480" height="48" fill="#cfe7b0"/>
+<svg x="140" y="41" width="200" height="157.14285714285714" class="yu yu--animated" viewBox="0 0 140 110" aria-hidden="true" focusable="false" data-mood="ready" data-outfit="none" data-prop="none" data-motion="cozy"><g class="yu-breathe"><rect x="24" y="30" width="92" height="56" rx="18" fill="#ff7a1a"></rect><rect x="24" y="74" width="92" height="12" rx="6" fill="#d85f05"></rect><circle cx="34" cy="80" r="3.5" fill="#ffe2c2"></circle><circle cx="106" cy="80" r="3.5" fill="#ffe2c2"></circle><rect x="38" y="40" width="64" height="28" rx="11" fill="#ffffff"></rect><g data-face="ready"><rect class="yu-blink" x="54" y="47" width="8" height="12" rx="4" fill="#2b1a05"></rect><rect class="yu-blink" x="78" y="47" width="8" height="12" rx="4" fill="#2b1a05"></rect><path d="M64 63 q6 4 12 0" stroke="#2b1a05" stroke-width="2.5" fill="none" stroke-linecap="round"></path></g></g><g><circle cx="45" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"></circle><path d="M40 92 h10 M45 87 v10" stroke="#c9b79a" stroke-width="1.5"></path></g><g><circle cx="95" cy="92" r="9" fill="#2b1a05" stroke="#c9b79a" stroke-width="4"></circle><path d="M90 92 h10 M95 87 v10" stroke="#c9b79a" stroke-width="1.5"></path></g></svg></g></svg>

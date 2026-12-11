@@ -148,6 +148,7 @@ export function greeting(c: GreetingContext): string {
   const d = c.date.getDate()
   if (c.outfit !== null) {
     if (c.solstice) return 'Longest night of the year. From tomorrow the light comes back.'
+    if (c.outfit === 'lucia') return 'Happy Lucia day!'
     if (c.outfit === 'midsummer') return 'Happy Midsummer!'
     if (c.outfit === 'may17') return 'Happy 17th of May!'
     if (c.outfit === 'new-year' && m === 1) return 'Happy New Year!'

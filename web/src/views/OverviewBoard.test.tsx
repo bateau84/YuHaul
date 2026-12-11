@@ -164,6 +164,15 @@ describe('Departures board', () => {
     expect(screen.getByText('🎄 15 days to Christmas Eve')).toBeInTheDocument()
   })
 
+  it('keeps the Christmas lights and countdown on Lucia day (13 Dec), when only Yu’s outfit changes', async () => {
+    vi.setSystemTime(new Date(2026, 11, 13, 12, 0))
+    const { container } = renderBoard()
+    await boardRows()
+    expect(screen.getByText('🎄 11 days to Christmas Eve')).toBeInTheDocument()
+    expect(container.querySelector('.board-wrap')).toHaveClass('board-wrap--christmas')
+    expect(container.querySelector('svg.yu')).toHaveAttribute('data-outfit', 'lucia')
+  })
+
   it('falls back to counts only when match rates cannot be read', async () => {
     getRouteMatchRates.mockRejectedValue(new Error('down'))
     renderBoard()

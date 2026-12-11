@@ -83,6 +83,10 @@ describe('greeting and chattiness', () => {
       'Longest night of the year. From tomorrow the light comes back.',
     )
     expect(greeting({ date: at(12, 9), sky: 'morning', outfit: 'christmas', solstice: false })).toBe('Morning!')
+    // Lucia day (§6.3): words only, so nothing decorative reaches a screen reader.
+    for (const sky of ['morning', 'day', 'dusk', 'night'] as const)
+      expect(greeting({ date: at(12, 13), sky, outfit: 'lucia', solstice: false })).toBe('Happy Lucia day!')
+    expect(greeting({ date: at(12, 13), sky: 'night', outfit: null, solstice: false })).toBe('Still up?')
     expect(greeting({ date: at(12, 9), sky: 'night', outfit: null, solstice: false })).toBe('Still up?')
     // Seasonal outfits off: no holiday greeting.
     expect(greeting({ date: at(6, 23), sky: 'day', outfit: null, solstice: false })).toBe('Hi!')
