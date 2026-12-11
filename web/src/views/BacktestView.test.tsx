@@ -80,7 +80,10 @@ describe('BacktestView', () => {
     renderWithProviders(<BacktestView />)
     const heading = await screen.findByRole('heading', { name: 'Proposed configuration' })
     await waitFor(() => expect(heading.nextElementSibling).toHaveTextContent('names from YouTube'))
-    expect(screen.getAllByRole('button', { name: 'About the sources' })[0]).toHaveAccessibleDescription('Playlist names come from YouTube.')
+    // Once per page: the embedded delivery sheets' Deliver to carries no second label.
+    await waitFor(() => expect(screen.getAllByLabelText('Playlist').length).toBeGreaterThan(0))
+    expect(screen.getAllByRole('button', { name: 'About the sources' })).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAccessibleDescription('Playlist names come from YouTube.')
   })
 
   // §7 workshop props: Backtest no longer inherits Settings' mirror.

@@ -1795,7 +1795,7 @@ button.bottom-nav-link:focus-visible {
 .source-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   column-gap: 16px;
   margin-bottom: 12px;
 }

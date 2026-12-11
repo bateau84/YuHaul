@@ -674,7 +674,8 @@ export function RouteEditor({ route, onSave, onCancel, onDelete, onTestDrive, dr
         {errors.duration && <div className="form-error">{errors.duration}</div>}
       </Panel>
 
-      <Panel title="Deliver to" className="route-sheet__section" label={playlists.length > 0 && <SourceLabel text="names from YouTube" details="Playlist names come from YouTube." />}>
+      {/* Inside Backtest the shared list is credited once, on Proposed configuration. */}
+      <Panel title="Deliver to" className="route-sheet__section" label={!playlistList && playlists.length > 0 && <SourceLabel text="names from YouTube" details="Playlist names come from YouTube." />}>
         {!playlistList && <PlaylistListLine state={list} />}
         {form.actions.map((a, i) => (
           <div key={i} className="route-sheet__action">

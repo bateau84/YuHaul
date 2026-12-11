@@ -206,6 +206,9 @@
   }
   .board-delivered { padding: 12px; }
   .board-delivered .ui-panel__title { margin-bottom: 8px; }
+  /* With the source label the heading sits in a row: keep the same 8 px gap (US-101 fold). */
+  .board-delivered .source-row { margin-bottom: 8px; }
+  .board-delivered .source-row > .ui-panel__title { margin-bottom: 0; }
   .board-delivered__thumb { width: 64px; height: 36px; }
   .board-delivered__text { flex-direction: row; flex-wrap: wrap; column-gap: 6px; }
   .board-delivered__text > a { flex-basis: 100%; }
