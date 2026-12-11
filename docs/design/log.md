@@ -8,6 +8,14 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Phone fold, rule 7 made to fit** (coder's measurement: "Postcard 1 of 100" (114 px) + 16 px + the label (217 px) = 347 px, more than the 304 px available, so the label wrapped and the named-zone cases missed by 1 px). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 rule 7.
+  - **Chosen:** the counter on the label's line reads "{i} / {n}" at 12.5 px, with tabular figures, no thousands separator and an 8 px gap. Its accessible text is still "Postcard {i} of {n}".
+  - **Worst case "1000 / 1000":** 68 + 8 + 217 = 293 px ≤ 304 px. Widths were measured in headless Chrome with the system font.
+  - **Rejected:**
+    - shrinking counter and label to 12.5 px: "Postcard 1,000 of 1,000" doesn't fit;
+    - a grouped "1,000 / 1,000" at 14 px: 317 px.
+  - The coder's estimate with the label on one line: +44 / +27 px in Still, +40 / +23 px in Cozy and Lively.
+
 - **The phone fold, second round: chosen from the measurements** (coder's WIP `e28e23d`, 8 cases at 360 × 740, all failing: no zone 6 px below the bar, named zone 24 px below). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 “The phone fold (US-101)”, rules 1, 3 and 7 and a new fold budget.
   - **Measured:**
     - the Christmas countdown costs 0 px, and every board row is one line, 32–34 px;

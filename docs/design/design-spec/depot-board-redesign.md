@@ -419,6 +419,12 @@ Each extra route row costs one line, and the fold moves by that much; a board wi
    - no extra gap between the heading and the source label's line.
 7. **The source label** "from YouTube · art by YuHaul ⓘ" keeps its own line under the heading: it doesn't fit beside "Just delivered" at 360 px. It is never shortened or hidden to save space.
    - **"Postcard {i} of {n}" shares that line,** at its left, with the label at its right. It leaves the text column beside the card, so the title starts level with the top of the card.
+   - **On that line the counter is short:** "{i} / {n}", muted, at 12.5 px with tabular figures and **no thousands separator**, 8 px before the label. Its accessible text stays "Postcard {i} of {n}": the visible short form is hidden from assistive technology, and a visually hidden full form is read.
+   - The label keeps its text and size.
+   - **Width at 360 px** (panel content 304 px):
+     - **Worst case, "1000 / 1000"** (the Board shows at most 1,000 deliveries): about 68 + 8 + 217 = 293 px.
+     - **Typical, "1 / 100":** about 40 + 8 + 217 = 265 px.
+   - **If the line still can't hold both** (larger text settings), the label wraps under the counter. It is never shortened.
    - Reading order: the heading, then the counter, then the label, then the card and title. The label still comes before the YouTube data, and the counter is YuHaul's own text.
    - With one delivery there is no counter, and the line holds only the label.
 8. **Below 400 px** the card's picture is 128 × 72 (“Just delivered — the postcard stack”, Board context).
