@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Review follow-up for PR #27.** The index lists ADR-027 Decision 11 and ARS-017 test 38a as built. ARS-017 §12 now leaves only the operator's production reading open. Test 38a now also requires each queue-table search to be keyed on `video_id`. A store test reads `PRAGMA busy_timeout` back and checks that it equals `store.BusyTimeout`.
+
 **Re-queue timing semantics built ([ADR-027](decisions/adr-027-requeue-stranded-videos.md) Decision 11; branch `fix/requeue-budget-semantics`).** [ARS-017](spec/ars-017-requeue-stranded-videos.md) status and §12 *P1 timing semantics* now record the implementation: the §4 step 8 log fields and WARN level (from `store.BusyTimeout`), the test 38a plan check with its two mutation checks, and the reworked P1. Six P1 runs on a busy development host passed (three loaded, three quiet); confirmation items 2–4 were observed; item 5 waits for a production re-queue.
 
 **Re-queue timing figures are quiet-host targets; `busy_timeout` is the limit ([ADR-027](decisions/adr-027-requeue-stranded-videos.md) Decision 11; branch `fix/requeue-budget-semantics`).**

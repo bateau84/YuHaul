@@ -1230,7 +1230,7 @@ The run dispatch stop tests S1–S8 are listed in §6.1.3 *Required evidence*. S
      - dropping `deferred_item_video_status` (or `error_entry_video_status`) in the test's database fails the test;
      - a recheck that scans a table fails the test.
 
-     The existing plan test does not inspect these lines, so today only P1's timing would notice either mutation.
+     Before this test, the plan test did not inspect these lines, and only P1's timing could notice either mutation. Each `SEARCH` on `d`, `e`, `g` or `s` must also use an index on `video_id` (`(video_id=`), so a status-only index does not pass.
 
     **What the fixture is (reconciled 2026-11-24).** The data is generated in bulk by the test (`TestStrandedP1Scale`, `internal/pipeline/stranded_perf_integration_test.go`, `-tags integration`) in a freshly migrated SQLite file, in the shape of run 14. It is a **synthetic run-14-shaped fixture**, not a sanitized or restored copy of the production database, and no production data was read. The targets above are unchanged and were not relaxed. The numbers in §12 were measured on one development host, with the other limits stated there. They show that the shape and the targets are met on that host and that fixture. They are not a measurement of other hosts, of the production database, or of latency through the HTTP socket. A run on a production-shaped copy has not been done; if one is wanted, it is a release-check item, not part of this test.
 39. **X1 contract:** every row of §7.2, §8.1 and §8.2 through the registered handlers. `runWG` stays balanced. No raw text in bodies.
@@ -1341,7 +1341,7 @@ The run dispatch stop tests S1–S8 are listed in §6.1.3 *Required evidence*. S
 
   The only `SCAN`s are `j`, `subject` and `q`.
 
-  **Open for the coder:** the §4 log fields, test 38's checks and report, and test 38a with its two mutation checks. **Open for the operator:** `writer_lock_held_ms` from a production re-queue.
+  **Built** (see *Built* above). **Open for the operator only:** `writer_lock_held_ms` from a production re-queue.
 
 **Not implemented:** everything else in this document.
 
