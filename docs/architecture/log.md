@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**Scheduler clock-skew and write-failure wording (PR #22 follow-up review).** [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery also states that a WARN is logged when the saved `handled_slot` is after now, and that a failed `handled_slot` write starts nothing on that check.
+
 **Scheduler catch-up: "active run" meaning and journey triggers (PR #22 CI follow-up).** [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery: a catch-up is skipped only while a production run is executing in this process (the pipeline's execution lock), not when a `run` row says `running`, because stranded legacy runs keep that status indefinitely and would otherwise block every catch-up. [ARS-017](spec/ars-017-requeue-stranded-videos.md) (J1) and [ARS-018](spec/ars-018-final-outcomes-are-never-reprocessed.md) (K18) gain dated notes: their scheduled runs are now triggered as BR-016 AC4 catch-ups by moving the newest production start 48 hours back before the restart, and they assert the `catch_up` cause.
 
 **Scheduler handled-slot persistence (review follow-up to the entry below).** [ARD-001](design/ard-001-yuhaul-system-architecture.md) §Scheduling and Recovery now says the newest scheduled time acted on is saved durably (`scheduler_settings.handled_slot`), so a skipped catch-up is not retried after a restart, and that a future-dated newest run logs a WARN. "Keeps no firing time in memory" is reworded to "does not rely on a firing time held in memory".

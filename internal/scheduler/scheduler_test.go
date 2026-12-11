@@ -453,6 +453,38 @@ func TestScheduler_WarnsWhenLastRunIsInTheFuture(t *testing.T) {
 	assert.Contains(t, e.logs.String(), "newest production run starts in the future")
 }
 
+func TestScheduler_HandledSlotWriteFailureStartsNothing(t *testing.T) {
+	e := newClockEnv(t, daily6, "2026-12-11 10:00:00", "2026-12-10 06:00:05")
+	refuse := []string{
+		`CREATE TRIGGER refuse_ins BEFORE INSERT ON scheduler_settings WHEN NEW.key = 'handled_slot' BEGIN SELECT RAISE(ABORT, 'write refused'); END`,
+		`CREATE TRIGGER refuse_upd BEFORE UPDATE ON scheduler_settings WHEN NEW.key = 'handled_slot' BEGIN SELECT RAISE(ABORT, 'write refused'); END`,
+	}
+	for _, ddl := range refuse {
+		_, err := e.store.db.Exec(ddl)
+		require.NoError(t, err)
+	}
+	e.tickAt("2026-12-11 10:01:00")
+	assert.Equal(t, 0, e.started(), "no start without a durable handled slot")
+	assert.Contains(t, e.logs.String(), "failed to record handled slot")
+
+	for _, ddl := range []string{`DROP TRIGGER refuse_ins`, `DROP TRIGGER refuse_upd`} {
+		_, err := e.store.db.Exec(ddl)
+		require.NoError(t, err)
+	}
+	e.tickAt("2026-12-11 10:02:00")
+	e.tickAt("2026-12-11 10:03:00")
+	assert.Equal(t, 1, e.started(), "once recording works, the catch-up runs once")
+}
+
+func TestScheduler_WarnsWhenHandledSlotIsInTheFuture(t *testing.T) {
+	e := newClockEnv(t, daily6, "2026-12-11 10:00:00", "2026-12-10 06:00:05")
+	require.NoError(t, e.store.SetHandledSlot(context.Background(), at("2027-06-01 06:00:00")))
+	e.tickAt("2026-12-11 10:01:00")
+	assert.Equal(t, 0, e.started())
+	assert.Contains(t, e.logs.String(), `"level":"WARN"`)
+	assert.Contains(t, e.logs.String(), "handled scheduled time is in the future")
+}
+
 func TestScheduler_EverySchedule(t *testing.T) {
 	t.Run("restart within the interval waits", func(t *testing.T) {
 		e := newClockEnv(t, "@every 6h", "2026-12-11 13:00:00", "2026-12-11 10:00:00")

@@ -208,6 +208,12 @@ func (s *Scheduler) tick(ctx context.Context, now time.Time) {
 				"run_started_at", anchor, "now", now)
 		}
 	}
+	if handled.After(now) {
+		// A time recorded while the clock was ahead: no slot can be due
+		// until now passes it.
+		s.logger.WarnContext(ctx, "scheduler: newest handled scheduled time is in the future; check the system clock",
+			"handled_slot", handled, "now", now)
+	}
 	if handled.After(anchor) {
 		anchor = handled
 	}
