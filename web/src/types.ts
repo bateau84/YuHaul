@@ -354,18 +354,73 @@ export interface QuotaBreakdown {
   call_count: number
 }
 
-export interface ChannelStats {
+// Channel figures (ARS-022 §7): YuHaul's own counts per channel. A value that
+// is not measured or has no denominator carries no number.
+export type KeepReason =
+  | 'no_keeper_designated'
+  | 'no_counting_keeper'
+  | 'no_completed_check'
+  | 'not_checked_before_period_end'
+
+export type FigureCount =
+  | { status: 'measured'; value: number }
+  | { status: 'not_measured'; reason: KeepReason }
+
+export type FigureRate =
+  | { status: 'measured'; numerator: number; denominator: number; value: number }
+  | { status: 'no_data'; numerator: number; denominator: 0 }
+  | { status: 'not_measured'; reason: KeepReason }
+
+export interface FigureTrend {
+  recent: FigureRate
+  earlier: FigureRate
+  direction: 'up' | 'down' | 'unchanged' | null
+  change: number | null
+  left_out_initial_backlog: { recent: number; earlier: number } | null
+}
+
+export interface ChannelFigures {
   channel_id: string
-  channel_name: string
-  total_discovered: number
-  total_routed: number
-  total_retained: number
-  // null when the server has no usefulness value for the channel.
-  usefulness_rate: number | null
-  yield: number
-  duplicate_rate?: number
-  last_useful_discovery?: string
-  advisories?: Advisory[]
+  channel_name: string | null
+  last_discovered_at: string | null
+  picked_up: number
+  delivered: number
+  kept: FigureCount
+  kept_of_picked_up: FigureRate
+  kept_of_delivered: FigureRate
+  duplicates: number
+  duplicate_share: FigureRate
+  delivery_trend: FigureTrend
+  keep_trend: FigureTrend
+}
+
+export type FiguresPeriod = { kind: 'all_time' } | { kind: 'range'; from: string; to: string }
+
+export interface TrendWindow {
+  from: string
+  to: string
+  days: number
+}
+
+export interface TrendWindows {
+  recent: TrendWindow
+  earlier: TrendWindow
+}
+
+export interface KeepStatus {
+  status: 'measured' | 'not_measured'
+  reason: KeepReason | null
+  as_of: string | null
+  keepers_not_yet_checked: number
+  keepers_not_counting: number
+  last_check: null
+}
+
+export interface ChannelsReport {
+  period: FiguresPeriod
+  trend_windows: TrendWindows
+  keep: KeepStatus
+  channels: ChannelFigures[]
 }
 
 // A recent video on the channel detail (GET /api/analytics/channels/{id}).
@@ -386,17 +441,11 @@ export interface VideoProvenance {
   video_id: string
   title?: string
   duplicate_credit?: 'discovery' | 'relevance'
-  retention_source?: 'user_driven' | 'yuhaul_routed'
 }
 
 export interface DuplicateProvenanceBreakdown {
   discovery_credit: number
   relevance_credit: number
-}
-
-export interface RetentionProvenanceBreakdown {
-  user_driven: number
-  yuhaul_routed: number
 }
 
 // One route identity matched by a channel's videos in production runs
@@ -407,41 +456,17 @@ export interface MatchedRoute {
   match_count: number
 }
 
-export interface ChannelDetail extends ChannelStats {
-  subscription_date?: string
+// GET /api/analytics/channels/{id}: the channel's figures, from the same read
+// as the table, plus its routes, duplicate credit and recent videos.
+export interface ChannelDetail {
+  period: FiguresPeriod
+  trend_windows: TrendWindows
+  keep: KeepStatus
+  figures: ChannelFigures
   duplicate_provenance: DuplicateProvenanceBreakdown
-  retention_signals: RetentionProvenanceBreakdown
   recent_videos: ChannelVideoSummary[]
   recent_video_provenance?: VideoProvenance[]
   matched_routes: MatchedRoute[]
-}
-
-export type AdvisoryType =
-  | 'low_usefulness'
-  | 'declining_yield'
-  | 'high_duplicate_rate'
-
-export interface AdvisoryEvidence {
-  window_days?: number
-  discovered?: number
-  routed?: number
-  retained?: number
-  duplicate_matches?: number
-  threshold?: number
-  baseline_yield_rate?: number
-  current_yield_rate?: number
-}
-
-export interface Advisory {
-  id: number
-  channel_id: string
-  channel_name?: string
-  advisory_type: AdvisoryType
-  generated_at: string
-  status: 'active' | 'dismissed' | 'ignored' | 'acted_upon'
-  ignored_until?: string
-  action_taken?: string
-  evidence_snapshot?: AdvisoryEvidence
 }
 
 // One /api/analytics/trends bucket. Names mirror the API (videos_*).
@@ -497,6 +522,9 @@ export interface Settings {
   authorization_state?: string
   authorization_reason?: string | null
   account_email?: string
+  /** Channel trend period lengths in days (BR-045 AC7). */
+  channel_trend_recent_days?: number
+  channel_trend_earlier_days?: number
 }
 
 export interface RetentionPlaylist {

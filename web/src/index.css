@@ -1474,3 +1474,236 @@ button.bottom-nav-link:focus-visible {
 @media (max-width: 479px) {
   .playlist-line__actions { flex-basis: 100%; }
 }
+/* Channel figures (Insights · Channels and channel detail). YuHaul's own
+   counts; nothing is coloured for good or bad (BR-044 AC5). */
+.figures-statement {
+  color: var(--ink);
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+
+.figures-line,
+.figures-keep {
+  margin: 8px 0;
+}
+
+.figures-period,
+.figures-trend-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.figures-period__label {
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.figures-custom {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 8px 16px;
+  margin: 8px 0;
+}
+
+.figure-main,
+.figure-sub {
+  display: block;
+}
+
+.figure-sub {
+  color: var(--ink-muted);
+  font-size: 0.8125rem;
+}
+
+.table--figures .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table--figures td {
+  vertical-align: top;
+}
+
+.figures-card-only {
+  display: none;
+}
+
+/* Flow bar: picked up full width, delivered and kept as shares of it. */
+.flow-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 96px;
+  margin-top: 6px;
+}
+
+.flow-bar__bar {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.flow-bar__bar--picked {
+  width: 100%;
+  background: var(--ink-faint);
+}
+
+.flow-bar__bar--delivered {
+  background: var(--ink-muted);
+}
+
+.flow-bar__bar--kept {
+  background: var(--orange);
+}
+
+.funnel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.funnel__track {
+  display: block;
+  height: 8px;
+  margin-top: 4px;
+  background: transparent;
+}
+
+.funnel__bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.funnel__bar--picked {
+  background: var(--ink-faint);
+}
+
+.funnel__bar--delivered {
+  background: var(--ink-muted);
+}
+
+.funnel__bar--kept {
+  background: var(--orange);
+}
+
+.figures-dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.figures-dl dt {
+  font-weight: 600;
+}
+
+.figures-dl dd {
+  margin: 0;
+}
+
+/* Below 1024 px the nine columns become cards, with a wrapped sort row
+   (design: phones and narrow windows). */
+@media (max-width: 1023px) {
+  .table--figures {
+    display: block;
+  }
+
+  .table--figures tbody,
+  .table--figures tr,
+  .table--figures td {
+    display: block;
+    width: 100%;
+  }
+
+  .table--figures tbody tr {
+    margin-bottom: 12px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 12px;
+  }
+
+  .table--figures td {
+    border: none;
+    padding: 4px 0;
+    text-align: left;
+  }
+
+  .table--figures .num {
+    text-align: left;
+  }
+
+  .table--figures td::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 600;
+    color: var(--ink-muted);
+    font-size: 0.75rem;
+    text-transform: uppercase;
+  }
+
+  .table--figures td[data-label='Channel']::before {
+    content: none;
+  }
+
+  .table--figures thead {
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .table--figures thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .table--figures thead th {
+    border: 0;
+    padding: 0;
+  }
+
+  .card:has(> .table--figures) > .sort-by-label {
+    display: block;
+    margin: 0 0 6px;
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+
+  .table--figures .sort-button {
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--ink);
+    font: 600 0.875rem/1.2 var(--font-rounded);
+  }
+
+  .table--figures th[aria-sort] .sort-button {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--paper);
+  }
+
+  .table--figures .figures-wide-only {
+    display: none;
+  }
+
+  .table--figures .figures-card-only {
+    display: block;
+  }
+
+  .figures-period .button {
+    min-height: 44px;
+  }
+}

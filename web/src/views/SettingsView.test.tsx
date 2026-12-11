@@ -1062,3 +1062,64 @@ describe('SettingsView initial upload lookback', () => {
     expect(screen.queryByText(/unreadable|unavailable/)).toBeNull()
   })
 })
+
+// Settings → Channel trend (BR-045 AC7; design "Settings → Channel trend").
+describe('SettingsView channel trend', () => {
+  beforeEach(() => {
+    window.history.replaceState({}, '', '/settings')
+    sessionStorage.clear()
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function renderTrend() {
+    renderWithToast(<SettingsView />)
+    const recent = (await screen.findByLabelText('Recent period')) as HTMLInputElement
+    const earlier = screen.getByLabelText('Earlier period') as HTMLInputElement
+    return { recent, earlier, save: screen.getByRole('button', { name: 'Save trend periods' }) }
+  }
+
+  it('shows the saved lengths with their explanation', async () => {
+    const { recent, earlier } = await renderTrend()
+    expect(screen.getByRole('heading', { name: 'Channel trend' })).toBeInTheDocument()
+    expect(screen.getByText("Insights compares each channel's recent period with the period just before it.")).toBeInTheDocument()
+    expect(recent).toHaveValue(30)
+    expect(earlier).toHaveValue(90)
+    expect(recent).toHaveAccessibleDescription(/YuHaul never changes these by itself\./)
+  })
+
+  it('saves only the two lengths and confirms with a toast', async () => {
+    const update = vi.spyOn(mock, 'updateSettings')
+    const { recent, earlier, save } = await renderTrend()
+    fireEvent.change(recent, { target: { value: '14' } })
+    fireEvent.change(earlier, { target: { value: '60' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(update).toHaveBeenCalledWith({ channel_trend_recent_days: 14, channel_trend_earlier_days: 60 }))
+    await waitFor(() => expect(document.querySelector('.toast-region')).toHaveTextContent('Trend periods saved.'))
+  })
+
+  it.each([
+    ['Recent period', '0', 'Enter a whole number of days from 1 to 365.'],
+    ['Recent period', '366', 'Enter a whole number of days from 1 to 365.'],
+    ['Earlier period', '7.5', 'Enter a whole number of days from 1 to 730.'],
+    ['Earlier period', '', 'Enter a whole number of days from 1 to 730.'],
+  ])('refuses %s = %s inline and moves focus to the field', async (label, value, message) => {
+    const update = vi.spyOn(mock, 'updateSettings')
+    const { save } = await renderTrend()
+    const field = screen.getByLabelText(label)
+    fireEvent.change(field, { target: { value } })
+    fireEvent.click(save)
+    expect(await screen.findByText(message)).toBeInTheDocument()
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveFocus()
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('says nothing was changed when the save fails', async () => {
+    vi.spyOn(mock, 'updateSettings').mockRejectedValueOnce(new Error('boom'))
+    const { save } = await renderTrend()
+    fireEvent.click(save)
+    expect(await screen.findByText("Couldn't save the trend periods. Nothing was changed.")).toBeInTheDocument()
+  })
+})

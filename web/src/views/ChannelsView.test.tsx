@@ -6,380 +6,384 @@ import { ChannelsView } from './ChannelsView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
 import * as api from '../api/client'
-import type { ChannelDetail } from '../types'
+import type { ChannelDetail, ChannelFigures, ChannelsReport, FigureRate } from '../types'
+
+// Insights · Channels and channel detail (design "Channel Figures"; BR-044,
+// BR-045; ARS-022 W1, W2).
+
+const notMeasured = { status: 'not_measured', reason: 'no_keeper_designated' } as const
+const rate = (n: number, d: number): FigureRate =>
+  d === 0 ? { status: 'no_data', numerator: n, denominator: 0 } : { status: 'measured', numerator: n, denominator: d, value: n / d }
+
+function figures(name: string, over: Partial<ChannelFigures> = {}): ChannelFigures {
+  return {
+    channel_id: `UC${name}`,
+    channel_name: name,
+    last_discovered_at: null,
+    picked_up: 0,
+    delivered: 0,
+    kept: notMeasured,
+    kept_of_picked_up: notMeasured,
+    kept_of_delivered: notMeasured,
+    duplicates: 0,
+    duplicate_share: rate(0, 0),
+    delivery_trend: { recent: rate(0, 0), earlier: rate(0, 0), direction: null, change: null, left_out_initial_backlog: null },
+    keep_trend: { recent: notMeasured, earlier: notMeasured, direction: null, change: null, left_out_initial_backlog: null },
+    ...over,
+  }
+}
+
+const proximity = figures('Proximity', {
+  picked_up: 2269,
+  delivered: 2,
+  duplicates: 1904,
+  duplicate_share: rate(1904, 2269),
+  delivery_trend: { recent: rate(0, 169), earlier: rate(7, 2100), direction: 'down', change: -7 / 2100, left_out_initial_backlog: null },
+})
+const lofi = figures('Lofi Girl', {
+  picked_up: 410,
+  delivered: 120,
+  duplicates: 12,
+  duplicate_share: rate(12, 410),
+  delivery_trend: { recent: rate(31, 100), earlier: rate(22, 100), direction: 'up', change: 0.09, left_out_initial_backlog: null },
+})
+const quiet = figures('quiet')
+
+function report(channels: ChannelFigures[], over: Partial<ChannelsReport> = {}): ChannelsReport {
+  return {
+    period: { kind: 'all_time' },
+    trend_windows: {
+      recent: { from: '2026-11-11T09:00:00Z', to: '2026-12-11T09:00:00Z', days: 30 },
+      earlier: { from: '2026-08-13T09:00:00Z', to: '2026-11-11T09:00:00Z', days: 90 },
+    },
+    keep: { status: 'not_measured', reason: 'no_keeper_designated', as_of: null, keepers_not_yet_checked: 0, keepers_not_counting: 0, last_check: null },
+    channels,
+    ...over,
+  }
+}
+
+function LocationProbe() {
+  const loc = useLocation()
+  const navType = useNavigationType()
+  return (
+    <>
+      <output data-testid="location">{loc.pathname + loc.search}</output>
+      <output data-testid="navtype">{navType}</output>
+    </>
+  )
+}
+
+function renderView(initialEntry = '/analytics/channels') {
+  return render(
+    <MemoryRouter initialEntries={[initialEntry]}>
+      <ToastProvider>
+        <Routes>
+          <Route path="/analytics/channels" element={<><ChannelsView /><LocationProbe /></>} />
+          <Route path="/analytics/channels/:channelId" element={<><ChannelsView /><LocationProbe /></>} />
+        </Routes>
+      </ToastProvider>
+    </MemoryRouter>,
+  )
+}
+
+const order = () => within(screen.getByRole('table')).getAllByRole('link').map((a) => a.textContent)
+const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) })
+const sortButton = (name: string) => within(header(name)).getByRole('button')
+const rowOf = (name: string) => screen.getByRole('link', { name }).closest('tr') as HTMLElement
+const search = () => new URLSearchParams((screen.getByTestId('location').textContent ?? '').split('?')[1] ?? '')
 
 describe('ChannelsView', () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  function renderView(initialEntry = '/analytics/channels') {
-    return render(
-      <MemoryRouter initialEntries={[initialEntry]}>
-        <ToastProvider>
-          <Routes>
-            <Route path="/analytics/channels" element={<ChannelsView />} />
-            <Route path="/analytics/channels/:channelId" element={<ChannelsView />} />
-          </Routes>
-        </ToastProvider>
-      </MemoryRouter>
+  it('shows the funnel, rates with counts and the trend, with not measured as words', async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity, lofi]))
+    renderView()
+    const row = rowOf(await screen.findByText('Proximity').then(() => 'Proximity'))
+    const cell = (label: string) => row.querySelector(`[data-label="${label}"]`) as HTMLElement
+    expect(cell('Picked up')).toHaveTextContent(/^2,269$/)
+    expect(cell('Delivered')).toHaveTextContent(/^2$/)
+    // W1: not measured renders without a number.
+    expect(cell('Kept')).toHaveTextContent(/^not measured$/)
+    expect(cell('Kept of picked up')).toHaveTextContent(/^not measured$/)
+    expect(cell('Kept of delivered')).toHaveTextContent(/^not measured$/)
+    expect(cell('Duplicate share')).toHaveTextContent('83.9%1,904 of 2,269')
+    expect(within(cell('Delivery trend')).getByText('↓ 0.3% → 0.0%')).toBeInTheDocument()
+    expect(within(cell('Delivery trend')).getByText('7 of 2,100 → 0 of 169')).toBeInTheDocument()
+    expect(within(cell('Delivery trend')).getByText('Down from 0.3% (7 of 2,100) in the 90 days before to 0.0% (0 of 169) in the last 30 days.')).toHaveClass('sr-only')
+  })
+
+  it('renders no data without a number and names the empty side', async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity, quiet]))
+    renderView()
+    await screen.findByText('quiet')
+    const row = rowOf('quiet')
+    expect(row.querySelector('[data-label="Duplicate share"]')).toHaveTextContent(/^no data0 picked up$/)
+    expect(row.querySelector('[data-label="Delivery trend"]')).toHaveTextContent('nothing picked up in either period')
+    expect(row.textContent).not.toMatch(/0\.0%/)
+  })
+
+  it('states that the figures are YuHaul’s own before the table and again after it (BR-045 AC11)', async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
+    renderView()
+    await screen.findByRole('table')
+    const statement = screen.getByText("These are YuHaul's own figures, counted from its own hauls and keeper checks. They don't come from YouTube.")
+    const table = screen.getByRole('table')
+    expect(statement.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'About these figures' })).toContainElement(statement)
+    const closing = screen.getAllByText("YuHaul's own figures, not from YouTube.")
+    expect(closing.length).toBeGreaterThan(0)
+    expect(table.compareDocumentPosition(closing[closing.length - 1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('says once why kept is not measured and links to the keeper playlists', async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
+    renderView()
+    await screen.findByRole('table')
+    expect(screen.getByText(/^Kept: not measured\. No keeper playlist is chosen/)).toBeInTheDocument()
+    for (const link of screen.getAllByRole('link', { name: 'Choose keeper playlists' })) {
+      expect(link).toHaveAttribute('href', '/settings#keeper-playlists')
+    }
+  })
+
+  it.each([
+    ['no_counting_keeper', "Kept: not measured. Your keeper playlists aren't counted, because routes deliver to them.", 'Review keeper playlists'],
+    ['no_completed_check', "Kept: not measured yet. YuHaul hasn't finished its first check of your keeper playlists.", 'Keeper playlists'],
+  ] as const)('keep line for %s', async (reason, text, link) => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(
+      report([proximity], { keep: { status: 'not_measured', reason, as_of: null, keepers_not_yet_checked: 1, keepers_not_counting: 0, last_check: null } }),
     )
-  }
-
-  it('renders the channel list with advisory badges', async () => {
     renderView()
-    await waitFor(() => expect(screen.getByText('Jazz Club')).toBeInTheDocument())
-
-    expect(screen.getByText('Focus Sounds')).toBeInTheDocument()
-    expect(screen.getByText('Low usefulness')).toBeInTheDocument()
-    expect(screen.getByText('High duplicate rate')).toBeInTheDocument()
+    expect(await screen.findByText(text, { exact: false })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: link })).toHaveAttribute('href', '/settings#keeper-playlists')
+    // Yu offers Choose keeper playlists only when none is chosen.
+    expect(screen.queryByRole('link', { name: 'Choose keeper playlists' })).not.toBeInTheDocument()
   })
 
-  describe('sorting the channel table', () => {
-    const rows = [
-      { channel_id: 'UCa', channel_name: 'beta', total_discovered: 9, total_routed: 1, total_retained: 1, usefulness_rate: 0.5, yield: 0 },
-      { channel_id: 'UCb', channel_name: 'Alpha', total_discovered: 100, total_routed: 2, total_retained: 2, usefulness_rate: 0.9, yield: 0 },
-      { channel_id: 'UCc', channel_name: 'gamma', total_discovered: 20, total_routed: 3, total_retained: 3, usefulness_rate: 0.1, yield: 0 },
-    ]
+  it("Yu sums the rows shown and doesn't rank or judge", async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity, lofi, quiet]))
+    renderView()
+    // Yu may lead with a time-of-day greeting in the same bubble.
+    expect(await screen.findByText(/All time: I picked up 2,679 videos from 2 channels and delivered 122\. I don't know yet which ones you kept\.$/)).toBeInTheDocument()
+  })
 
-    function LocationProbe() {
-      const loc = useLocation()
-      const navType = useNavigationType()
-      return (
-        <>
-          <output data-testid="location">{loc.pathname + loc.search}</output>
-          <output data-testid="navtype">{navType}</output>
-        </>
-      )
+  // W2: nothing of the retired advisory system remains.
+  it('shows no advisory badge, count, action or judgement wording', async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity, lofi, quiet]))
+    renderView()
+    await screen.findByRole('table')
+    const text = document.body.textContent ?? ''
+    for (const gone of ['Low usefulness', 'Declining yield', 'High duplicate rate', 'Advisor', 'Dismiss', 'Ignore 30 days', 'Take action', 'Usefulness', 'Retained']) {
+      expect(text).not.toContain(gone)
     }
+    expect(document.querySelector('.badge')).toBeNull()
+  })
 
-    function renderSorted(initialEntry = '/analytics/channels') {
-      vi.spyOn(mock, 'listChannels').mockResolvedValue(rows.map((r) => ({ ...r })))
-      return render(
-        <MemoryRouter initialEntries={[initialEntry]}>
-          <ToastProvider>
-            <Routes>
-              <Route path="/analytics/channels" element={<><ChannelsView /><LocationProbe /></>} />
-            </Routes>
-          </ToastProvider>
-        </MemoryRouter>,
-      )
-    }
-
-    const order = () => within(screen.getByRole('table')).getAllByRole('link').map((a) => a.textContent)
-    const header = (name: string) => screen.getByRole('columnheader', { name: new RegExp(`^${name}`) })
-    const sortButton = (name: string) => within(header(name)).getByRole('button')
-
-    it('defaults to usefulness, highest first, with aria-sort only on that column', async () => {
-      renderSorted()
-      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
-      expect(order()).toEqual(['Alpha', 'beta', 'gamma'])
-      expect(header('Usefulness')).toHaveAttribute('aria-sort', 'descending')
-      for (const n of ['Channel', 'Discovered', 'Routed', 'Retained']) expect(header(n)).not.toHaveAttribute('aria-sort')
-    })
-
-    it('sorts by a column, reverses on a second activation and keeps the sort in the URL', async () => {
-      renderSorted('/analytics/channels?tab=keep')
-      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
-
-      fireEvent.click(sortButton('Discovered'))
-      expect(order()).toEqual(['Alpha', 'gamma', 'beta'])
-      expect(header('Discovered')).toHaveAttribute('aria-sort', 'descending')
-      expect(header('Usefulness')).not.toHaveAttribute('aria-sort')
-      let search = new URLSearchParams((screen.getByTestId('location').textContent ?? '').split('?')[1])
-      expect(Object.fromEntries(search)).toEqual({ tab: 'keep', sort: 'discovered', dir: 'desc' })
-
-      fireEvent.click(sortButton('Discovered'))
-      expect(order()).toEqual(['beta', 'gamma', 'Alpha'])
-      expect(header('Discovered')).toHaveAttribute('aria-sort', 'ascending')
-      search = new URLSearchParams((screen.getByTestId('location').textContent ?? '').split('?')[1])
-      expect(search.get('dir')).toBe('asc')
-    })
-
-    it('restores the sort from the URL', async () => {
-      renderSorted('/analytics/channels?sort=channel&dir=desc')
-      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
-      expect(order()).toEqual(['gamma', 'beta', 'Alpha'])
-      expect(header('Channel')).toHaveAttribute('aria-sort', 'descending')
-    })
-
-    it('falls back to the default for invalid URL values', async () => {
-      renderSorted('/analytics/channels?sort=nope&dir=sideways')
-      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
-      expect(order()).toEqual(['Alpha', 'beta', 'gamma'])
-      expect(header('Usefulness')).toHaveAttribute('aria-sort', 'descending')
-    })
-
-    it('sorts with real Enter and Space key presses on the focused header button', async () => {
-      const user = userEvent.setup()
-      renderSorted()
-      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
-      const button = sortButton('Channel')
-      expect(button.tagName).toBe('BUTTON')
-      expect(button).toHaveAttribute('type', 'button')
-
-      button.focus()
-      await user.keyboard('{Enter}')
-      expect(order()).toEqual(['Alpha', 'beta', 'gamma'])
-      expect(header('Channel')).toHaveAttribute('aria-sort', 'ascending')
-      expect(sortButton('Channel')).toHaveFocus()
-
-      await user.keyboard(' ')
-      expect(order()).toEqual(['gamma', 'beta', 'Alpha'])
-      expect(header('Channel')).toHaveAttribute('aria-sort', 'descending')
-
-      await user.tab()
-      expect(sortButton('Discovered')).toHaveFocus()
-      await user.keyboard('{Enter}')
-      expect(header('Discovered')).toHaveAttribute('aria-sort', 'descending')
-    })
-
-    it('replaces the history entry when the sort changes', async () => {
-      renderSorted()
-      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
-      expect(screen.getByTestId('navtype')).toHaveTextContent('POP')
-      fireEvent.click(sortButton('Routed'))
+  describe('period', () => {
+    it('requests the chosen preset as an inclusive range and announces the result', async () => {
+      const spy = vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
+      renderView()
+      await screen.findByRole('table')
+      expect(spy).toHaveBeenLastCalledWith(undefined)
+      const button = screen.getByRole('button', { name: 'Last 30 days' })
+      fireEvent.click(button)
+      await waitFor(() => expect(spy).toHaveBeenCalledTimes(2))
+      const range = spy.mock.calls[1][0]!
+      expect(range.to >= range.from).toBe(true)
+      expect((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000).toBe(30)
+      expect(button).toHaveAttribute('aria-pressed', 'true')
+      expect(search().get('period')).toBe('30d')
       expect(screen.getByTestId('navtype')).toHaveTextContent('REPLACE')
+      expect(await screen.findByText(/^Showing 1 channels, picked up from /)).toHaveAttribute('role', 'status')
     })
 
-    it('shows a dash for a channel with no usefulness value and sorts it last', async () => {
-      vi.spyOn(mock, 'listChannels').mockResolvedValue([
-        ...rows.map((r) => ({ ...r })),
-        { channel_id: 'UCn', channel_name: 'aardvark', total_discovered: 0, total_routed: 0, total_retained: 0, usefulness_rate: null, yield: 0 },
-      ])
-      render(
-        <MemoryRouter initialEntries={['/analytics/channels?sort=usefulness&dir=asc']}>
-          <ToastProvider>
-            <Routes>
-              <Route path="/analytics/channels" element={<ChannelsView />} />
-            </Routes>
-          </ToastProvider>
-        </MemoryRouter>,
-      )
-      await waitFor(() => expect(screen.getByText('aardvark')).toBeInTheDocument())
-      expect(order()).toEqual(['gamma', 'beta', 'Alpha', 'aardvark'])
-      const row = screen.getByText('aardvark').closest('tr') as HTMLElement
-      expect(within(row).getByText('—')).toBeInTheDocument()
+    it('uses a custom range only once both dates are valid and in order', async () => {
+      const spy = vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
+      renderView('/analytics/channels?period=custom&from=2026-12-01&to=2026-11-01')
+      expect(await screen.findByRole('alert')).toHaveTextContent('From date must be on or before to date.')
+      expect(spy).not.toHaveBeenCalled()
+      fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-10' } })
+      await waitFor(() => expect(spy).toHaveBeenCalledWith({ from: '2026-12-01', to: '2026-12-10' }))
+      expect(await screen.findByText(/^Videos picked up by production hauls from 1 Dec 2026 to 10 Dec 2026\./)).toBeInTheDocument()
     })
 
-    it('labels the sort controls with a visible "Sort by"', async () => {
-      renderSorted()
-      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
-      expect(screen.getByText('Sort by')).toBeInTheDocument()
+    it('falls back to all time for an unknown period', async () => {
+      const spy = vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
+      renderView('/analytics/channels?period=week')
+      await screen.findByRole('table')
+      expect(spy).toHaveBeenCalledWith(undefined)
+      expect(screen.getByRole('button', { name: 'All time' })).toHaveAttribute('aria-pressed', 'true')
     })
 
-    it('returns from a channel to the list with the sort it had', async () => {
-      vi.spyOn(api, 'getChannel').mockResolvedValue({
-        ...rows[1],
-        duplicate_provenance: { discovery_credit: 0, relevance_credit: 0 },
-        retention_signals: { user_driven: 0, yuhaul_routed: 0 },
-        recent_videos: [],
-        matched_routes: [],
-        advisories: [],
-      })
-      vi.spyOn(mock, 'listChannels').mockResolvedValue(rows.map((r) => ({ ...r })))
-      render(
-        <MemoryRouter initialEntries={['/analytics/channels?sort=channel&dir=desc']}>
-          <ToastProvider>
-            <Routes>
-              <Route path="/analytics/channels" element={<><ChannelsView /><LocationProbe /></>} />
-              <Route path="/analytics/channels/:channelId" element={<><ChannelsView /><LocationProbe /></>} />
-            </Routes>
-          </ToastProvider>
-        </MemoryRouter>,
-      )
-      await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument())
-      fireEvent.click(screen.getByRole('link', { name: 'Alpha' }))
+    it('says so when nothing was picked up in the period', async () => {
+      vi.spyOn(mock, 'listChannels').mockResolvedValue(report([quiet]))
+      renderView()
+      expect(await screen.findByText('No videos were picked up in this period.')).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'quiet' })).toBeInTheDocument()
+    })
+  })
+
+  it('switches the trend to the keep rate, which is not measured without keep data', async () => {
+    vi.spyOn(mock, 'listChannels').mockResolvedValue(report([proximity]))
+    renderView()
+    await screen.findByRole('table')
+    fireEvent.click(screen.getByRole('button', { name: 'Keep rate' }))
+    expect(search().get('trend')).toBe('keep')
+    expect(screen.getByRole('columnheader', { name: /^Keep trend/ })).toBeInTheDocument()
+    expect(rowOf('Proximity').querySelector('[data-label="Keep trend"]')).toHaveTextContent('not measured → not measured')
+    expect(screen.getByText(/^Trend: kept in the last 30 days/)).toBeInTheDocument()
+  })
+
+  describe('sorting', () => {
+    it('defaults to picked up, highest first, with aria-sort only there', async () => {
+      vi.spyOn(mock, 'listChannels').mockResolvedValue(report([quiet, lofi, proximity]))
+      renderView()
+      await screen.findByRole('table')
+      expect(order()).toEqual(['Proximity', 'Lofi Girl', 'quiet'])
+      expect(header('Picked up')).toHaveAttribute('aria-sort', 'descending')
+      expect(screen.getAllByRole('columnheader').filter((h) => h.hasAttribute('aria-sort'))).toHaveLength(1)
+    })
+
+    // W1: unknown values last in both directions; the trend sorts by change.
+    it('sorts no data last both ways and the trend by its change', async () => {
+      vi.spyOn(mock, 'listChannels').mockResolvedValue(report([quiet, lofi, proximity]))
+      renderView()
+      await screen.findByRole('table')
+      fireEvent.click(sortButton('Delivery trend'))
+      expect(order()).toEqual(['Lofi Girl', 'Proximity', 'quiet'])
+      fireEvent.click(sortButton('Delivery trend'))
+      expect(order()).toEqual(['Proximity', 'Lofi Girl', 'quiet'])
+      expect(Object.fromEntries(search())).toEqual({ sort: 'trend', dir: 'asc' })
+      fireEvent.click(sortButton('Duplicate share'))
+      expect(order()).toEqual(['Proximity', 'Lofi Girl', 'quiet'])
+      fireEvent.click(sortButton('Duplicate share'))
+      expect(order()).toEqual(['Lofi Girl', 'Proximity', 'quiet'])
+    })
+
+    it('treats retired sort keys as invalid', async () => {
+      vi.spyOn(mock, 'listChannels').mockResolvedValue(report([quiet, lofi, proximity]))
+      renderView('/analytics/channels?sort=usefulness&dir=asc')
+      await screen.findByRole('table')
+      expect(header('Picked up')).toHaveAttribute('aria-sort', 'descending')
+    })
+
+    it('sorts with Enter and Space on the focused header button', async () => {
+      const user = userEvent.setup()
+      vi.spyOn(mock, 'listChannels').mockResolvedValue(report([quiet, lofi, proximity]))
+      renderView()
+      await screen.findByRole('table')
+      sortButton('Channel').focus()
+      await user.keyboard('{Enter}')
+      expect(order()).toEqual(['Lofi Girl', 'Proximity', 'quiet'])
+      await user.keyboard(' ')
+      expect(order()).toEqual(['quiet', 'Proximity', 'Lofi Girl'])
+      expect(sortButton('Channel')).toHaveFocus()
+    })
+
+    it('returns from a channel with the period, trend and sort it had', async () => {
+      vi.spyOn(mock, 'listChannels').mockResolvedValue(report([quiet, lofi, proximity]))
+      renderView('/analytics/channels?period=90d&trend=keep&sort=channel&dir=desc')
+      await screen.findByRole('table')
+      fireEvent.click(screen.getByRole('link', { name: 'Lofi Girl' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Back to channels' }))
-
-      await waitFor(() => expect(screen.getByRole('table')).toBeInTheDocument())
-      expect(screen.getByTestId('location')).toHaveTextContent('/analytics/channels?sort=channel&dir=desc')
-      expect(order()).toEqual(['gamma', 'beta', 'Alpha'])
-      expect(header('Channel')).toHaveAttribute('aria-sort', 'descending')
+      await screen.findByRole('table')
+      expect(screen.getByTestId('location')).toHaveTextContent('/analytics/channels?period=90d&trend=keep&sort=channel&dir=desc')
+      expect(order()).toEqual(['quiet', 'Proximity', 'Lofi Girl'])
     })
   })
 
-  it('renders channel detail with provenance breakdowns', async () => {
-    renderView('/analytics/channels/UCdemo1')
-    await waitFor(() => expect(screen.getByText('Jazz Club')).toBeInTheDocument())
+  describe('list states', () => {
+    it('shows an accessible fetch-error state and focuses Retry', async () => {
+      vi.spyOn(mock, 'listChannels').mockRejectedValueOnce(new Error('network down'))
+      renderView()
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Failed to load channels. Check your connection and try again.')
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Retry$/ })).toHaveFocus())
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
 
-    expect(screen.getByText('Discovery & Relevance Credit')).toBeInTheDocument()
-    expect(screen.getByText('Retention Signal Provenance')).toBeInTheDocument()
-    expect(screen.getByText('First discovered')).toBeInTheDocument()
-    expect(screen.getByText('User-added')).toBeInTheDocument()
-    expect(screen.getByText(/not counted as retention/)).toBeInTheDocument()
+    it('recovers after a successful retry', async () => {
+      vi.spyOn(mock, 'listChannels').mockRejectedValueOnce(new Error('network down'))
+      renderView()
+      fireEvent.click(await screen.findByRole('button', { name: /^Retry$/ }))
+      expect(await screen.findByText('Jazz Club')).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('stays in the error state when the retry also fails', async () => {
+      vi.spyOn(mock, 'listChannels').mockRejectedValueOnce(new Error('down')).mockRejectedValueOnce(new Error('still down'))
+      renderView()
+      fireEvent.click(await screen.findByRole('button', { name: /^Retry$/ }))
+      await waitFor(() => expect(document.querySelector('.toast')).toHaveTextContent(/Retry failed. Please try again./i))
+      await waitFor(() => expect(screen.getByRole('button', { name: /^Retry$/ })).toBeEnabled())
+    })
+
+    it('shows the empty state with no controls when no channel has figures', async () => {
+      vi.spyOn(mock, 'listChannels').mockResolvedValueOnce(report([]))
+      renderView()
+      expect(await screen.findByText('No channel figures yet. They appear once a production haul has picked up videos.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'All time' })).not.toBeInTheDocument()
+      expect(screen.getByText(/Nothing picked up yet\.$/)).toBeInTheDocument()
+    })
   })
 
-  it('renders channel detail without crashing on sparse server response', async () => {
-    const sparse: ChannelDetail = {
-      channel_id: 'UCsparse',
-      channel_name: 'Sparse Channel',
-      total_discovered: 10,
-      total_routed: 4,
-      total_retained: 2,
-      usefulness_rate: 0.2,
-      yield: 0.4,
-    } as unknown as ChannelDetail
-    vi.spyOn(mock, 'getChannel').mockResolvedValueOnce(sparse)
-    renderView('/analytics/channels/UCsparse')
-
-    await waitFor(() => expect(screen.getByText('Sparse Channel')).toBeInTheDocument())
-    expect(screen.getByText('Discovery & Relevance Credit')).toBeInTheDocument()
-    expect(screen.getByText('Retention Signal Provenance')).toBeInTheDocument()
-  })
-
-  // The fixture below is the exact JSON emitted by GET /api/analytics/channels/UC1
-  // on a real server with a seeded advisory + recent video (asserted by
-  // internal/stats/handlers_test.go:TestHandler_GetChannel_RealResponseShape).
-  // It proves the component renders the server's advisory_type/channel_id
-  // vocabulary without the "Element type is invalid" crash the reviewer flagged.
-  it('renders an advisory from the real server response shape', async () => {
-    const realServerResponse: ChannelDetail = {
-      channel_id: 'UC1',
-      channel_name: 'Channel One',
-      total_discovered: 100,
-      total_routed: 40,
-      total_retained: 5,
-      yield: 0.4,
-      usefulness_rate: 0.05,
-      duplicate_rate: 0.01,
-      duplicate_provenance: { discovery_credit: 0, relevance_credit: 1 },
-      retention_signals: { user_driven: 0, yuhaul_routed: 0 },
-      recent_videos: [
-        {
-          id: 1,
-          video_id: 'v1',
-          channel_id: 'UC1',
-          title: 'Test Title',
-          processing_state: 'completed',
-          final_outcome: 'accepted',
-          published_at: '2026-09-09T19:39:57.811402Z',
-          discovered_at: '2026-09-10T19:39:57.811402Z',
-          completed_at: '2026-09-10T19:39:57.811402Z',
-        },
-      ],
-      recent_video_provenance: [],
-      matched_routes: [{ route_id: '3a554e96-47ba-4f3d-a7bb-a61e3f50c1ce', name: 'Music', match_count: 3 }],
-      advisories: [
-        {
-          id: 1,
-          channel_id: 'UC1',
-          channel_name: 'Channel One',
-          advisory_type: 'low_usefulness',
-          status: 'active',
-          generated_at: '2026-09-10T19:39:57.811402Z',
-          evidence_snapshot: { window_days: 90, discovered: 100, retained: 5 },
-        },
-      ],
+  describe('channel detail', () => {
+    function detail(over: Partial<ChannelDetail> = {}): ChannelDetail {
+      const r = report([proximity])
+      return {
+        period: r.period,
+        trend_windows: r.trend_windows,
+        keep: r.keep,
+        figures: proximity,
+        duplicate_provenance: { discovery_credit: 1, relevance_credit: 3 },
+        recent_videos: [{ id: 1, video_id: 'v1', channel_id: 'UCProximity', title: 'Test Title', processing_state: 'completed', final_outcome: 'accepted', discovered_at: '2026-09-10T19:39:57Z' }],
+        recent_video_provenance: [{ video_id: 'v1', duplicate_credit: 'discovery' }],
+        matched_routes: [
+          { route_id: '3a554e96-47ba-4f3d-a7bb-a61e3f50c1ce', name: 'Ambient', match_count: 7 },
+          { route_id: '4c7c3b7e-f09e-4bf4-9b55-aec0cf479b51', name: 'Ambient', match_count: 2 },
+        ],
+        ...over,
+      }
     }
-    vi.spyOn(api, 'getChannel').mockResolvedValue(realServerResponse)
-    renderView('/analytics/channels/UC1')
 
-    await waitFor(() => expect(screen.getByText('Channel One')).toBeInTheDocument())
+    it('shows the same figures as the table row, the statement first and the trend periods', async () => {
+      const spy = vi.spyOn(api, 'getChannel').mockResolvedValue(detail())
+      renderView('/analytics/channels/UCProximity?period=custom&from=2026-09-01&to=2026-11-30')
+      await screen.findByText('Picked up 2,269')
+      expect(spy).toHaveBeenCalledWith('UCProximity', { from: '2026-09-01', to: '2026-11-30' })
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Insights · Channel Proximity')
+      expect(screen.getByText(/Proximity, From 1 Sep to 30 Nov: 2,269 picked up, 2 delivered\. I don't know yet which you kept\.$/)).toBeInTheDocument()
+      expect(screen.getByText('Delivered 2 · 0.1% of picked up')).toBeInTheDocument()
+      expect(screen.getByText('Kept not measured')).toBeInTheDocument()
+      expect(screen.getByText('Duplicates').nextElementSibling).toHaveTextContent('1,904 (83.9% of picked up)')
+      expect(screen.getByText('Kept of picked up').nextElementSibling).toHaveTextContent('not measured')
+      expect(screen.getByText('Down from 0.3% to 0.0%.')).toBeInTheDocument()
+      const statement = screen.getByText(/^These are YuHaul's own figures/)
+      expect(statement.compareDocumentPosition(screen.getByText('Picked up 2,269')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(screen.getByText("YuHaul's own figures, not from YouTube.")).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Change trend periods in Settings' })).toHaveAttribute('href', '/settings#channel-trend')
+    })
 
-    // Advisory region renders the real advisory (label lookup from advisory_type).
-    expect(screen.getByText('Low usefulness')).toBeInTheDocument()
-    // Evidence line derived from evidence_snapshot.
-    expect(screen.getByText(/5\.0% usefulness \(5 retained of 100 discovered\) over 90 days\./)).toBeInTheDocument()
-    // Action buttons render (dismiss/ignore/act).
-    expect(screen.getByRole('button', { name: /Dismiss/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Ignore 30 days/i })).toBeInTheDocument()
-    // Recent video region renders title and outcome.
-    expect(screen.getByText('Test Title')).toBeInTheDocument()
-    expect(screen.getByText('Delivered')).toBeInTheDocument()
-  })
+    it('keeps same-named matched routes distinct and shows duplicate credit and recent videos', async () => {
+      vi.spyOn(api, 'getChannel').mockResolvedValue(detail())
+      renderView('/analytics/channels/UCProximity')
+      await screen.findByText('Picked up 2,269')
+      expect(screen.getByText('(3a554e96)')).toBeInTheDocument()
+      expect(screen.getByText('(4c7c3b7e)')).toBeInTheDocument()
+      expect(screen.getByText('Discovery & Relevance Credit')).toBeInTheDocument()
+      expect(screen.getByText('First discovered')).toBeInTheDocument()
+      expect(screen.getByText('Test Title')).toBeInTheDocument()
+      // The retired retention model and advisories are gone (W2).
+      for (const gone of ['User-added', 'YuHaul-routed', 'Retention Signal Provenance', 'Advisories', 'Usefulness', 'Yield']) {
+        expect(screen.queryByText(gone)).not.toBeInTheDocument()
+      }
+    })
 
-  // Two routes may share a display name (BR-003 AC10); the matched-route
-  // breakdown must keep them as separate rows keyed by route UUID.
-  it('keeps same-named matched routes distinct with short UUID suffixes and counts', async () => {
-    const duplicateNameDetail = {
-      channel_id: 'UCdup',
-      channel_name: 'Duplicate Routes Channel',
-      total_discovered: 30,
-      total_routed: 9,
-      total_retained: 2,
-      usefulness_rate: 0.067,
-      yield: 0.222,
-      duplicate_provenance: { discovery_credit: 0, relevance_credit: 0 },
-      retention_signals: { user_driven: 0, yuhaul_routed: 0 },
-      recent_videos: [],
-      matched_routes: [
-        { route_id: '3a554e96-47ba-4f3d-a7bb-a61e3f50c1ce', name: 'Ambient', match_count: 7 },
-        { route_id: '4c7c3b7e-f09e-4bf4-9b55-aec0cf479b51', name: 'Ambient', match_count: 2 },
-      ],
-      advisories: [],
-    } satisfies ChannelDetail
-    vi.spyOn(api, 'getChannel').mockResolvedValue(duplicateNameDetail)
-
-    renderView('/analytics/channels/UCdup')
-    await waitFor(() => expect(screen.getByText('Duplicate Routes Channel')).toBeInTheDocument())
-
-    expect(screen.getByText('(3a554e96)')).toBeInTheDocument()
-    expect(screen.getByText('(4c7c3b7e)')).toBeInTheDocument()
-    expect(screen.getByText(/— 7 matches/)).toBeInTheDocument()
-    expect(screen.getByText(/— 2 matches/)).toBeInTheDocument()
-  })
-
-  it('dismisses an advisory from the detail view', async () => {
-    const dismissSpy = vi.spyOn(mock, 'dismissAdvisory')
-    renderView('/analytics/channels/UCdemo1')
-    await waitFor(() => expect(screen.getByText('Jazz Club')).toBeInTheDocument())
-
-    fireEvent.click(screen.getByRole('button', { name: /Dismiss/i }))
-    await waitFor(() => expect(dismissSpy).toHaveBeenCalledWith(1))
-  })
-
-  it('shows an accessible fetch-error state when the channel list fetch fails', async () => {
-    vi.spyOn(mock, 'listChannels').mockRejectedValueOnce(new Error('network down'))
-
-    renderView()
-
-    const alert = await waitFor(() => screen.getByRole('alert'))
-    expect(alert).toHaveTextContent('Failed to load channels. Check your connection and try again.')
-    expect(alert).toHaveAttribute('aria-live', 'assertive')
-
-    const retry = screen.getByRole('button', { name: /^Retry$/ })
-    await waitFor(() => expect(retry).toHaveFocus())
-
-    // A failed fetch never renders the empty state.
-    expect(screen.queryByText(/No channel data yet/)).not.toBeInTheDocument()
-    expect(screen.queryByRole('table')).not.toBeInTheDocument()
-  })
-
-  it('renders the empty state only when the fetch succeeds with an empty list', async () => {
-    vi.spyOn(mock, 'listChannels').mockResolvedValueOnce([])
-
-    renderView()
-
-    await waitFor(() => expect(screen.getByText('No channel data yet.')).toBeInTheDocument())
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('recovers to the channel list after a successful retry', async () => {
-    vi.spyOn(mock, 'listChannels').mockRejectedValueOnce(new Error('network down'))
-
-    renderView()
-
-    const retry = await waitFor(() => screen.getByRole('button', { name: /^Retry$/ }))
-    fireEvent.click(retry)
-
-    await waitFor(() => expect(screen.getByText('Jazz Club')).toBeInTheDocument())
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('stays in the fetch-error state and re-enables retry when retry also fails', async () => {
-    vi.spyOn(mock, 'listChannels')
-      .mockRejectedValueOnce(new Error('network down'))
-      .mockRejectedValueOnce(new Error('still down'))
-
-    renderView()
-
-    const retry = await waitFor(() => screen.getByRole('button', { name: /^Retry$/ }))
-    fireEvent.click(retry)
-
-    await waitFor(() => expect(document.querySelector('.toast')).toHaveTextContent(/Retry failed. Please try again./i))
-    expect(screen.getByText('Failed to load channels. Check your connection and try again.')).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByRole('button', { name: /^Retry$/ })).toBeEnabled())
-    expect(screen.queryByText(/No channel data yet/)).not.toBeInTheDocument()
+    it('says when YuHaul has no figures for the channel', async () => {
+      vi.spyOn(api, 'getChannel').mockResolvedValue(undefined)
+      renderView('/analytics/channels/UCnone')
+      expect(await screen.findByText('YuHaul has no statistics for this channel.')).toBeInTheDocument()
+    })
   })
 })

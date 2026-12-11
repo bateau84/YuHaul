@@ -154,13 +154,17 @@ export function SettingsView() {
   // Yu's [Connect] / [Reconnect] link here: once the page has loaded, move
   // focus to the account section so the person lands where they act.
   const location = useLocation()
+  // Insights links to #keeper-playlists and #channel-trend the same way.
   const accountRef = useRef<HTMLElement>(null)
-  const accountFocusedRef = useRef(false)
+  const keeperRef = useRef<HTMLElement>(null)
+  const trendRef = useRef<HTMLElement>(null)
+  const focusedHashRef = useRef<string | null>(null)
   const loaded = settings !== null
   useEffect(() => {
-    if (!loaded || location.hash !== '#youtube-account' || accountFocusedRef.current) return
-    accountFocusedRef.current = true
-    accountRef.current?.focus()
+    const target = { '#youtube-account': accountRef, '#keeper-playlists': keeperRef, '#channel-trend': trendRef }[location.hash]
+    if (!loaded || !target || focusedHashRef.current === location.hash) return
+    focusedHashRef.current = location.hash
+    target.current?.focus()
   }, [loaded, location.hash])
 
   useEffect(() => {
@@ -734,8 +738,8 @@ export function SettingsView() {
         )}
       </section>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 className="section-title">Retention playlists</h2>
+      <section className="card" style={{ marginBottom: 16 }} id="keeper-playlists" aria-labelledby="keeper-playlists-title" tabIndex={-1} ref={keeperRef}>
+        <h2 className="section-title" id="keeper-playlists-title">Retention playlists</h2>
         <ul style={{ listStyle: 'none', padding: 0, margin: '0 0 16px' }}>
           {playlists.map((p) => (
             <li key={p.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
@@ -782,7 +786,14 @@ export function SettingsView() {
             Connect your YouTube account to choose your playlists for retention.
           </p>
         )}
-      </div>
+      </section>
+
+      <ChannelTrendSettings
+        sectionRef={trendRef}
+        recent={settings.channel_trend_recent_days ?? 30}
+        earlier={settings.channel_trend_earlier_days ?? 90}
+        onSaved={(recent, earlier) => setSettings({ ...settings, channel_trend_recent_days: recent, channel_trend_earlier_days: earlier })}
+      />
 
       <div className="card">
         <h2 className="section-title">Data</h2>
@@ -1088,5 +1099,99 @@ function CorpusImportRecency({ metadata, error, onRetry }: CorpusImportRecencyPr
         </p>
       )}
     </div>
+  )
+}
+
+// Settings → Channel trend (BR-045 AC7, ARS-022 §2.3): the lengths of the two
+// periods each channel's trend compares. Only the owner changes them.
+const TREND_FIELDS = [
+  { key: 'recent', label: 'Recent period', max: 365 },
+  { key: 'earlier', label: 'Earlier period', max: 730 },
+] as const
+
+function ChannelTrendSettings({ sectionRef, recent, earlier, onSaved }: {
+  sectionRef: React.RefObject<HTMLElement | null>
+  recent: number
+  earlier: number
+  onSaved: (recent: number, earlier: number) => void
+}) {
+  const { addToast } = useToast()
+  const [draft, setDraft] = useState({ recent: String(recent), earlier: String(earlier) })
+  const [errors, setErrors] = useState<{ recent?: string; earlier?: string }>({})
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const inputs = { recent: useRef<HTMLInputElement>(null), earlier: useRef<HTMLInputElement>(null) }
+
+  async function save() {
+    const parsed: Record<'recent' | 'earlier', number> = { recent: Number.NaN, earlier: Number.NaN }
+    const next: typeof errors = {}
+    for (const f of TREND_FIELDS) {
+      const text = draft[f.key].trim()
+      const n = Number(text)
+      if (!/^\d+$/.test(text) || n < 1 || n > f.max) next[f.key] = `Enter a whole number of days from 1 to ${f.max}.`
+      else parsed[f.key] = n
+    }
+    setErrors(next)
+    setFailed(false)
+    const firstInvalid = TREND_FIELDS.find((f) => next[f.key])
+    if (firstInvalid) {
+      inputs[firstInvalid.key].current?.focus()
+      return
+    }
+    setSaving(true)
+    try {
+      const updated = await api.updateSettings({ channel_trend_recent_days: parsed.recent, channel_trend_earlier_days: parsed.earlier })
+      onSaved(updated.channel_trend_recent_days ?? parsed.recent, updated.channel_trend_earlier_days ?? parsed.earlier)
+      addToast('Trend periods saved.', 'success')
+    } catch {
+      setFailed(true)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="card" style={{ marginBottom: 16 }} id="channel-trend" aria-labelledby="channel-trend-title" tabIndex={-1} ref={sectionRef}>
+      <h2 className="section-title" id="channel-trend-title">Channel trend</h2>
+      <p>Insights compares each channel&apos;s recent period with the period just before it.</p>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!saving) void save()
+        }}
+      >
+        <div className="u-two-col">
+          {TREND_FIELDS.map((f) => (
+            <div key={f.key}>
+              <label className="form-label" htmlFor={`channel-trend-${f.key}`}>{f.label}</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <input
+                  id={`channel-trend-${f.key}`}
+                  ref={inputs[f.key]}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={f.max}
+                  step={1}
+                  className="form-input"
+                  value={draft[f.key]}
+                  aria-invalid={errors[f.key] ? true : undefined}
+                  aria-describedby={errors[f.key] ? `channel-trend-hint channel-trend-${f.key}-error` : 'channel-trend-hint'}
+                  onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                />
+                <span>days</span>
+              </div>
+              {errors[f.key] && <p id={`channel-trend-${f.key}-error`} className="form-error">{errors[f.key]}</p>}
+            </div>
+          ))}
+        </div>
+        <p id="channel-trend-hint" style={MUTED_STYLE}>YuHaul never changes these by itself.</p>
+        <button type="submit" className="button button--primary" aria-disabled={saving || undefined}>
+          {saving ? 'Saving…' : 'Save trend periods'}
+        </button>
+        {failed && <p role="alert" className="form-error">Couldn&apos;t save the trend periods. Nothing was changed.</p>}
+      </form>
+    </section>
   )
 }

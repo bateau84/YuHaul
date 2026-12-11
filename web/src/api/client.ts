@@ -92,12 +92,3 @@ export {
   getCorpusImportMetadata,
   cancelCorpusImport,
 } from './corpus-import'
-
-// Advisory operations are wired to the real backend.
-export {
-  listAdvisories,
-  listChannelAdvisories,
-  dismissAdvisory,
-  ignoreAdvisory,
-  actOnAdvisory,
-} from './advisory'

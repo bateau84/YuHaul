@@ -53,7 +53,7 @@ it('focuses the channel detail h1 on navigation and keeps it after loading', asy
     </MemoryRouter>,
   )
   const heading = await screen.findByRole('heading', { level: 1, name: /^Insights · Channel .+/ })
-  await screen.findByRole('heading', { name: 'Advisories' })
+  await screen.findByRole('heading', { name: 'Picked up, delivered, kept' })
   expect(document.activeElement).toBe(heading)
 })
 
