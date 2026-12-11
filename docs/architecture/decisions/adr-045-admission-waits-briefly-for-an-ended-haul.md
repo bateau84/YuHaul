@@ -6,7 +6,7 @@ tags: [architecture, decision, runs, manual, concurrency, admission, run-now, de
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-11. Not implemented. It refines the refusal rule of [ADR-022](adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) Decision 2. **Revised 2026-12-11 after critic review (SOUND WITH CHANGES):** the ended mark now fires at the terminal `UPDATE` itself, through a commit observer carried on the execution context, and no longer after the terminal writer returns. See [Revision after critic review](#revision-after-critic-review-2026-12-11). The exact contract and tests are in [ARS-013 §2.2.1](../spec/ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).
+**Status:** accepted technical decision, 2026-12-11. Implemented 2026-12-11 on branch `fix/run-now-after-ending-impl`; the realization and its deviations are in [ARS-013 §10](../spec/ars-013-run-initiation-schema-and-api.md#10-implementation-record-and-deviations). It refines the refusal rule of [ADR-022](adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) Decision 2. **Revised 2026-12-11 after critic review (SOUND WITH CHANGES):** the ended mark now fires at the terminal `UPDATE` itself, through a commit observer carried on the execution context, and no longer after the terminal writer returns. See [Revision after critic review](#revision-after-critic-review-2026-12-11). The exact contract and tests are in [ARS-013 §2.2.1](../spec/ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).
 
 ## Decision
 
