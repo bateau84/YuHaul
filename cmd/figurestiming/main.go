@@ -20,6 +20,9 @@
 // the database contents stay unchanged. With --immutable SQLite ignores any
 // -wal file and creates no file: use it only on a checkpointed copy. Run it on
 // a copy, never on the live production file.
+//
+// Exit status: 0 when the slowest table request is under 2 s (PASS), 3 when
+// it is not (FAIL, printed as the last line), 1 when the timing could not run.
 package main
 
 import (
@@ -55,9 +58,27 @@ func main() {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := run(context.Background(), *path, *immutable, *runs, *channel, os.Stdout); err != nil {
+	err := run(context.Background(), *path, *immutable, *runs, *channel, os.Stdout)
+	if err != nil && !errors.Is(err, errGateFailed) {
 		fmt.Fprintf(os.Stderr, "figurestiming: %v\n", err)
-		os.Exit(1)
+	}
+	os.Exit(exitCode(err))
+}
+
+// errGateFailed reports that the timings were taken and the slowest table
+// request was 2 s or more. The FAIL line has already been printed.
+var errGateFailed = errors.New("release gate failed")
+
+// exitCode is 0 for PASS, 3 for a failed release gate and 1 for any error
+// that kept the timing from running.
+func exitCode(err error) int {
+	switch {
+	case err == nil:
+		return 0
+	case errors.Is(err, errGateFailed):
+		return 3
+	default:
+		return 1
 	}
 }
 
@@ -141,19 +162,23 @@ func run(ctx context.Context, path string, immutable bool, runs int, channel str
 			median(times).Round(time.Millisecond), times[len(times)-1].Round(time.Millisecond))
 	}
 	fmt.Fprintln(w, gateVerdict(tableSlowest))
+	if tableSlowest >= releaseGate {
+		return errGateFailed
+	}
 	return nil
 }
 
 // releaseGate is the ARS-022 §6.4 limit for the slowest table request.
-const releaseGate = 2 * time.Second
+// A variable only so tests can force a FAIL.
+var releaseGate = 2 * time.Second
 
 // gateVerdict states whether the slowest table request meets the release gate.
 func gateVerdict(slowest time.Duration) string {
 	d := slowest.Round(time.Millisecond)
 	if slowest < releaseGate {
-		return fmt.Sprintf("release gate (ARS-022 §6.4): PASS: the slowest table request, %s, is under 2s", d)
+		return fmt.Sprintf("release gate (ARS-022 §6.4): PASS: the slowest table request, %s, is under %s", d, releaseGate)
 	}
-	return fmt.Sprintf("release gate (ARS-022 §6.4): FAIL: the slowest table request, %s, is not under 2s; do not release (see ARS-022 §6.4 for the next remedy)", d)
+	return fmt.Sprintf("release gate (ARS-022 §6.4): FAIL: the slowest table request, %s, is not under %s; do not release (see ARS-022 §6.4 for the next remedy)", d, releaseGate)
 }
 
 func median(sorted []time.Duration) time.Duration {
