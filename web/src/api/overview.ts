@@ -1,4 +1,5 @@
 import type { Run } from '../types'
+import type { ScheduleStatus } from '../lib/schedule'
 import { api } from './core'
 
 export interface Overview {
@@ -12,6 +13,9 @@ export interface Overview {
   }
   error_count: number
   deferred_count: number
+  // The same object GET /api/settings serves (ARS-025 §2); absent from an
+  // older server, null when it has no scheduler.
+  schedule_status?: ScheduleStatus | null
 }
 
 export async function getOverview(): Promise<Overview> {

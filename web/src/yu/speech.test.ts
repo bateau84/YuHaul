@@ -3,9 +3,26 @@ import { boardBubbles, greeting, withGreeting } from './speech'
 
 describe('boardBubbles (design §6.3)', () => {
   it('Ready states the schedule only when it is known', () => {
-    expect(boardBubbles('ready', { nextScheduledTime: '14:00' })[0].text).toBe('All quiet. Next haul at 14:00.')
-    expect(boardBubbles('ready', { nextScheduledTime: null })[0].text).toBe('All quiet. No haul is scheduled.')
+    const now = new Date('2027-01-11T05:30:00Z')
+    const at = new Date('2027-01-11T13:00:00Z')
+    const local = -at.getTimezoneOffset()
+    const off = `${local < 0 ? '-' : '+'}${String(Math.floor(Math.abs(local) / 60)).padStart(2, '0')}:${String(Math.abs(local) % 60).padStart(2, '0')}`
+    const wall = new Date(at.getTime() + local * 60000).toISOString().slice(0, 19)
+    const schedule = { state: 'on', enabled: true, next_run_at: `${wall}${off}`, zone: { source: 'saved' as const, name: 'Etc/Unknown', utc_offset_seconds: 0 } }
+    const clock = at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    expect(boardBubbles('ready', { schedule, now })[0].text).toMatch(new RegExp(`^All quiet\\. Next haul (at|tomorrow at) ${clock}\\.$`))
+    expect(boardBubbles('ready', { schedule: { ...schedule, state: 'off', enabled: false, next_run_at: null }, now })[0].text).toBe('All quiet. Scheduling is off.')
     expect(boardBubbles('ready', {})[0].text).toBe('All quiet.')
+  })
+
+  it('Needs you: account first, then the schedule zone, then errors', () => {
+    const stopped = { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { source: 'saved' as const, name: 'Europe/Oslo', utc_offset_seconds: null } }
+    expect(boardBubbles('needs-you', { schedule: stopped, errorCount: 2 })[0]).toEqual({
+      text: "I can't start scheduled hauls: this server can't load their time zone, Europe/Oslo.",
+      actions: [{ label: 'Fix the schedule', to: '/settings#schedule' }],
+    })
+    expect(boardBubbles('needs-you', { schedule: stopped, account: 'connect' })[0].actions?.[0].label).toBe('Connect')
+    expect(boardBubbles('needs-you', { schedule: { ...stopped, enabled: false, state: 'off' }, errorCount: 2 })[0].actions?.[0].label).toBe('Open errors')
   })
 
   it('Out of fuel uses only the data it has', () => {

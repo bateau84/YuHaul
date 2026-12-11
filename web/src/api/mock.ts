@@ -1,3 +1,4 @@
+import type { ZoneCheck } from '../lib/schedule'
 // Mock API implementation for development and UI verification.
 // Toggle to false to call the real backend endpoints (requires a running server).
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false'
@@ -364,6 +365,12 @@ let mockSettings: Settings = {
   account_email: 'user@example.com',
   channel_trend_recent_days: 30,
   channel_trend_earlier_days: 90,
+  schedule_status: {
+    state: 'on',
+    enabled: true,
+    next_run_at: null,
+    zone: { source: 'server', name: 'UTC', utc_offset_seconds: 0 },
+  },
 }
 
 const mockErrors: ErrorEntry[] = [
@@ -831,10 +838,34 @@ export async function getSettings(): Promise<Settings> {
   return { ...mockSettings }
 }
 
-export async function updateSettings(settings: Partial<Settings>): Promise<Settings> {
+// The mock keeps the zone the browser saved and reports it like the server
+// (ARS-025 §2); it never computes a next time.
+export async function updateSettings(settings: Partial<Settings> & { schedule_zone?: string }): Promise<Settings> {
   await delay()
-  mockSettings = { ...mockSettings, ...settings }
+  const { schedule_zone: zone, schedule_status: _ignored, ...rest } = settings
+  mockSettings = { ...mockSettings, ...rest }
+  const status = mockSettings.schedule_status
+  if (status) {
+    const enabled = (mockSettings.schedule ?? '') !== ''
+    mockSettings.schedule_status = {
+      ...status,
+      state: enabled ? (status.state === 'off' ? 'on' : status.state) : 'off',
+      enabled,
+      zone: zone ? { source: 'saved', name: zone, utc_offset_seconds: 0 } : status.zone,
+    }
+  }
   return { ...mockSettings }
+}
+
+export async function checkScheduleZone(zone: string): Promise<ZoneCheck> {
+  await delay(0)
+  let recognised = true
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone })
+  } catch {
+    recognised = false
+  }
+  return { zone, recognised, utc_offset_seconds: recognised ? 0 : null, equivalent_to_schedule_zone: recognised ? false : null }
 }
 
 export async function getDuplicateThreshold() {

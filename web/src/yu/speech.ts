@@ -6,6 +6,7 @@ import type { Mood } from './mood'
 import type { Sky } from './sky'
 import type { Run } from '../types'
 import { illBoardBubble } from './hauls'
+import { readyText, viewerOptions, scheduleNeedsYou, scheduleNeedsYouText, type ScheduleStatus } from '../lib/schedule'
 
 export interface BubbleAction {
   label: string
@@ -24,8 +25,10 @@ export interface BubbleData {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export interface BoardSpeechData {
-  // undefined: the schedule is not known on this page; null: no schedule.
-  nextScheduledTime?: string | null
+  // The server's schedule_status; undefined or null: not known on this page.
+  schedule?: ScheduleStatus | null
+  // The clock "today" and "tomorrow" are counted from (default: now).
+  now?: Date
   runId?: number
   deliveredCount?: number
   phaseLabel?: string
@@ -40,10 +43,15 @@ export interface BoardSpeechData {
   failedRun?: Run
 }
 
+// Ready (§6.3): when the next haul is, in the viewer's zone, or why
+// scheduled hauls are stopped.
 function readyBubble(d: BoardSpeechData): BubbleData {
-  if (d.nextScheduledTime === null) return { text: 'All quiet. No haul is scheduled.' }
-  if (d.nextScheduledTime === undefined) return { text: 'All quiet.' }
-  return { text: `All quiet. Next haul at ${d.nextScheduledTime}.` }
+  return readyText(d.schedule, d.now ?? new Date(), viewerOptions())
+}
+
+// Needs you (schedule), §6.3: the saved schedule zone can't be loaded.
+export function scheduleBubble(s: ScheduleStatus, to = '/settings#schedule'): BubbleData {
+  return { text: scheduleNeedsYouText(s), actions: [{ label: 'Fix the schedule', ...(to.startsWith('#') ? { href: to } : { to }) }] }
 }
 
 // Needs you (account), §6.3: reconnect an account YouTube stopped accepting;
@@ -75,6 +83,8 @@ export function boardBubbles(mood: Mood, d: BoardSpeechData): BubbleData[] {
     case 'needs-you':
       if (d.account) {
         out.push(accountBubble(d.account))
+      } else if (d.schedule && scheduleNeedsYou(d.schedule)) {
+        out.push(scheduleBubble(d.schedule))
       } else if ((d.errorCount ?? 0) > 0) {
         out.push({
           text: `${plural(d.errorCount!, 'thing', 'things')} went wrong and ${d.errorCount === 1 ? 'is' : 'are'} waiting in Errors.`,

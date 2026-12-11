@@ -344,3 +344,63 @@ describe('Motion', () => {
     expect(document.querySelector('.board-phase__mark--pulse')).toBeNull()
   })
 })
+
+// Next haul (§9.1) and the schedule's Needs you (§6.2, §6.3), BR-016 AC6–AC7.8.
+describe('Next haul on the Board', () => {
+  // An instant written with a given offset (minutes east), as the server
+  // writes next_run_at in the schedule zone.
+  function withOffset(at: Date, minutes: number): string {
+    const sign = minutes < 0 ? '-' : '+'
+    const abs = Math.abs(minutes)
+    const wall = new Date(at.getTime() + minutes * 60000).toISOString().slice(0, 19)
+    return `${wall}${sign}${String(Math.floor(abs / 60)).padStart(2, '0')}:${String(abs % 60).padStart(2, '0')}`
+  }
+  const next = new Date(2026, 11, 9, 12, 0)
+  const localOffset = -next.getTimezoneOffset()
+  const clock = next.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const zone = { source: 'saved' as const, name: 'Europe/Oslo', utc_offset_seconds: 3600 }
+
+  it('says when the next haul is and links to Settings → Schedule', async () => {
+    localStorage.setItem('yuhaul.yu.proud-seen-run', '42') // Ready, not Proud
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 5000 }, schedule_status: { state: 'on', enabled: true, next_run_at: withOffset(next, localOffset), zone } })
+    renderBoard()
+    const link = await screen.findByRole('link', { name: `Next haul today at ${clock}` })
+    expect(link).toHaveAttribute('href', '/settings#schedule')
+    expect(link.querySelector('time')).toHaveAttribute('datetime', withOffset(next, localOffset))
+    expect(await screen.findByText(new RegExp(`Next haul at ${clock}\\.`))).toBeInTheDocument()
+  })
+
+  it('names the viewer zone when its clock differs from the schedule zone', async () => {
+    getOverview.mockResolvedValue({ ...overview, schedule_status: { state: 'on', enabled: true, next_run_at: withOffset(next, localOffset + 60), zone } })
+    renderBoard()
+    const viewer = Intl.DateTimeFormat().resolvedOptions().timeZone
+    expect(await screen.findByRole('link', { name: `Next haul today at ${clock} · ${viewer} time` })).toBeInTheDocument()
+  })
+
+  it('says scheduling is off, and shows no line when the read has no schedule', async () => {
+    getOverview.mockResolvedValue({ ...overview, schedule_status: { state: 'off', enabled: false, next_run_at: null, zone } })
+    const { unmount } = renderBoard()
+    expect(await screen.findByRole('link', { name: 'Scheduling is off.' })).toBeInTheDocument()
+    unmount()
+    getOverview.mockResolvedValue(overview)
+    renderBoard()
+    await boardRows()
+    expect(screen.queryByRole('link', { name: /Next haul|Scheduling|Scheduled hauls/ })).not.toBeInTheDocument()
+  })
+
+  it('makes Yu need you when the saved schedule zone cannot be loaded', async () => {
+    getOverview.mockResolvedValue({ ...overview, schedule_status: { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { ...zone, utc_offset_seconds: null } } })
+    renderBoard()
+    expect(await screen.findByRole('link', { name: "▲ Scheduled hauls stopped: the time zone can't be loaded" })).toBeInTheDocument()
+    expect(await screen.findByText('Yu · needs you')).toBeInTheDocument()
+    expect(screen.getByText("I can't start scheduled hauls: this server can't load their time zone, Europe/Oslo.")).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: 'Fix the schedule' })[0]).toHaveAttribute('href', '/settings#schedule')
+  })
+
+  it('keeps a schedule with no upcoming time visible while Yu stays calm', async () => {
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 5000 }, schedule_status: { state: 'no_upcoming_time', enabled: true, next_run_at: null, zone } })
+    renderBoard()
+    expect(await screen.findByRole('link', { name: '▲ Scheduled hauls stopped: no time in the coming year' })).toBeInTheDocument()
+    expect(screen.queryByText('Yu · needs you')).not.toBeInTheDocument()
+  })
+})

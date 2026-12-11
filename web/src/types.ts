@@ -1,3 +1,4 @@
+import type { ScheduleStatus } from './lib/schedule'
 // Shared YuHaul Admin SPA types, aligned with the backend contract and design spec.
 
 export type Composition = 'AND' | 'OR'
@@ -527,6 +528,11 @@ export interface ConfigVersion {
 
 export interface Settings {
   schedule: string
+  /**
+   * Whether and when the schedule starts a haul, and its zone (ARS-025 §2).
+   * Read-only: never sent back.
+   */
+  schedule_status?: ScheduleStatus | null
   /**
    * Canonical initial upload lookback (BR-002 AC12). Absent: the server did not
    * report it. Null: the saved value cannot be read and must be saved again.

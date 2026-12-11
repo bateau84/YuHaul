@@ -8,7 +8,9 @@ import { useToast } from '../hooks/useToast'
 import { Link, useLocation } from 'react-router-dom'
 import { Panel, YuStage } from '../components/ui'
 import { accountNeed } from '../yu/board'
-import { accountBubble } from '../yu/speech'
+import { accountBubble, scheduleBubble } from '../yu/speech'
+import { scheduleNeedsYou } from '../lib/schedule'
+import { ScheduleSettings } from '../components/ScheduleSettings'
 import { YuLooksSettings } from '../yu/YuLooksSettings'
 import { isPreviewing, previewStageProps, todaysLook, type WardrobePreview } from '../yu/wardrobe'
 import type {
@@ -464,8 +466,12 @@ export function SettingsView() {
 
   async function saveSettings(patch: Partial<Settings>) {
     if (!settings) return
+    // The schedule is saved only by its own card: a schedule read before
+    // another tab or browser saved a new one would silently put the old one
+    // back (admin design, Settings → Schedule).
+    const { schedule: _schedule, schedule_status: _status, ...others } = settings
     try {
-      const updated = await api.updateSettings({ ...settings, ...patch })
+      const updated = await api.updateSettings({ ...others, ...patch })
       setSettings(splitSettings(updated).general)
       addToast('Settings saved', 'success')
     } catch (err) {
@@ -578,6 +584,10 @@ export function SettingsView() {
   // An account that is not usable makes Yu ask for help (design §6.2), and the
   // bubble says so first.
   const need = accountNeed({ connected: settings.account_connected, authorization_state: settings.authorization_state })
+  // A saved schedule zone this server can't load stops scheduled hauls; the
+  // account comes first among Needs you reasons (design §6.3).
+  const scheduleStatus = settings.schedule_status
+  const scheduleNeed = scheduleNeedsYou(scheduleStatus)
 
   return (
     <>
@@ -588,9 +598,9 @@ export function SettingsView() {
           wardrobe preview is shown. */}
       <YuStage
         prop={isPreviewing(wardrobe) ? 'mirror' : 'workshop'}
-        mood={need ? 'needs-you' : undefined}
+        mood={need || scheduleNeed ? 'needs-you' : undefined}
         {...previewStageProps(wardrobe)}
-        moodLead={need ? [accountBubble(need)] : undefined}
+        moodLead={need ? [accountBubble(need)] : scheduleNeed && scheduleStatus ? [scheduleBubble(scheduleStatus, '#schedule-warning')] : undefined}
         bubbles={[
           isPreviewing(wardrobe)
             ? { text: 'Preview only. Nothing is saved.', actions: [{ label: 'Back to today', onClick: backToToday }] }
@@ -600,17 +610,11 @@ export function SettingsView() {
 
       <YuLooksSettings preview={wardrobe} onPreviewChange={setWardrobe} outfitSelectRef={outfitSelectRef} />
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <h2 className="section-title">Schedule</h2>
-        <label className="form-label" htmlFor="schedule">Cron expression</label>
-        <input
-          id="schedule"
-          className="form-input"
-          value={settings.schedule}
-          onChange={(e) => setSettings({ ...settings, schedule: e.target.value })}
-          onBlur={() => saveSettings({ schedule: settings.schedule })}
-        />
-      </div>
+      <ScheduleSettings
+        schedule={settings.schedule}
+        status={settings.schedule_status}
+        onSaved={(s) => setSettings(splitSettings(s).general)}
+      />
 
       <div className="card" style={{ marginBottom: 16 }}>
         <h2 className="section-title">Discovery</h2>

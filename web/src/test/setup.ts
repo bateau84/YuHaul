@@ -200,6 +200,11 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     const settings = await mock.updateSettings(JSON.parse(String(init?.body)) as Partial<Settings>)
     return jsonResponse(settings)
   }
+  if (path === '/api/settings/schedule-zone-check' && method === 'GET') {
+    const zone = search.get('zone')
+    if (!zone) return jsonResponse({ error: 'invalid_setting', field: 'zone', reason: 'missing' }, 400)
+    return jsonResponse(await mock.checkScheduleZone(zone))
+  }
   if (path === '/api/settings/duplicate-threshold' && method === 'GET') {
     return jsonResponse(await mock.getDuplicateThreshold())
   }

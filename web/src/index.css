@@ -551,6 +551,41 @@ dialog.card::backdrop {
   margin-top: 4px;
 }
 
+.form-success {
+  color: var(--ok-text);
+}
+
+/* Settings → Schedule (admin design): the stopped-hauls block is words with
+   a "▲", never colour alone; the save row wraps under the field on phones. */
+.schedule-warning {
+  border-left: 4px solid var(--warn-text);
+  padding: 8px 12px;
+  margin: 0 0 12px;
+}
+.schedule-warning strong {
+  color: var(--warn-text);
+}
+.schedule-zone-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.schedule-zone-choice input {
+  width: 20px;
+  height: 20px;
+  margin: 2px;
+  flex: none;
+}
+.schedule-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
 .switch {
   position: relative;
   display: inline-flex;
@@ -1254,6 +1289,10 @@ button.bottom-nav-link:focus-visible {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   margin-bottom: 8px;
+}
+
+.ui-board__subheader {
+  margin: -4px 0 8px;
 }
 
 .ui-board__table {

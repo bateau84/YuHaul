@@ -164,15 +164,18 @@ export interface BoardProps {
   caption: ReactNode
   columns: ReadonlyArray<ReactNode>
   header?: ReactNode
+  // One line under the header, inside the panel (the Board's Next haul).
+  subheader?: ReactNode
   children: ReactNode
   className?: string
 }
 
 // The departures board: a semantic table on the dark board surface.
-export function Board({ caption, columns, header, children, className }: BoardProps) {
+export function Board({ caption, columns, header, subheader, children, className }: BoardProps) {
   return (
     <div className={cx('ui-board', className)}>
       {header && <div className="ui-board__header">{header}</div>}
+      {subheader && <div className="ui-board__subheader">{subheader}</div>}
       {/* Explicit roles keep the table semantics when the phone layout
           (§11.10) changes the display of rows and cells. */}
       <table className="ui-board__table" role="table">

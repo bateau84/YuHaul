@@ -34,10 +34,15 @@ import { unavailableSummary } from '../lib/outcome'
 import { currentLocalText, heldText } from '../lib/current-local-metadata'
 import { YuStage } from '../components/ui'
 import { moodInputFromOverview, selectMood, type Mood } from '../yu/mood'
+import { boardNextHaul, viewerOptions, type ScheduleStatus } from '../lib/schedule'
 import { boardBubbles, clockTime as clock } from '../yu/speech'
 import { useProud } from '../yu/useProud'
 
 const RUN_POLL_INTERVAL_MS = 5000
+// The Board reads again this long after its shown next haul passes (§9.1).
+const NEXT_HAUL_REREAD_DELAY_MS = 60_000
+// setTimeout's largest delay; a later next haul is re-checked then.
+const MAX_TIMER_MS = 2_147_483_647
 
 function phaseLabel(phase?: string): string | undefined {
   switch (phase) {
@@ -197,7 +202,7 @@ function useBoardHaul(lastRun: Run | null | undefined, ready: boolean): BoardHau
 
 
 // The Board's Yu stage: mood and §6.3 bubbles from this page's own data.
-function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, account }: {
+function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, account, now }: {
   overview: OverviewData | null
   // The latest finished production haul; the only haul Yu is proud of.
   boardRun: Run | null | undefined
@@ -206,6 +211,7 @@ function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, a
   resumeRunId?: number
   onRetry: () => void
   quiet?: { number: string; name: string; days: number }
+  now: Date
 }) {
   return (
     <YuStage
@@ -221,6 +227,8 @@ function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, a
         onRetry,
         quietRoute: quiet,
         failedRun: mood === 'ill' && boardRun ? boardRun : undefined,
+        schedule: overview?.schedule_status,
+        now,
       })}
     />
   )
@@ -318,6 +326,26 @@ export function Overview() {
   useEffect(() => {
     if (stopKind === 'accepted' || stopKind === 'already_stopping') stopMessageRef.current?.focus()
   }, [stopKind])
+
+  // When the shown next haul passes, read again about a minute later, so a
+  // past time is never shown as the next haul for longer than that (§9.1).
+  const nextRunAt = overview?.schedule_status?.next_run_at
+  useEffect(() => {
+    if (!nextRunAt) return
+    const due = new Date(nextRunAt).getTime()
+    if (Number.isNaN(due)) return
+    const wait = Math.min(Math.max(due - Date.now(), 0) + NEXT_HAUL_REREAD_DELAY_MS, MAX_TIMER_MS)
+    let disposed = false
+    const timer = window.setTimeout(() => {
+      api.getOverview()
+        .then((o) => { if (!disposed) setOverview(o) })
+        .catch(() => { /* the Board keeps its last read; the next poll or visit retries */ })
+    }, wait)
+    return () => {
+      disposed = true
+      window.clearTimeout(timer)
+    }
+  }, [nextRunAt])
 
   async function refreshOverview() {
     try {
@@ -429,6 +457,7 @@ export function Overview() {
       resumeRunId={resumeNotice?.runId}
       onRetry={handleRetry}
       account={extras.account}
+      now={now}
       quiet={calmMood && extras.routes ? quietRoute(extras.routes, extras.matchDays) : undefined}
     />
   )
@@ -657,6 +686,7 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
       <Board
         caption={run ? `Departures for haul ${run.id}` : 'Departures'}
         columns={['Route', 'Delivered', 'Status']}
+        subheader={<NextHaulLine status={overview.schedule_status} now={now} />}
         header={
           <>
             <span>
@@ -826,5 +856,17 @@ function JustDelivered({ runId, videos, routes, motion }: {
         </ul>
       )}
     </Panel>
+  )
+}
+
+// The Board's Next haul line (§9.1): a link to Settings → Schedule in the
+// viewer's zone, naming that zone when its clock differs from the schedule's.
+function NextHaulLine({ status, now }: { status: ScheduleStatus | null | undefined; now: Date }) {
+  const line = boardNextHaul(status, now, viewerOptions())
+  if (!line) return null
+  return (
+    <Link to="/settings#schedule" className={`board-next${line.warn ? ' board-next--warn' : ''}`}>
+      {line.content.map((p, i) => (typeof p === 'string' ? p : <time key={i} dateTime={p.dateTime}>{p.text}</time>))}
+    </Link>
   )
 }
