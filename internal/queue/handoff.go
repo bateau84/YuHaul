@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/bateau84/YuHaul/internal/state"
 )
 
 // HandoffResult counts what a handoff changed, for logs and tests.
@@ -204,4 +206,36 @@ func claimedWorkRemoved(ctx context.Context, tx *sql.Tx, runID, videoID int64, r
 		}
 	}
 	return false, nil
+}
+
+// HandOffDiscoveredTx hands videos that production run runID discovered and
+// saved, but did not process, to the Deferred queue (ARS-024 §9.2). Each named
+// video gets one due pending item with run_id = runID, unless a pending item
+// already exists (kept unchanged), the video is final, or the user removed this
+// run's queue item for it. run_video_outcome is not changed, no claim is
+// released and no network call is made.
+//
+// reason must be discovery_processing_pending, quota_exhausted or
+// authorization_pending; any other reason is a programming error.
+func (s *Store) HandOffDiscoveredTx(ctx context.Context, tx *sql.Tx, runID int64, reason DeferredReason, videoIDs []int64) (int, error) {
+	switch reason {
+	case DeferredReasonDiscoveryProcessingPending, DeferredReasonQuotaExhausted, DeferredReasonAuthorizationPending:
+	default:
+		return 0, fmt.Errorf("queue: %q is not a discovery handoff reason", reason)
+	}
+	created := 0
+	for _, v := range videoIDs {
+		r, err := tx.ExecContext(ctx, `INSERT INTO deferred_item(video_id, run_id, deferral_reason, retry_after, retry_count, status)
+			SELECT v.id, ?2, ?3, NULL, 0, 'pending' FROM video v
+			WHERE v.id = ?1 AND NOT `+state.FinalVideo+`
+			  AND NOT EXISTS (SELECT 1 FROM deferred_item d WHERE d.video_id = v.id AND d.status = 'pending')
+			  AND NOT EXISTS (SELECT 1 FROM deferred_item d WHERE d.video_id = v.id AND d.run_id = ?2 AND d.status = 'discarded')`,
+			v, runID, string(reason))
+		if err != nil {
+			return created, fmt.Errorf("hand off discovered video %d: %w", v, err)
+		}
+		n, _ := r.RowsAffected()
+		created += int(n)
+	}
+	return created, nil
 }

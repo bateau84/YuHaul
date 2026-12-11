@@ -43,6 +43,10 @@ const (
 	// DeferredReasonRequeuedByUser marks a stranded video the user re-queued
 	// (ARS-017). HandOffUnfinishedTx never writes it.
 	DeferredReasonRequeuedByUser DeferredReason = "requeued_by_user"
+	// DeferredReasonDiscoveryProcessingPending marks a video a production run
+	// discovered and saved but could not process; the next run takes it
+	// (ARS-024 §9.2). It is never rewritten to an older reason.
+	DeferredReasonDiscoveryProcessingPending DeferredReason = "discovery_processing_pending"
 )
 
 // DeferredStatus records the lifecycle of a deferred work item.
@@ -114,7 +118,8 @@ func (s ErrorStatus) Valid() bool {
 func (r DeferredReason) Valid() bool {
 	switch r {
 	case DeferredReasonQuotaExhausted, DeferredReasonAPIRateLimited, DeferredReasonAuthorizationPending,
-		DeferredReasonStoppedByUser, DeferredReasonDiscardedByUser, DeferredReasonRequeuedByUser:
+		DeferredReasonStoppedByUser, DeferredReasonDiscardedByUser, DeferredReasonRequeuedByUser,
+		DeferredReasonDiscoveryProcessingPending:
 		return true
 	}
 	return false

@@ -455,7 +455,7 @@ func GuardDisposition(s, field string) (string, bool) {
 	allowed := map[string]map[string]bool{
 		"action_reason": set("already_completed prior_action_failed quota_exhausted mutation_application_uncertain authorization_pending"),
 		"video_reason":  set("quota_exhausted api_rate_limited authorization_pending metadata_unavailable temporary_unavailable"),
-		"queue_reason":  set("quota_exhausted api_rate_limited authorization_pending stopped_by_user discarded_by_user requeued_by_user"),
+		"queue_reason":  set("quota_exhausted api_rate_limited authorization_pending stopped_by_user discarded_by_user requeued_by_user discovery_processing_pending"),
 	}
 	return s, allowed[field][s]
 }
