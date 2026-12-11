@@ -6,7 +6,7 @@ tags: [architecture, decision, sqlite, concurrency, cancellation, shutdown, stop
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-11. Not implemented. It corrects a confirmed defect: the documented cancellation and bound of `queue.WithAdmissionTx` (ARS-021) are not honoured while SQLite waits for the writer. No requirement changes. **Revised 2026-12-11 after critic review of `72d952d` (SOUND WITH CHANGES; premises checked against modernc v1.58.0 by probe):** F1 the admission bound is reported as a bound even when the transaction context expires first; F2 `BeginWriterTx` returns a plain `*sql.Tx` and the connection returns to the pool through `go conn.Close()`; F3 wider test windows; F4 the pause schedule is SQLite's own back-off, and latency claims are corrected; F5 the `PRAGMA`s run under `WithoutCancel` and cleanup errors are logged, not joined; F6 the stricter wall-time limit is listed as a trade-off. See [Revision after critic review](#revision-after-critic-review-2026-12-11).
+**Status:** accepted technical decision, 2026-12-11. **Implemented** on branch `fix/write-lock-honours-cancel-impl` (see [Implementation notes](#implementation-notes)). It corrects a confirmed defect: the documented cancellation and bound of `queue.WithAdmissionTx` (ARS-021) are not honoured while SQLite waits for the writer. No requirement changes. **Revised 2026-12-11 after critic review of `72d952d` (SOUND WITH CHANGES; premises checked against modernc v1.58.0 by probe):** F1 the admission bound is reported as a bound even when the transaction context expires first; F2 `BeginWriterTx` returns a plain `*sql.Tx` and the connection returns to the pool through `go conn.Close()`; F3 wider test windows; F4 the pause schedule is SQLite's own back-off, and latency claims are corrected; F5 the `PRAGMA`s run under `WithoutCancel` and cleanup errors are logged, not joined; F6 the stricter wall-time limit is listed as a trade-off. See [Revision after critic review](#revision-after-critic-review-2026-12-11).
 
 ## Decision
 
@@ -203,6 +203,12 @@ The old no-op `UPDATE` statements and `reserveWriter` are removed. `discovery.En
 8. **Existing suites.** ARS-020 R9 (cold-connection writer contention), ADR-027 P1's writer check, the ARS-021 admission-fence tests, the discovery tests that count `beginTx`, and `go test -race ./...` pass unchanged.
 
 **Owner:** the coder implementing this decision; review by the reviewer before merge. **Reconsider** if the `PRAGMA` cost is measured as significant on a hot path (option G), if the modernc driver gains a context-aware busy handler (option F), if a production log shows the wall-time limit failing a writer behind a hold under 5 s, or if a production log shows cancellation delayed by a write outside the helper (see Limits).
+
+## Implementation notes
+
+Implemented as specified: `internal/store/writer.go` holds `WriterWait`, `ErrWriterWaitBound`, `ErrWriterBusy`, `BeginWriterTx` and `BeginImmediate`, and the eight caller sites in the table above use them (the two migration steps keep their plain `BEGIN IMMEDIATE`). Conformance tests 1–5 and 7 are in `internal/store/writer_test.go`; the `WithAdmissionTx` parts of tests 1, 2 and 6 are in `internal/queue/admission_tx_test.go`.
+
+One consequence for tests only: `go conn.Close()` returns the connection to the pool a moment *after* `Commit` or `Rollback` returns. On a file-backed database a statement in that moment opens another connection to the same file, which is harmless. Every `:memory:` connection is a separate, empty database, so `storetest.Open` now limits its pool to one connection; a statement after `Commit` then waits for the returned connection instead of opening an empty database.
 
 ## Revision after critic review (2026-12-11)
 
