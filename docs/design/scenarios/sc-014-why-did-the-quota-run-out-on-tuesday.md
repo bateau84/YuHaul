@@ -33,7 +33,7 @@ relationships:
 
 **Failure and edge branches:**
 - **The quota day changes while the page is open:** at 09:01 the page reads again. If today was shown, it now shows the new day with Used 0, and the picker's newest day becomes "Today". The page says once "A new quota day started at 09:00." If Tue 8 Dec was chosen, it stays chosen.
-- **Tight:** with 610 units left and a biggest recent haul of 905, the panel reads "◷ The 18:00 haul may not fit." and Yu says "Quota is getting low: 610 units left until 09:00. The 18:00 haul may not fit." The holding-bay sentence is pending the architect's confirmation.
+- **Tight:** with 610 units left and a biggest recent haul of 905, the panel reads "◷ The 18:00 haul may not fit." and Yu says "Quota is getting low: 610 units left until 09:00. The 18:00 haul may not fit." The panel adds: "If it runs out, videos it has found but can't check or deliver wait in the holding bay. The first haul after the reset picks them up and scans the channels this one didn't reach."
 - **A past day doesn't load:** "Failed to load Tue 8 Dec. Check your connection and try again." with Retry, which gets focus. The picker stays usable.
 - **Nothing used yet** (just after the reset): the chart says "Nothing has used quota today yet." and the fit answer still shows.
 
