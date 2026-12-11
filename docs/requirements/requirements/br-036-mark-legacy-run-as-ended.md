@@ -3,7 +3,7 @@ type: requirement
 title: BR-036 — Mark a Stuck Legacy Run as Ended
 description: The user can mark an old pre-safety-version production run that is stuck as running or interrupted as failed; only its status and a safe reason change, and no YouTube call is made.
 tags: [requirement, runs, legacy, run-14, end-run, priority:MUST]
-timestamp: 2026-11-11T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # BR-036 — Mark a Stuck Legacy Run as Ended
@@ -57,6 +57,7 @@ Run 14 was created before the send-guard safety version existed (mutation-safety
    - the run is already terminal: `completed`, `failed` (including already ended by this action or discarded) or stopped by user;
    - the run is executing now;
    - a production run is active;
+     *Note 2026-12-11 (BR-017 AC23):* a production run whose terminal status has been saved is not active here; Mark as ended is never refused because of a run that already reads as ended. A run still working is refused at once, as before.
    - startup recovery is in progress;
    - shutdown has begun.
 
