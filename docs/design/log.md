@@ -6,6 +6,21 @@ tags: [design, documentation, change-log]
 timestamp: 2026-12-11T00:00:00Z
 ---
 
+## 2026-12-12
+
+- **First-run setup guide, with Yu as the guide** (owner request of 2026-12-12; [BR-049](/docs/requirements/requirements/br-049-guided-first-run-setup.md), [BR-050](/docs/requirements/requirements/br-050-installation-guide-and-setup-script.md); ADR-049 and ARS-027 on `docs/first-run-setup-arch`; proposed, owner review pending, not implemented).
+  - **New** [First-Run Setup Guide](/docs/design/design-spec/first-run-setup-guide.md): structure (`/setup/{step}`, a departures-style setup board, Back and Next, the 8 steps, resuming), Yu per step (mood, prop, bubble; both looks), copy for every step and every ARS-027 code, re-entry from Settings → Setup, the attention notice, Haul Now with no route, layout at 1280 and 360 px, keyboard and screen readers, motion, and checks.
+  - **Mock-ups:** `design-spec/first-run-setup-mockups/` (12 screens at 1280 and 360 px).
+  - New [US-028](/docs/design/user-stories/us-028-set-up-yuhaul-with-yu.md) and [SC-015](/docs/design/scenarios/sc-015-a-friend-installs-yuhaul.md).
+  - **Pointers:** Depot Board §5 (a `/setup` row), §6.3 (Needs you (setup)), §7 (setup-guide props); admin design Settings view (a Setup region) and the story and scenario lists; the index.
+  - **Owner content needed:**
+    - the terms and privacy texts, the "In short" summary, and the version label and date (OQ-7);
+    - the time estimates;
+    - the install guide's location, how to get the script, and Docker's data-folder wording.
+  - **Owner decisions:** the departures-style setup board (recommended) or a plain list; Yu's voice.
+  - **For the specifier:** the routine expiry of the saved playlist list makes `attention = playlists` every 30 days. The design shows it quietly, in Settings → Setup and the pickers' line, not as Needs you. Please confirm this against BR-049 AC8.
+  - **For the architect:** "Connected as {account}" uses the existing account status; the route step uses the existing route API with one "title contains" condition; `/setup/{step}` must be served as an app route.
+
 ## 2026-12-11
 
 - **Focus ring in a row with two links** (PR #45 review; designer's decision). [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §10.2, "Focus on the board surfaces".

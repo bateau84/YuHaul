@@ -96,6 +96,7 @@ The number of top-level items goes from 9 to 5 plus Settings. All paths are unch
 | **Hauls** | `/runs`, `/runs/:id`, `/runs/:id/video/:videoId` | Haul list, haul detail, journey |
 | **Videos** | `/videos`, `/videos/:videoId` | Video search and video view |
 | **Insights** | `/analytics`, `/analytics/channels[/:id]` | Tabs: Channels (default, `/analytics/channels`, where the Insights item leads), Trends (`/analytics`), Quota (`/analytics?tab=quota`, with `&day=YYYY-MM-DD` for a past quota day; today's quota, the next haul's fit, the last 14 quota days, hour by hour, who spent it, where it went and calls that didn't succeed, §9.7, 2026-12-11) |
+| *(Setup guide)* | `/setup`, `/setup/{step}`, `/setup/done` | Not a navigation item. Before setup is complete every path except `/terms` and `/privacy` leads here; after it, it is opened from Settings → Setup. See [First-Run Setup Guide](first-run-setup-guide.md) (proposed 2026-12-12) |
 | **⚙ Settings** | `/settings`, `/backtest`, `/history` | Settings sections, plus "Test drives & backtest" and "Change history" as Settings sections that link to the existing pages |
 
 - **Errors** (`/errors`, `/errors/deferred/requeue`) is no longer a navigation item. Its entry points are the board's **Holding bay** row (opens `/errors` on the Holding bay tab), its **Returned** and **Errors** rows (open the Errors tab), and Yu's "needs you" button. Its page title stays "Errors" and its tabs become "Errors" and "Holding bay (deferred)".
@@ -168,6 +169,7 @@ The scene behind Yu (§6.5) is a fifth, separate layer. Every combination of moo
   - Out of fuel: "I've used up today's YouTube quota. {deferred_count} video(s) are in the holding bay. I'll take them after {reset_time}."
   - Needs you (account), when the authorization state is `reconnect_required`: "YouTube isn't accepting my access. Can you reconnect me?" [Reconnect] goes to Settings → YouTube account.
   - Needs you (account), when the account is not configured or not connected: "I'm not connected to YouTube yet. Can you connect me?" [Connect] goes to Settings → YouTube account.
+  - Needs you (setup) *(proposed 2026-12-12, [First-Run Setup Guide](first-run-setup-guide.md) §7.2)*, when setup is complete but its client file stopped working (`attention = credentials`): "Setup needs you: {reason}." [Open step 3] goes to `/setup/credentials`. Order: after the account, before the schedule.
   - Needs you (schedule) *(2026-12-11)*, when `schedule_status.state` is `zone_unavailable` and scheduling is on: "I can't start scheduled hauls: this server can't load their time zone, {zone}." [Fix the schedule] goes to Settings → Schedule (`/settings#schedule`) and focus moves to its warning block. Order among Needs you reasons: account first (it blocks every haul), then schedule, then errors; only the first reason's bubble leads, as today.
   - Needs you (errors): "{error_count} thing(s) went wrong and are waiting in Errors." [Open errors]
   - Stuck: "Haul {id} stopped and I can't safely pick it up again." [Open haul {id}]
@@ -283,6 +285,7 @@ Every main page has a **Yu stage** directly under the page heading. **The page `
 | Not found (404) | Unfolded map, confused face (the Stuck face) | "I can't find that address." [Back to the board] |
 | Agreement ("Before you start" / "The privacy policy has changed"; 2026-12-11) | Clipboard. The mood is always Ready: no depot data is read before agreement, so no lead bubble | "Hi, I'm Yu. Before I haul anything for you, here's how I handle your data." / "Something changed in how I handle your data. Please have a look." |
 | Terms of use, Privacy policy | **No Yu stage** (2026-12-11; the documents stay calm reading pages; owner taste, admin design OQ-6) | — |
+| Setup guide (`/setup/…`; proposed 2026-12-12) | One prop per step: clipboard, blueprint and hard hat, key, plug, list, map, binoculars, clock, flag | Per step, from [First-Run Setup Guide](first-run-setup-guide.md) §4. The label reads "Yu · your guide" in the Ready mood |
 | Loading | Hauling animation at small size | No bubble. The text "Loading {page}…" stays as today. |
 
 **The workshop props** (2026-12-11; Settings, see the table; [mock-up](depot-board-redesign-mockups/yu-workshop.html)). Drawing units in Yu's 140 × 110 viewBox, all inside Yu's box on the **left-hand side** (x 0–25), never over the eyes or mouth, never in the scenery slot or the talk column:
