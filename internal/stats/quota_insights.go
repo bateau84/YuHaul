@@ -355,10 +355,13 @@ FROM (SELECT run_id, operation_type, outcome_category, http_status, units_consum
             FROM quota_ledger WHERE date = ?))
 GROUP BY 1, 2, 3, 4, 5`
 
+// qOutside: "+run_id" keeps the planner off idx_quota_ledger_run_id, which
+// after ANALYZE it would prefer, visiting every outside-haul row ever written
+// instead of one day's rows (ARS-026 §6 bound; Q14 plan check).
 const qOutside = `SELECT id, operation_type, outcome_category, ts, e, units_consumed, call_count
 FROM (SELECT id, operation_type, outcome_category, units_consumed, call_count, ` + placed + `
       FROM (SELECT id, operation_type, outcome_category, units_consumed, call_count, ` + rowTime + `
-            FROM quota_ledger WHERE date = ? AND run_id IS NULL))
+            FROM quota_ledger WHERE date = ? AND +run_id IS NULL))
 ORDER BY ts, id`
 
 const qRefusal = `SELECT run_id, t FROM (SELECT id, run_id, ` + rowTime + `

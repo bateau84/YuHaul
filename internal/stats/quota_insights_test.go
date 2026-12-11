@@ -615,9 +615,30 @@ func explain(t *testing.T, db *sql.DB, q string, args ...any) string {
 	return b.String()
 }
 
-// Q14 (plan): every ledger read is an index search, never a scan.
+// Q14 (plan): every ledger read is an index search, never a scan, both
+// without statistics (production today) and after ANALYZE on a ledger shaped
+// like production's, where a planner could otherwise prefer the run_id index
+// for the outside-haul read and visit every outside-haul row ever written.
 func TestQuotaInsightsQ14QueryPlans(t *testing.T) {
+	for _, analyzed := range []bool{false, true} {
+		t.Run(fmt.Sprintf("analyzed=%v", analyzed), func(t *testing.T) { checkQuotaPlans(t, analyzed) })
+	}
+}
+
+func checkQuotaPlans(t *testing.T, analyzed bool) {
 	f := newQuotaFixture(t, oslo1540)
+	if analyzed {
+		for d := 0; d < 30; d++ {
+			day := time.Date(2026, 12, 11, 8, 0, 0, 0, time.UTC).AddDate(0, 0, -d)
+			run := f.run("scheduled", "schedule", "completed", nil, nil)
+			for i := 0; i < 200; i++ {
+				f.row(day.Format("2006-01-02"), "playlist_items_list", 1, 1, run, day.Add(time.Duration(i)*time.Second), "success", 200)
+			}
+			f.row(day.Format("2006-01-02"), "playlists_list", 1, 1, nil, day.Add(time.Hour), "success", 200)
+		}
+		_, err := f.db.Exec(`ANALYZE`)
+		require.NoError(t, err)
+	}
 	for name, p := range map[string]string{
 		"Q-day":     explain(t, f.db, qDay, 0, 0, 0, "2026-12-11"),
 		"Q-outside": explain(t, f.db, qOutside, "2026-12-11"),
