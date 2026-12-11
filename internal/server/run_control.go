@@ -74,8 +74,11 @@ func (s *Server) handleDiscardRun(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, pipeline.ErrStartupRecoveryActive):
 			writeErrorCode(w, http.StatusServiceUnavailable, "startup_recovery_active", pipeline.ErrStartupRecoveryActive.Error(), map[string]any{"run_id": id})
+		case s.clientAborted(r.Context(), "discard admission", err):
 		case errors.Is(err, pipeline.ErrProductionRunActive):
 			writeErrorCode(w, http.StatusConflict, "production_run_active", pipeline.ErrProductionRunActive.Error(), map[string]any{"run_id": id})
+		case errors.Is(err, pipeline.ErrProductionEndingStalled):
+			writeEndingStalled(w, map[string]any{"run_id": id})
 		case errors.As(err, &refused):
 			switch refused.Code {
 			case pipeline.DiscardRunNotFound:
@@ -114,6 +117,9 @@ func (s *Server) handleEndRun(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := s.pipeline.EndLegacyRun(r.Context(), id)
 	s.runWG.Done()
+	if s.clientAborted(r.Context(), "end run admission", err) {
+		return
+	}
 	if err != nil {
 		s.writeEndRefusal(w, id, err)
 		return
@@ -129,6 +135,8 @@ func (s *Server) writeEndRefusal(w http.ResponseWriter, id int64, err error) {
 		writeErrorCode(w, http.StatusServiceUnavailable, "startup_recovery_active", pipeline.ErrStartupRecoveryActive.Error(), map[string]any{"run_id": id})
 	case errors.Is(err, pipeline.ErrProductionRunActive):
 		writeErrorCode(w, http.StatusConflict, "production_run_active", pipeline.ErrProductionRunActive.Error(), map[string]any{"run_id": id})
+	case errors.Is(err, pipeline.ErrProductionEndingStalled):
+		writeEndingStalled(w, map[string]any{"run_id": id})
 	case errors.As(err, &refused):
 		switch refused.Code {
 		case pipeline.EndRunNotFound:

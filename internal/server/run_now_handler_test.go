@@ -43,6 +43,12 @@ func TestRunNowRefusalResponses(t *testing.T) {
 			wantBody:   map[string]any{"error": "a production run is already active", "code": "production_run_active"},
 		},
 		{
+			name:       "ended haul still finishing past the bound",
+			err:        pipeline.ErrProductionEndingStalled,
+			wantStatus: http.StatusServiceUnavailable,
+			wantBody:   map[string]any{"error": "The previous haul is still finishing. Try again in a moment.", "code": "production_ending_stalled"},
+		},
+		{
 			name:       "resume unavailable",
 			err:        &pipeline.ResumeUnavailableError{RunID: 30, Reason: "snapshot_unavailable"},
 			wantStatus: http.StatusConflict,

@@ -694,8 +694,11 @@ func (s *Server) handleStartRun(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, pipeline.ErrStartupRecoveryActive):
 			writeError(w, http.StatusServiceUnavailable, pipeline.ErrStartupRecoveryActive.Error())
+		case s.clientAborted(r.Context(), "run now admission", err):
 		case errors.Is(err, pipeline.ErrProductionRunActive):
 			writeErrorCode(w, http.StatusConflict, "production_run_active", pipeline.ErrProductionRunActive.Error(), nil)
+		case errors.Is(err, pipeline.ErrProductionEndingStalled):
+			writeEndingStalled(w, nil)
 		case errors.As(err, &unavailable):
 			s.logger.WarnContext(r.Context(), "run now refused", "code", "resume_unavailable", "run_id", unavailable.RunID, "reason", unavailable.Reason)
 			writeErrorCode(w, http.StatusConflict, "resume_unavailable",
@@ -1863,6 +1866,17 @@ func (s *Server) clientAborted(ctx context.Context, msg string, err error, attrs
 	}
 	s.logger.DebugContext(ctx, msg+": client aborted request", attrs...)
 	return true
+}
+
+// endingStalledMessage is the server's message for production_ending_stalled
+// (ADR-045). The SPA shows it until the designer supplies copy.
+const endingStalledMessage = "The previous haul is still finishing. Try again in a moment."
+
+// writeEndingStalled answers an admission whose wait for an already-ended haul
+// reached its bound: a server fault, never a concurrent-run refusal. The
+// pipeline has logged the ERROR.
+func writeEndingStalled(w http.ResponseWriter, extra map[string]any) {
+	writeErrorCode(w, http.StatusServiceUnavailable, "production_ending_stalled", endingStalledMessage, extra)
 }
 
 func writeError(w http.ResponseWriter, status int, message string) {

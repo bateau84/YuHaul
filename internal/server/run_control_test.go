@@ -117,6 +117,7 @@ func TestDiscardRunHTTPContract(t *testing.T) {
 	}{
 		{pipeline.ErrStartupRecoveryActive, 503, "startup_recovery_active", nil},
 		{pipeline.ErrProductionRunActive, 409, "production_run_active", nil},
+		{pipeline.ErrProductionEndingStalled, 503, "production_ending_stalled", map[string]any{"error": "The previous haul is still finishing. Try again in a moment."}},
 		{&pipeline.DiscardRefusedError{RunID: 30, Code: pipeline.DiscardRunNotFound}, 404, "run_not_found", nil},
 		{&pipeline.DiscardRefusedError{RunID: 30, Code: pipeline.DiscardRunEnded, Status: "failed"}, 409, "run_ended", map[string]any{"status": "failed"}},
 		{&pipeline.DiscardRefusedError{RunID: 30, Code: pipeline.DiscardRunEnded, Status: "completed"}, 409, "run_ended", map[string]any{"status": "completed"}},
@@ -248,6 +249,7 @@ func TestEndRunHTTPContract(t *testing.T) {
 		{&pipeline.EndRefusedError{RunID: 14, Code: pipeline.EndRunNotEndable, Reason: "executing"}, 409, "run_not_endable", map[string]any{"reason": "executing"}, []string{"run_type"}},
 		{pipeline.ErrStartupRecoveryActive, 503, "startup_recovery_active", nil, nil},
 		{pipeline.ErrProductionRunActive, 409, "production_run_active", nil, nil},
+		{pipeline.ErrProductionEndingStalled, 503, "production_ending_stalled", map[string]any{"error": "The previous haul is still finishing. Try again in a moment."}, nil},
 		{&pipeline.EndNotAppliedError{RunID: 14, Status: "running"}, 500, "end_failed", map[string]any{"status": "running"}, nil},
 		{&pipeline.EndNotAppliedError{RunID: 14, Status: "interrupted"}, 500, "end_failed", map[string]any{"status": "interrupted"}, nil},
 		{&pipeline.EndNotAppliedError{RunID: 14}, 500, "end_failed", nil, []string{"status"}},

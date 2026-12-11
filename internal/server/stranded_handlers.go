@@ -210,6 +210,8 @@ func (s *Server) writeRequeueRefusal(w http.ResponseWriter, r *http.Request, err
 		writeErrorCode(w, http.StatusServiceUnavailable, "startup_recovery_active", pipeline.ErrStartupRecoveryActive.Error(), nil)
 	case errors.Is(err, pipeline.ErrProductionRunActive):
 		writeErrorCode(w, http.StatusConflict, "production_run_active", pipeline.ErrProductionRunActive.Error(), nil)
+	case errors.Is(err, pipeline.ErrProductionEndingStalled):
+		writeEndingStalled(w, nil)
 	case errors.Is(err, pipeline.ErrRequeueOutcomeUnknown):
 		writeErrorCode(w, http.StatusInternalServerError, "requeue_outcome_unknown", "could not confirm whether the videos were re-queued; reload the preview; repeating is safe", nil)
 	default:
