@@ -234,7 +234,10 @@ func (s *Store) HandOffDiscoveredTx(ctx context.Context, tx *sql.Tx, runID int64
 		if err != nil {
 			return created, fmt.Errorf("hand off discovered video %d: %w", v, err)
 		}
-		n, _ := r.RowsAffected()
+		n, err := r.RowsAffected()
+		if err != nil {
+			return created, fmt.Errorf("hand off discovered video %d: %w", v, err)
+		}
 		created += int(n)
 	}
 	return created, nil

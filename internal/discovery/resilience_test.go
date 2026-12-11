@@ -476,3 +476,30 @@ func TestT14CancellationDuringStallIsNotRetried(t *testing.T) {
 	require.True(t, te.Canceled, "the caller's cancellation, not an attempt timeout")
 	require.False(t, youtube.IsTransientRead(err))
 }
+
+// §5.2 own in-window item rule: a channel with a stored scan point that
+// completes with only a foreign upload and an upload known from another run
+// gets its completion mark, but its scan point does not move.
+func TestScanPointStaysWithoutAnOwnInWindowItem(t *testing.T) {
+	now := time.Now().UTC()
+	foreign := playlistItemJSON("vForeign", "t", chID('C'), now.Add(-time.Hour))
+	known := playlistItemJSON("vKnownOld", "t", chID('K'), now.Add(-time.Hour))
+	h := newIsoHarness(t, []srcSpec{{id: chID('K'), pageItems: [][]map[string]any{{foreign, known}}}}, 1000).fast(t)
+	floor := now.Add(-48 * time.Hour).Truncate(time.Second)
+	_, err := h.db.Exec(`INSERT INTO channel (channel_id, channel_name, last_discovered_at, total_discovered) VALUES (?, 'K', ?, 1)`, chID('K'), floor)
+	require.NoError(t, err)
+	other := h.newRun(t)
+	_, err = h.db.Exec(`INSERT INTO video (video_id, channel_id, discovered_in_run_id, processing_state, final_outcome) VALUES ('vKnownOld', ?, ?, 'not_yet_evaluated', 'not_yet_evaluated')`, chID('K'), other)
+	require.NoError(t, err)
+
+	res, err := h.run()
+	require.NoError(t, err)
+	require.Equal(t, 1, res.SourcesCompleted)
+	require.Equal(t, 1, res.VideosDiscovered, "only the foreign upload is new")
+	row := h.channel(t, chID('K'))
+	require.True(t, row.floor.Valid)
+	require.True(t, row.floor.Time.Equal(floor), "scan point moved to %v without an own in-window item", row.floor.Time)
+	var mark sql.NullInt64
+	require.NoError(t, h.db.QueryRow(`SELECT last_completed_scan_run_id FROM channel WHERE channel_id = ?`, chID('K')).Scan(&mark))
+	require.Equal(t, h.runID, mark.Int64, "the completed channel is still marked")
+}

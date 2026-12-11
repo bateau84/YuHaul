@@ -53,6 +53,10 @@ func (p *Pipeline) effectiveStop(ctx context.Context) quota.DispatchStop {
 	}
 	stop, err := p.ledger.RunDispatchStop(ctx)
 	if err != nil {
+		// The handoff still happens, with the generic reason; the failed read
+		// is not lost.
+		p.logger.WarnContext(ctx, "dispatch stop unreadable for failure retention; using discovery_processing_pending",
+			"diagnostic", diag.Encode(err, "unknown", "retain_failure"))
 		return quota.StopNone
 	}
 	return stop
@@ -281,8 +285,9 @@ func (p *Pipeline) readyOwnDiscoveries(ctx context.Context, runID int64, videos 
 }
 
 // retainNative defers one of this run's own discoveries before evaluation in
-// one transaction: the run outcome becomes deferred with outcomeReason, and
-// the video gets one due pending queue item unless it already has one.
+// one transaction: the run outcome becomes deferred with outcomeReason, the
+// video gets one due pending queue item unless it already has one, and the
+// run's counters are recomputed (ARS-024 §8).
 func (p *Pipeline) retainNative(ctx context.Context, runID, videoID int64, outcomeReason string, queueReason queue.DeferredReason) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -304,13 +309,14 @@ func (p *Pipeline) retainNative(ctx context.Context, runID, videoID int64, outco
 		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM deferred_item WHERE video_id = ? AND status = 'pending')`, videoID).Scan(&pending); err != nil {
 			return err
 		}
-		if pending {
-			return nil
+		if !pending {
+			if _, err := qs.CreateDeferredItemTx(ctx, tx, &queue.DeferredItem{
+				VideoID: videoID, RunID: runID, Reason: queueReason,
+				Status: queue.DeferredStatusPending, CreatedAt: time.Now().UTC(),
+			}); err != nil {
+				return err
+			}
 		}
-		_, err := qs.CreateDeferredItemTx(ctx, tx, &queue.DeferredItem{
-			VideoID: videoID, RunID: runID, Reason: queueReason,
-			Status: queue.DeferredStatusPending, CreatedAt: time.Now().UTC(),
-		})
-		return err
+		return p.stateStore.RecomputeRunCountersTx(ctx, tx, runID)
 	})
 }

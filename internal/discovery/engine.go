@@ -287,7 +287,7 @@ func WithTransientReadPolicy(p TransientReadPolicy) Option {
 // consecutive channels failed transiently (ARS-024 §4.3). It is always joined
 // with the last transient error, so the stored diagnostic carries its
 // transport or provider code.
-var ErrDiscoveryReadOutage = errors.New("discovery: YouTube reads kept failing; scan stopped")
+var ErrDiscoveryReadOutage = errors.New("YouTube reads kept failing; scan stopped")
 
 // readRetrier is the one discovery retry rule (ARS-024 §3): a transient read
 // is asked once more after RetryDelay, within the execution's retry budget.
@@ -310,7 +310,8 @@ func (r *readRetrier) do(ctx context.Context, op quota.Operation, call func() er
 	select {
 	case <-ctx.Done():
 		timer.Stop()
-		return fmt.Errorf("discovery: %w", ctx.Err())
+		// Callers wrap it with their own "discovery: ..." context.
+		return ctx.Err()
 	case <-timer.C:
 	}
 	if err := r.e.requireBudget(ctx, op, 1); err != nil {

@@ -672,3 +672,38 @@ func TestResilienceUnenrichedVideosAreDeferredAtReadiness(t *testing.T) {
 	require.Equal(t, []queued{{"quota_exhausted", "pending", id}}, r.queueItems(t, "vA1"))
 	require.Zero(t, handoffCount(t, r.run(t, id)), "a readiness deferral is not a discovery handoff")
 }
+
+// unusableFetcher reports every input unusable, as an unusable by-ID
+// response does.
+type unusableFetcher struct{ *metadata.Manager }
+
+func (unusableFetcher) FetchForEvaluation(_ context.Context, _ auth.AuthorizationBinding, reqs []metadata.InputRequirement) (metadata.FetchOutcome, error) {
+	out := metadata.FetchOutcome{Statuses: map[string]metadata.FetchStatus{}}
+	for _, r := range reqs {
+		out.Statuses[r.VideoID] = metadata.FetchUnusable
+	}
+	return out, nil
+}
+
+// §8: a readiness deferral recomputes the run's counters in the same
+// transaction, so the run read is right before the run ends.
+func TestResilienceReadinessDeferralRecomputesCounters(t *testing.T) {
+	y := newFaultTube(t)
+	r := newResilienceRun(t, y, nil)
+	r.p.meta = unusableFetcher{Manager: metadata.NewManager(metadata.NewStore(r.f.db), nil, nil)}
+	r.p.executionBinding = &r.f.binding
+	run, err := r.p.StartRun(context.Background(), state.RunTypeManual)
+	require.NoError(t, err)
+	v, err := state.NewMachine(r.f.state).DiscoverVideo(context.Background(), run.ID, "vU1", ucID('U'))
+	require.NoError(t, err)
+	require.Zero(t, r.run(t, run.ID).VideosDeferred)
+
+	kept, err := r.p.readyOwnDiscoveries(context.Background(), run.ID, []*state.Video{v})
+	require.NoError(t, err)
+	require.Empty(t, kept)
+	require.Equal(t, "deferred", r.outcome(t, run.ID, "vU1"))
+	require.Equal(t, []queued{{"discovery_processing_pending", "pending", run.ID}}, r.queueItems(t, "vU1"))
+	after := r.run(t, run.ID)
+	require.Equal(t, 1, after.VideosDeferred)
+	require.Equal(t, 0, after.VideosNotYetEvaluated)
+}
