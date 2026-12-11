@@ -20,6 +20,7 @@ It amends:
 - A retry of an entry whose video is final answers `409 {"code":"video_already_final","final_outcome":"<outcome>","entry":{…}}`. The entry is already closed.
 - Queue item views carry `closed_reason` (`null` or `"final_outcome"`) and `video_final_outcome` (set when `closed_reason` is set).
 - `GET /api/runs/{id}/videos/{videoId}` carries `continued_actions` (an empty array when there are none).
+- *(Added 2026-12-11.)* `GET /api/runs/{id}/videos` carries `continued_decision_run_ids` on each video (an empty array when there are none), with the same meaning (§8.1, ARS-008).
 - Per-run route statistics count the actions the run itself attempted.
 
 ## Derived from
@@ -378,6 +379,8 @@ ORDER BY ea.id
 
 Each item is `{action fields as in the existing action projection, "decision_run_id", "route_decision_id", "route_id", "route_name"}`. `route_name` comes from the decision run's snapshot, and is null if it cannot be read. Reasons use the existing `safeDispositionReason`. The existing `unresolved_mutations` already lists this run's continuation guards. No other field changes.
 
+**List counterpart (added 2026-12-11).** `GET /api/runs/{id}/videos` now carries, on each video item, `continued_decision_run_ids`: the distinct `decision_run_id` values this detail query would return for the same run and video, ascending, `[]` when none, whatever the action outcome. It is read in one batched query per page with the list's per-route `action_counts`, and continued actions are never counted in those. The simplified haul list uses it for “continues haul {N}'s decision” without a detail request per row. The exact contract, derivation, query and tests are in [ARS-008, “Run-video list: action facts for compact rows”](ars-008-causal-exclusion-capture-and-inspection.md#run-video-list-action-facts-for-compact-rows-2026-12-11). This detail contract is unchanged.
+
 ### 8.2 Per-run route statistics (`internal/stats/store.go:288–293`)
 
 The action-outcome query becomes:
@@ -525,6 +528,8 @@ Real migrated SQLite and the counting controlled provider unless marked *unit*. 
 **2026-12-09, ruling on the implementation deviation (§13.10).** §13.4 is amended: a `failed_after_decision` video whose decision of record is the receiving run itself keeps the ARS-017 §6.2 saved-decision path at dispatch and at both readiness sites. This is decided by one helper, `continuesAnotherRunsDecision`. The prefix difference reported with the deviation cannot occur while the receiving run holds the receipt, because evidence (b)–(d) under its own decision is written only after its evaluation finished. A fail-closed backstop is required anyway (the branch never evaluates), with test K39. §13.6 is unchanged.
 
 **2026-12-09, ruling on K39 (a).** Item 45 (a) said that on resume "Study" is sent once. That was a specification error. The decision's actions run in order, and one executor pass returns at its first failure, recording the rest `not_attempted` with `prior_action_failed` (`internal/pipeline/executor.go:395–434`). ADR-038 §1 relies on that rule to keep K15 valid, and K10 and K30 (a) already expect it. "Lofi" is first and vetoed by its guard, so "Study" is not attempted. This conforms to BR-043 AC6–AC7, which limit a retry to additions without a recorded success under the send-safety rules but do not require every one to be attempted in one pass. It also conforms to BR-039 AC9: a missing addition fails, so the video stays without a final outcome and is retained. Item 45 (a) is amended; the behavior and the test are unchanged.
+
+**2026-12-11, list counterpart of `continued_actions`.** For the simplified haul list, `GET /api/runs/{id}/videos` gains `continued_decision_run_ids` per video, with §8.1's predicate. §8.1 and “What the two sides agree on” carry dated pointers; the contract and tests are in ARS-008. The detail endpoint and every other section are unchanged.
 
 ## 12. Implementation record and deviations
 
