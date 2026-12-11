@@ -166,7 +166,7 @@ describe('DecisionDetailView', () => {
     expect(screen.getAllByText(/Current\/local information/)).toHaveLength(1)
     expect(screen.queryByText('Current/local information')).not.toBeInTheDocument()
     expect(screen.getByText('Current/local information — not necessarily the information evaluated by this haul.')).toBeInTheDocument()
-    expect(screen.queryByText(/^Observed at /)).not.toBeInTheDocument()
+    expect(screen.queryByText((_, el) => el?.tagName === 'P' && /^Observed at /.test(el.textContent ?? ''))).not.toBeInTheDocument()
   })
 
   it('shows unresolved playlist application as unknown without inventing an attempt', async () => {
@@ -625,7 +625,7 @@ describe('DecisionDetailView', () => {
       ? ['Video title unavailable — local metadata expired', 'Source channel name unavailable — local metadata expired', 'Duration unavailable — local metadata expired']
       : ['Video title unavailable for display', 'Source channel name unavailable for display', 'Duration unavailable for display']
     for (const label of expected) expect(await screen.findByText(label)).toBeInTheDocument()
-    expect(screen.queryByText(/^Observed at /)).not.toBeInTheDocument()
+    expect(screen.queryByText((_, el) => el?.tagName === 'P' && /^Observed at /.test(el.textContent ?? ''))).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Late Night Jazz Mix' })).not.toBeInTheDocument()
   })
 
@@ -644,7 +644,9 @@ describe('DecisionDetailView', () => {
     renderView('1', 'dQw4w9WgXcQ')
     expect(await screen.findByText('0 seconds')).toBeInTheDocument()
     expect(screen.getByText('Video title unavailable')).toBeInTheDocument()
-    expect(screen.getByText('Observed at 2026-11-07T10:15:30Z')).toBeInTheDocument()
+    const observed = screen.getByText((_, el) => el?.tagName === 'P' && /^Observed at /.test(el.textContent ?? ''))
+    expect(observed).not.toHaveTextContent('2026-11-07T10:15:30Z')
+    expect(observed.querySelector('time')).toHaveAttribute('datetime', '2026-11-07T10:15:30.000Z')
   })
 
   it('retries only local context while preserving haul evidence and identity', async () => {

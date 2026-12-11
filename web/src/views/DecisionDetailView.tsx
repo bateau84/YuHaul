@@ -381,7 +381,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
         </p>
         <p className="journey-muted journey-small">Current/local information — not necessarily the information evaluated by this haul.</p>
         {(local?.title_availability === 'current_local' || local?.channel_name_availability === 'current_local' || local?.duration_availability === 'current_local') && observedAt && (
-          <p className="journey-muted journey-small">{observedAt}</p>
+          <p className="journey-muted journey-small">Observed at <time dateTime={observedAt.iso}>{observedAt.text}</time></p>
         )}
         {video.metadata_context_status === 'context_read_failed' && (
           <div role="status" aria-live="polite" className="journey-muted journey-small">

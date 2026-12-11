@@ -118,7 +118,7 @@ describe('RunDetailView unavailable_on_youtube copy (BR-032 AC1)', () => {
     const table = await screen.findByRole('table')
     expect(within(table).getByText('Unavailable on YouTube')).toBeInTheDocument()
     expect(within(table).getByText('YouTube did not return this video.')).toBeInTheDocument()
-    expect(within(table).getByText('No routes were evaluated.')).toBeInTheDocument()
+    expect(within(table).queryByText('No routes were evaluated.')).not.toBeInTheDocument()
     expect(screen.getByText('Unavailable on YouTube: 3')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'Unavailable on YouTube' })).toBeInTheDocument()
   })
@@ -155,45 +155,6 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     expect(await screen.findByText('Hypothetical video outcomes')).toBeInTheDocument()
     expect(screen.getByText(/Simulation only/)).toBeInTheDocument()
     expect(mockGetRun).toHaveBeenCalledTimes(2)
-  })
-
-  it('shows every excluded route separately from the overall outcome', async () => {
-    const route = { id: 'r1', route_id: 'r1', route_name: 'First', route_name_source: 'run_snapshot', evaluation_order: 0, decision: 'skipped' as const, skip_reason: 'exclusion' as const, causal_exclusion: { status: 'available', config_version_id: 42, exclusion_index: 2, semantics_version: 1, exclusion_type: 'word', field: 'title', comparison: 'lowercase_substring', configured_value: null, configured_value_status: 'withheld', matched: true, compared_input_status: 'unavailable' } }
-    serveVideos([{ ...videoFixture(1, 'v', 'evaluated', 'rejected'), route_decisions: [route, { ...route, id: 'r2', route_id: 'r2', route_name_source: 'current_local', route_name: 'Second', causal_exclusion: null }] }])
-    renderView()
-    const group = await screen.findByRole('list', { name: 'Route results' })
-    const lines = within(group).getAllByRole('listitem')
-    expect(lines).toHaveLength(2)
-    expect(lines[0]).toHaveTextContent('First (r1) — excluded: title contains (value unavailable for display), any caseDetails')
-    expect(lines[1]).toHaveTextContent('Second (current name, r2) — excluded: rule unavailable (record incomplete)Details')
-    // The full record is one control away, not on the line.
-    expect(screen.queryByText('Recorded causal exclusion: configuration 42, exclusion #3.')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Details for route First (r1)' }))
-    expect(screen.getByText('Recorded causal exclusion: configuration 42, exclusion #3.')).toBeInTheDocument()
-    expect(screen.getByText('Route: First (ID: r1)')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Details for route Second (r2)' }))
-    expect(screen.getByText('Route: Second (current/local name; ID: r2)')).toBeInTheDocument()
-    expect(screen.getByText('Route exclusion recorded; rule unavailable. This explanation is incomplete.')).toBeInTheDocument()
-    expect(within(screen.getByRole('table')).getByText('Turned away')).toBeInTheDocument()
-  })
-
-  it('explains the compact route lines once, and only when a row has them', async () => {
-    const sentence = 'Route results show the recorded rule, not the video value that was compared. Use Details for the full record.'
-    const route = { id: 'r1', route_id: 'r1', route_name: 'First', route_name_source: 'run_snapshot', evaluation_order: 0, decision: 'not_matched' as const }
-    serveVideos([
-      { ...videoFixture(1, 'v1', 'evaluated', 'rejected'), route_decisions: [route] },
-      { ...videoFixture(2, 'v2', 'evaluated', 'rejected'), route_decisions: [{ ...route, id: 'r2', route_id: 'r2' }] },
-    ])
-    const { unmount } = renderView()
-    expect(await screen.findAllByRole('list', { name: 'Route results' })).toHaveLength(2)
-    expect(screen.getAllByText(sentence)).toHaveLength(1)
-    expect(screen.queryByText('Compared input unavailable in this rule-reference record.')).not.toBeInTheDocument()
-    unmount()
-
-    serveVideos([videoFixture(3, 'v3', 'evaluated', 'rejected')])
-    renderView()
-    await screen.findByRole('table')
-    expect(screen.queryByText(sentence)).not.toBeInTheDocument()
   })
 
   it('offers every BR-032 outcome category in the filter', async () => {
@@ -315,13 +276,11 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
     mockGetRunVideos.mockResolvedValueOnce({ videos: [failed, second], total: 2, totalPages: 1 })
       .mockResolvedValueOnce({ videos: [first, second], total: 2, totalPages: 1 })
     renderView()
-    expect(await screen.findByText('Video ID: expired-one')).toBeInTheDocument()
-    expect(screen.getByText('Video ID: expired-two')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Video title unavailable.*expired-one/ })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Video title unavailable.*expired-two/ })).toBeInTheDocument()
-    expect(screen.getAllByText('Channel ID: c1')).toHaveLength(2)
-    expect(getComputedStyle(screen.getByText('Video ID: expired-one')).display).toBe('block')
-    expect(getComputedStyle(screen.getAllByText('Channel ID: c1')[0]).display).toBe('block')
+    expect(await screen.findByText('· Video ID expired-one')).toBeInTheDocument()
+    expect(screen.getByText('· Video ID expired-two')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Video title unavailable — local metadata expired, video ID expired-one' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Video title unavailable — local metadata expired, video ID expired-two' })).toBeInTheDocument()
+    expect(screen.getAllByText('Source channel name unavailable — local metadata expired')).toHaveLength(2)
     expect(screen.queryByText('Old title is not display context')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Retry local information' }))
     await waitFor(() => expect(mockGetRunVideos).toHaveBeenCalledTimes(2))
@@ -1052,12 +1011,15 @@ describe('Haul detail layout (Depot Board §9.3)', () => {
     expect(within(screen.getByRole('group', { name: 'Outcome' })).getByRole('radio', { name: 'All outcomes' })).toBeChecked()
   })
 
-  it('gives every video row a Journey link and the header its quota line', async () => {
+  it('makes the title the row\'s one link to the Journey, and the header its quota line', async () => {
     serveVideos([videoFixture(1, 'v1', 'evaluated', 'accepted')])
     renderView()
-    const journey = await screen.findByRole('link', { name: /^Journey of / })
-    expect(journey).toHaveAttribute('href', '/runs/7/video/v1')
-    expect(journey).toHaveTextContent('Journey ›')
+    const row = (await screen.findByText('Title v1')).closest('tr')!
+    const links = within(row).getAllByRole('link')
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAccessibleName('Title v1')
+    expect(links[0]).toHaveAttribute('href', '/runs/7/video/v1')
+    expect(screen.queryByText('Journey ›')).not.toBeInTheDocument()
     expect(screen.getByTestId('haul-meta')).toHaveTextContent(`used ${runFixture.quota_cost} quota`)
   })
 
@@ -1104,5 +1066,204 @@ describe('Haul detail layout (Depot Board §9.3)', () => {
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
     expect(await within(stage).findByText('Yu · needs you', { selector: 'p' })).toBeInTheDocument()
     expect(within(stage).getByText(/2 things went wrong and are waiting in Errors\./)).toBeInTheDocument()
+  })
+})
+
+// Admin design, "Run Detail — Simplified Video Outcomes List"; OC-005
+// Guarantee 8 rulings (a) and (b); ARS-008 list action facts.
+describe('Simplified video outcomes list', () => {
+  const zero = { succeeded: 0, failed: 0, deferred: 0, not_attempted: 0 }
+  const rid = (n: number) => `${String(n).repeat(8)}-0000-0000-0000-000000000000`
+  const decision = (n: number, over: Record<string, unknown> = {}) => ({
+    id: rid(n), route_id: rid(n), route_name: `Route ${n}`, route_name_source: 'run_snapshot',
+    evaluation_order: n, decision: 'matched' as const, action_counts: { ...zero }, ...over,
+  })
+  const excluded = (n: number, value: string | null) => decision(n, {
+    decision: 'skipped', skip_reason: 'exclusion',
+    causal_exclusion: value === null ? null : {
+      status: 'available', config_version_id: 4, exclusion_index: n, semantics_version: 1,
+      exclusion_type: 'word', field: 'title', comparison: 'lowercase_substring',
+      configured_value: value, configured_value_status: 'available', matched: true, compared_input_status: 'unavailable',
+    },
+  })
+  const row = (title: string) => screen.getByText(title).closest('tr')!
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetRun.mockReset()
+    mockGetRun.mockResolvedValue(runFixture)
+  })
+
+  it('gives each video one compact row: title link, channel and duration, outcome and one reason', async () => {
+    serveVideos([
+      { ...videoFixture(1, 'v1', 'completed', 'accepted'), continued_decision_run_ids: [], route_decisions: [
+        decision(1, { action_counts: { ...zero, succeeded: 1 } }),
+        decision(2, { action_counts: { ...zero, failed: 1 } }),
+      ] },
+    ])
+    renderView()
+    expect(await screen.findByRole('columnheader', { name: 'Video' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'What happened' })).toBeInTheDocument()
+    const r = row('Title v1')
+    expect(r).toHaveTextContent('Channel One · 0:00')
+    expect(r).toHaveTextContent('Delivered')
+    expect(r).toHaveTextContent('to Route 1 (11111111)')
+    expect(r).not.toHaveTextContent('Route 2')
+    for (const gone of ['Video ID', 'Channel ID', 'Observed at', 'Current/local information', 'Route results', 'Details']) {
+      expect(r).not.toHaveTextContent(gone)
+    }
+  })
+
+  it('shows one page note tied to the list, with the No entry sentence only when a No entry row is shown', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'rejected'), route_decisions: [decision(1, { decision: 'not_matched' })] }])
+    const { unmount } = renderView()
+    const table = await screen.findByRole('table')
+    expect(table).toHaveAccessibleDescription(/^Titles, channels and durations are YuHaul's current information, not necessarily what this haul saw\. Open a video for its journey/)
+    expect(table).not.toHaveAccessibleDescription(/No entry/)
+    expect(screen.queryByText(/Video information is current\/local display context/)).not.toBeInTheDocument()
+    unmount()
+
+    serveVideos([{ ...videoFixture(2, 'v2', 'evaluated', 'excluded'), route_decisions: [excluded(1, 'reaction')] }])
+    renderView()
+    expect(await screen.findByRole('table')).toHaveAccessibleDescription(/A rule shown under No entry is the recorded rule, not the value that was compared\./)
+  })
+
+  it('names live status in the simulation note', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, run_type: 'backtest' })
+    serveVideos([videoFixture(1, 'v1', 'evaluated', 'rejected')])
+    renderView()
+    expect(await screen.findByRole('table')).toHaveAccessibleDescription(/^Titles, channels, durations and live status are YuHaul's current information/)
+  })
+
+  it('No entry: first exclusion with an exact visible count, expanded in the row without a request, navigation or focus move', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'excluded'), route_decisions: [
+      excluded(4, null), decision(1, { decision: 'not_matched' }), excluded(2, 'reaction'), excluded(3, 'live'),
+    ] }])
+    renderView()
+    const r = await waitFor(() => row('Title v1'))
+    expect(r).toHaveTextContent('Route 2 (22222222): title contains “reaction” (any case)')
+    expect(r).toHaveTextContent('(+2 more routes)')
+    const toggle = within(r).getByRole('button', { name: 'Show all 3 route exclusions for Title v1' })
+    expect(toggle).toHaveTextContent('Show all 3 route exclusions')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    const region = document.getElementById(toggle.getAttribute('aria-controls')!)!
+    expect(region).not.toBeVisible()
+    const calls = mockGetRunVideos.mock.calls.length
+    toggle.focus()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(toggle).toHaveFocus()
+    expect(mockGetRunVideos).toHaveBeenCalledTimes(calls)
+    expect(within(r).getByRole('link')).toHaveAttribute('href', '/runs/7/video/v1')
+    const lines = within(region).getAllByRole('listitem').map((li) => li.textContent)
+    expect(lines).toEqual([
+      'Route 2 (22222222) — excluded: title contains “reaction” (any case)title contains reaction, any case',
+      'Route 3 (33333333) — excluded: title contains “live” (any case)title contains live, any case',
+      'Route 4 (44444444) — excluded: rule unavailable (record incomplete)',
+    ])
+  })
+
+  it('No entry with a single exclusion has no count and no button', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'excluded'), route_decisions: [excluded(1, 'reaction')] }])
+    renderView()
+    const r = await waitFor(() => row('Title v1'))
+    expect(r).toHaveTextContent('Route 1 (11111111): title contains “reaction” (any case)')
+    expect(r).not.toHaveTextContent('more routes')
+    expect(within(r).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('No entry from a response without route decisions claims no completeness', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'excluded'), route_decisions: undefined }])
+    renderView()
+    const r = await waitFor(() => row('Title v1'))
+    expect(r).toHaveTextContent('route details unavailable in this list')
+    expect(r).not.toHaveTextContent('more routes')
+    expect(within(r).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('Turned away says "no route took it" when an exclusion was recorded', async () => {
+    serveVideos([
+      { ...videoFixture(1, 'v1', 'evaluated', 'rejected'), route_decisions: [decision(1, { decision: 'not_matched' }), excluded(2, 'x')] },
+      { ...videoFixture(2, 'v2', 'evaluated', 'rejected'), route_decisions: [decision(1, { decision: 'not_matched' })] },
+    ])
+    renderView()
+    await screen.findByRole('table')
+    expect(row('Title v1')).toHaveTextContent('Turned away no route took it')
+    expect(row('Title v2')).toHaveTextContent('Turned away no route matched')
+  })
+
+  it('a continuation names the earlier haul, a simulation says "would go to"', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'completed', 'accepted'), route_decisions: [], continued_decision_run_ids: [40] }])
+    const { unmount } = renderView()
+    expect(await screen.findByText("continues haul 40's decision")).toBeInTheDocument()
+    unmount()
+
+    mockGetRun.mockResolvedValue({ ...runFixture, run_type: 'dry_run' })
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'accepted'), continued_decision_run_ids: [], route_decisions: [decision(1, { action_counts: { ...zero, not_attempted: 1 } })] }])
+    renderView()
+    const r = await waitFor(() => row('Title v1'))
+    expect(r).toHaveTextContent('Hypothetical delivered')
+    expect(r).toHaveTextContent('would go to Route 1 (11111111)')
+  })
+
+  it('adds the video ID to repeated and unavailable titles, in text and accessible name', async () => {
+    const noTitle = videoFixture(3, 'zz9', 'evaluated', 'rejected')
+    noTitle.current_local_metadata = { ...noTitle.current_local_metadata!, title: null, title_availability: 'unknown', channel_name: null, channel_name_availability: 'unknown' }
+    serveVideos([
+      videoFixture(1, 'aa1', 'evaluated', 'rejected'),
+      { ...videoFixture(2, 'bb2', 'evaluated', 'rejected'), current_local_metadata: { ...videoFixture(1, 'aa1', 'evaluated', 'rejected').current_local_metadata! } },
+      noTitle,
+    ])
+    renderView()
+    expect(await screen.findByRole('link', { name: 'Title aa1, video ID aa1' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Title aa1, video ID bb2' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Video title unavailable, video ID zz9' })).toBeInTheDocument()
+    expect(screen.getByText('· Video ID zz9')).toBeInTheDocument()
+    expect(screen.getByText('Channel ID c1 · 0:00')).toBeInTheDocument()
+  })
+
+  it('a stopped haul: a matched video left Not evaluated shows its route and "Playlist outcome unknown" (PR #36 review)', async () => {
+    const unresolved = [{ action_type: 'add_to_playlist' as const, target_playlist_id: 'PLjazz', application_state: 'unknown' as const }]
+    serveVideos([
+      { ...videoFixture(2, 'V2', 'evaluated', 'not_yet_evaluated'), continued_decision_run_ids: [], unresolved_mutations: unresolved, route_decisions: [decision(1)] },
+      { ...videoFixture(3, 'V3', 'failed', 'failed'), unresolved_mutations: unresolved },
+    ])
+    renderView()
+    await screen.findByRole('table')
+    const v2 = row('Title V2')
+    expect(v2).toHaveTextContent('Not evaluated')
+    expect(v2).toHaveTextContent('matched Route 1 (11111111), not finished in this haul')
+    expect(within(v2).getByText('Playlist outcome unknown')).toBeInTheDocument()
+    expect(v2).not.toHaveTextContent('not reached in this haul')
+    expect(within(row('Title V3')).getAllByText('Playlist outcome unknown')).toHaveLength(1)
+  })
+
+  it('says "+1 more route" in the singular', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'excluded'), route_decisions: [excluded(1, 'a'), excluded(2, 'b')] }])
+    renderView()
+    const r = await waitFor(() => row('Title v1'))
+    expect(r).toHaveTextContent('(+1 more route)')
+    expect(r).not.toHaveTextContent('more routes')
+  })
+
+  it('leaves the No entry sentence out when no No entry row shows a rule', async () => {
+    serveVideos([{ ...videoFixture(1, 'v1', 'evaluated', 'excluded'), route_decisions: undefined }])
+    renderView()
+    expect(await screen.findByRole('table')).not.toHaveAccessibleDescription(/No entry/)
+  })
+
+  it('keeps the required reasons for Holding bay, Returned and unavailable on YouTube', async () => {
+    serveVideos([
+      { ...videoFixture(1, 'v1', 'deferred', 'deferred'), deferred_reason: 'quota_exhausted' },
+      { ...videoFixture(2, 'v2', 'failed', 'failed'), unresolved_mutations: [{ action_type: 'add_to_playlist' as const, target_playlist_id: 'PL', application_state: 'unknown' as const }] },
+      videoFixture(3, 'v3', 'failed', 'failed'),
+      { ...videoFixture(4, 'v4', 'not_yet_evaluated', 'not_yet_evaluated'), route_decisions: [] },
+    ])
+    renderView()
+    await screen.findByRole('table')
+    expect(row('Title v1')).toHaveTextContent('YouTube quota used up')
+    expect(row('Title v2')).toHaveTextContent('Playlist outcome unknown')
+    expect(row('Title v3')).toHaveTextContent("a playlist addition didn't succeed")
+    expect(row('Title v4')).toHaveTextContent('not reached in this haul')
   })
 })

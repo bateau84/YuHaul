@@ -210,6 +210,9 @@ export interface VideoOutcome {
   metadata_context_status?: 'available' | 'context_read_failed' | string
   unresolved_mutations?: UnresolvedMutation[]
   route_decisions?: RouteDecisionSummary[]
+  // List only (ARS-008): the runs, ascending, whose decisions this run's
+  // actions for the video continued. Absent from an older server.
+  continued_decision_run_ids?: number[]
 }
 
 // An action this run sent for a video whose routing decision was made by an
@@ -329,6 +332,16 @@ export interface RouteDecisionSummary {
   decision: RouteDecisionType
   skip_reason?: SkipReason
   rejection_reason?: string
+  // List only (ARS-008): this run's action rows under the decision, by
+  // recorded outcome. Absent from an older server.
+  action_counts?: ActionCounts
+}
+
+export interface ActionCounts {
+  succeeded: number
+  failed: number
+  deferred: number
+  not_attempted: number
 }
 
 export interface RouteDecision extends RouteDecisionSummary {

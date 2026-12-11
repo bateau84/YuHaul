@@ -26,7 +26,17 @@ export function currentLocalUnavailableLabel(field: CurrentLocalField, availabil
   return fieldNames[field].unavailable
 }
 
-export function currentLocalObservedAt(sourceFetchedAt?: string | null): string | undefined {
+export interface ObservedAt {
+  /** RFC 3339 instant for a `time` element's datetime. */
+  iso: string
+  /** The person's local time: "today at 06:03", "3 Dec at 06:03". */
+  text: string
+}
+
+// When a field's current/local value was observed, in the person's local time
+// and format (admin design, "What moved to the Journey"). Invalid or absent
+// values give undefined: no timestamp is invented.
+export function currentLocalObservedAt(sourceFetchedAt?: string | null, now: Date = new Date(), locale?: string): ObservedAt | undefined {
   if (!sourceFetchedAt) return undefined
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?(?:Z|([+-])(\d{2}):(\d{2}))$/.exec(sourceFetchedAt)
   if (!match) return undefined
@@ -47,7 +57,14 @@ export function currentLocalObservedAt(sourceFetchedAt?: string | null): string 
     || (offsetHourText !== undefined && (Number(offsetHourText) > 23 || Number(offsetMinuteText) > 59))
   ) return undefined
 
-  return `Observed at ${sourceFetchedAt}`
+  const when = new Date(sourceFetchedAt)
+  if (Number.isNaN(when.getTime())) return undefined
+  const time = when.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  const sameDay = when.getFullYear() === now.getFullYear() && when.getMonth() === now.getMonth() && when.getDate() === now.getDate()
+  const date = when.toLocaleDateString(locale, when.getFullYear() === now.getFullYear()
+    ? { day: 'numeric', month: 'short' }
+    : { day: 'numeric', month: 'short', year: 'numeric' })
+  return { iso: when.toISOString(), text: sameDay ? `today at ${time}` : `${date} at ${time}` }
 }
 
 // A current/local field as display text: the value when it is held, otherwise

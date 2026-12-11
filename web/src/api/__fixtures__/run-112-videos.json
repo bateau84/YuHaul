@@ -1,0 +1,516 @@
+{
+    "videos": [
+        {
+            "id": 1,
+            "video_id": "15_PV-UnXLM",
+            "channel_id": "UCj_Y-xJ2DRDGP4ilfzplCOQ",
+            "discovered_at": "2026-12-11T06:30:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "rejected",
+            "route_decisions": [
+                {
+                    "route_id": "a71551a7-3777-436f-bba3-be8898c3e5bf",
+                    "route_name": "Fireship",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 1,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "7d1bc270-c59a-4301-b729-a7b5d7fd262b",
+                    "route_name": "mixes",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 2,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "6dfc58c3-4c91-4256-88e9-07c05378aaac",
+                    "route_name": "New Listens",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 3,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                }
+            ],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": "dindee - BIG BIG BIG",
+                "title_availability": "current_local",
+                "channel_name": "House Nation",
+                "channel_name_availability": "current_local",
+                "duration_seconds": 252,
+                "duration_availability": "current_local",
+                "source_fetched_at": "2026-12-11T06:03:37.097410996Z"
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [],
+            "continued_decision_run_ids": []
+        },
+        {
+            "id": 2,
+            "video_id": "OewCbxbMkig",
+            "channel_id": "UCrrlsgSJfMn7TOsf2xLu0OQ",
+            "discovered_at": "2026-12-11T06:29:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "rejected",
+            "route_decisions": [
+                {
+                    "route_id": "a71551a7-3777-436f-bba3-be8898c3e5bf",
+                    "route_name": "Fireship",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 1,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "7d1bc270-c59a-4301-b729-a7b5d7fd262b",
+                    "route_name": "mixes",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 2,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "6dfc58c3-4c91-4256-88e9-07c05378aaac",
+                    "route_name": "New Listens",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 3,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                }
+            ],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": "Swimming Paul & Beaux Neptune \u2013 Driving Fast | If You Like Electronic Rap #musicdiscovery",
+                "title_availability": "current_local",
+                "channel_name": "Get The Sound",
+                "channel_name_availability": "current_local",
+                "duration_seconds": 178,
+                "duration_availability": "current_local",
+                "source_fetched_at": "2026-12-11T06:03:37.097410996Z"
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [],
+            "continued_decision_run_ids": []
+        },
+        {
+            "id": 3,
+            "video_id": "Rk3mN0pQ2sT",
+            "channel_id": "UCx1aaaaaaaaaaaaaaaaaaaa",
+            "discovered_at": "2026-12-11T06:28:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "rejected",
+            "route_decisions": [
+                {
+                    "route_id": "a71551a7-3777-436f-bba3-be8898c3e5bf",
+                    "route_name": "Fireship",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 1,
+                    "decision": "skipped",
+                    "skip_reason": "exclusion",
+                    "causal_exclusion": {
+                        "status": "available",
+                        "config_version_id": 4,
+                        "exclusion_index": 0,
+                        "semantics_version": 1,
+                        "exclusion_type": "word",
+                        "field": "title",
+                        "comparison": "lowercase_substring",
+                        "configured_value": "reaction",
+                        "configured_value_status": "available",
+                        "matched": true,
+                        "compared_input_status": "unavailable"
+                    },
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "7d1bc270-c59a-4301-b729-a7b5d7fd262b",
+                    "route_name": "mixes",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 2,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "6dfc58c3-4c91-4256-88e9-07c05378aaac",
+                    "route_name": "New Listens",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 3,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                }
+            ],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": "Reaction mix: the best of Fireship",
+                "title_availability": "current_local",
+                "channel_name": "Code Reacts",
+                "channel_name_availability": "current_local",
+                "duration_seconds": 725,
+                "duration_availability": "current_local",
+                "source_fetched_at": "2026-12-11T06:03:37.097410996Z"
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [],
+            "continued_decision_run_ids": []
+        },
+        {
+            "id": 4,
+            "video_id": "Jz9aBcDeFgH",
+            "channel_id": "UCSJ4gkVC6NrvII8umztf0Ow",
+            "discovered_at": "2026-12-11T06:27:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "accepted",
+            "route_decisions": [
+                {
+                    "route_id": "a71551a7-3777-436f-bba3-be8898c3e5bf",
+                    "route_name": "Fireship",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 1,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "7d1bc270-c59a-4301-b729-a7b5d7fd262b",
+                    "route_name": "mixes",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 2,
+                    "decision": "matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 1,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "6dfc58c3-4c91-4256-88e9-07c05378aaac",
+                    "route_name": "New Listens",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 3,
+                    "decision": "not_matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                }
+            ],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": "Late Night Jazz Mix \u2014 3 hours of smooth jazz",
+                "title_availability": "current_local",
+                "channel_name": "Lofi Girl",
+                "channel_name_availability": "current_local",
+                "duration_seconds": 10931,
+                "duration_availability": "current_local",
+                "source_fetched_at": "2026-12-11T06:03:37.097410996Z"
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [],
+            "continued_decision_run_ids": []
+        },
+        {
+            "id": 5,
+            "video_id": "Rx100sRust1",
+            "channel_id": "UCx2bbbbbbbbbbbbbbbbbbbb",
+            "discovered_at": "2026-12-11T06:26:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "excluded",
+            "route_decisions": [
+                {
+                    "route_id": "a71551a7-3777-436f-bba3-be8898c3e5bf",
+                    "route_name": "Fireship",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 1,
+                    "decision": "skipped",
+                    "skip_reason": "exclusion",
+                    "causal_exclusion": {
+                        "status": "available",
+                        "config_version_id": 4,
+                        "exclusion_index": 0,
+                        "semantics_version": 1,
+                        "exclusion_type": "word",
+                        "field": "title",
+                        "comparison": "lowercase_substring",
+                        "configured_value": "reaction",
+                        "configured_value_status": "available",
+                        "matched": true,
+                        "compared_input_status": "unavailable"
+                    },
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "7d1bc270-c59a-4301-b729-a7b5d7fd262b",
+                    "route_name": "mixes",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 2,
+                    "decision": "skipped",
+                    "skip_reason": "exclusion",
+                    "causal_exclusion": {
+                        "status": "available",
+                        "config_version_id": 4,
+                        "exclusion_index": 0,
+                        "semantics_version": 1,
+                        "exclusion_type": "word",
+                        "field": "title",
+                        "comparison": "lowercase_substring",
+                        "configured_value": "explains",
+                        "configured_value_status": "available",
+                        "matched": true,
+                        "compared_input_status": "unavailable"
+                    },
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                },
+                {
+                    "route_id": "6dfc58c3-4c91-4256-88e9-07c05378aaac",
+                    "route_name": "New Listens",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 3,
+                    "decision": "skipped",
+                    "skip_reason": "exclusion",
+                    "causal_exclusion": {
+                        "status": "available",
+                        "config_version_id": 4,
+                        "exclusion_index": 0,
+                        "semantics_version": 1,
+                        "exclusion_type": "word",
+                        "field": "title",
+                        "comparison": "lowercase_substring",
+                        "configured_value": "rust",
+                        "configured_value_status": "available",
+                        "matched": true,
+                        "compared_input_status": "unavailable"
+                    },
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                }
+            ],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": "REACTION: Fireship explains Rust in 100 seconds",
+                "title_availability": "current_local",
+                "channel_name": "Code Reacts",
+                "channel_name_availability": "current_local",
+                "duration_seconds": 580,
+                "duration_availability": "current_local",
+                "source_fetched_at": "2026-12-11T06:03:37.097410996Z"
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [],
+            "continued_decision_run_ids": []
+        },
+        {
+            "id": 6,
+            "video_id": "F10tools100",
+            "channel_id": "UCsBjURrPoezykLs9EqgamOA",
+            "discovered_at": "2026-12-11T06:25:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "deferred",
+            "deferred_reason": "quota_exhausted",
+            "route_decisions": [
+                {
+                    "route_id": "a71551a7-3777-436f-bba3-be8898c3e5bf",
+                    "route_name": "Fireship",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 1,
+                    "decision": "matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 1,
+                        "not_attempted": 0
+                    }
+                }
+            ],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": "Fireship \u2014 10 tools in 100 seconds",
+                "title_availability": "current_local",
+                "channel_name": "Fireship",
+                "channel_name_availability": "current_local",
+                "duration_seconds": 161,
+                "duration_availability": "current_local",
+                "source_fetched_at": "2026-12-11T06:03:37.097410996Z"
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [],
+            "continued_decision_run_ids": []
+        },
+        {
+            "id": 7,
+            "video_id": "DeepHouse14",
+            "channel_id": "UCj_Y-xJ2DRDGP4ilfzplCOQ",
+            "discovered_at": "2026-12-11T06:24:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "failed",
+            "error_message_unavailable": true,
+            "route_decisions": [
+                {
+                    "route_id": "6dfc58c3-4c91-4256-88e9-07c05378aaac",
+                    "route_name": "New Listens",
+                    "route_name_source": "run_snapshot",
+                    "evaluation_order": 3,
+                    "decision": "matched",
+                    "causal_exclusion": null,
+                    "action_counts": {
+                        "succeeded": 0,
+                        "failed": 0,
+                        "deferred": 0,
+                        "not_attempted": 0
+                    }
+                }
+            ],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": "Deep House Session #14",
+                "title_availability": "current_local",
+                "channel_name": "House Nation",
+                "channel_name_availability": "current_local",
+                "duration_seconds": 3482,
+                "duration_availability": "current_local",
+                "source_fetched_at": "2026-12-11T06:03:37.097410996Z"
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [
+                {
+                    "action_type": "add_to_playlist",
+                    "target_playlist_id": "PLnew",
+                    "prepared_at": "2026-12-11T06:31:21Z",
+                    "application_state": "unknown"
+                }
+            ],
+            "continued_decision_run_ids": []
+        },
+        {
+            "id": 8,
+            "video_id": "Lofi24seven",
+            "channel_id": "UCSJ4gkVC6NrvII8umztf0Ow",
+            "discovered_at": "2026-12-11T06:23:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "accepted",
+            "route_decisions": [],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": "lofi hip hop radio \u2014 beats to relax/study to",
+                "title_availability": "current_local",
+                "channel_name": "Lofi Girl",
+                "channel_name_availability": "current_local",
+                "duration_seconds": 3901,
+                "duration_availability": "current_local",
+                "source_fetched_at": "2026-12-11T06:03:37.097410996Z"
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [],
+            "continued_decision_run_ids": [
+                111
+            ]
+        },
+        {
+            "id": 9,
+            "video_id": "Zz9Yy8Xx7Ww",
+            "channel_id": "UCzzzzzzzzzzzzzzzzzzzzzz",
+            "discovered_at": "2026-12-11T06:22:21.405526155Z",
+            "processing_state": "completed",
+            "final_outcome": "unavailable_on_youtube",
+            "route_decisions": [],
+            "current_local_metadata": {
+                "attribution": "current_local_not_necessarily_evaluated",
+                "title": null,
+                "title_availability": "unknown",
+                "channel_name": null,
+                "channel_name_availability": "unknown",
+                "duration_seconds": null,
+                "duration_availability": "unknown",
+                "source_fetched_at": null
+            },
+            "metadata_context_status": "available",
+            "unresolved_mutations": [],
+            "continued_decision_run_ids": []
+        }
+    ],
+    "pagination": {
+        "page": 1,
+        "page_size": 20,
+        "total": 9,
+        "total_pages": 1
+    }
+}
