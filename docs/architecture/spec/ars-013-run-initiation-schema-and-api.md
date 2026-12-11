@@ -6,7 +6,7 @@ tags: [architecture, specification, runs, manual, recovery, backtest, replay, da
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted — exact implementation contract. Deviations from the text below are listed in [§10](#10-implementation-record-and-deviations). It realizes [ADR-022](../decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) and [ADR-023](../decisions/adr-023-backtest-replay-published-date-range.md). **Amended 2026-12-11 by [ADR-044](../decisions/adr-044-admission-waits-briefly-for-an-ended-haul.md) (not implemented):** §2.2 step 2 and the new §2.2.1 (production gate and the ending wait), the §4 invariant 2 note, tests A12–A21 and the end-to-end load runs in §8.3, and a §9 finding.
+**Status:** accepted — exact implementation contract. Deviations from the text below are listed in [§10](#10-implementation-record-and-deviations). It realizes [ADR-022](../decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) and [ADR-023](../decisions/adr-023-backtest-replay-published-date-range.md). **Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) (not implemented):** §2.2 step 2 and the new §2.2.1 (production gate and the ending wait), the §4 invariant 2 note, tests A12–A21 and the end-to-end load runs in §8.3, and a §9 finding.
 
 ## What the two sides agree on
 
@@ -109,7 +109,7 @@ func (p *Pipeline) AdmitRunNow(ctx context.Context) (*RunNowAdmission, error)
 `AdmitRunNow` algorithm, in order. **Amended by [ARS-014](ars-014-discard-unusable-time-limit-run.md) §2.3:** after step 1, take `initiationMu` with a blocking `Lock()` and release it before returning, so a press made during a discard waits for that discard instead of failing; the candidate `SELECT` in step 3 is extracted into `selectRunNowCandidateTx`, which the discard also uses.
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
-2. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`. *(Superseded 2026-12-11 by ADR-044: see the amendment after step 5 and §2.2.1.)*
+2. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`. *(Superseded 2026-12-11 by ADR-045: see the amendment after step 5 and §2.2.1.)*
 3. Begin one SQLite transaction (`queue.Store.WithRetryTx` or equivalent single writer transaction). Read the candidate:
 
    ```sql
@@ -139,9 +139,9 @@ func (p *Pipeline) AdmitRunNow(ctx context.Context) (*RunNowAdmission, error)
 
 `StartRun` keeps its signature and blocking behavior for the scheduler. The server no longer calls it for Run Now.
 
-**Amended 2026-12-11 by [ADR-044](../decisions/adr-044-admission-waits-briefly-for-an-ended-haul.md) (not implemented):** step 2's `TryLock` refusal becomes `p.acquireForAdmission(ctx, "run_now")` (§2.2.1). The press is still refused at once while a haul is working. When the gate's holder is a production run whose terminal state is already committed, the press waits up to 2 seconds for the gate instead of refusing. On success, before returning the admission, `AdmitRunNow` calls `gate.SetHolderRun(admittedRunID)`. *Previous step 2, kept for history: “`if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`.”* `productionMu` is replaced by the gate in §2.2.1 throughout this specification.
+**Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) (not implemented):** step 2's `TryLock` refusal becomes `p.acquireForAdmission(ctx, "run_now")` (§2.2.1). The press is still refused at once while a haul is working. When the gate's holder is a production run whose terminal state is already committed, the press waits up to 2 seconds for the gate instead of refusing. On success, before returning the admission, `AdmitRunNow` calls `gate.SetHolderRun(admittedRunID)`. *Previous step 2, kept for history: “`if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`.”* `productionMu` is replaced by the gate in §2.2.1 throughout this specification.
 
-### 2.2.1 Production gate and the ending wait (added 2026-12-11, ADR-044)
+### 2.2.1 Production gate and the ending wait (added 2026-12-11, ADR-045)
 
 **What the two sides agree on.** An admission (Run Now, Discard, Mark as ended, Requeue) and the run that holds production execution agree on one fact: whether that run's terminal state is already committed. The holder publishes the fact right after its terminal commit. The admission reads it together with the gate's state:
 
@@ -360,7 +360,7 @@ A stored value that is not canonical (impossible past the triggers) is projected
 ## 4. Invariants
 
 1. **One press, one admission.** An accepted press either resumes exactly one eligible run or creates exactly one new run, never both. A refused press changes no row.
-2. **No overlap.** The admission holds `productionMu` from `TryLock` until `admission.Execute` returns or `Release` is called. Every production execution (`Execute`, `RetryQueueEntry`, `StartRun`'s creation) takes the same mutex. *(2026-12-11, ADR-044: read “the production gate” for `productionMu`, and “acquisition through `acquireForAdmission`” for `TryLock`. The invariant is unchanged: one holder at a time, and a waiting admission takes the gate only after the ended holder releases it.)*
+2. **No overlap.** The admission holds `productionMu` from `TryLock` until `admission.Execute` returns or `Release` is called. Every production execution (`Execute`, `RetryQueueEntry`, `StartRun`'s creation) takes the same mutex. *(2026-12-11, ADR-045: read “the production gate” for `productionMu`, and “acquisition through `acquireForAdmission`” for `TryLock`. The invariant is unchanged: one holder at a time, and a waiting admission takes the gate only after the ended holder releases it.)*
 3. **Resume is the same run.** A resumed run keeps `id`, `config_version_id`, `current_phase`, `selected_video_count`, its decisions, actions, send guards and queue ownership. Nothing is inserted into `run` or `config_version` by a resume.
 4. **Cause integrity.** `interrupt_cause` is non-NULL only if it was written together with `status='interrupted'`. It is cleared by every write that clears `interrupt_reason`.
 5. **Range immutability.** `published_from`/`published_to` are fixed at insert and are only present on Backtest/Replay rows.
@@ -417,7 +417,7 @@ Each test uses real migrated SQLite (`store.ApplyMigrations`) unless marked *uni
 19. **A10 crash after admission:** commit the admission, then simulate process loss (do not execute). `classifyStartupRuns` reclassifies the row (`interrupt_cause` NULL) and `ResumeRecovered` resumes it from the saved phase.
 20. **A11 startup unchanged:** the existing `startup_recovery_test.go` and `startup_*_integration_test.go` suites pass unmodified against the shared validator.
 
-*Added 2026-12-11 by [ADR-044](../decisions/adr-044-admission-waits-briefly-for-an-ended-haul.md) (§2.2.1). These run with `-race` on real migrated SQLite. An unexported test hook `afterRunEnded func(runID int64)`, nil in production, is called by `markRunEnded` after it marks the run; a test blocks the holder there. A6 and A8 are unchanged and stay green.*
+*Added 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) (§2.2.1). These run with `-race` on real migrated SQLite. An unexported test hook `afterRunEnded func(runID int64)`, nil in production, is called by `markRunEnded` after it marks the run; a test blocks the holder there. A6 and A8 are unchanged and stay green.*
 
 - **A12 ending matrix.** Block the holder in `afterRunEnded` for each ending, then press `AdmitRunNow` from another goroutine:
    - (a) `completed` through `Execute`;
@@ -457,7 +457,7 @@ Each test uses real migrated SQLite (`store.ApplyMigrations`) unless marked *uni
    - `goleak` shows no goroutine or timer left after the timeout and cancellation paths.
 - **A21 regression.** Keep the debugger's deterministic test (`TestDbgRunNowAfterCompletedCommit`) as a named regression test, with its hook at `afterRunEnded`. It must fail on today's code and pass with this change.
 
-**End-to-end under load (ADR-044 confirmation).** Run each of these with a CPU load running on the same host, for example `stress-ng --cpu "$(nproc)"`:
+**End-to-end under load (ADR-045 confirmation).** Run each of these with a CPU load running on the same host, for example `stress-ng --cpu "$(nproc)"`:
 
 ```
 go test -tags integration -race -count=50 -run TestE2E_CompletedProductionImmediatelyAcceptsProposal ./e2e
@@ -494,7 +494,7 @@ Both must show zero `409` responses. Record the host, the load and the counts in
 |---|---|---|---|
 | Ranged selection excludes videos whose local metadata has expired (30-day lifecycle unless refreshed), so ranges over older periods may select few or none. | Follows accepted INV-9 and the decision-evidence release rule; reported, not escalated. Revisit if compliance establishes that `published_at` may be kept and used after expiry. | Product owner (awareness); compliance for any widening | No |
 | Run Now during an active production run changes from "request waits" to `409 production_run_active`. | Decided in ADR-022 within BR-017 AC6 ("prevented"). Designer to supply the refusal copy. | Designer | No |
-| *(2026-12-11)* A press about 10–25 µs after a haul's terminal commit (longer under load) was refused `409` because the lock is released only after the broadcast and `finishRun`. Confirmed by the debugger. | Fixed in design by [ADR-044](../decisions/adr-044-admission-waits-briefly-for-an-ended-haul.md) and §2.2.1: wait up to 2 s for an ended holder. Not implemented. The owner's rule (“once a haul reads terminal, Haul Now must not be refused because of it”) was relayed in the assignment and is not yet in BR-017. | Coder (implementation); specifier (record the rule in BR-017, non-blocking) | No |
+| *(2026-12-11)* A press about 10–25 µs after a haul's terminal commit (longer under load) was refused `409` because the lock is released only after the broadcast and `finishRun`. Confirmed by the debugger. | Fixed in design by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and §2.2.1: wait up to 2 s for an ended holder. Not implemented. The owner's rule (“once a haul reads terminal, Haul Now must not be refused because of it”) was relayed in the assignment and is not yet in BR-017. | Coder (implementation); specifier (record the rule in BR-017, non-blocking) | No |
 | Pre-024 time-limit-interrupted manual runs cannot be proven Run Now/time-limit runs. | Fail closed: not eligible for Run Now; still resumed by startup recovery. | — | No |
 | An unusable oldest candidate blocks every Run Now press until it is repaired. The next process start also blocks on it in startup classification (existing ADR-034 behavior). | Required by BR-017 AC11 (fail closed, no skip). **Updated 2026-11-10:** BR-017 AC13–21 add a user Discard, realized in [ADR-024](../decisions/adr-024-discard-unusable-time-limit-run.md)/[ARS-014](ars-014-discard-unusable-time-limit-run.md). The startup block remains and makes Discard unreachable after a restart; escalated in ADR-024 Findings. | Product owner (startup behavior) | No |
 | Replay applying the range (BR-027 index open question). | Realized for both modes, per the accepted design (US-012). Narrow the trigger and handler if the owner decides otherwise. | Product owner | No |
