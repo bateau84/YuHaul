@@ -3,7 +3,7 @@
 import { useId, type Ref } from 'react'
 import { Panel, SegmentedControl, Switch } from '../components/ui'
 import { outfitLabels, outfits } from './calendar'
-import { setYuPrefs, usePrefersReducedMotion, useYuPrefs, type MotionLevel } from './prefs'
+import { setYuPrefs, usePrefersReducedMotion, useYuPrefs, type MotionLevel, type YuLook } from './prefs'
 import { skyLabels, skies } from './sky'
 import type { OutfitChoice, SkyChoice, WardrobePreview } from './wardrobe'
 import type { Chattiness } from './speech'
@@ -46,6 +46,15 @@ export function YuLooksSettings({ preview, onPreviewChange, outfitSelectRef }: Y
           </select>
         </div>
       </div>
+      <SegmentedControl<YuLook>
+        legend="Yu's look"
+        value={prefs.look}
+        onChange={(v) => setYuPrefs({ look: v })}
+        options={[
+          { value: 'tv-cart', label: 'TV cart', description: 'Yu as a TV on a rolling cart.' },
+          { value: 'classic', label: 'Classic', description: 'Yu as the small orange van it started as.' },
+        ]}
+      />
       <Switch
         label="Seasonal outfits"
         description="Yu dresses for the season and holidays, with matching scenery."

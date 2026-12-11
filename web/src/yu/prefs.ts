@@ -4,12 +4,16 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Chattiness } from './speech'
 
 export type MotionLevel = 'still' | 'cozy' | 'lively'
+// Yu's look (§6.0, owner decision 2026-12-11): the TV on a rolling cart, or
+// the first van ("Classic").
+export type YuLook = 'tv-cart' | 'classic'
 
 export interface YuPrefs {
   seasonalOutfits: boolean
   timeOfDaySky: boolean
   motion: MotionLevel
   chattiness: Chattiness
+  look: YuLook
 }
 
 export const defaultYuPrefs: YuPrefs = {
@@ -17,6 +21,7 @@ export const defaultYuPrefs: YuPrefs = {
   timeOfDaySky: true,
   motion: 'cozy',
   chattiness: 'chatty',
+  look: 'tv-cart',
 }
 
 const PREFS_KEY = 'yuhaul.yu-looks'
@@ -32,6 +37,7 @@ function parsePrefs(raw: string | null): YuPrefs {
       timeOfDaySky: typeof p.timeOfDaySky === 'boolean' ? p.timeOfDaySky : defaultYuPrefs.timeOfDaySky,
       motion: p.motion === 'still' || p.motion === 'cozy' || p.motion === 'lively' ? p.motion : defaultYuPrefs.motion,
       chattiness: p.chattiness === 'brief' || p.chattiness === 'chatty' ? p.chattiness : defaultYuPrefs.chattiness,
+      look: p.look === 'tv-cart' || p.look === 'classic' ? p.look : defaultYuPrefs.look,
     }
   } catch {
     return defaultYuPrefs

@@ -1,0 +1,152 @@
+// Yu's look (Depot Board design §6.0, owner decision 2026-12-11): the TV on
+// a rolling cart by default, the Classic van selectable in Settings.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { Yu } from './Yu'
+import { YuLooksSettings } from './YuLooksSettings'
+import { YuStage } from '../components/ui'
+import { defaultYuPrefs, setYuPrefs } from './prefs'
+import { moods } from './mood'
+import { outfits } from './calendar'
+import { intersects, propBoxes, shelfSlot, yuLooks, yuProps } from './stageLayout'
+
+const NIGHT = { sky: 'night', lightNight: false } as const
+const FACE = { x: 38, y: 40, w: 64, h: 28 }
+
+beforeEach(() => localStorage.clear())
+afterEach(() => localStorage.clear())
+
+describe('the look setting', () => {
+  it('defaults to the TV cart and is stored per browser', () => {
+    expect(defaultYuPrefs.look).toBe('tv-cart')
+    const { container } = render(<Yu mood="ready" />)
+    expect(container.querySelector('svg.yu')).toHaveAttribute('data-look', 'tv-cart')
+    act(() => setYuPrefs({ look: 'classic' }))
+    expect(container.querySelector('svg.yu')).toHaveAttribute('data-look', 'classic')
+    expect(JSON.parse(localStorage.getItem('yuhaul.yu-looks')!).look).toBe('classic')
+  })
+
+  it('an unknown stored look falls back to the TV cart', () => {
+    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ look: 'spaceship' }))
+    const { container } = render(<Yu mood="ready" />)
+    expect(container.querySelector('svg.yu')).toHaveAttribute('data-look', 'tv-cart')
+  })
+
+  it('Settings offers "Yu\'s look" as a radio group with descriptions, applied at once to the stage', () => {
+    render(
+      <MemoryRouter>
+        <YuStage mood="ready" greet={false} />
+        <YuLooksSettings preview={{ outfit: 'today', sky: 'today' }} onPreviewChange={() => {}} />
+      </MemoryRouter>,
+    )
+    const group = screen.getByRole('group', { name: "Yu's look" })
+    const tv = screen.getByRole('radio', { name: 'TV cart' })
+    const classic = screen.getByRole('radio', { name: 'Classic' })
+    expect(group).toContainElement(tv)
+    expect(tv).toBeChecked()
+    expect(tv).toHaveAccessibleDescription('Yu as a TV on a rolling cart.')
+    expect(classic).toHaveAccessibleDescription('Yu as the small orange van it started as.')
+    fireEvent.click(classic)
+    expect(classic).toBeChecked()
+    expect(document.querySelector('svg.yu')).toHaveAttribute('data-look', 'classic')
+  })
+})
+
+describe('the TV cart drawing', () => {
+  const tv = (el: Element) => el.querySelector('[data-tv]')!
+
+  it('a TV with knobs and a speaker on a cart with four casters and a shelf of three parcels', () => {
+    const { container } = render(<Yu mood="ready" look="tv-cart" />)
+    expect(tv(container)).not.toBeNull()
+    expect(container.querySelectorAll('[data-knob]')).toHaveLength(2)
+    expect(container.querySelectorAll('.yu-wheel')).toHaveLength(4)
+    expect(container.querySelector('[data-shelf]')).toHaveAttribute('data-shelf', 'parcels-3')
+    expect(container.querySelectorAll('[data-shelf] [data-parcel]')).toHaveLength(3)
+    // No antennas, no headlights.
+    expect(container.querySelector('[data-headlights]')).toBeNull()
+  })
+
+  it('every mood keeps its face on the screen', () => {
+    for (const mood of moods) {
+      const { container, unmount } = render(<Yu mood={mood} look="tv-cart" />)
+      expect(tv(container).querySelector(`[data-face="${mood}"]`), mood).not.toBeNull()
+      unmount()
+    }
+  })
+
+  it('hauling: the TV tilts −3° on the cart and the casters spin', () => {
+    const { container } = render(<Yu mood="hauling" look="tv-cart" />)
+    expect(tv(container)).toHaveAttribute('transform', 'rotate(-3 70 76)')
+    expect(container.querySelectorAll('.yu-wheel.yu-spin')).toHaveLength(4)
+    const calm = render(<Yu mood="ready" look="tv-cart" />)
+    expect(tv(calm.container)).not.toHaveAttribute('transform')
+  })
+
+  it('at night the screen glows (not when offline); Yu is not asleep', () => {
+    const { container } = render(<Yu mood="ready" look="tv-cart" sky={NIGHT} />)
+    expect(container.querySelector('[data-screen-glow]')).not.toBeNull()
+    expect(container.querySelector('[data-face="ready"]')).not.toBeNull()
+    const off = render(<Yu mood="offline" look="tv-cart" sky={NIGHT} />)
+    expect(off.container.querySelector('[data-screen-glow]')).toBeNull()
+    const day = render(<Yu mood="ready" look="tv-cart" />)
+    expect(day.container.querySelector('[data-screen-glow]')).toBeNull()
+  })
+
+  it('out of fuel: the screen dims with five static lines', () => {
+    const { container } = render(<Yu mood="out-of-fuel" look="tv-cart" />)
+    expect(container.querySelector('[data-screen]')).toHaveAttribute('fill', '#d9d2c8')
+    expect(container.querySelector('[data-static]')!.getAttribute('d')!.match(/M/g)).toHaveLength(5)
+    const ready = render(<Yu mood="ready" look="tv-cart" />)
+    expect(ready.container.querySelector('[data-static]')).toBeNull()
+  })
+
+  it('Hauls pages put five parcels on the shelf, hands free', () => {
+    const { container } = render(<Yu mood="ready" look="tv-cart" prop="parcels" />)
+    expect(container.querySelector('[data-shelf]')).toHaveAttribute('data-shelf', 'parcels-5')
+    expect(container.querySelectorAll('[data-shelf] [data-parcel]')).toHaveLength(5)
+    expect(container.querySelector('g[data-prop="parcels"]')).toBeNull()
+  })
+
+  it('Settings: the toolbox stands on the shelf, the wrench stays in the left hand', () => {
+    const { container } = render(<Yu mood="ready" look="tv-cart" prop="workshop" />)
+    expect(container.querySelector('[data-shelf]')).toHaveAttribute('data-shelf', 'toolbox')
+    expect(container.querySelector('[data-shelf] [data-toolbox]')).not.toBeNull()
+    expect(container.querySelector('g[data-prop="workshop"] .yu-wrench')).not.toBeNull()
+    expect(container.querySelector('g[data-prop="workshop"] [data-toolbox]')).toBeNull()
+  })
+
+  it('Classic is the first van: body, headlights at night, two wheels, props in hand', () => {
+    const { container } = render(<Yu mood="ready" look="classic" sky={NIGHT} prop="workshop" />)
+    expect(container.querySelector('[data-tv]')).toBeNull()
+    expect(container.querySelector('[data-shelf]')).toBeNull()
+    expect(container.querySelector('[data-headlights]')).not.toBeNull()
+    expect(container.querySelectorAll('.yu-wheel')).toHaveLength(2)
+    expect(container.querySelector('g[data-prop="workshop"] [data-toolbox]')).not.toBeNull()
+  })
+})
+
+describe("the shelf slot in Yu's box (§6.0, §7)", () => {
+  it('shelf props stay inside the shelf slot and clear of the face', () => {
+    for (const prop of ['parcels', 'workshop'] as const) {
+      const [, , shelf] = prop === 'workshop' ? propBoxes(prop, 'tv-cart') : [null, null, propBoxes(prop, 'tv-cart')[0]]
+      expect(shelf.x >= shelfSlot.x && shelf.x + shelf.w <= shelfSlot.x + shelfSlot.w, prop).toBe(true)
+      expect(intersects(shelf, FACE)).toBe(false)
+    }
+  })
+
+  it('every prop has boxes for both looks; Classic matches the first drawing', () => {
+    expect(yuLooks).toEqual(['tv-cart', 'classic'])
+    for (const prop of yuProps) for (const look of yuLooks) expect(propBoxes(prop, look).length, `${prop} ${look}`).toBeGreaterThan(0)
+    expect(propBoxes('parcels', 'classic')[0].x).toBe(2)
+  })
+
+  it('outfits keep their place on both looks', () => {
+    for (const look of yuLooks)
+      for (const outfit of outfits) {
+        const { container, unmount } = render(<Yu mood="ready" look={look} outfit={outfit} />)
+        expect(container.querySelector(`[data-outfit="${outfit}"]:not(svg)`), `${look} ${outfit}`).not.toBeNull()
+        unmount()
+      }
+  })
+})
