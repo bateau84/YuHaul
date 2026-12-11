@@ -763,11 +763,7 @@ func TestReconcileDoesNotStarveWriters(t *testing.T) {
 	var begins, commitEnds []time.Time
 	var sizes []int
 	metadata.SetTestHooks(t, metadata.TestHooks{
-		Begin: func(ctx context.Context, c *sql.Conn) error {
-			begins = append(begins, time.Now())
-			_, err := c.ExecContext(ctx, "BEGIN IMMEDIATE")
-			return err
-		},
+		BeforeBegin: func() { begins = append(begins, time.Now()) },
 		BeforeCommit: func(b metadata.ReconcileStats) error {
 			sizes = append(sizes, b.Added+b.Purged+b.OrphansRemoved)
 			if n := len(sizes) - 1; n == slow1 || n == slow2 {

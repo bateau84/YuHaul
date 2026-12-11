@@ -49,9 +49,11 @@ END;`
 // RecreateSearchIndex atomically discards and recreates the derived index.
 // Its caller must reconcile the index before treating it as ready.
 func RecreateSearchIndex(ctx context.Context, db *sql.DB) (err error) {
-	conn, err := db.Conn(ctx)
+	// The wait for the lock honours ctx (ADR-046); BeginImmediate cleans up
+	// after itself when it fails.
+	conn, _, err := BeginImmediate(ctx, db, WriterWait{Op: "search_index_recreate"})
 	if err != nil {
-		return fmt.Errorf("acquire search index connection: %w", err)
+		return fmt.Errorf("begin search index transaction: %w", err)
 	}
 	discarded := false
 	defer func() {
@@ -81,9 +83,6 @@ func RecreateSearchIndex(ctx context.Context, db *sql.DB) (err error) {
 		}
 	}()
 
-	if _, err = conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
-		return fmt.Errorf("begin search index transaction: %w", err)
-	}
 	const drop = `
 DROP TRIGGER transient_metadata_search_purge_insert;
 DROP TRIGGER transient_metadata_search_purge_update;

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strconv"
 	"time"
+
+	"github.com/bateau84/YuHaul/internal/store"
 )
 
 // Store persists scheduler configuration in SQLite.
@@ -196,17 +198,14 @@ func readSnapshot(ctx context.Context, q querier) (Snapshot, error) {
 	return snap, nil
 }
 
-// beginWriteTx opens a transaction whose first statement takes SQLite's write
-// lock, before any read. Under WAL a deferred transaction that reads and then
-// upgrades fails with SQLITE_BUSY at once when another writer committed in
-// between, without waiting for busy_timeout, and could act on a stale read.
+// beginWriteTx opens a transaction that holds SQLite's write lock before any
+// read. Under WAL a deferred transaction that reads and then upgrades fails
+// with SQLITE_BUSY at once when another writer committed in between, without
+// waiting for busy_timeout, and could act on a stale read. The wait for the
+// lock honours ctx (ADR-046).
 func (s *Store) beginWriteTx(ctx context.Context) (*sql.Tx, error) {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, _, err := store.BeginWriterTx(ctx, ctx, s.db, store.WriterWait{Op: "scheduler_settings"})
 	if err != nil {
-		return nil, fmt.Errorf("scheduler: begin transaction: %w", err)
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE scheduler_settings SET value = value WHERE 0`); err != nil {
-		_ = tx.Rollback()
 		return nil, fmt.Errorf("scheduler: take write lock: %w", err)
 	}
 	return tx, nil

@@ -544,7 +544,7 @@ func collectRows(ctx context.Context, x dbx, after string, limit int) ([]LocalRo
 // transaction boundaries without sleeping.
 type testHooks struct {
 	beforeCommit func(ReconcileStats) error
-	begin        func(ctx context.Context, c *sql.Conn) error
+	beforeBegin  func() // called just before store.BeginImmediate
 	rollback     func(ctx context.Context, c *sql.Conn) error
 	commit       func(ctx context.Context, c *sql.Conn) error
 }
@@ -556,10 +556,11 @@ var hooks testHooks
 // COMMIT. fn must not leave the transaction open. It returns nil only after a
 // successful COMMIT.
 //
-// Cleanup is armed before BEGIN, because cancellation can fail a statement that
-// SQLite did execute. On any exit without a confirmed COMMIT it rolls back on
-// the same connection under a fresh bounded context. If closure cannot be
-// confirmed the physical connection is discarded rather than pooled.
+// store.BeginImmediate takes the lock; its wait honours ctx (ADR-046) and it
+// cleans up after itself when it fails. Once the lock is held, on any exit
+// without a confirmed COMMIT this rolls back on the same connection under a
+// fresh bounded context. If closure cannot be confirmed the physical
+// connection is discarded rather than pooled.
 func inWriteTx(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) error {
 	_, _, err := inWriteTxHeld(ctx, db, fn)
 	return err
@@ -571,9 +572,12 @@ func inWriteTx(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) erro
 // the lock is not included. Both are zero when BEGIN failed; commit is zero
 // when fn failed.
 func inWriteTxHeld(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) (work, commit time.Duration, err error) {
-	conn, err := db.Conn(ctx)
+	if hooks.beforeBegin != nil {
+		hooks.beforeBegin()
+	}
+	conn, _, err := store.BeginImmediate(ctx, db, store.WriterWait{Op: "search_index"})
 	if err != nil {
-		return 0, 0, fmt.Errorf("metadata: acquire search index connection: %w", err)
+		return 0, 0, fmt.Errorf("metadata: begin search index transaction: %w", err)
 	}
 	discarded := false
 	defer func() {
@@ -608,14 +612,6 @@ func inWriteTxHeld(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) 
 		}
 	}()
 
-	if hooks.begin != nil {
-		err = hooks.begin(ctx, conn)
-	} else {
-		_, err = conn.ExecContext(ctx, "BEGIN IMMEDIATE")
-	}
-	if err != nil {
-		return 0, 0, fmt.Errorf("metadata: begin search index transaction: %w", err)
-	}
 	lockedAt := time.Now()
 	if err = fn(conn); err != nil {
 		return time.Since(lockedAt), 0, err

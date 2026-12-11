@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/bateau84/YuHaul/internal/quota"
+	"github.com/bateau84/YuHaul/internal/store"
 )
 
 const playlistInsert = "playlist_insert"
@@ -141,14 +142,11 @@ func (s *Store) ClaimPlaylistSend(ctx context.Context, c PlaylistSendClaim, now 
 	if c.DecisionRunID == c.RunID {
 		c.DecisionRunID = 0
 	}
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginWriterTx(ctx)
 	if err != nil {
-		return "", nil, fmt.Errorf("beginning playlist claim: %w", err)
-	}
-	defer tx.Rollback()
-	if err := reserveWriter(ctx, tx); err != nil {
 		return "", nil, err
 	}
+	defer tx.Rollback()
 	var runType, status string
 	var authVersion, mutationSafetyVersion int
 	var stopRequested, dispatchStop sql.NullString
@@ -246,29 +244,28 @@ AND EXISTS (SELECT 1 FROM json_each(cv.snapshot, '$.routes') route,
 	return PlaylistClaimed, &PlaylistSendGuard{PlaylistSendClaim: c, PreparedAt: prepared}, nil
 }
 
-// reserveWriter takes SQLite's writer lock before any read. A deferred
-// read-then-write transaction otherwise fails with SQLITE_BUSY_SNAPSHOT when
-// another connection (for example StopRun) commits between its first read and
-// its first write; a known success record must not be lost that way.
-func reserveWriter(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, `UPDATE run SET id = id WHERE id = -1`); err != nil {
-		return fmt.Errorf("reserving writer: %w", err)
+// beginWriterTx opens a transaction that holds SQLite's writer lock before any
+// read. A deferred read-then-write transaction otherwise fails with
+// SQLITE_BUSY_SNAPSHOT when another connection (for example StopRun) commits
+// between its first read and its first write; a known success record must not
+// be lost that way. The wait for the lock honours ctx (ADR-046).
+func (s *Store) beginWriterTx(ctx context.Context) (*sql.Tx, error) {
+	tx, _, err := store.BeginWriterTx(ctx, ctx, s.db, store.WriterWait{Op: "playlist_guard"})
+	if err != nil {
+		return nil, fmt.Errorf("reserving writer: %w", err)
 	}
-	return nil
+	return tx, nil
 }
 
 // ResolvePlaylistSend atomically writes conclusive action evidence and removes
 // the exact guard owned by this live receipt. Unknown outcomes are deliberately
 // not resolvable by this operation.
 func (s *Store) ResolvePlaylistSend(ctx context.Context, g PlaylistSendGuard, outcome ActionOutcome, reason *string, attemptedAt *time.Time) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	tx, err := s.beginWriterTx(ctx)
 	if err != nil {
-		return fmt.Errorf("beginning playlist resolution: %w", err)
-	}
-	defer tx.Rollback()
-	if err := reserveWriter(ctx, tx); err != nil {
 		return err
 	}
+	defer tx.Rollback()
 	if err := s.ResolvePlaylistSendTx(ctx, tx, g, outcome, reason, attemptedAt); err != nil {
 		return err
 	}

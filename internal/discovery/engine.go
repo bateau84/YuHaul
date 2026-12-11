@@ -25,6 +25,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/queue"
 	"github.com/bateau84/YuHaul/internal/quota"
 	"github.com/bateau84/YuHaul/internal/state"
+	"github.com/bateau84/YuHaul/internal/store"
 	"github.com/bateau84/YuHaul/internal/titlekey"
 	"github.com/bateau84/YuHaul/internal/youtube"
 
@@ -120,22 +121,15 @@ func NewEngine(auth TokenProvider, machine *state.Machine, ledger *quota.Ledger,
 	return e
 }
 
-// beginWriteTx opens a writer transaction and takes SQLite's write lock with
-// its first statement. A page transaction reads (the authoritative existence
-// check) before it writes; under WAL a deferred transaction that reads first
-// and then upgrades fails with SQLITE_BUSY at once when another writer
-// commits in between, without waiting for busy_timeout (ARS-020 §10.5, R9).
-// A no-op UPDATE acquires the lock up front, so busy_timeout applies.
+// beginWriteTx opens a writer transaction that already holds SQLite's write
+// lock. A page transaction reads (the authoritative existence check) before it
+// writes; under WAL a deferred transaction that reads first and then upgrades
+// fails with SQLITE_BUSY at once when another writer commits in between,
+// without waiting for busy_timeout (ARS-020 §10.5, R9). Taking the lock up
+// front avoids that; the wait honours ctx (ADR-046).
 func (e *Engine) beginWriteTx(ctx context.Context) (*sql.Tx, error) {
-	tx, err := e.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE channel SET total_discovered = total_discovered WHERE 0;`); err != nil {
-		_ = tx.Rollback()
-		return nil, err
-	}
-	return tx, nil
+	tx, _, err := store.BeginWriterTx(ctx, ctx, e.db, store.WriterWait{Op: "discovery_page", Logger: e.logger})
+	return tx, err
 }
 
 func (e *Engine) defaultClientFactory(ctx context.Context, token *oauth2.Token, recorder youtube.CostRecorder) *youtube.Client {
