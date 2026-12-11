@@ -136,7 +136,7 @@ Accurate copy says, in the designer's words: videos it finds but can't check or 
 - **Negative.** Grouping playlist refreshes uses a time-gap rule (ARS-026 §4.4): two refresh presses less than 2 minutes apart show as one refresh. A refresh has no stored identity; adding one is a ledger change not justified for this page.
 - **Residual bias.** Failed hauls stay counted, as the design says, although they also stopped early; a run of them pulls `min` and the median down. (Stopped hauls were left out on 2026-12-11.) **Revisit** with the designer if the owner sees `fits` for a haul that ran out.
 - **Neutral.** The estimate ignores what a haul running right now will still spend, and assumes the next haul resembles recent ones. It says "should fit", never "will fit".
-- **Revisit** the indexing if the measured response time exceeds the target in ARS-026 §6 on a production-size ledger: add the covering index then, not before. **Revisit** the estimate rule if the owner reports a `fits` that ran out, using the response's `estimate` fields from that day.
+- **Revisit** the indexing only if production shows a need: the slow-read WARN of ARS-026 §6 recurring on a host that is not overloaded, or a production-shaped measurement above its 300 ms CPU target. Add the covering index then, not before. *(2026-12-11, PR #44 review finding 9: the timing target was redefined as CPU time on a production-shaped ledger, with a scale check on the worst-case synthetic one. Wall time on a shared host measured load, not the endpoint.)* **Revisit** the estimate rule if the owner reports a `fits` that ran out, using the response's `estimate` fields from that day.
 
 ## Confirmation
 
