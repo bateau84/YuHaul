@@ -1,0 +1,231 @@
+// Where everything stands on the Yu stage (Depot Board design §7, 2026-12-11):
+// four zones that never overlap at any width.
+//   1. Yu's box: the 140 × 110 drawing at the bottom left. Left hand x 0–24,
+//      right hand x 117–140, mood extras above the right hand.
+//   2. The scenery slot: bottom right, standing on the ground line.
+//   3. The sky corner: Pause in the corner, moon or sun to its left, bats left
+//      of the moon.
+//   4. Sky and ground textures behind everything.
+// The stage and the scene read their sizes from here (as CSS variables), and
+// the zone test checks the same numbers, so the drawing and the check agree.
+import type { CSSProperties } from 'react'
+import type { Outfit } from './calendar'
+import type { Mood } from './mood'
+import type { SkyState } from './sky'
+
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+export function intersects(a: Box, b: Box): boolean {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+}
+
+// Viewport widths the design checks (§7 checks).
+export const STAGE_WIDTHS = [1280, 1024, 768, 360, 320] as const
+// The stage's own layout switches at the same breakpoint as yu.css.
+export const PHONE_MAX = 1023
+
+interface Metrics {
+  pad: number
+  gap: number
+  minHeight: number
+  yuWidth: number
+  // Scenery slot, measured from the stage's right and bottom edges.
+  slot: { w: number; h: number; right: number; bottom: number; scale: number; gap: number }
+  // The talk column's right margin while a set piece is shown.
+  talkMargin: number
+}
+
+export const desktopMetrics: Metrics = {
+  pad: 12,
+  gap: 12,
+  minHeight: 140,
+  yuWidth: 120,
+  slot: { w: 48, h: 56, right: 16, bottom: 20, scale: 1, gap: 4 },
+  talkMargin: 64,
+}
+
+export const phoneMetrics: Metrics = {
+  pad: 8,
+  gap: 8,
+  minHeight: 96,
+  yuWidth: 72,
+  // 0.6 × (14 + 30) + 1.6 = 28: lantern and tree fit side by side.
+  slot: { w: 28, h: 34, right: 8, bottom: 12, scale: 0.6, gap: 1.6 },
+  talkMargin: 36,
+}
+
+// Sky corner (yu.css .yu-celestial, .yu-stage__pause).
+const PAUSE = 28
+const CELESTIAL = 28
+const CELESTIAL_RIGHT = 64
+const CELESTIAL_TOP = 0.12
+const BATS = { w: 40, h: 16, top: 8, clearance: 8 }
+
+// ---- Set pieces (§6.4 scene extras, §7 scenery slot) ----------------------
+
+export type SetPieceId = 'lantern' | 'tree' | 'bonfire' | 'pumpkin'
+
+// Desktop size in CSS px; phones draw the same at the slot's scale.
+export const setPieceSizes: Record<SetPieceId, { w: number; h: number }> = {
+  lantern: { w: 14, h: 22 },
+  tree: { w: 30, h: 48 },
+  bonfire: { w: 26, h: 26 },
+  pumpkin: { w: 24, h: 22 },
+}
+
+export interface SetPiece {
+  id: SetPieceId
+  // Bulbs and flames are lit at dusk and night.
+  lit: boolean
+}
+
+// Left to right, as they stand in the slot. At most two, together no wider
+// than the slot.
+export function setPiecesFor(outfit: Outfit | null, sky: SkyState, solstice: boolean): SetPiece[] {
+  const dark = sky.sky === 'dusk' || sky.sky === 'night'
+  switch (outfit) {
+    case 'christmas':
+      return solstice ? [{ id: 'lantern', lit: true }, { id: 'tree', lit: dark }] : [{ id: 'tree', lit: dark }]
+    case 'midsummer':
+      return dark ? [{ id: 'bonfire', lit: true }] : []
+    case 'halloween':
+      return [{ id: 'pumpkin', lit: dark }]
+    default:
+      return []
+  }
+}
+
+// ---- Yu's box (drawing coordinates, 140 × 110) ----------------------------
+
+// One page prop per page (§7): left hand clipboard … map, right hand
+// magnifier and binoculars.
+export const yuProps = ['clipboard', 'clipboard-pencil', 'parcels', 'magnifier', 'binoculars', 'mirror', 'map'] as const
+export type YuProp = (typeof yuProps)[number]
+
+const propBoxes: Record<YuProp, Box> = {
+  clipboard: { x: 2, y: 41, w: 20, h: 31 },
+  'clipboard-pencil': { x: 2, y: 41, w: 22, h: 37 },
+  parcels: { x: 2, y: 46, w: 22, h: 38 },
+  mirror: { x: 1.5, y: 41.5, w: 21, h: 44 },
+  map: { x: 0, y: 44, w: 24, h: 31 },
+  magnifier: { x: 115.5, y: 37.5, w: 24.5, h: 28.5 },
+  binoculars: { x: 118, y: 40, w: 20, h: 16 },
+}
+
+export function propBox(prop: YuProp): Box {
+  return propBoxes[prop]
+}
+
+// Including the room each part moves through when animated.
+export function moodExtraBox(mood: Mood): Box[] {
+  switch (mood) {
+    case 'out-of-fuel':
+      return [{ x: 110, y: -1, w: 18, h: 27 }]
+    case 'stuck':
+      return [{ x: 116, y: 10, w: 11, h: 17 }]
+    case 'ill':
+      return [{ x: 110, y: 0, w: 20, h: 34 }]
+    case 'proud':
+      return [
+        { x: 9, y: 26, w: 14, h: 14 },
+        { x: 120, y: 20, w: 10, h: 11.2 },
+      ]
+    case 'hauling':
+      // Speed lines low behind Yu, under any left-hand prop; Lively's are longer.
+      return [{ x: 0, y: 86.5, w: 24, h: 15 }]
+    default:
+      return []
+  }
+}
+
+// Outfit parts that stick out from the body, with their Lively swing.
+export function outfitBoxes(outfit: Outfit | null): Box[] {
+  switch (outfit) {
+    case 'christmas':
+      return [{ x: 94, y: 5, w: 15, h: 30 }]
+    case 'spring':
+      return [{ x: 83, y: 7, w: 18, h: 22 }]
+    case 'may17':
+      return [
+        { x: 35, y: 3, w: 27, h: 18 },
+        { x: 93, y: 71, w: 14, h: 10 },
+      ]
+    case 'autumn':
+      return [{ x: 104, y: 76, w: 12, h: 21 }]
+    default:
+      return []
+  }
+}
+
+// ---- The whole stage in CSS px --------------------------------------------
+
+// Page chrome around the stage, an upper bound so the check uses a stage at
+// least as narrow as the real one.
+const CHROME = { phone: 40, desktop: 96 }
+
+export interface StageLayout {
+  width: number
+  yu: Box
+  talk: Box
+  pause: Box
+  celestial: Box | null
+  bats: Box | null
+  slot: Box
+  pieces: Array<{ id: SetPieceId; box: Box }>
+}
+
+export function layoutStage(viewport: number, pieces: SetPiece[], sky: SkyState, outfit: Outfit | null): StageLayout {
+  const phone = viewport <= PHONE_MAX
+  const m = phone ? phoneMetrics : desktopMetrics
+  const W = viewport - (phone ? CHROME.phone : CHROME.desktop)
+  const H = m.minHeight
+  const yuH = (m.yuWidth * 110) / 140
+  const yu = { x: m.pad, y: H - m.pad - yuH, w: m.yuWidth, h: yuH }
+  const talkX = m.pad + m.yuWidth + m.gap
+  const margin = pieces.length > 0 ? m.talkMargin : 0
+  const talk = { x: talkX, y: m.pad, w: W - m.pad - margin - talkX, h: H - 2 * m.pad }
+  const pause = { x: W - m.pad - PAUSE, y: m.pad, w: PAUSE, h: PAUSE }
+  const darkNight = sky.sky === 'night' && !sky.lightNight
+  const sunUp = sky.sky === 'morning' || sky.sky === 'day'
+  const celestial = darkNight || sunUp ? { x: W - CELESTIAL_RIGHT - CELESTIAL, y: CELESTIAL_TOP * H, w: CELESTIAL, h: CELESTIAL } : null
+  const bats =
+    outfit === 'halloween' && sky.sky === 'night'
+      ? { x: W - CELESTIAL_RIGHT - CELESTIAL - BATS.clearance - BATS.w, y: BATS.top, w: BATS.w, h: BATS.h }
+      : null
+  const s = m.slot
+  const slot = { x: W - s.right - s.w, y: H - s.bottom - s.h, w: s.w, h: s.h }
+  // Right-aligned, standing on the slot's floor.
+  let right = slot.x + slot.w
+  const placed: StageLayout['pieces'] = []
+  for (const p of [...pieces].reverse()) {
+    const size = setPieceSizes[p.id]
+    const w = size.w * s.scale
+    const h = size.h * s.scale
+    placed.unshift({ id: p.id, box: { x: right - w, y: slot.y + slot.h - h, w, h } })
+    right -= w + s.gap
+  }
+  return { width: W, yu, talk, pause, celestial, bats, slot, pieces: placed }
+}
+
+// CSS variables the stage sets so yu.css draws the zones from these numbers.
+export const stageZoneVars = {
+  '--yu-slot-w-desktop': `${desktopMetrics.slot.w}px`,
+  '--yu-slot-h-desktop': `${desktopMetrics.slot.h}px`,
+  '--yu-slot-right-desktop': `${desktopMetrics.slot.right}px`,
+  '--yu-slot-bottom-desktop': `${desktopMetrics.slot.bottom}px`,
+  '--yu-slot-scale-desktop': String(desktopMetrics.slot.scale),
+  '--yu-slot-gap-desktop': `${desktopMetrics.slot.gap}px`,
+  '--yu-talk-margin-desktop': `${desktopMetrics.talkMargin}px`,
+  '--yu-slot-w-phone': `${phoneMetrics.slot.w}px`,
+  '--yu-slot-h-phone': `${phoneMetrics.slot.h}px`,
+  '--yu-slot-right-phone': `${phoneMetrics.slot.right}px`,
+  '--yu-slot-bottom-phone': `${phoneMetrics.slot.bottom}px`,
+  '--yu-slot-scale-phone': String(phoneMetrics.slot.scale),
+  '--yu-slot-gap-phone': `${phoneMetrics.slot.gap}px`,
+  '--yu-talk-margin-phone': `${phoneMetrics.talkMargin}px`,
+} as CSSProperties

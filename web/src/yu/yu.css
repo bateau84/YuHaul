@@ -18,6 +18,21 @@
 @keyframes yu-fall { from { transform: translateY(-10px); } to { transform: translateY(140px); } }
 @keyframes yu-leaf { 0% { transform: translate(0, -10px) rotate(0); } 100% { transform: translate(30px, 140px) rotate(320deg); } }
 @keyframes yu-flicker { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.85); } }
+/* Lively (§8): flourishes play once; soft parts swing further. */
+@keyframes yu-flourish-hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-6px); } }
+@keyframes yu-flourish-double-hop { 0%, 50%, 100% { transform: translateY(0); } 22%, 72% { transform: translateY(-6px); } }
+@keyframes yu-flourish-look { 0%, 100% { transform: translateX(0); } 20%, 45% { transform: translateX(-2px); } 60%, 85% { transform: translateX(2px); } }
+@keyframes yu-flourish-bump { 0%, 100% { transform: translateY(0) rotate(0); } 35% { transform: translateY(-2px) rotate(-1deg); } 70% { transform: translateY(1px) rotate(0.5deg); } }
+@keyframes yu-pom-lively { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
+@keyframes yu-flutter { 0%, 100% { transform: skewY(0); } 50% { transform: skewY(-6deg); } }
+@keyframes yu-scarf-flutter { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(8deg); } }
+@keyframes yu-soft-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes yu-speed-long { 0% { transform: translateX(0) scaleX(1.2); opacity: 0.9; } 100% { transform: translateX(-4px) scaleX(1.2); opacity: 0.2; } }
+@keyframes yu-rise { from { transform: translate(0, 40px); opacity: 0; } 20% { opacity: 0.9; } to { transform: translate(24px, -90px); opacity: 0; } }
+@keyframes yu-glow { 0%, 100% { opacity: 0; } 50% { opacity: 0.9; } }
+@keyframes yu-cloud { from { transform: translateX(-20%); } to { transform: translateX(100%); } }
+@keyframes yu-shoot { 0% { transform: translate(0, 0) rotate(-25deg); opacity: 0; } 0.5% { opacity: 1; } 3% { transform: translate(-90px, 40px) rotate(-25deg); opacity: 0; } 100% { transform: translate(-90px, 40px) rotate(-25deg); opacity: 0; } }
+@keyframes yu-flap { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.6); } }
 
 .yu--animated .yu-breathe { animation: yu-breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
 .yu--animated .yu-breathe-slow { animation: yu-breathe 5s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
@@ -35,10 +50,27 @@
 .yu--animated .yu-pom { animation: yu-pom 3.2s ease-in-out infinite; transform-origin: 0% 100%; transform-box: fill-box; }
 .yu--animated .yu-speed { animation: yu-speed 1.2s linear infinite; }
 
+/* ---- Lively additions (§8) ----
+   Flourishes play once (they are not cycles, so the 1.2 s flash floor does
+   not apply); data-flourish is only set while one plays. */
+.yu--animated[data-flourish='hop'] .yu-actor { animation: yu-flourish-hop 0.5s ease-out 1; }
+.yu--animated[data-flourish='double-hop'] .yu-actor { animation: yu-flourish-double-hop 1s ease-out 1; }
+.yu--animated[data-flourish='bump'] .yu-actor { animation: yu-flourish-bump 0.4s ease-out 1; }
+.yu--animated[data-flourish='look'] [data-face] { animation: yu-flourish-look 1s ease-in-out 1; }
+.yu--animated.yu--lively .yu-pom { animation: yu-pom-lively 3.2s ease-in-out infinite; transform-origin: 0% 100%; transform-box: fill-box; }
+.yu--animated.yu--lively .yu-flag { animation: yu-flutter 1.6s ease-in-out infinite; transform-origin: 0% 50%; transform-box: fill-box; }
+.yu--animated.yu--lively .yu-scarf-end { animation: yu-scarf-flutter 1.8s ease-in-out infinite; transform-origin: 50% 0%; transform-box: fill-box; }
+.yu--animated.yu--lively .yu-soft-bob { animation: yu-soft-bob 2s ease-in-out infinite; }
+.yu--animated.yu--lively .yu-twinkle { animation: yu-twinkle 1.25s ease-in-out infinite; }
+.yu--animated.yu--lively .yu-speed { animation: yu-speed-long 1.2s linear infinite; transform-origin: 0% 50%; transform-box: fill-box; }
+
 /* ---- Scene ---- */
 .yu-scene {
   position: absolute;
   inset: 0;
+  /* Its own stacking context: nothing in the scene, not even the slot, can
+     come in front of Yu, the talk column or Pause (§7). */
+  z-index: 0;
   overflow: hidden;
   border-radius: var(--radius-panel);
 }
@@ -96,12 +128,53 @@
   transform: rotate(-4deg);
 }
 .yu-scene-svg { position: absolute; bottom: 14%; }
+/* Halloween bats: left of the moon, never across it (§7 sky corner). */
+.yu-bats { top: 8px; right: calc(64px + 28px + 8px); bottom: auto; }
+
+/* Scenery slot (§7): bottom right, on the ground line, in front of the
+   textures. Sizes come from stageLayout.ts through the stage's variables. */
+.yu-scene-slot {
+  position: absolute;
+  z-index: 1;
+  right: var(--yu-slot-right, 16px);
+  bottom: var(--yu-slot-bottom, 20px);
+  width: var(--yu-slot-w, 48px);
+  height: var(--yu-slot-h, 56px);
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: var(--yu-slot-gap, 4px);
+}
+.yu-scene-piece { display: block; line-height: 0; width: calc(var(--w) * var(--yu-slot-scale, 1)); height: calc(var(--h) * var(--yu-slot-scale, 1)); }
+.yu-scene-piece svg { display: block; width: 100%; height: 100%; }
+
+.yu-particle--big { width: 7px; height: 7px; }
+.yu-particle--leaf.yu-particle--big { width: 10px; height: 8px; }
+.yu-ambient { position: absolute; top: 0; width: 6px; height: 6px; border-radius: 50%; }
+.yu-ambient--petal { width: 7px; height: 5px; border-radius: 0 5px; background: #ffb3d4; }
+.yu-ambient--flag { width: 5px; height: 7px; border-radius: 1px; box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.15); }
+.yu-ambient--seed { width: 6px; height: 6px; background: radial-gradient(circle, #ffffff 30%, rgba(255, 255, 255, 0.4) 60%, transparent 70%); }
+.yu-ambient--firefly { width: 4px; height: 4px; background: #f6ff8a; box-shadow: 0 0 6px 2px rgba(246, 255, 138, 0.7); opacity: 0; }
+.yu-ambient--big { width: 8px; height: 8px; }
+.yu-ambient--cloud { left: 0; width: 100%; height: 14px; background: none; border-radius: 0; }
+.yu-ambient--cloud::before { content: ''; position: absolute; left: 0; width: 40px; height: 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); box-shadow: 10px -6px 0 -1px rgba(255, 255, 255, 0.85); }
+.yu-ambient--shooting-star { top: 10%; left: 55%; width: 34px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #ffffff, rgba(255, 255, 255, 0)); opacity: 0; }
 
 .yu-scene--animated .yu-particle { animation: yu-fall 7s linear infinite; }
 .yu-scene--animated .yu-particle--leaf { animation: yu-leaf 8s linear infinite; }
 .yu-scene--animated .yu-particle--confetti { animation: yu-fall 5s linear 2; }
 .yu-scene--animated .yu-star { animation: yu-twinkle 2.5s ease-in-out infinite; }
 .yu-scene--animated .yu-bulb { animation: yu-twinkle 1.8s ease-in-out infinite; }
+.yu-scene--animated .yu-particle--slow { animation: yu-fall 10s linear infinite; }
+.yu-scene--animated .yu-particle--leaf.yu-particle--slow { animation: yu-leaf 11s linear infinite; }
+.yu-scene--animated .yu-ambient--petal { animation: yu-leaf 9s linear infinite; }
+.yu-scene--animated .yu-ambient--flag { animation: yu-leaf 12s linear infinite; }
+.yu-scene--animated .yu-ambient--slow.yu-ambient--petal { animation: yu-leaf 12s linear infinite; }
+.yu-scene--animated .yu-ambient--seed { animation: yu-rise 12s linear infinite; }
+.yu-scene--animated .yu-ambient--firefly { animation: yu-glow 3.2s ease-in-out infinite; }
+.yu-scene--animated .yu-ambient--cloud { animation: yu-cloud 60s linear infinite; }
+.yu-scene--animated .yu-ambient--shooting-star { animation: yu-shoot 20s linear infinite; }
+.yu-scene--animated .yu-bats--flap { animation: yu-flap 1.4s ease-in-out infinite; transform-origin: 50% 50%; }
 .yu-scene--animated .yu-flame { animation: yu-flicker 1.4s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
 
 /* ---- Stage ---- */
@@ -116,6 +189,18 @@
   border-radius: var(--radius-panel);
   box-shadow: 0 2px 0 var(--shelf);
 }
+.yu-stage {
+  --yu-slot-w: var(--yu-slot-w-desktop);
+  --yu-slot-h: var(--yu-slot-h-desktop);
+  --yu-slot-right: var(--yu-slot-right-desktop);
+  --yu-slot-bottom: var(--yu-slot-bottom-desktop);
+  --yu-slot-scale: var(--yu-slot-scale-desktop);
+  --yu-slot-gap: var(--yu-slot-gap-desktop);
+  --yu-talk-margin: var(--yu-talk-margin-desktop);
+}
+/* While a set piece stands in the slot, the talk column keeps clear of it,
+   however long a bubble wraps (§7). Pause stays in the corner. */
+.yu-stage--slot .yu-stage__talk { padding-right: var(--yu-talk-margin); }
 .yu-stage__yu { position: relative; flex-shrink: 0; line-height: 0; }
 .yu-stage__talk {
   position: relative;
@@ -187,6 +272,17 @@
 
 @media (max-width: 1023px) {
   .yu-stage { min-height: 96px; padding: 8px; gap: 8px; }
+  .yu-stage {
+    --yu-slot-w: var(--yu-slot-w-phone);
+    --yu-slot-h: var(--yu-slot-h-phone);
+    --yu-slot-right: var(--yu-slot-right-phone);
+    --yu-slot-bottom: var(--yu-slot-bottom-phone);
+    --yu-slot-scale: var(--yu-slot-scale-phone);
+    --yu-slot-gap: var(--yu-slot-gap-phone);
+    --yu-talk-margin: var(--yu-talk-margin-phone);
+  }
+  /* Lively on phones: about 8 particles of a kind. */
+  .yu-particle--extra, .yu-ambient--extra { display: none; }
   .yu-stage__yu svg { width: 72px; height: auto; }
   /* About 96 px high (§7): compact label and bubble on phones. */
   .yu-stage__talk { gap: 4px; }
