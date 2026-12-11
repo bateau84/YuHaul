@@ -46,9 +46,18 @@ describe('focus-on-dark ring on the board surfaces (§10.2)', () => {
   })
 
   it('a second link in a row (see why →) keeps its own outside ring, so Tab between the two links moves the ring', () => {
-    // Only the row-header cell's control is folded into the row ring.
-    expect(hasBlock).not.toMatch(/\.ui-board__row :focus-visible/)
-    expect(hasBlock).not.toMatch(/\.ui-board__row td :focus-visible/)
+    const rules = (block: string) =>
+      [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: m[1].split(',').map((x) => x.trim()), decl: m[2] }))
+    // No rule, in either block, removes the ring of a link in a td.
+    for (const block of [base, hasBlock]) {
+      for (const r of rules(block).filter((r) => /outline:\s*none/.test(r.decl))) {
+        expect(r.selectors).not.toContain('.ui-board__row :focus-visible')
+        expect(r.selectors).not.toContain('.ui-board__row td :focus-visible')
+      }
+    }
+    // The row ring follows only the row-header cell's control.
+    const ring = rules(hasBlock).find((r) => /outline-offset:\s*-2px/.test(r.decl))!
+    expect(ring.selectors.filter((x) => x.startsWith('.ui-board__row'))).toEqual(['.ui-board__row:has(th :focus-visible)'])
     expect(rule(base, '.ui-board :focus-visible')).toMatch(outside)
   })
 
