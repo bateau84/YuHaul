@@ -134,7 +134,7 @@ func TestHandleOverviewSlowWarnsOnceWithSafeKeysAndLeavesBodyUnchanged(t *testin
 	assert.Equal(t, plain.Body.String(), rec.Body.String())
 	var body map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-	assert.ElementsMatch(t, []string{"last_run", "runs_today", "quota", "error_count", "deferred_count"}, keysOf(body))
+	assert.ElementsMatch(t, []string{"last_run", "runs_today", "quota", "error_count", "deferred_count", "schedule_status"}, keysOf(body))
 	assert.NotContains(t, rec.Body.String(), "timings")
 	assert.NotContains(t, rec.Body.String(), "_ms")
 }

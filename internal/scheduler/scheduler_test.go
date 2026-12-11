@@ -31,7 +31,7 @@ func openTestDB(t *testing.T) *sql.DB {
 }
 
 func TestParseSchedule_Interval(t *testing.T) {
-	p, err := ParseSchedule("@every 30m")
+	p, err := ParseSchedule("@every 30m", time.UTC)
 	require.NoError(t, err)
 
 	now := time.Date(2026, 9, 9, 10, 0, 0, 0, time.UTC)
@@ -41,7 +41,7 @@ func TestParseSchedule_Interval(t *testing.T) {
 }
 
 func TestParseSchedule_CronExact(t *testing.T) {
-	p, err := ParseSchedule("0 9 * * *")
+	p, err := ParseSchedule("0 9 * * *", time.UTC)
 	require.NoError(t, err)
 
 	now := time.Date(2026, 9, 9, 10, 0, 0, 0, time.UTC)
@@ -51,7 +51,7 @@ func TestParseSchedule_CronExact(t *testing.T) {
 }
 
 func TestParseSchedule_CronStep(t *testing.T) {
-	p, err := ParseSchedule("0 */6 * * *")
+	p, err := ParseSchedule("0 */6 * * *", time.UTC)
 	require.NoError(t, err)
 
 	now := time.Date(2026, 9, 9, 10, 0, 0, 0, time.UTC)
@@ -61,11 +61,11 @@ func TestParseSchedule_CronStep(t *testing.T) {
 }
 
 func TestParseSchedule_Invalid(t *testing.T) {
-	_, err := ParseSchedule("")
+	_, err := ParseSchedule("", time.UTC)
 	require.Error(t, err)
-	_, err = ParseSchedule("0 9 * *")
+	_, err = ParseSchedule("0 9 * *", time.UTC)
 	require.Error(t, err)
-	_, err = ParseSchedule("@every")
+	_, err = ParseSchedule("@every", time.UTC)
 	require.Error(t, err)
 }
 
@@ -239,7 +239,8 @@ func (e *clockEnv) restart(startAt string) {
 	e.sch = NewScheduler(e.store, e.pipeline, e.state,
 		WithLogger(slog.New(slog.NewJSONHandler(e.logs, nil))),
 		WithTickInterval(time.Hour),
-		WithClock(e.clockNow))
+		WithClock(e.clockNow),
+		WithServerLocation(time.UTC))
 	require.NoError(e.t, e.sch.Start(context.Background()))
 	e.t.Cleanup(e.sch.Stop)
 }
@@ -288,7 +289,8 @@ func newClockEnv(t *testing.T, expr, startAt string, priorRuns ...string) *clock
 	e.sch = NewScheduler(store, e.pipeline, e.state,
 		WithLogger(slog.New(slog.NewJSONHandler(e.logs, nil))),
 		WithTickInterval(time.Hour),
-		WithClock(e.clockNow))
+		WithClock(e.clockNow),
+		WithServerLocation(time.UTC))
 	require.NoError(t, e.sch.Start(ctx))
 	t.Cleanup(e.sch.Stop)
 	return e
