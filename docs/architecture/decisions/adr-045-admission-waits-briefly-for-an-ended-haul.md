@@ -1,12 +1,12 @@
 ---
 type: decision
-title: ADR-044 — Admission Waits Briefly for a Haul That Has Already Ended
+title: ADR-045 — Admission Waits Briefly for a Haul That Has Already Ended
 description: Haul Now, Discard, Mark as ended and Requeue are refused as production_run_active only while a haul is genuinely working; when the production lock's holder has already committed its terminal state, they wait up to 2 seconds for the lock instead of refusing. A production gate records its holder's run and an ended mark set by every terminal writer after its commit.
 tags: [architecture, decision, runs, manual, concurrency, admission, run-now, defect]
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-11. Not implemented. It refines the refusal rule of [ADR-022](adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) Decision 2. The exact contract and tests are in [ARS-013 §2.2.1](../spec/ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-044).
+**Status:** accepted technical decision, 2026-12-11. Not implemented. It refines the refusal rule of [ADR-022](adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) Decision 2. The exact contract and tests are in [ARS-013 §2.2.1](../spec/ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).
 
 ## Decision
 
