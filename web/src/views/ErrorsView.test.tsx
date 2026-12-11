@@ -49,6 +49,42 @@ describe('ErrorsView', () => {
     await waitFor(() => expect(dismiss).toHaveBeenCalledWith(427))
   })
 
+  // BR-048: a label after each list heading that shows titles, and Watch on YouTube per video.
+  it('credits YouTube on Video errors and the deferred queue, and offers each video on YouTube', async () => {
+    const entry = {
+      id: 8, video_id: 12, external_video_id: 'yt-1', video_title: 'Late Night Jazz Mix', run_id: 9,
+      error_category: 'api_error' as const, error_message: null, status: 'active' as const,
+      created_at: '2026-10-01T00:00:00Z', retry_count: 0,
+    }
+    vi.spyOn(queueApi, 'listErrors').mockResolvedValueOnce([entry])
+    mock.resetMockDeferred([{
+      id: 3, video_id: 13, external_video_id: 'yt-2', video_title: null, run_id: 1, deferral_reason: 'quota_exhausted',
+      retry_after: '2026-09-09T06:00:00Z', status: 'pending', created_at: '2026-09-08T06:05:00Z', retry_count: 0,
+    }, {
+      id: 4, video_id: 14, external_video_id: 'yt-3', video_title: 'Pop Hit', run_id: 1, deferral_reason: 'quota_exhausted',
+      retry_after: '2026-09-09T06:00:00Z', status: 'pending', created_at: '2026-09-08T06:05:00Z', retry_count: 0,
+    }] as never)
+    renderWithProviders(<ErrorsView />)
+    const row = (await screen.findByText('Late Night Jazz Mix')).closest('tr')!
+    const heading = screen.getByRole('heading', { name: 'Video errors' })
+    expect(heading.nextElementSibling).toContainElement(screen.getByRole('button', { name: 'About the sources' }))
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAccessibleDescription('Titles come from YouTube.')
+    expect(within(row).getByRole('link', { name: 'Watch on YouTube: Late Night Jazz Mix (opens in a new tab)' }))
+      .toHaveAttribute('href', 'https://www.youtube.com/watch?v=yt-1')
+    fireEvent.click(screen.getByRole('tab', { name: /Holding bay \(deferred\)/i }))
+    const deferred = await screen.findByRole('heading', { name: 'Deferred queue' })
+    expect(deferred.nextElementSibling).toContainElement(screen.getByRole('button', { name: 'About the sources' }))
+    expect(await screen.findByRole('link', { name: 'Watch on YouTube: video yt-2 (opens in a new tab)' }))
+      .toHaveAttribute('target', '_blank')
+  })
+
+  it('has no source label on an empty error list', async () => {
+    vi.spyOn(queueApi, 'listErrors').mockResolvedValueOnce([])
+    renderWithProviders(<ErrorsView />)
+    expect(await screen.findByText('No video errors in the queue.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'About the sources' })).not.toBeInTheDocument()
+  })
+
   it('renders errors and deferred queues with retry/dismiss actions', async () => {
     renderWithProviders(<ErrorsView />)
 

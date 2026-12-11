@@ -50,7 +50,9 @@ describe('Haul Detail: channel coverage block', () => {
     expect(screen.getByText('Channel B')).toBeInTheDocument()
     expect(screen.getByText(`Channel ID: ${CH_B}`)).toBeInTheDocument()
     expect(screen.getByText(/Uploads could not be scanned\. YouTube reported that the uploads playlist was not found\./)).toBeInTheDocument()
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    // The only button is the source label's ⓘ (BR-048): no command.
+    expect(screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['About the sources'])
+    expect(screen.getByRole('button', { name: 'About the sources' })).toHaveAccessibleDescription('Channel names come from YouTube.')
     // Never claims coverage, a count or "all".
     expect(document.body.textContent).not.toMatch(/\ball\b|\bevery\b|remaining|scanned successfully/i)
   })

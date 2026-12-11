@@ -1,3 +1,4 @@
+import { WatchOnYouTube } from './SourceAttribution'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { fmt, videosText } from '../lib/stranded'
@@ -159,6 +160,7 @@ function BlockedRow({ item }: { item: StrandedBlockedVideo }) {
       <td data-label="Title">Video title unavailable</td>
       <td data-label="Video">
         Video ID: <Link to={`/videos/${encodeURIComponent(item.youtube_video_id)}`}>{item.youtube_video_id}</Link>
+        <div><WatchOnYouTube videoId={item.youtube_video_id} title={null} /></div>
       </td>
       <td data-label="Reason">
         {reasons.map((r, i) => {

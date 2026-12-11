@@ -54,7 +54,9 @@ describe('Errors: Channel scan errors', () => {
     expect(within(section).getByText(/This entry records what happened in haul 9\. It does not show whether this channel scans successfully now\./)).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: 'View haul 9' })).toHaveAttribute('href', '/runs/9')
     // No command of any kind, and no status number or raw text.
-    expect(within(section).queryByRole('button')).not.toBeInTheDocument()
+    // The only button is the source label's ⓘ (BR-048): no command.
+    expect(within(section).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['About the sources'])
+    expect(within(section).getByRole('button', { name: 'About the sources' })).toHaveAccessibleDescription('Channel names come from YouTube.')
     expect(section.textContent).not.toMatch(/Retry|Dismiss|Remove|suppress|404|UU/)
   })
 
@@ -142,7 +144,9 @@ describe('Errors view with channel scan errors', () => {
     expect(screen.getByRole('tab', { name: 'Errors (0)' })).toBeInTheDocument()
     const section = screen.getByRole('heading', { name: 'Channel scan errors' }).closest('section')!
     expect(await within(section).findAllByText('Channel scan error')).toHaveLength(2)
-    expect(within(section).queryByRole('button')).not.toBeInTheDocument()
+    // The only button is the source label's ⓘ (BR-048): no command.
+    expect(within(section).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['About the sources'])
+    expect(within(section).getByRole('button', { name: 'About the sources' })).toHaveAccessibleDescription('Channel names come from YouTube.')
   })
 
   const renderErrors = () =>

@@ -1,3 +1,4 @@
+import { SourceLabel } from './SourceAttribution'
 import * as sourceApi from '../api/source-failures'
 import { useSourceFailures } from '../hooks/useSourceFailures'
 import { isTransientSource, showSourceChannelId, sourceChannelLabel, sourceFailureLabel, sourceFailureSentence } from '../lib/source-failure'
@@ -67,7 +68,10 @@ export function ChannelCoverage({ run }: { run: Run }) {
         {failures.length > 0 && (
           <>
             {variant !== 'list_only' && (
-              <h2 id="channel-coverage-heading" className="section-title">{HEADING[variant]}</h2>
+              <div className="source-row">
+                <h2 id="channel-coverage-heading" className="section-title">{HEADING[variant]}</h2>
+                {failures.some((f) => f.channel_name) && <SourceLabel text="from YouTube" details="Channel names come from YouTube." />}
+              </div>
             )}
             {variant === 'cut_short' && <p style={{ margin: '0 0 8px' }}>See the haul status for the cause.</p>}
             <p style={{ margin: '0 0 8px' }}>

@@ -290,6 +290,11 @@ describe('Preview page', () => {
     const [, first, second] = rows
     expect(first).toHaveTextContent('Video title unavailable')
     expect(within(first).getByRole('link', { name: 'dQw4w9WgXcQ' })).toHaveAttribute('href', '/videos/dQw4w9WgXcQ')
+    // BR-048: each video is offered on YouTube by its ID. No title or channel
+    // name from YouTube is shown, so the page has no source label.
+    expect(within(first).getByRole('link', { name: 'Watch on YouTube: video dQw4w9WgXcQ (opens in a new tab)' }))
+      .toHaveAttribute('href', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(screen.queryByRole('button', { name: 'About the sources' })).toBeNull()
     expect(first).toHaveTextContent('Unclear history from an older version of YuHaul')
     expect(first).toHaveTextContent('An older haul may have sent an addition and left no clear result.')
     expect(within(first).getByRole('link', { name: 'Evidence from haul 14' })).toHaveAttribute('href', '/runs/14')

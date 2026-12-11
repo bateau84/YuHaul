@@ -1,3 +1,4 @@
+import { SourceLabel, WatchOnYouTube } from './SourceAttribution'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLinkFocusOnce } from '../lib/focus'
@@ -413,9 +414,12 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
 
   return (
     <div className="card">
-      <h2 ref={headingRef} tabIndex={-1} className="u-mt-0 u-large">
-        Deferred queue
-      </h2>
+      <div className="source-row">
+        <h2 ref={headingRef} tabIndex={-1} className="u-mt-0 u-large">
+          Deferred queue
+        </h2>
+        {items.some((d) => d.video_title) && <SourceLabel text="from YouTube" details="Titles come from YouTube." />}
+      </div>
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
       </div>
@@ -531,6 +535,7 @@ export function DeferredQueue({ active, onQueueTotal }: Props) {
                             Video title unavailable <span className="u-c-ink-faint">Video ID: {d.external_video_id ?? d.video_id}</span>
                           </>
                         )}
+                        {d.external_video_id && <div><WatchOnYouTube videoId={d.external_video_id} title={d.video_title ?? null} /></div>}
                       </td>
                       <td data-label="Reason">{reasonText(d)}</td>
                       <td data-label="Retry after">{closed || removedRow ? '' : eligibilityText(d)}</td>
