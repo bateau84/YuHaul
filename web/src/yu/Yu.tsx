@@ -544,6 +544,70 @@ function TvSet({ c, mood, night, children }: { c: ReturnType<typeof bodyColours>
   )
 }
 
+// The body of either look with the shared face/outfit layer inside it. The
+// TV is the moving part on the cart; on Classic the van moves above its wheels.
+function Body({ shape, mood, night, prop, motionClass, children }: { shape: YuLook; mood: Mood; night: boolean; prop: YuProp | null; motionClass?: string; children: ReactNode }) {
+  const c = bodyColours(mood, night)
+  if (shape === 'tv-cart') {
+    return (
+      <>
+        <Cart prop={prop} spin={mood === 'hauling'} />
+        <g className={motionClass}>
+          <TvSet c={c} mood={mood} night={night}>
+            {children}
+          </TvSet>
+        </g>
+      </>
+    )
+  }
+  return (
+    <>
+      <g className={motionClass}>
+        {night && mood !== 'offline' && (
+          <g data-headlights>
+            <circle cx={34} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
+            <circle cx={106} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
+          </g>
+        )}
+        <rect x={24} y={30} width={92} height={56} rx={18} fill={c.body} />
+        <rect x={24} y={74} width={92} height={12} rx={6} fill={c.bumper} />
+        <circle cx={34} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
+        <circle cx={106} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
+        <rect x={38} y={40} width={64} height={28} rx={11} fill={c.face} />
+        {children}
+      </g>
+      {[45, 95].map((cx) => (
+        <g key={cx} className={mood === 'hauling' ? 'yu-wheel yu-spin' : 'yu-wheel'}>
+          <circle cx={cx} cy={92} r={9} fill={INK} stroke="#c9b79a" strokeWidth={4} />
+          <path d={`M${cx - 5} 92 h10 M${cx} 87 v10`} stroke="#c9b79a" strokeWidth={1.5} />
+        </g>
+      ))}
+    </>
+  )
+}
+
+/** The season's outfit layer (§6.4), as Yu wears it. */
+export function OutfitLayer({ outfit }: { outfit: Outfit }) {
+  return outfit === 'halloween' ? <WitchHat /> : <>{outfitLayers[outfit]}</>
+}
+
+/**
+ * Yu as a still figure in Yu's 140 × 110 units, for the cover art (§9.1):
+ * the chosen look, a given face (never a mood face), headwear or the season's
+ * outfit, and an item held beside the body. No motion, no mood extras.
+ */
+export function YuFigure({ look, face, outfit, headwear, item }: { look: YuLook; face: ReactNode; outfit: Outfit | null; headwear?: ReactNode; item?: ReactNode }) {
+  return (
+    <g data-yu-figure={look}>
+      {item}
+      <Body shape={look} mood="ready" night={false} prop={null}>
+        {face}
+        {outfit ? <OutfitLayer outfit={outfit} /> : headwear}
+      </Body>
+    </g>
+  )
+}
+
 const bodyMotion: Record<Mood, string> = {
   offline: 'yu-breathe-slow',
   'needs-you': 'yu-wobble',
@@ -559,7 +623,6 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
   const chosen = useYuPrefs().look
   const shape = look ?? chosen
   const night = sky.sky === 'night'
-  const c = bodyColours(mood, night)
   const animated = motion !== 'still'
   // Face, outfit and roof lights: shared by both looks, on the TV's screen
   // and top or on the van's face window and roof.
@@ -590,39 +653,9 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
       {/* In front of the mood extras: Hauling's speed lines pass behind the toolbox (§7). */}
       {prop && propLayer(prop, shape)}
       <g className="yu-actor">
-        {shape === 'tv-cart' ? (
-          <>
-            <Cart prop={prop} spin={mood === 'hauling'} />
-            <g className={bodyMotion[mood]}>
-              <TvSet c={c} mood={mood} night={night}>
-                {dressed}
-              </TvSet>
-            </g>
-          </>
-        ) : (
-          <>
-            <g className={bodyMotion[mood]}>
-              {night && mood !== 'offline' && (
-                <g data-headlights>
-                  <circle cx={34} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
-                  <circle cx={106} cy={80} r={9} fill="#fff3b0" opacity={0.35} />
-                </g>
-              )}
-              <rect x={24} y={30} width={92} height={56} rx={18} fill={c.body} />
-              <rect x={24} y={74} width={92} height={12} rx={6} fill={c.bumper} />
-              <circle cx={34} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
-              <circle cx={106} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
-              <rect x={38} y={40} width={64} height={28} rx={11} fill={c.face} />
-              {dressed}
-            </g>
-            {[45, 95].map((cx) => (
-              <g key={cx} className={mood === 'hauling' ? 'yu-wheel yu-spin' : 'yu-wheel'}>
-                <circle cx={cx} cy={92} r={9} fill={INK} stroke="#c9b79a" strokeWidth={4} />
-                <path d={`M${cx - 5} 92 h10 M${cx} 87 v10`} stroke="#c9b79a" strokeWidth={1.5} />
-              </g>
-            ))}
-          </>
-        )}
+        <Body shape={shape} mood={mood} night={night} prop={prop} motionClass={bodyMotion[mood]}>
+          {dressed}
+        </Body>
       </g>
     </svg>
   )
