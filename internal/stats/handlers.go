@@ -12,10 +12,16 @@ import (
 	"github.com/bateau84/YuHaul/internal/state"
 )
 
+// slowFiguresRead is the engineering threshold for the channel figures
+// slow-read WARN (ARS-022 §6.4). It is a diagnostic, not a latency promise.
+const slowFiguresRead = 2 * time.Second
+
 // Handler exposes analytics REST endpoints.
 type Handler struct {
-	service *Service
-	logger  *slog.Logger
+	service  *Service
+	logger   *slog.Logger
+	now      func() time.Time
+	slowRead time.Duration
 }
 
 // NewHandler returns an analytics HTTP handler.
@@ -23,7 +29,7 @@ func NewHandler(service *Service, logger *slog.Logger) *Handler {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Handler{service: service, logger: logger}
+	return &Handler{service: service, logger: logger, now: time.Now, slowRead: slowFiguresRead}
 }
 
 // Handler returns the HTTP handler for analytics routes.
@@ -36,7 +42,6 @@ func (h *Handler) Handler() http.Handler {
 	mux.HandleFunc("GET /api/analytics/channels", h.handleListChannels)
 	mux.HandleFunc("GET /api/analytics/channels/{id}", h.handleGetChannel)
 	mux.HandleFunc("GET /api/analytics/channels/{id}/duplicate-provenance", h.handleDuplicateProvenance)
-	mux.HandleFunc("GET /api/analytics/channels/{id}/retention-signals", h.handleRetentionSignals)
 	mux.HandleFunc("GET /api/analytics/quota", h.handleQuota)
 
 	// Retention playlist management lives under settings but is analytics-owned.
@@ -151,32 +156,83 @@ func (h *Handler) handleRouteMatchRates(w http.ResponseWriter, r *http.Request) 
 }
 
 func (h *Handler) handleListChannels(w http.ResponseWriter, r *http.Request) {
-	stats, err := h.service.ChannelStats(r.Context())
+	start := time.Now()
+	p, ok := parsePeriodParam(w, r)
+	if !ok {
+		return
+	}
+	report, err := h.service.Channels(r.Context(), p, h.now())
 	if err != nil {
-		h.logger.ErrorContext(r.Context(), "list channel stats failed", "error", err)
+		h.logSlowFigures(r, "table", start, err, p, readTimings{}, 0)
+		h.logger.ErrorContext(r.Context(), "list channel figures failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to load channel stats")
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"channels": stats})
+	h.logSlowFigures(r, "table", start, nil, p, report.timings, len(report.Channels))
+	writeJSON(w, http.StatusOK, report)
 }
 
 func (h *Handler) handleGetChannel(w http.ResponseWriter, r *http.Request) {
+	start := time.Now()
 	id := r.PathValue("id")
 	if id == "" {
 		writeError(w, http.StatusBadRequest, "invalid channel id")
 		return
 	}
-	stats, err := h.service.ChannelDetail(r.Context(), id)
+	p, ok := parsePeriodParam(w, r)
+	if !ok {
+		return
+	}
+	detail, err := h.service.ChannelDetail(r.Context(), id, p, h.now())
 	if err != nil {
 		if errors.Is(err, state.ErrNotFound) {
+			h.logSlowFigures(r, "detail", start, nil, p, readTimings{}, 0)
 			writeError(w, http.StatusNotFound, "channel not found")
 			return
 		}
+		h.logSlowFigures(r, "detail", start, err, p, readTimings{}, 0)
 		h.logger.ErrorContext(r.Context(), "channel detail failed", "error", err, "channel_id", id)
 		writeError(w, http.StatusInternalServerError, "failed to load channel stats")
 		return
 	}
-	writeJSON(w, http.StatusOK, stats)
+	h.logSlowFigures(r, "detail", start, nil, p, detail.timings, 1)
+	writeJSON(w, http.StatusOK, detail)
+}
+
+// parsePeriodParam reads ?from&to. An invalid combination answers
+// 400 {"error":"invalid_period"} (ARS-022 §5.1).
+func parsePeriodParam(w http.ResponseWriter, r *http.Request) (Period, bool) {
+	q := r.URL.Query()
+	p, err := ParsePeriod(q.Get("from"), q.Get("to"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_period")
+		return Period{}, false
+	}
+	return p, true
+}
+
+// logSlowFigures writes the ARS-022 §6.4 WARN when a figures request took at
+// least the threshold. It never logs channel or video IDs.
+func (h *Handler) logSlowFigures(r *http.Request, scope string, start time.Time, err error, p Period, t readTimings, channels int) {
+	total := time.Since(start)
+	if total < h.slowRead {
+		return
+	}
+	outcome := "ok"
+	switch {
+	case err != nil && r.Context().Err() != nil:
+		outcome = "client_aborted"
+	case err != nil:
+		outcome = "error"
+	}
+	h.logger.WarnContext(r.Context(), "channel figures slow",
+		"scope", scope,
+		"outcome", outcome,
+		"total_ms", total.Milliseconds(),
+		"cohort_query_ms", t.cohort.Milliseconds(),
+		"keep_query_ms", t.keep.Milliseconds(),
+		"channels", channels,
+		"period_kind", p.View().Kind)
 }
 
 func (h *Handler) handleDuplicateProvenance(w http.ResponseWriter, r *http.Request) {
@@ -192,21 +248,6 @@ func (h *Handler) handleDuplicateProvenance(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"provenance": provenance})
-}
-
-func (h *Handler) handleRetentionSignals(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
-	if id == "" {
-		writeError(w, http.StatusBadRequest, "invalid channel id")
-		return
-	}
-	signals, err := h.service.RetentionSignals(r.Context(), id)
-	if err != nil {
-		h.logger.ErrorContext(r.Context(), "retention signals failed", "error", err, "channel_id", id)
-		writeError(w, http.StatusInternalServerError, "failed to load retention signals")
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"signals": signals})
 }
 
 func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
@@ -225,7 +266,7 @@ func (h *Handler) handleQuota(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 
-	channels, err := h.service.ChannelStats(ctx)
+	channels, err := h.service.Channels(ctx, AllTime, h.now())
 	if err != nil {
 		h.logger.ErrorContext(ctx, "analytics summary: channel stats failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "failed to load analytics summary")
@@ -240,7 +281,7 @@ func (h *Handler) handleSummary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{
-		"channels": channels,
+		"channels": channels.Channels,
 		"quota": map[string]any{
 			"budget":    budget,
 			"breakdown": breakdown,

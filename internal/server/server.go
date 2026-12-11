@@ -55,7 +55,7 @@ type ConfigHandler interface {
 	Handler() http.Handler
 }
 
-// AnalyticsHandler serves statistics and advisory endpoints.
+// AnalyticsHandler serves statistics endpoints.
 type AnalyticsHandler interface {
 	Handler() http.Handler
 }
@@ -166,7 +166,6 @@ type Server struct {
 	broadcast        *pipeline.Broadcaster
 	configHandler    ConfigHandler
 	analyticsHandler AnalyticsHandler
-	advisoryHandler  AnalyticsHandler
 	queueHandler     QueueHandler
 	routeStore       RouteStore
 	runStore         RunStore
@@ -332,15 +331,6 @@ func WithAnalyticsHandler(h AnalyticsHandler) Option {
 	}
 }
 
-// WithAdvisoryHandler registers the advisory HTTP handler.
-func WithAdvisoryHandler(h AnalyticsHandler) Option {
-	return func(s *Server) {
-		if h != nil {
-			s.advisoryHandler = h
-		}
-	}
-}
-
 // WithQueueHandler registers the error and deferred queue HTTP handlers.
 func WithQueueHandler(h QueueHandler) Option {
 	return func(s *Server) {
@@ -424,7 +414,6 @@ func NewServer(pipeline Pipeline, broadcast *pipeline.Broadcaster, opts ...Optio
 		broadcast:           broadcast,
 		configHandler:       &noopHandler{},
 		analyticsHandler:    &noopHandler{},
-		advisoryHandler:     &noopHandler{},
 		queueHandler:        noopQueueHandler{},
 		routeStore:          noopRouteStore{},
 		runStore:            noopRunStore{},
@@ -647,10 +636,6 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("/api/queue/deferred", stripPrefix("/api/queue/deferred", s.queueHandler.DeferredHandler()))
 	mux.Handle("/api/queue/deferred/", stripPrefix("/api/queue/deferred", s.queueHandler.DeferredHandler()))
 
-	// Advisory routes are more specific than the analytics prefix; register
-	// them first so they take precedence over the broader analytics handler.
-	mux.Handle("/api/analytics/advisories", s.advisoryHandler.Handler())
-	mux.Handle("/api/analytics/channels/{id}/advisories", s.advisoryHandler.Handler())
 	mux.Handle("/api/analytics", s.analyticsHandler.Handler())
 	mux.Handle("/api/analytics/{$}", s.analyticsHandler.Handler())
 	mux.Handle("/api/analytics/", s.analyticsHandler.Handler())

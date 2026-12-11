@@ -656,7 +656,7 @@ func TestG2_DeferredPagingWhileARunClaimsAndTheConfirmInserts(t *testing.T) {
 	})
 	require.Equal(t, "completed", scalar[string](t, db, `SELECT status FROM run WHERE id = ?`, run), srv.out.String())
 	// The run is stored as completed before it releases its producer slot
-	// (completeRun runs the advisories and the completion event, and finishRun
+	// (completeRun sends the completion event, and finishRun
 	// unregisters the run, afterwards), so a confirm sent now could still meet
 	// the real 409 production_run_active. The preview's own availability is the
 	// contract the confirm is gated on: wait for it.

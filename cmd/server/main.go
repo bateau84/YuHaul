@@ -22,7 +22,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bateau84/YuHaul/internal/advisory"
 	"github.com/bateau84/YuHaul/internal/auth"
 	"github.com/bateau84/YuHaul/internal/buildinfo"
 	"github.com/bateau84/YuHaul/internal/config"
@@ -186,9 +185,7 @@ func main() {
 	queueSvc := queue.NewService(queueStore, nil).WithLogger(logger).WithLocalDisplayReader(meta)
 
 	statsStore := stats.NewStore(db)
-	advisoryStore := advisory.NewStore(db)
-	statsSvc := stats.NewService(statsStore, configStore, ledger).WithAdvisories(advisoryStore)
-	advisorySvc := advisory.NewService(advisoryStore, statsSvc, configStore)
+	statsSvc := stats.NewService(statsStore, configStore, ledger)
 
 	// Corpus import (ARS-002/ADR-009): process-local job manager over the
 	// private staging area and the real bounded importer, plus its HTTP
@@ -215,7 +212,6 @@ func main() {
 		pipeline.WithVersioner(configSvc),
 		pipeline.WithQueueStore(queueStore),
 		pipeline.WithConfigStore(configStore),
-		pipeline.WithAdvisoryGenerator(advisorySvc),
 	)
 
 	schedulerStore, err := scheduler.NewStore(db)
@@ -229,7 +225,6 @@ func main() {
 		WithQuotaProvider(ledger).
 		WithAuthStatusProvider(authSvc)
 	statsHandler := stats.NewHandler(statsSvc, logger)
-	advisoryHandler := advisory.NewHandler(advisorySvc, logger)
 	// Saved playlist list (ADR-039): an unservable copy is deleted at startup;
 	// a failure is logged and the copy is still never served.
 	savedPlaylists := playlists.NewService(db, authSvc,
@@ -245,7 +240,6 @@ func main() {
 		server.WithServerLogger(logger),
 		server.WithConfigHandler(configHandler),
 		server.WithAnalyticsHandler(statsHandler),
-		server.WithAdvisoryHandler(advisoryHandler),
 		server.WithQueueHandler(queueSvc),
 		server.WithRouteStore(routerStore),
 		server.WithRunStore(stateStore),
@@ -630,46 +624,6 @@ func (o *overviewProvider) Overview(ctx context.Context) (*server.Overview, erro
 		DeferredCount: len(pendingDeferred),
 		Timings:       &timings,
 	}, nil
-}
-
-// advisoryChannelAdapter adapts the stats store to the advisory service's
-// ChannelReader interface. The two packages use separate nominal types for the
-// same conceptual shape, so this thin wrapper converts between them.
-type advisoryChannelAdapter struct {
-	store *stats.Store
-}
-
-func (a *advisoryChannelAdapter) ListChannelStats(ctx context.Context) ([]advisory.ChannelStats, error) {
-	rows, err := a.store.ListChannelStats(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]advisory.ChannelStats, len(rows))
-	for i, r := range rows {
-		out[i] = advisory.ChannelStats{
-			ChannelID:        r.ChannelID,
-			ChannelName:      r.ChannelName,
-			TotalDiscovered:  r.TotalDiscovered,
-			TotalRouted:      r.TotalRouted,
-			TotalRetained:    r.TotalRetained,
-			LastDiscoveredAt: r.LastDiscoveredAt,
-		}
-	}
-	return out, nil
-}
-
-func (a *advisoryChannelAdapter) ListDuplicateProvenance(ctx context.Context, channelIDText string) ([]advisory.DuplicateProvenance, error) {
-	rows, err := a.store.ListDuplicateProvenance(ctx, channelIDText)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]advisory.DuplicateProvenance, len(rows))
-	for i, r := range rows {
-		out[i] = advisory.DuplicateProvenance{
-			VideoID: r.VideoID,
-		}
-	}
-	return out, nil
 }
 
 // playlistFetcher fetches the complete playlist list for a refresh of the

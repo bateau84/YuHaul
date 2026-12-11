@@ -17,7 +17,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/bateau84/YuHaul/internal/advisory"
 	"github.com/bateau84/YuHaul/internal/state"
 	"github.com/bateau84/YuHaul/internal/store"
 )
@@ -47,17 +46,16 @@ func (f *fakeSettings) GetSetting(ctx context.Context, key string) (string, erro
 	return "", nil
 }
 
-func seedChannel(t *testing.T, ctx context.Context, db *sql.DB, channelID, name string, discovered, routed, retained int) {
+func seedChannel(t *testing.T, ctx context.Context, db *sql.DB, channelID, name string, discovered, routed int) {
 	t.Helper()
 	_, err := db.ExecContext(ctx,
-		`INSERT INTO channel (channel_id, channel_name, first_discovered_at, last_discovered_at, total_discovered, total_routed, total_retained)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO channel (channel_id, channel_name, first_discovered_at, last_discovered_at, total_discovered, total_routed)
+		 VALUES (?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(channel_id) DO UPDATE SET
 		  channel_name = excluded.channel_name,
 		  total_discovered = excluded.total_discovered,
-		  total_routed = excluded.total_routed,
-		  total_retained = excluded.total_retained;`,
-		channelID, name, time.Now().UTC(), time.Now().UTC(), discovered, routed, retained)
+		  total_routed = excluded.total_routed;`,
+		channelID, name, time.Now().UTC(), time.Now().UTC(), discovered, routed)
 	require.NoError(t, err)
 }
 
@@ -210,7 +208,7 @@ func TestService_RunStats(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 10, 3, 1)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 10, 3)
 	runID := seedRun(t, ctx, db)
 
 	stats, err := service.RunStats(ctx, runID)
@@ -393,47 +391,6 @@ func TestRouteStats_ActionsExecutedIgnoresSimulationAndOtherRuns(t *testing.T) {
 	assert.Equal(t, 1, prodStats[0].ActionsSucceeded)
 }
 
-func TestService_ChannelStats(t *testing.T) {
-	ctx := context.Background()
-	db, _, service, cleanup := setupStatsTest(t)
-	defer cleanup()
-
-	seedChannel(t, ctx, db, "UC1", "Channel One", 100, 40, 5)
-
-	var channelID int64
-	require.NoError(t, db.QueryRowContext(ctx, `SELECT id FROM channel WHERE channel_id = 'UC1';`).Scan(&channelID))
-	advisoryStore := advisory.NewStore(db)
-	service.WithAdvisories(advisoryStore)
-	active, err := advisoryStore.CreateAdvisory(ctx, channelID, advisory.AdvisoryTypeLowUsefulness, map[string]any{
-		"window_days": 90,
-		"discovered":  100,
-		"retained":    5,
-	})
-	require.NoError(t, err)
-	dismissed, err := advisoryStore.CreateAdvisory(ctx, channelID, advisory.AdvisoryTypeHighDuplicateRate, map[string]any{
-		"window_days": 90,
-		"discovered":  100,
-	})
-	require.NoError(t, err)
-	require.NoError(t, advisoryStore.DismissAdvisory(ctx, dismissed.ID))
-
-	channels, err := service.ChannelStats(ctx)
-	require.NoError(t, err)
-	require.Len(t, channels, 1)
-	assert.Equal(t, "UC1", channels[0].ChannelID)
-	assert.Equal(t, 100, channels[0].TotalDiscovered)
-	assert.Equal(t, 40, channels[0].TotalRouted)
-	assert.Equal(t, 5, channels[0].TotalRetained)
-	assert.InDelta(t, 0.4, channels[0].Yield, 0.001)
-	assert.InDelta(t, 0.05, channels[0].UsefulnessRate, 0.001)
-	// Only the active advisory surfaces on the channel row; the dismissed one
-	// does not.
-	require.Len(t, channels[0].Advisories, 1)
-	assert.Equal(t, active.ID, channels[0].Advisories[0].ID)
-	assert.Equal(t, "low_usefulness", channels[0].Advisories[0].AdvisoryType)
-	assert.Equal(t, "UC1", channels[0].Advisories[0].ChannelID)
-}
-
 func TestService_TemporalStats(t *testing.T) {
 	ctx := context.Background()
 	db, _, service, cleanup := setupStatsTest(t)
@@ -476,38 +433,12 @@ func TestService_RetentionPlaylist(t *testing.T) {
 	assert.False(t, playlists[0].IsActive)
 }
 
-func TestService_RetentionSignal_UserDrivenCounts(t *testing.T) {
-	ctx := context.Background()
-	db, _, service, cleanup := setupStatsTest(t)
-	defer cleanup()
-
-	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 1, 0)
-	runID := seedRun(t, ctx, db)
-	_, err := service.DesignateRetentionPlaylist(ctx, "PL1", "Rotation")
-	require.NoError(t, err)
-	_, err = db.ExecContext(ctx,
-		`INSERT INTO video (video_id, channel_id, discovered_at, discovered_in_run_id, processing_state, final_outcome)
-		 VALUES ('v1', 'UC1', ?, ?, 'completed', 'accepted');`, time.Now().UTC(), runID)
-	require.NoError(t, err)
-
-	err = service.RecordRetentionSignal(ctx, "v1", "PL1", "user_driven")
-	require.NoError(t, err)
-	err = service.RefreshChannelRetained(ctx, "UC1")
-	require.NoError(t, err)
-
-	signals, err := service.RetentionSignals(ctx, "UC1")
-	require.NoError(t, err)
-	require.Len(t, signals, 1)
-	assert.True(t, signals[0].IsRetentionSignal)
-	assert.Equal(t, "user_driven", signals[0].MembershipSource)
-}
-
 func TestService_ChannelDetail(t *testing.T) {
 	ctx := context.Background()
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 100, 40, 5)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 100, 40)
 	runID := seedRun(t, ctx, db)
 	routeID := seedRoute(t, ctx, db, "Music", 1)
 
@@ -529,8 +460,8 @@ func TestService_ChannelDetail(t *testing.T) {
 		 VALUES (?, ?, ?, 1, 'matched', NULL, NULL);`, videoID, runID, routeID)
 	require.NoError(t, err)
 
-	// Provenance sources: a fingerprint first seen on another channel (making
-	// v1 a relevance-credit duplicate) and a user-driven retention signal.
+	// Provenance source: a fingerprint first seen on another channel, making
+	// v1 a relevance-credit duplicate.
 	_, err = db.ExecContext(ctx,
 		`INSERT INTO title_fingerprint (video_id, fingerprint, channel_id, source, is_duplicate_reference)
 		 VALUES ('v0', 'fp0', 'UC2', 'api_discovery', 1);`)
@@ -548,34 +479,12 @@ func TestService_ChannelDetail(t *testing.T) {
 		`INSERT INTO duplicate_match (video_id, matched_fingerprint_id, similarity_score, match_type, threshold_used)
 		 VALUES (?, ?, 0.97, 'fuzzy_title', 0.9);`, videoID, fingerprintID)
 	require.NoError(t, err)
-	_, err = db.ExecContext(ctx,
-		`INSERT INTO retention_playlist (playlist_id, playlist_name, designated_at, is_active)
-		 VALUES ('PL1', 'Rotation', ?, 1);`, time.Now().UTC())
+	detail, err := service.ChannelDetail(ctx, "UC1", AllTime, time.Now())
 	require.NoError(t, err)
-	_, err = db.ExecContext(ctx,
-		`INSERT INTO retention_signal (video_id, playlist_id, membership_source, is_retention_signal)
-		 VALUES ('v1', 'PL1', 'user_driven', 1);`)
-	require.NoError(t, err)
-
-	var channelID int64
-	err = db.QueryRowContext(ctx, `SELECT id FROM channel WHERE channel_id = ?;`, "UC1").Scan(&channelID)
-	require.NoError(t, err)
-
-	advisoryStore := advisory.NewStore(db)
-	service.WithAdvisories(advisoryStore)
-	_, err = advisoryStore.CreateAdvisory(ctx, channelID, advisory.AdvisoryTypeLowUsefulness, map[string]any{
-		"window_days": 90,
-		"discovered":  100,
-		"retained":    5,
-	})
-	require.NoError(t, err)
-
-	detail, err := service.ChannelDetail(ctx, "UC1")
-	require.NoError(t, err)
-	assert.Equal(t, "UC1", detail.ChannelID)
-	assert.InDelta(t, 0.4, detail.Yield, 0.001)
-	assert.NotNil(t, detail.DuplicateProvenance)
-	assert.NotNil(t, detail.RetentionSignals)
+	assert.Equal(t, "UC1", detail.Figures.ChannelID)
+	assert.Equal(t, 1, detail.Figures.PickedUp)
+	assert.Equal(t, 1, detail.Figures.Duplicates)
+	assert.Equal(t, DuplicateProvenanceBreakdown{RelevanceCredit: 1}, detail.DuplicateProvenance)
 	assert.Equal(t, []MatchedRoute{{
 		RouteID:    routePublicID(t, ctx, db, routeID),
 		Name:       "Music",
@@ -585,15 +494,9 @@ func TestService_ChannelDetail(t *testing.T) {
 	assert.Equal(t, "v1", detail.RecentVideos[0].VideoID)
 	assert.Equal(t, "Test Title", detail.RecentVideos[0].Title)
 	assert.NotNil(t, detail.RecentVideos[0].PublishedAt)
-	require.Len(t, detail.Advisories, 1)
-	assert.Equal(t, "low_usefulness", detail.Advisories[0].AdvisoryType)
-	assert.Equal(t, "active", detail.Advisories[0].Status)
-	assert.Equal(t, "UC1", detail.Advisories[0].ChannelID)
 	require.Len(t, detail.RecentVideoProvenance, 1)
 	require.NotNil(t, detail.RecentVideoProvenance[0].DuplicateCredit)
 	assert.Equal(t, "relevance", *detail.RecentVideoProvenance[0].DuplicateCredit)
-	require.NotNil(t, detail.RecentVideoProvenance[0].RetentionSource)
-	assert.Equal(t, "user_driven", *detail.RecentVideoProvenance[0].RetentionSource)
 }
 
 func TestService_RecentVideoProvenance_DiscoveryCreditWins(t *testing.T) {
@@ -601,7 +504,7 @@ func TestService_RecentVideoProvenance_DiscoveryCreditWins(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 2, 0, 0)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 2, 0)
 	runID := seedRun(t, ctx, db)
 
 	// UC1 published v1 first (own fingerprint), UC2 published v2 matching it,
@@ -656,7 +559,7 @@ func TestService_RecentVideoProvenance_DiscoveryCreditWins(t *testing.T) {
 		 VALUES (?, ?, 0.95, 'fuzzy_title', 0.9);`, videoV3, fpV0)
 	require.NoError(t, err)
 
-	detail, err := service.ChannelDetail(ctx, "UC1")
+	detail, err := service.ChannelDetail(ctx, "UC1", AllTime, time.Now())
 	require.NoError(t, err)
 
 	byVideo := map[string]VideoProvenance{}
@@ -711,8 +614,8 @@ func TestService_DuplicateProvenance(t *testing.T) {
 	db, statsStore, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Original", 1, 1, 0)
-	seedChannel(t, ctx, db, "UC2", "Cover", 1, 0, 0)
+	seedChannel(t, ctx, db, "UC1", "Original", 1, 1)
+	seedChannel(t, ctx, db, "UC2", "Cover", 1, 0)
 	runID := seedRun(t, ctx, db)
 
 	_, err := db.ExecContext(ctx,
@@ -821,9 +724,9 @@ func TestDuplicateProvenance_ImportedAssociationEarnsNoDiscoveryCredit(t *testin
 	db, statsStore, _, cleanup := setupStatsTest(t)
 	defer cleanup()
 	runID := seedRun(t, ctx, db)
-	seedChannel(t, ctx, db, "UC-native", "Native", 1, 0, 0)
-	seedChannel(t, ctx, db, "UC-cover", "Cover", 1, 0, 0)
-	seedChannel(t, ctx, db, "UC-import", "Imported", 1, 0, 0)
+	seedChannel(t, ctx, db, "UC-native", "Native", 1, 0)
+	seedChannel(t, ctx, db, "UC-cover", "Cover", 1, 0)
+	seedChannel(t, ctx, db, "UC-import", "Imported", 1, 0)
 
 	// Import v1 with an association-only channel, so it stays an eligible
 	// reference. Native discovery later observes v1 from UC-native, and
@@ -864,7 +767,7 @@ func TestDuplicateProvenance_ImportWithoutChannelAssociationEarnsNoCredit(t *tes
 	db, statsStore, _, cleanup := setupStatsTest(t)
 	defer cleanup()
 	runID := seedRun(t, ctx, db)
-	seedChannel(t, ctx, db, "UC-cover", "Cover", 1, 0, 0)
+	seedChannel(t, ctx, db, "UC-cover", "Cover", 1, 0)
 
 	fpV1 := seedFingerprintRow(t, ctx, db, "v1", nil, "user_import", true)
 	v2 := seedVideoAt(t, ctx, db, "v2", "UC-cover", time.Now().UTC(), runID)
@@ -893,7 +796,7 @@ func TestDuplicateProvenance_BothOrderDirections(t *testing.T) {
 	for _, ch := range []struct{ id, name string }{
 		{"UC-A", "Alpha"}, {"UC-B", "Beta"}, {"UC-C", "Gamma"}, {"UC-D", "Delta"},
 	} {
-		seedChannel(t, ctx, db, ch.id, ch.name, 1, 0, 0)
+		seedChannel(t, ctx, db, ch.id, ch.name, 1, 0)
 	}
 	base := time.Now().UTC()
 
@@ -993,8 +896,8 @@ func TestDuplicateProvenance_NoOrderableChronology(t *testing.T) {
 			db, statsStore, _, cleanup := setupStatsTest(t)
 			defer cleanup()
 			runID := seedRun(t, ctx, db)
-			seedChannel(t, ctx, db, "UC-A", "Alpha", 1, 0, 0)
-			seedChannel(t, ctx, db, "UC-B", "Beta", 1, 0, 0)
+			seedChannel(t, ctx, db, "UC-A", "Alpha", 1, 0)
+			seedChannel(t, ctx, db, "UC-B", "Beta", 1, 0)
 			tc.seed(t, ctx, db, runID)
 
 			for _, channelID := range []string{"UC-A", "UC-B", "UC-import"} {
@@ -1021,8 +924,8 @@ func TestDuplicateProvenance_LegacySameIDSelfMatchExcluded(t *testing.T) {
 	db, statsStore, _, cleanup := setupStatsTest(t)
 	defer cleanup()
 	runID := seedRun(t, ctx, db)
-	seedChannel(t, ctx, db, "UC-A", "Alpha", 1, 0, 0)
-	seedChannel(t, ctx, db, "UC-B", "Beta", 1, 0, 0)
+	seedChannel(t, ctx, db, "UC-A", "Alpha", 1, 0)
+	seedChannel(t, ctx, db, "UC-B", "Beta", 1, 0)
 	base := time.Now().UTC()
 
 	// Legacy self-match: v1's own fingerprint matched v1 itself.
@@ -1065,7 +968,7 @@ func TestDuplicateProvenance_TimestampEncodingOrdering(t *testing.T) {
 	for _, ch := range []struct{ id, name string }{
 		{"UC-A", "Alpha"}, {"UC-B", "Beta"}, {"UC-C", "Gamma"}, {"UC-D", "Delta"},
 	} {
-		seedChannel(t, ctx, db, ch.id, ch.name, 1, 0, 0)
+		seedChannel(t, ctx, db, ch.id, ch.name, 1, 0)
 	}
 
 	// Reference v1 stored as RFC3339 text (09:00Z); evaluated v2 stored in
@@ -1109,7 +1012,7 @@ func TestService_ChannelDetail_MatchedRoutes_DuplicateNamesProductionOnly(t *tes
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 6, 0, 0)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 6, 0)
 
 	// Same name, distinct UUIDs, plus a soft-deleted route that still has
 	// production evidence and a route matched only by non-production runs.
@@ -1141,7 +1044,7 @@ func TestService_ChannelDetail_MatchedRoutes_DuplicateNamesProductionOnly(t *tes
 		seedDecision(t, ctx, db, v3, runID, routeDryOnly, "matched")
 	}
 
-	detail, err := service.ChannelDetail(ctx, "UC1")
+	detail, err := service.ChannelDetail(ctx, "UC1", AllTime, time.Now())
 	require.NoError(t, err)
 
 	ambientOneID := routePublicID(t, ctx, db, routeAmbientOne)
@@ -1186,9 +1089,10 @@ func TestService_ChannelDetail_MatchedRoutesEmpty(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 0, 0)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 0)
+	seedVideo(t, ctx, db, "v1", "UC1", seedRun(t, ctx, db))
 
-	detail, err := service.ChannelDetail(ctx, "UC1")
+	detail, err := service.ChannelDetail(ctx, "UC1", AllTime, time.Now())
 	require.NoError(t, err)
 	require.NotNil(t, detail.MatchedRoutes, "matched_routes must be an array, not null")
 	assert.Empty(t, detail.MatchedRoutes)
@@ -1233,7 +1137,7 @@ func TestService_RouteIdentityMissingFailsClosed(t *testing.T) {
 	db, _, service, cleanup := setupStatsTest(t)
 	defer cleanup()
 
-	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 0, 0)
+	seedChannel(t, ctx, db, "UC1", "Channel One", 1, 0)
 	runID := seedRun(t, ctx, db)
 	routeID := seedRouteWithoutIdentity(t, ctx, db, "Ghost", 1)
 	videoKey := seedVideo(t, ctx, db, "v1", "UC1", runID)
@@ -1248,7 +1152,7 @@ func TestService_RouteIdentityMissingFailsClosed(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missing route identity mapping")
 
-	_, err = service.ChannelDetail(ctx, "UC1")
+	_, err = service.ChannelDetail(ctx, "UC1", AllTime, time.Now())
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "missing route identity mapping")
 }
