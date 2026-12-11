@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**BR-017 AC23 verification reworded (architect's note).** [BR-017](requirements/br-017-manual-run-initiation.md): presses are made one at a time after a run reads ended and are never refused because of that run; a refusal caused by another run still working, such as one the previous press started, remains allowed. AC23 itself is unchanged.
+
 **An ended haul never blocks Haul Now (owner's rule, 2026-12-11).** [BR-017](requirements/br-017-manual-run-initiation.md) AC23: once a production run's terminal status is saved (completed, failed, stopped by user, interrupted), Haul Now and Discard are never refused because of that run; the press starts a run or resumes the time-limit-interrupted one, or is refused only for another reason that applies; a run still working is refused at once. Pointer notes in [BR-036](requirements/br-036-mark-legacy-run-as-ended.md) AC9 and [BR-037](requirements/br-037-requeue-stranded-videos.md) AC2 apply the same rule to Mark as ended and Re-queue (specification choice, matching ADR-045). Derived from, verification and the [index](index.md) row updated.
 
 - **Status line updated (2026-12-11):** BR-016's AC4 note now says it was released in `v1.7.2` (PR #22) instead of naming its branch. No requirement changed.

@@ -99,7 +99,7 @@ Without this, a run that AC11 refuses would block Run Now for good. For example,
 
 ## Verified by
 
-- Test (AC23): repeatedly, wait until a production run's saved status reads completed (and in other repetitions failed, stopped by user, interrupted at its time limit), then press Run Now and Discard at once with no other run working: no answer is a concurrent-run refusal; Run Now starts a new run or resumes the time-limit-interrupted run; never two runs at once. A press while a run is still working is refused at once.
+- Test (AC23): repeatedly, wait until a production run's saved status reads completed (and in other repetitions failed, stopped by user, interrupted at its time limit), then make one press at a time, Run Now in some repetitions and Discard in others, with no other run working: no press is refused because of the ended run; Run Now starts a new run or resumes the time-limit-interrupted run; never two runs at once. A refusal caused by another run that is still working, including a run the previous press just started, remains allowed, and a press while a run is still working is refused at once. *Reworded 2026-12-11 (architect's note):* the earlier line pressed Run Now and Discard at once and expected no concurrent-run refusal, which is stricter than AC23: if Run Now starts a new run first, a simultaneous Discard is correctly refused because of that working run (AC21).
 
 - Unit test: manual run triggers full pipeline.
 - Unit test: manual run recorded in history with manual indicator.
