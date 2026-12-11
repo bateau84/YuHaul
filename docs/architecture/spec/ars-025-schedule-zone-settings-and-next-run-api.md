@@ -6,7 +6,7 @@ tags: [architecture, specification, scheduling, time-zone, dst, settings, api, o
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted specification, 2026-12-11; revised the same day after critic review of `4788005` (SOUND WITH CHANGES): `schedule_status.state` (§2, §5.3), write-locked saves and a conditional slot claim (§1.1, §5.2, §5.5), validation of every field before any write (§3), the empty-segment rule (§3.1) and zone equivalence in the check endpoint (§4). Not implemented. Realizes [ADR-043](../decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md). Conformance evidence (§9) is owed by the implementing coder change; none has run.
+**Status:** accepted specification, 2026-12-11; recheck fix the same day: `@every` is never stopped by the zone (§2, §5.2 steps 3–4, test 13e) and the clock-step-backwards bound is recorded (§5.5). Revised earlier the same day after critic review of `4788005` (SOUND WITH CHANGES): `schedule_status.state` (§2, §5.3), write-locked saves and a conditional slot claim (§1.1, §5.2, §5.5), validation of every field before any write (§3), the empty-segment rule (§3.1) and zone equivalence in the check endpoint (§4). Not implemented. Realizes [ADR-043](../decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md). Conformance evidence (§9) is owed by the implementing coder change; none has run.
 
 ## Purpose and scope
 
@@ -82,12 +82,14 @@ One JSON object, produced by `Scheduler.Status` (§5.3) and served identically b
 
 | Field | Type | Rule |
 |---|---|---|
-| `state` | string | Whether the schedule can start hauls, decided in this order (first match wins): `off` — `enabled` is false; `zone_unavailable` — a saved zone cannot be loaded (§5.2 step 3); `expression_invalid` — the stored expression does not parse (only possible for a value written before validation existed or outside the API); `no_upcoming_time` — the expression has no slot within the parser's one-year search horizon (for example `0 0 31 2 *`); `on` — otherwise. Every state except `on` and `off` means **scheduled hauls are not starting** and the minute check is logging ERROR; the web must say so rather than look healthy. A client must treat an unknown value like `zone_unavailable` (not starting, reason unknown). |
+| `state` | string | Whether the schedule can start hauls, decided in this order (first match wins): `off` — `enabled` is false; `expression_invalid` — the stored expression does not parse (only possible for a value written before validation existed or outside the API); `zone_unavailable` — the expression is a **cron** expression and a saved zone cannot be loaded (§5.2 step 4); `no_upcoming_time` — the cron expression has no slot within the parser's one-year search horizon (for example `0 0 31 2 *`); `on` — otherwise. An `@every` schedule does not depend on a zone (BR-016 AC7), so it is `on` whenever it is enabled and parses, even with an unloadable saved zone. Every state except `on` and `off` means **scheduled hauls are not starting** and the minute check is logging ERROR; the web must say so rather than look healthy. A client must treat an unknown value like `zone_unavailable` (not starting, reason unknown). |
 | `enabled` | boolean | `schedule_enabled` is true and `schedule_expression` is non-empty (the owner's setting, independent of `state`). |
 | `next_run_at` | string or `null` | Non-null **exactly when `state` is `on`**. The next scheduled start the scheduler will consider (§5.3), as RFC 3339 with seconds, written with the **schedule zone's offset at that instant** (offset zero is written `Z`). So the text before the offset is the wall-clock time in the schedule zone, and the whole string is one unambiguous instant. It says when a start is due, not that it will start (AC4d). |
 | `zone.source` | `"saved"` or `"server"` | `"saved"` when `schedule_zone` exists; otherwise `"server"`. |
 | `zone.name` | string or `null` | `"saved"`: the stored name. `"server"`: the server zone's IANA name from §7, or `null` when it cannot be known. |
-| `zone.utc_offset_seconds` | integer or `null` | The zone's UTC offset at response time (east positive). `null` only when a saved zone cannot be loaded. |
+| `zone.utc_offset_seconds` | integer or `null` | The zone's UTC offset at response time (east positive). `null` only when a saved zone cannot be loaded (whatever the expression, so the web can still show that the saved zone is unusable). |
+
+Instants for an `@every` schedule whose saved zone cannot be loaded (`next_run_at`, the logged `slot`) are written in UTC (`Z`), since there is no zone offset to use.
 
 The GET responses never contain a top-level key named `schedule_zone`. (The current web resends the whole GET object on every save; a returned `schedule_zone` would come back and could restore a stale zone. This protects the **zone** only: a stale tab that resends an old `schedule` expression still overwrites the expression, a pre-existing last-writer-wins behavior that AC7 does not address.)
 
@@ -145,8 +147,8 @@ Read-only; lets the web decide whether to offer "Use this browser's time zone". 
 
 1. `snap := store.Snapshot(ctx)`; on error log ERROR and return.
 2. Disabled or empty expression: return.
-3. Zone: if `snap.ZoneSaved`, `ValidZoneName(snap.Zone)` (the location may be cached by name). Failure: log ERROR `scheduler: saved schedule zone cannot be loaded` with `schedule_zone`, start nothing, **never fall back** to the server zone (`state = zone_unavailable`). Otherwise the server location.
-4. `parser := ParseSchedule(snap.Expression, zone)`; failure: log ERROR as today and start nothing (`state = expression_invalid`).
+3. Parse first: `parser := ParseSchedule(snap.Expression, …)`; failure: log ERROR as today and start nothing (`state = expression_invalid`). The zone is bound in step 4, so the implementation may parse the fields and bind the zone separately (for example `ParseSchedule` returning a value with a cron/interval kind and a `WithZone(loc)` step); the observable order is what is normative.
+4. Zone, **for cron expressions only**: if `snap.ZoneSaved`, `ValidZoneName(snap.Zone)` (the location may be cached by name). Failure: log ERROR `scheduler: saved schedule zone cannot be loaded` with `schedule_zone`, start nothing, **never fall back** to the server zone (`state = zone_unavailable`). Otherwise the server location. An `@every` schedule skips this step and is never stopped by the zone.
 5. `anchor`: unchanged (newest run started by the schedule or Run Now, else this process's start; then the later of that and `snap.HandledSlot`). The existing WARNs stay.
 6. `floor := later of anchor and snap.SavedAt`. If `snap.SavedAt` is after `now`, log WARN `scheduler: schedule save mark is in the future; check the system clock` with `schedule_saved_at` and `now`.
 7. The due slot is the newest slot in `(floor, now]`:
@@ -160,7 +162,7 @@ Read-only; lets the web decide whether to offer "Use this browser's time zone". 
 
 Uses the same `Snapshot`, zone selection, parser and anchor as §5.2, and decides `state` in the §2 order. Before `Start` has run, the process-start part of the anchor is `now`.
 
-- Disabled or empty expression → `off`. Saved zone fails §3.1 → `zone_unavailable`, with `zone.utc_offset_seconds = null`. Expression fails to parse → `expression_invalid`.
+- Disabled or empty expression → `off`. Expression fails to parse → `expression_invalid`. Cron expression and saved zone fails §3.1 → `zone_unavailable`. (A saved zone that fails §3.1 always gives `zone.utc_offset_seconds = null`, also for `@every`, which stays `on`.)
 - `lower := latest of anchor, snap.SavedAt and now`.
 - cron: `next := parser.Next(lower)` (strictly after `lower`); a search failure → `no_upcoming_time`.
 - `@every`: the smallest `anchor + k·interval` with `k ≥ 1` that is after `lower` (always exists).
@@ -174,7 +176,12 @@ Let a save commit with save moment `at`, and let a minute check compute `slot` f
 - **The save commits first.** If `seen` predates the save, `ClaimSlot` re-reads a different `schedule_saved_at` (or schedule field) and claims nothing, so no slot computed under the old schedule or zone starts. If `seen` already includes the save, `slot > at` by construction.
 - **Two checks** (for example across a fast restart) cannot both claim one slot: the second sees `handled_slot ≥ slot`.
 
-The argument assumes the save's clock and the scheduler's clock are the same non-decreasing wall clock (one process, `time.Now`); a clock stepped backwards is outside it and is covered only by the existing future-value WARNs.
+The argument assumes the save's clock and the scheduler's clock are the same non-decreasing wall clock (one process, `time.Now`).
+
+**If the wall clock steps backwards** (critic recheck, 2026-12-11), the effect is bounded by the size of the step and is logged; it never repeats a haul:
+- *No repeat.* `handled_slot` bounds every later computation (the anchor is at least `handled_slot`), so a claimed slot is never claimed again, whatever `at` reads.
+- *Delay.* A save mark, newest run start or `handled_slot` that is now in the future holds back every slot until the clock passes it again; the existing WARNs (`newest production run starts in the future`, `newest handled scheduled time is in the future`, `schedule save mark is in the future`) are logged on each check meanwhile.
+- *Skip.* If the step falls between a claim and a later save, the save moment can read earlier than the claimed slot; the floor is still at least that slot, so slots of the new schedule between the save moment and the claimed slot are skipped. They lie within the step.
 
 ### 5.4 Log attributes
 
@@ -267,6 +274,7 @@ Owned by the implementing coder change. All clock-dependent tests use an injecte
 13b. A stored expression that does not parse (written directly): ERROR, no run, `state = "expression_invalid"`.
 13c. `state = "on"` if and only if `next_run_at` is non-null, over all the scheduler tests above (assert in a shared helper).
 13d. In each failure state of 13–13b, Run Now still starts a run (AC7.8).
+13e. `@every 6h` with an unloadable saved zone (write `Mars/Olympus` directly): runs still start on the interval from the anchor; `state = "on"`, `next_run_at` non-null and written in UTC (`Z`), `zone.utc_offset_seconds = null`; no `saved schedule zone cannot be loaded` ERROR. The same zone with a cron expression gives `zone_unavailable` (test 13).
 14. Server-zone description (§7) as a table test over a pure function taking `L.String()`, a symlink resolver and the offset check: `UTC`; `Europe/Oslo` from `TZ`; `/etc/localtime → /usr/share/zoneinfo/Europe/Oslo`; a regular-file `/etc/localtime` (null name); a link whose zone's offsets disagree with `L` (null name).
 
 **HTTP**
