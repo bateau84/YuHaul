@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**YouTube attribution and own-content disclosure (new BR-048; owner decisions 2026-12-11).** [BR-048](requirements/br-048-youtube-attribution-and-own-content-disclosure.md) applies YouTube Developer Policies §III.F.2.a–b: a plain-text credit naming YouTube in every view that shows YouTube data, next to and before that data; wording matched to the data shown and never stylised; no YouTube logo; "Watch on YouTube" per video while titles open the Journey; generated cover art disclosed as YuHaul's own. AC7 records the text-only credit as the owner's interpretation of a requirement whose Branding Guidelines describe logos, to revisit if YouTube indicates otherwise. [BR-047](requirements/br-047-terms-of-use-and-privacy-policy.md) Depends on and the [index](index.md) updated.
+
 - **Status line updated (2026-12-11):** BR-016's AC4 note now says it was released in `v1.7.2` (PR #22) instead of naming its branch. No requirement changed.
 
 **BR-016 AC7 implemented (branch `feat/schedule-browser-timezone-impl`, not yet merged).** [BR-016](requirements/br-016-configurable-scheduled-runs.md) *Implementation status* now says AC7.1–AC7.8 and the AC4a/e/f and AC6 amendments are implemented there, with evidence in ARS-025 §9.1. No requirement text changed.
