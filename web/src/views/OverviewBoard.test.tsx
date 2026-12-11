@@ -509,8 +509,9 @@ describe('Next haul on the Board', () => {
     const viewer = Intl.DateTimeFormat().resolvedOptions().timeZone
     const link = await screen.findByRole('link', { name: /^Next haul today at / })
     // Wider than 480 px the full zone name; at 480 px and narrower its place (only one is displayed).
-    expect(within(link).getByText(`· ${viewer} time`)).toHaveClass('board-narrow-none')
-    expect(within(link).getByText(`· ${zonePlace(viewer)} time`)).toHaveClass('board-wide-none')
+    // (In a zone such as UTC both forms read the same.)
+    expect(link.querySelector('.board-narrow-none')!.textContent).toBe(` · ${viewer} time`)
+    expect(link.querySelector('.board-wide-none')!.textContent).toBe(` · ${zonePlace(viewer)} time`)
     expect(link.textContent!.startsWith(`Next haul today at ${clock}`)).toBe(true)
   })
 
