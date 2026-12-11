@@ -748,7 +748,7 @@ describe('RunDetailView lifecycle', () => {
     renderView()
     expect(await screen.findByText('Haul failed')).toBeInTheDocument()
     expect(
-      screen.getByText('A reason was recorded for this haul, but it cannot be displayed safely.'),
+      screen.getByText("A reason was recorded for this haul, but it can't be shown safely."),
     ).toBeInTheDocument()
     expect(screen.queryByText(/No failure reason was recorded/)).not.toBeInTheDocument()
   })
@@ -763,6 +763,99 @@ describe('RunDetailView lifecycle', () => {
     renderView()
     expect(await screen.findByText('Haul failed')).toBeInTheDocument()
     expect(screen.getByText('No failure reason was recorded for this haul.')).toBeInTheDocument()
+  })
+})
+
+// Admin design “Run Detail — Why a Haul Failed” (2026-12-11) and SC-104.
+describe('RunDetailView: why a haul failed', () => {
+  const HAUL_109 = 'diag:v1 phase=discovery operation=discover code=unknown_error'
+  const region = () => screen.getByRole('heading', { name: /^Haul (failed|interrupted)/ }).closest('.card') as HTMLElement
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockGetRun.mockReset()
+    serveVideos([])
+  })
+
+  it('haul 109: cause not identified, where it failed, what happens next; never the withheld sentence', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, id: 109, run_type: 'scheduled', status: 'failed', videos_failed: 0, current_phase: 'discovery',
+      interrupt_reason: HAUL_109, failure_reason_unavailable: true })
+    renderView('/runs/109')
+    await screen.findByRole('heading', { name: 'Haul failed' })
+    const text = region().textContent
+    expect(text).toContain("YuHaul didn't identify the cause of this failure. It failed while discovering new videos.")
+    expect(text).toContain("YuHaul won't resume this haul. The next scheduled haul or Haul Now starts a new one.")
+    expect(text).toContain('If this keeps happening, the support code under Technical details helps when reporting it.')
+    expect(text).not.toMatch(/can't be shown safely|cannot be displayed/)
+    expect(text).not.toMatch(/of its videos failed/)
+    expect(within(region()).getByText(HAUL_109)).toBeInTheDocument()
+
+    // Yu (SC-104 step 2): ill, where, then the unidentified cause with Read why.
+    const yu = screen.getByRole('region', { name: "Yu's summary" })
+    expect(within(yu).getByText('Yu · ill')).toBeInTheDocument()
+    expect([...yu.querySelectorAll('.ui-bubble__text')].map((b) => b.textContent)).toEqual([
+      'Haul 109 failed while discovering new videos.',
+      "I couldn't tell what went wrong.",
+    ])
+    fireEvent.click(within(yu).getByRole('link', { name: 'Read why' }))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Haul failed' }))
+  })
+
+  it('a specific cause: its sentence, then where; failed videos point to Errors', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, status: 'failed', videos_failed: 2,
+      interrupt_reason: 'diag:v1 phase=discovery operation=subscriptions_list code=provider_error status=403 reason=quotaExceeded' })
+    renderView()
+    await screen.findByRole('heading', { name: 'Haul failed' })
+    expect(region().textContent).toContain("YouTube's API quota was used up. It failed while reading your subscriptions from YouTube.")
+    expect(region().textContent).toContain('2 of its videos failed. Any still waiting are in Errors.')
+    expect(within(region()).getByRole('link', { name: 'Open errors' })).toHaveAttribute('href', '/errors')
+  })
+
+  it('withheld: only the withheld sentence, no support-code line', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, status: 'failed', videos_failed: 0, interrupt_reason: null, failure_reason_unavailable: true })
+    renderView()
+    await screen.findByRole('heading', { name: 'Haul failed' })
+    expect(region().textContent).toContain("A reason was recorded for this haul, but it can't be shown safely.")
+    expect(region().textContent).toContain("YuHaul won't resume this haul.")
+    expect(region().textContent).not.toMatch(/support code/)
+  })
+
+  it('an unknown operation falls back to the phase; unknown everywhere adds no where sentence', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, status: 'failed', interrupt_reason: 'diag:v1 phase=routing operation=parse_response code=timeout' })
+    const first = renderView()
+    await screen.findByRole('heading', { name: 'Haul failed' })
+    expect(region().textContent).toContain('It failed while evaluating routes.')
+    first.unmount()
+    mockGetRun.mockResolvedValue({ ...runFixture, status: 'failed', interrupt_reason: 'diag:v1 phase=unknown operation=unknown code=unknown_error' })
+    renderView()
+    await screen.findByRole('heading', { name: 'Haul failed' })
+    expect(region().textContent).not.toMatch(/It failed while/)
+  })
+
+  it('interrupted: stopped-while wording and no resume sentence', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, status: 'interrupted', interrupt_reason: 'diag:v1 phase=routing operation=evaluate_video code=unknown_error' })
+    renderView()
+    await screen.findByRole('heading', { name: 'Haul interrupted' })
+    expect(region().textContent).toContain("YuHaul didn't identify why this haul stopped. It stopped while evaluating routes.")
+    expect(region().textContent).not.toMatch(/won't resume/)
+    expect(screen.queryByText('Yu · ill')).not.toBeInTheDocument()
+  })
+
+  it('a discarded haul keeps its accepted line, adds no cause sentence, and Yu says the person ended it', async () => {
+    mockGetRun.mockResolvedValue({ ...runFixture, status: 'failed', interrupt_reason: 'diag:v1 phase=unknown operation=discard_run code=snapshot_unreadable' })
+    renderView()
+    await screen.findByRole('heading', { name: 'Haul failed — discarded by user.' })
+    expect(region().textContent).not.toMatch(/identify the cause|won't resume this haul\. The next/)
+    const yu = screen.getByRole('region', { name: "Yu's summary" })
+    expect(within(yu).getByText('Yu · ill')).toBeInTheDocument()
+    expect(within(yu).getByText(/^You discarded haul 7/)).toBeInTheDocument()
+    expect(within(yu).queryByRole('link', { name: 'Read why' })).toBeNull()
+  })
+
+  it.each(['completed', 'stopped'] as const)('a %s haul does not make Yu ill', async (status) => {
+    mockGetRun.mockResolvedValue({ ...runFixture, status })
+    renderView()
+    await screen.findByText(status === 'completed' ? 'Haul completed' : 'Haul stopped by user')
+    expect(screen.queryByText('Yu · ill')).not.toBeInTheDocument()
   })
 })
 

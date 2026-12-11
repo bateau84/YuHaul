@@ -10,7 +10,7 @@ import { simulationMode, unavailableSummary } from '../lib/outcome'
 import type { Run, RunStatus, RunType } from '../types'
 import { Chip, YuStage, type ChipTone } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
-import { haulsListBubbles } from '../yu/hauls'
+import { haulsListBubbles, haulsListFailedRun } from '../yu/hauls'
 import './hauls.css'
 
 // Persisted-state polling interval (ARD-010: while a listed run is stored as
@@ -358,7 +358,7 @@ export function RunsView() {
       <div className="page-header">
         <h1 className="page-title">Hauls</h1>
       </div>
-      <YuStage prop="parcels" offline={fetchError} onRetry={handleRetry} bubbles={haulsListBubbles(runs)} />
+      <YuStage prop="parcels" offline={fetchError} onRetry={handleRetry} haulFailed={haulsListFailedRun(runs) !== null} bubbles={haulsListBubbles(runs)} />
       {filterRegion}
       {fetchError ? (
         <FetchErrorRegion

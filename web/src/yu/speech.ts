@@ -4,11 +4,15 @@ import type { Outfit } from './calendar'
 import type { AccountNeed } from './board'
 import type { Mood } from './mood'
 import type { Sky } from './sky'
+import type { Run } from '../types'
+import { illBoardBubble } from './hauls'
 
 export interface BubbleAction {
   label: string
   // A link to a real page, or an existing action (for example Try again).
   to?: string
+  // An in-page link ("#id"): following it moves focus to that element.
+  href?: string
   onClick?: () => void
 }
 
@@ -32,6 +36,8 @@ export interface BoardSpeechData {
   onRetry?: () => void
   // Second bubble: a route whose last match is older than 14 days.
   quietRoute?: { number: string; name: string; days: number }
+  // Ill: the Board's latest finished production haul, saved as failed.
+  failedRun?: Run
 }
 
 function readyBubble(d: BoardSpeechData): BubbleData {
@@ -90,6 +96,9 @@ export function boardBubbles(mood: Mood, d: BoardSpeechData): BubbleData[] {
           text: d.phaseLabel ? `Haul ${d.runId} is on the road: ${d.phaseLabel}.` : `Haul ${d.runId} is on the road.`,
         })
       }
+      return out
+    case 'ill':
+      if (d.failedRun) out.push(illBoardBubble(d.failedRun))
       return out
     case 'out-of-fuel': {
       let text = "I've used up today's YouTube quota."

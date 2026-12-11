@@ -43,6 +43,23 @@ describe('RunsView', () => {
     vi.useRealTimers()
   })
 
+  it('Yu is ill while the latest haul failed, with Open haul (§6.2, §6.3)', async () => {
+    vi.spyOn(mock, 'listRuns').mockResolvedValueOnce([runFixture(), runFixture({ id: 109, started_at: '2026-09-09T06:00:00Z', status: 'failed' })])
+    renderView()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    expect(await within(stage).findByText('Yu · ill')).toBeInTheDocument()
+    expect(within(stage).getByText(/2 hauls so far\. The latest one failed\.$/)).toBeInTheDocument()
+    expect(within(stage).getByRole('link', { name: 'Open haul 109' })).toHaveAttribute('href', '/runs/109')
+  })
+
+  it('Yu is not ill when only an older haul failed', async () => {
+    vi.spyOn(mock, 'listRuns').mockResolvedValueOnce([runFixture({ id: 109, status: 'failed' }), runFixture({ id: 110, started_at: '2026-09-09T06:00:00Z' })])
+    renderView()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    await within(stage).findByText(/2 hauls so far/)
+    expect(within(stage).queryByText('Yu · ill')).toBeNull()
+  })
+
   it('renders haul rows when hauls are returned', async () => {
     vi.spyOn(mock, 'listRuns').mockResolvedValueOnce([runFixture()])
 

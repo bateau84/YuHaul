@@ -26,6 +26,8 @@ const INK = '#2b1a05'
 
 function bodyColours(mood: Mood, night: boolean) {
   if (mood === 'offline') return { body: '#a39d94', bumper: '#857f77', face: '#f1eee9' }
+  // Ill (§6.2, 2026-12-11): paler, still recognisably orange, a faint green face.
+  if (mood === 'ill') return night ? { body: '#dc935c', bumper: '#c27a45', face: '#e4eedb' } : { body: '#f2a66e', bumper: '#d98b52', face: '#eef6e4' }
   return night
     ? { body: '#f06c14', bumper: '#c9560a', face: '#fff6ee' }
     : { body: '#ff7a1a', bumper: '#d85f05', face: '#ffffff' }
@@ -76,6 +78,18 @@ function Face({ mood }: { mood: Mood }) {
           <path d="M66 64 q4 2 8 0" />
         </g>
       )
+    case 'ill':
+      // Droopy half-closed eyes (outer ends lower), a small wavy mouth, green
+      // cheeks. The eyes don't blink.
+      return (
+        <g data-face="ill">
+          <path d="M54 53 a4 4 0 0 0 8 0z M78 53 a4 4 0 0 0 8 0z" fill={INK} />
+          <path d="M52 54 L63 51 M77 51 L88 54" stroke={INK} strokeWidth={2.5} strokeLinecap="round" />
+          <ellipse cx={48} cy={61} rx={4} ry={2.6} fill="#a8d58a" opacity={0.8} />
+          <ellipse cx={92} cy={61} rx={4} ry={2.6} fill="#a8d58a" opacity={0.8} />
+          <path d="M63 64 q1.75 -2 3.5 0 t3.5 0 t3.5 0 t3.5 0" stroke={INK} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+        </g>
+      )
     case 'proud':
       return (
         <g data-face="proud">
@@ -111,6 +125,16 @@ function MoodExtras({ mood }: { mood: Mood }) {
         <text className="yu-bob" x={116} y={26} fontSize={18} fontWeight={800} fill={INK} fontFamily="ui-rounded, system-ui">
           ?
         </text>
+      )
+    case 'ill':
+      // Beside Yu at the upper right, outside the body: no outfit covers it.
+      // It doesn't move.
+      return (
+        <g data-extra-mood="thermometer" transform="rotate(20 121 20)">
+          <rect x={118} y={4} width={6} height={22} rx={3} fill="#fff" stroke={INK} strokeWidth={1.5} />
+          <rect x={120} y={12} width={2} height={14} fill="#e5484d" />
+          <circle cx={121} cy={28} r={4.5} fill="#e5484d" stroke={INK} strokeWidth={1.5} />
+        </g>
       )
     case 'proud':
       return (
@@ -296,6 +320,7 @@ const bodyMotion: Record<Mood, string> = {
   'needs-you': 'yu-wobble',
   stuck: 'yu-breathe',
   hauling: 'yu-bounce',
+  ill: 'yu-sway',
   'out-of-fuel': 'yu-breathe-slow',
   proud: 'yu-hop',
   ready: 'yu-breathe',

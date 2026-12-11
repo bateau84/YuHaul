@@ -220,6 +220,7 @@ function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, a
         account,
         onRetry,
         quietRoute: quiet,
+        failedRun: mood === 'ill' && boardRun ? boardRun : undefined,
       })}
     />
   )
@@ -415,6 +416,8 @@ export function Overview() {
     ...(overview ? moodInputFromOverview(overview) : {}),
     accountNeedsYou: extras.account !== null,
     resumeUnavailable: resumeNotice !== null,
+    // Ill while the Board's latest haul (finished production) failed (§6.2).
+    haulFailed: boardRun?.status === 'failed',
     proudEligible: proud,
   })
   const calmMood = yuMood === 'ready' || yuMood === 'proud' || yuMood === 'out-of-fuel'

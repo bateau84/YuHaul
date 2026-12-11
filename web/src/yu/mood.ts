@@ -1,7 +1,7 @@
 // Yu's mood is a truthful summary of system state (Depot Board design §6.2).
 // It never depends on the time of day: night is a sky, not a mood.
 
-export const moods = ['offline', 'needs-you', 'stuck', 'hauling', 'out-of-fuel', 'proud', 'ready'] as const
+export const moods = ['offline', 'needs-you', 'stuck', 'hauling', 'ill', 'out-of-fuel', 'proud', 'ready'] as const
 export type Mood = (typeof moods)[number]
 
 export const moodLabels: Record<Mood, string> = {
@@ -9,6 +9,7 @@ export const moodLabels: Record<Mood, string> = {
   'needs-you': 'needs you',
   stuck: 'stuck',
   hauling: 'hauling',
+  ill: 'ill',
   'out-of-fuel': 'out of fuel',
   proud: 'proud',
   ready: 'ready',
@@ -26,6 +27,9 @@ export interface MoodInput {
   resumeUnavailable?: boolean
   // A production haul is executing (status running, not endable).
   productionRunExecuting?: boolean
+  // The haul this page is about is saved as failed (§6.2 "Where Ill applies").
+  // Only a page about a haul sets it: a failure never follows the person around.
+  haulFailed?: boolean
   quotaRemaining?: number
   // The latest finished haul delivered ≥ 1 video and this browser has not yet
   // shown it as proud. Only the Board decides this.
@@ -37,6 +41,7 @@ export function selectMood(input: MoodInput): Mood {
   if (input.accountNeedsYou || (input.errorCount ?? 0) > 0) return 'needs-you'
   if (input.latestRunEndable || input.resumeUnavailable) return 'stuck'
   if (input.productionRunExecuting) return 'hauling'
+  if (input.haulFailed) return 'ill'
   if (input.quotaRemaining === 0) return 'out-of-fuel'
   if (input.proudEligible) return 'proud'
   return 'ready'

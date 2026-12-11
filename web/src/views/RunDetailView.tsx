@@ -18,7 +18,8 @@ import { currentLocalObservedAt, currentLocalText } from '../lib/current-local-m
 import { canOfferStop, isStopping, type PublishedRange, type Run, type RunStatus, type VideoFinalOutcome, type VideoOutcome } from '../types'
 import { Chip, CountStrip, YuStage, type ChipTone } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
-import { haulDetailBubbles } from '../yu/hauls'
+import { HAUL_FAILED_HEADING_ID, haulDetailBubbles } from '../yu/hauls'
+import { failureWhere, runFailureCase } from '../lib/run-failure'
 import './hauls.css'
 
 // The run videos endpoint caps page_size at 100 (internal/server/run_handlers.go).
@@ -64,18 +65,53 @@ function progressAnnouncement(run: Run, readError: boolean): string {
   return label ? `Last recorded phase: ${label}` : 'Last recorded phase unavailable.'
 }
 
-// Run-level failure text (ARD-010), independent of the Errors queue. The
-// server only sends `interrupt_reason` when the stored text passed safe
-// vetting; when it was withheld, `failure_reason_unavailable` marks a reason
-// as existing but not displayable. Missing evidence never invents a reason.
+// Run-level failure text (ARD-010; admin design “Run Detail — Why a Haul
+// Failed”). The server sends `interrupt_reason` only when the stored text
+// passed safe vetting, and sets `failure_reason_unavailable` both when a reason
+// was withheld and for an admitted unknown_error (no cause detail, ARS-019), so
+// the reason decides first. Missing evidence never invents a reason.
 function failureExplanation(run: Run): ReactNode {
-  if (run.failure_reason_unavailable) {
-    return 'A reason was recorded for this haul, but it cannot be displayed safely.'
+  const failed = run.status === 'failed'
+  const c = runFailureCase(run)
+  const where = c.kind === 'specific' || c.kind === 'unidentified' ? failureWhere(c.message) : undefined
+  const then = where ? `It ${failed ? 'failed' : 'stopped'} while ${where}.` : undefined
+  switch (c.kind) {
+    case 'specific':
+      return <FailureReason message={c.message} subject={`haul ${run.id}`} run={{ kind: 'own' }} then={then} />
+    case 'unidentified':
+      return (
+        <FailureReason
+          message={c.message}
+          subject={`haul ${run.id}`}
+          run={{ kind: 'own' }}
+          sentence={failed ? undefined : "YuHaul didn't identify why this haul stopped."}
+          then={then}
+        />
+      )
+    case 'withheld':
+      return "A reason was recorded for this haul, but it can't be shown safely."
+    case 'none':
+      return failed ? 'No failure reason was recorded for this haul.' : 'No interruption reason was recorded for this haul.'
   }
-  if (run.interrupt_reason) return <FailureReason message={run.interrupt_reason} subject={`haul ${run.id}`} run={{ kind: 'own' }} />
-  return run.status === 'failed'
-    ? 'No failure reason was recorded for this haul.'
-    : 'No interruption reason was recorded for this haul.'
+}
+
+// What the person can do after a failure they did not cause themselves. Each
+// sentence only when true; nothing says the problem is fixed or will recur.
+function failureNextSteps(run: Run): ReactNode {
+  const kind = runFailureCase(run).kind
+  return (
+    <>
+      <p style={{ margin: '8px 0 0' }}>YuHaul won't resume this haul. The next scheduled haul or Haul Now starts a new one.</p>
+      {run.videos_failed > 0 && (
+        <p style={{ margin: '8px 0 0' }}>
+          {run.videos_failed} of its videos failed. Any still waiting are in Errors. <Link to="/errors">Open errors</Link>
+        </p>
+      )}
+      {(kind === 'specific' || kind === 'unidentified') && (
+        <p style={{ margin: '8px 0 0' }}>If this keeps happening, the support code under Technical details helps when reporting it.</p>
+      )}
+    </>
+  )
 }
 
 // Shown when a run completed with its channel scan cut short. A completed run
@@ -513,6 +549,7 @@ function RunDetailContent({ id }: { id?: string }) {
         prop="parcels"
         ownHaulPage
         mood={executingNow ? 'hauling' : undefined}
+        haulFailed={run.status === 'failed'}
         bubbles={haulDetailBubbles(run, executingNow, livePhase)}
       />
       <HaulHeaderMeta run={run} />
@@ -597,7 +634,10 @@ function RunDetailContent({ id }: { id?: string }) {
       {!endable && run.status !== 'running' && (
         <div className="card" role="status" aria-live="polite" style={{ marginBottom: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <strong>{stopped ? terminalStatusLine('stopped') : timeLimited ? 'Haul interrupted — time limit reached.' : failedStatusLine}</strong>
+            {/* The region's heading; Yu's [Read why] moves focus here. */}
+            <h2 id={HAUL_FAILED_HEADING_ID} tabIndex={-1} style={{ margin: 0, fontSize: '1rem' }}>
+              {stopped ? terminalStatusLine('stopped') : timeLimited ? 'Haul interrupted — time limit reached.' : failedStatusLine}
+            </h2>
             {run.completed_at && (
               <span style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
                 {new Date(run.completed_at).toLocaleString()}
@@ -635,6 +675,7 @@ function RunDetailContent({ id }: { id?: string }) {
           {isTerminal && !endedByUser && ending !== 'discarded_by_user' && (
             <div style={{ margin: '8px 0 0', color: 'var(--bad-text)' }}>{failureExplanation(run)}</div>
           )}
+          {run.status === 'failed' && ending === null && failureNextSteps(run)}
           {ending === 'discarded_by_user' && (
             <p style={{ margin: '8px 0 0' }}>
               Haul {run.id} will not be resumed. Its unfinished videos are in the deferred queue, and the next new haul will process them automatically.{' '}
