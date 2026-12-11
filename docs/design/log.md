@@ -8,6 +8,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **YouTube attribution implemented (branch `feat/youtube-attribution-impl`, unreleased).** [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md), “YouTube Attribution — Source Label and Watch on YouTube”: “Design only; not implemented” replaced by an implementation status note listing where the build differs (plain label on Board and Journey until the cover art lands; Errors/Deferred wording; Re-queue without a label; Retention playlists; Backtest credited once) and what was checked, including the measured US-101 fold (first title ends 675 px, bar at 676 px).
 - **YouTube attribution: a short source label with details on demand, and Watch on YouTube** (owner decisions of 2026-12-11: text only with no logo (option A); link option II; then the short label with an ⓘ; realizes [BR-048](/docs/requirements/requirements/br-048-youtube-attribution-and-own-content-disclosure.md) at `bb832d0`; design only, not implemented).
   - [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md):
     - **New section** “YouTube Attribution — Source Label and Watch on YouTube”.
