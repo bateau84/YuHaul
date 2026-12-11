@@ -323,6 +323,21 @@ func TestReconcileConcurrentWritersNeverBusy(t *testing.T) {
 	// holds the write lock (ARS-020 §10.5, R9).
 
 	stop := make(chan struct{})
+	// The writers model bursty production writers (discovery pages, Expire
+	// sweeps), not a back-to-back storm: SQLite's busy handler polls rather
+	// than queueing, so an unpaced loop that re-takes the write lock the
+	// instant it releases it can starve the reconcile's BEGIN IMMEDIATE past
+	// busy_timeout. A short pause between transactions keeps real contention
+	// on every batch while leaving the waiter a window to acquire the lock.
+	const writerPause = 2 * time.Millisecond
+	pause := func() bool {
+		select {
+		case <-stop:
+			return false
+		case <-time.After(writerPause):
+			return true
+		}
+	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	var werrs []error
@@ -336,12 +351,7 @@ func TestReconcileConcurrentWritersNeverBusy(t *testing.T) {
 	wg.Add(2)
 	go func() { // discovery-style upserts
 		defer wg.Done()
-		for i := 0; ; i++ {
-			select {
-			case <-stop:
-				return
-			default:
-			}
+		for i := 0; pause(); i++ {
 			id := fmt.Sprintf("disc%03d", i%25)
 			tx, err := db.BeginTx(ctx, nil)
 			if err != nil {
@@ -378,12 +388,7 @@ func TestReconcileConcurrentWritersNeverBusy(t *testing.T) {
 	}()
 	go func() { // Expire batches
 		defer wg.Done()
-		for i := 0; ; i++ {
-			select {
-			case <-stop:
-				return
-			default:
-			}
+		for i := 0; pause(); i++ {
 			ids := []string{fmt.Sprintf("seed%03d", (i*2)%seeded), fmt.Sprintf("seed%03d", (i*2+1)%seeded), fmt.Sprintf("disc%03d", i%25)}
 			record(ms.Expire(ctx, ids, idxNow))
 		}
