@@ -63,7 +63,7 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise
     )
   }
   if (path === '/api/analytics/quota' && method === 'GET') {
-    return jsonResponse(await mock.getQuota())
+    return jsonResponse(await mock.getQuota(search.get('date')))
   }
 
   // Overview

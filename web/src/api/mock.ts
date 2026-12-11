@@ -1,3 +1,4 @@
+import { buildQuotaInsights } from './mock-quota'
 import type { ZoneCheck } from '../lib/schedule'
 // Mock API implementation for development and UI verification.
 // Toggle to false to call the real backend endpoints (requires a running server).
@@ -658,21 +659,9 @@ export async function getRouteMatchRates(
   return { from: from ?? '', to: to ?? '', granularity, routes: mockRouteMatchRates }
 }
 
-export async function getQuota() {
+export async function getQuota(date?: string | null) {
   await delay()
-  return {
-    budget: {
-      daily_limit: mockSettings.quota_limit,
-      consumed_today: 1245,
-      remaining: mockSettings.quota_limit - 1245,
-      reset_at: '2026-09-09T00:00:00Z',
-    },
-    breakdown: [
-      { operation_type: 'videos_list', units_consumed: 50, call_count: 50 },
-      { operation_type: 'playlist_items_insert', units_consumed: 150, call_count: 3 },
-      { operation_type: 'playlist_items_list', units_consumed: 45, call_count: 45 },
-    ],
-  }
+  return buildQuotaInsights(new Date(), date, { limit: mockSettings.quota_limit })
 }
 
 export async function listErrors(include = 'active'): Promise<ErrorEntry[]> {
