@@ -3,7 +3,9 @@
 package pipeline
 
 import (
+	"bytes"
 	"database/sql"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -302,19 +304,12 @@ func TestK34_StopDuringInFlightContinuationSend(t *testing.T) {
 	r, video := e.failedAfterDecision(t, fadNotApplied)
 	e.editConfiguration(t)
 	m := e.mark(t, video)
-	entered, release := make(chan struct{}), make(chan struct{})
-	var once sync.Once
-	e.server.setGate(func(req *http.Request) {
-		if req.Method == http.MethodPost && strings.Contains(req.URL.Path, "playlistItems") {
-			once.Do(func() { close(entered) })
-			<-release
-		}
-	})
+	g := holdPlaylistInserts(e.server)
 	entry := e.one(t, `SELECT id FROM error_entry WHERE video_id=? AND status='active'`, video)
 	done := make(chan error, 1)
 	go func() { done <- e.pipeline.RetryQueueEntry(e.ctx, entry, true) }()
 	select {
-	case <-entered:
+	case <-g.entered:
 	case err := <-done:
 		t.Fatalf("retry returned before the send: %v", err)
 	case <-time.After(30 * time.Second):
@@ -323,13 +318,14 @@ func TestK34_StopDuringInFlightContinuationSend(t *testing.T) {
 	recv := e.latestRun(t)
 	_, err := e.pipeline.StopRun(e.ctx, recv)
 	require.NoError(t, err)
-	close(release)
+	g.releaseAfterAbandon(t)
 	select {
 	case err := <-done:
 		require.NoError(t, err)
 	case <-time.After(30 * time.Second):
 		t.Fatal("retry did not return")
 	}
+	g.settle(t)
 	e.server.setGate(nil)
 
 	require.Equal(t, "mutation_application_uncertain", e.text(t, `SELECT outcome_reason FROM executed_action WHERE run_id=? AND video_id=? AND target_playlist_id=?`, recv, video, contLofi))
@@ -498,4 +494,59 @@ func TestK33_MainLoopFilterDropsFailedAfterDecisionOfAnotherRun(t *testing.T) {
 	kept, err = e.pipeline.withoutUnroutableVideos(e.ctx, r, []*state.Video{v})
 	require.NoError(t, err)
 	require.Len(t, kept, 1, "R keeps V")
+}
+
+// inFlightSendGate holds every playlist insert at the provider so a test can
+// Stop the run while a send is in flight. The scenario is "the provider never
+// answered before the Stop", so the gate releases only after the client has
+// abandoned the request; releasing earlier lets a success response race the
+// cancellation, and the executor rightly records a send that succeeded.
+type inFlightSendGate struct {
+	server                      *mockYouTubeServer
+	entered, abandoned, release chan struct{}
+	enteredOnce, abandonedOnce  sync.Once
+}
+
+func holdPlaylistInserts(server *mockYouTubeServer) *inFlightSendGate {
+	g := &inFlightSendGate{server: server, entered: make(chan struct{}), abandoned: make(chan struct{}), release: make(chan struct{})}
+	server.setGate(func(req *http.Request) {
+		if req.Method != http.MethodPost || !strings.Contains(req.URL.Path, "playlistItems") {
+			return
+		}
+		// net/http only notices a client closing the connection (and cancels
+		// req.Context()) once the request body has been read. Buffer it so the
+		// handler still sees the body.
+		body, _ := io.ReadAll(req.Body)
+		req.Body = io.NopCloser(bytes.NewReader(body))
+		g.enteredOnce.Do(func() { close(g.entered) })
+		select {
+		case <-req.Context().Done():
+			g.abandonedOnce.Do(func() { close(g.abandoned) })
+		case <-g.release:
+		}
+		<-g.release
+	})
+	return g
+}
+
+// releaseAfterAbandon waits until the client has abandoned a held send, then
+// lets the provider answer.
+func (g *inFlightSendGate) releaseAfterAbandon(t *testing.T) {
+	t.Helper()
+	defer close(g.release)
+	select {
+	case <-g.abandoned:
+	case <-time.After(30 * time.Second):
+		t.Fatal("Stop did not abandon the in-flight send")
+	}
+}
+
+// settle waits until the provider has finished serving the released sends, so
+// their attempts are recorded before the test snapshots them. Call it after
+// the run has returned, when the pipeline issues no further requests.
+func (g *inFlightSendGate) settle(t *testing.T) {
+	t.Helper()
+	if !g.server.waitHandled(30 * time.Second) {
+		t.Fatal("the provider never finished the released send")
+	}
 }

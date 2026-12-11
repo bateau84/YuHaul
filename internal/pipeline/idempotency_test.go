@@ -79,6 +79,8 @@ type mockYouTubeServer struct {
 	// to hold the request in flight. log records when each request started.
 	gate func(r *http.Request)
 	log  []requestRecord
+	// handling tracks requests still being served, including held ones.
+	handling sync.WaitGroup
 }
 
 type requestRecord struct {
@@ -91,6 +93,19 @@ func (m *mockYouTubeServer) RequestLog() []requestRecord {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]requestRecord(nil), m.log...)
+}
+
+// waitHandled reports whether every request received so far has been fully
+// served within timeout.
+func (m *mockYouTubeServer) waitHandled(timeout time.Duration) bool {
+	idle := make(chan struct{})
+	go func() { m.handling.Wait(); close(idle) }()
+	select {
+	case <-idle:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
 }
 
 func (m *mockYouTubeServer) setGate(g func(r *http.Request)) {
@@ -133,6 +148,8 @@ func newMockYouTubeServer(channels []mockChannel, videos []mockVideo) *mockYouTu
 	mux.HandleFunc("/playlistItems", m.handlePlaylistItems)
 	mux.HandleFunc("/videos", m.handleVideos)
 	m.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		m.handling.Add(1)
+		defer m.handling.Done()
 		m.requests.Add(1)
 		m.mu.Lock()
 		m.log = append(m.log, requestRecord{Method: r.Method, Path: r.URL.Path, At: time.Now()})
