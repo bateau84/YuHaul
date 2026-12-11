@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- **Board screenshots redrawn (PR #40):** `screenshot-board-desktop.png` and `screenshot-board-phone.png` show the TV-cart Yu and the postcard stack; alt texts in the [README](/README.md) and [Using YuHaul](/docs/user-docs/user-guide.md) describe them.
+
 - **Postcard stack with YouTube attribution (PR #40):** [Using YuHaul](/docs/user-docs/user-guide.md) says Just delivered and the journey credit "from YouTube · art by YuHaul" and that Watch on YouTube is on the top postcard.
 
 - **YouTube attribution (branch `feat/youtube-attribution-impl`, unreleased).** [Using YuHaul](/docs/user-docs/user-guide.md), Finding your way: the "from YouTube ⓘ" / "names from YouTube ⓘ" label, its popover, and **Watch on YouTube ↗** (BR-048).

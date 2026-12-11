@@ -12,7 +12,7 @@ This guide describes the web interface as released in `v1.12.0`. Where something
 
 YuHaul checks the channels you subscribe to on a schedule, tests each new video against your routes, and adds the videos that pass to YouTube playlists. Each check is called a **haul**. The home page, the **Board**, shows the latest haul like a departures board, with **Yu**, an orange old-school TV on a rolling cart, telling you in words how things stand.
 
-![The Board on a desktop: Yu is proud of four deliveries in haul 42, the departures board lists three routes on time, three videos in the holding bay and no errors, and Just delivered shows four videos.](../assets/screenshot-board-desktop.png)
+![The Board on a desktop: Yu, the TV on a cart, is proud of three deliveries in haul 1; the departures board shows the next haul at 3:00 PM, route 01 on time, one video in the holding bay, no errors, and 23 turned away and 4 with no entry; Just delivered shows postcard 1 of 3 with its Yu cover art, credited "from YouTube · art by YuHaul".](../assets/screenshot-board-desktop.png)
 
 ## The words on screen
 
@@ -70,7 +70,7 @@ From top to bottom:
 
 Under the board's header, **Next haul** says when the next scheduled haul is due, in your browser's time zone, for example "Next haul today at 12:00". When your browser's clock differs from the schedule's zone at that time it adds the zone ("Next haul tomorrow at 00:00 · America/New_York time"). It says "Scheduling is off." when there is no schedule, and "▲ Scheduled hauls stopped: …" when the schedule can't start hauls. The line links to Settings → Schedule. *(Since `v1.12.0`.)*
 
-![The Board on a phone: the same haul in a single column, with the bottom bar for Board, Routes, Hauls, Videos and More.](../assets/screenshot-board-phone.png)
+![The Board on a phone: the same haul in a single column, the Just delivered postcard beside its title, and the bottom bar for Board, Routes, Hauls, Videos and More.](../assets/screenshot-board-phone.png)
 
 ## Yu
 

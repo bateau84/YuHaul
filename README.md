@@ -16,10 +16,10 @@ Every decision is recorded, so YuHaul can always answer *why was this video adde
 
 YuHaul is run from a web interface that works on desktop and phone. Its home page is a departures board for your routes, with **Yu** beside it telling you, in plain words, how things stand. Under the board, **Just delivered** is a stack of postcards you flip through, one per delivered video, each with its own Yu cover art: Yu posing for the video's genre, drawn in your browser (no YouTube images).
 
-![The Board on a desktop: Yu is proud of four deliveries in haul 42; the departures board shows three routes on time, three videos in the holding bay, no errors, and 26 turned away and 4 with no entry; Just delivered lists four videos.](docs/assets/screenshot-board-desktop.png)
+![The Board on a desktop: Yu, the TV on a cart, is proud of three deliveries in haul 1; the departures board shows the next haul at 3:00 PM, route 01 on time, one video in the holding bay, no errors, and 23 turned away and 4 with no entry; Just delivered shows postcard 1 of 3 with its Yu cover art, credited "from YouTube · art by YuHaul".](docs/assets/screenshot-board-desktop.png)
 
 <p align="center">
-  <img src="docs/assets/screenshot-board-phone.png" width="300" alt="The same Board on a phone: Yu's scene, the departures board in one column, Just delivered, and a bottom bar with Board, Routes, Hauls, Videos and More.">
+  <img src="docs/assets/screenshot-board-phone.png" width="300" alt="The same Board on a phone: Yu's scene, the departures board in one column, the Just delivered postcard with its title, Watch on YouTube and the Previous and Next buttons, and a bottom bar with Board, Routes, Hauls, Videos and More.">
   &nbsp;
   <img src="docs/assets/screenshot-journey.png" width="480" alt="The journey of one video, Slow Tide - Ambient Mix: route 01 did not match because the title does not contain live; route 02 matched.">
 </p>
