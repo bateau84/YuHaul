@@ -60,6 +60,88 @@ CPU-time ceilings, log-only reporting, reference-workload ratios, shortening the
 
 **ADR-037 §3 amended: startup interruption and reconcile progress lines (1.5.2 startup incident; branch `fix/release-metadata-and-startup-logs`).** A stage killed mid-way logged nothing and SIGTERM receipt was not logged. [ADR-037](decisions/adr-037-database-free-probes-and-startup-protection.md) §3 now adds `startup stage started`, an immediate `startup interrupted` (WARN, naming stage and signal) or `shutdown signal received` line, `signal` on `shutting down`, and a 10 s `title search reconcile progress` line separating lock wait from hold time. Same safe-field rules. Release images now also receive `VERSION`/`COMMIT`/`BUILT_AT` build-args, so they no longer report `unknown`.
 
+**ADR-042 / ARS-024 implemented (branch `feat/discovery-transient-faults`).** The read adapter bounds each attempt to 30 s and only the caller's context marks a read canceled; discovery retries a transient read once (20 per execution), skips a channel that still fails with a `transient` source row, stops after three non-chronic skips in a row, commits each uploads page before the next request and skips channels this run already finished on resume; the pipeline checks readiness before evaluating its own discoveries, hands saved work to the Deferred queue on a discovery failure, panic or time limit, and never also files a handed-off video in Errors; `GET /api/runs/{id}` reports `discovery_handoff_count`. Migration `035` (not `034`, which the open insights PR uses). Status lines of [ADR-042](decisions/adr-042-discovery-survives-transient-read-faults.md), [ARS-024](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) (with its deviations) and [ADR-020](decisions/adr-020-interim-channel-granular-uploads-isolation.md) updated.
+
+**Owner decisions recorded in ADR-042 / ARS-024 (not implemented).**
+- **A resumed run skips channels it already finished.** The owner said "yes" on 2026-12-11, so [ARS-024](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) §5.5 is now required, no longer an option:
+  - each completed channel's last-page transaction writes `channel.last_completed_scan_run_id`;
+  - a resumed execution does not list a channel carrying its own run;
+  - the §10 migration also adds that column (additive, nullable, `ON DELETE SET NULL`, no backfill);
+  - T19 is mandatory, and T17 and T25 are adjusted.
+
+  [ADR-042](decisions/adr-042-discovery-survives-transient-read-faults.md) gains an "Owner decisions" section as the source. Its quota text, "Price", consequences and "Reconsider when" now say that a resume lists only the channels it had not finished.
+- **Channel figures count by the discovering run.** The owner decided on `fix/channel-advisories` (relayed 2026-12-11) that a video counts in channel figures once its discovering run has ended, regardless of `discovery_scan_outcome`. ADR-042's "Collaboration" section records it and notes that that branch's ARS-022 §6.1 and test F2 (as read at `a67541e`) still need the change. It also states that the new column holds only the latest completing run and is not a coverage history.
+
+The [index](index.md) entries are updated.
+
+**ADR-042 / ARS-024 revised after critic review of `41f0391` + `7f3338f` (SOUND WITH CHANGES; not implemented).**
+- **F1:**
+  - a video this run already handed to the queue is excluded from `unfinishedRunMembersTx`, so no sweep or handoff gives it a second owner and it never gets an Errors entry (ARS-024 §9.0);
+  - the panic handler and `failRun` share `sweepForFailure`, which reads the stored `current_phase`, so a panic in discovery hands off to the queue (§9.1);
+  - tests T20 and T21.
+- **F2:**
+  - ADR-042's main reason, drivers and positive consequences now say: found videos and their processing survive, while listing quota is paid again by the next run or resume, because every run reads every uploads page;
+  - the option "a resumed run skips channels it already finished" (`channel.last_completed_scan_run_id`) is specified in ARS-024 §5.5, ready to switch on, **pending the owner**;
+  - test T19.
+- **F3:** one table in ARS-024 §2.4 follows ADR-032 rule 4: 2xx headers followed by a stalled body is ledger `success`. T2 gains the mid-body stall. [ADR-032](decisions/adr-032-read-adapter-owns-actual-call-accounting.md)'s dated note is corrected to match.
+- **F4:** channels with a transient row in the previous production run neither advance nor reset the outage count (§4.3, T23).
+- **F5:** the existence check comes before the undated count (§5.1, T24).
+- **F6:** a page transaction is opened only when there is something to write (§5.1, T25). ADR-042's "Price" is corrected.
+- **F7:** a time limit during discovery hands saved videos to the queue before the interruption is written (§9.3, T22). A shutdown keeps ownership.
+- **Advisories:**
+  - the §8 readiness gate writes nothing when the run's context has ended (T26);
+  - §5.2 defines "own item already in this run";
+  - the proposed `Timeout`/`Body` flags are dropped, aligning with the classification on `fix/release-metadata-and-startup-logs` (`ReadTransportError{Canceled}`, `transport_error`), and `Canceled` now means "the caller's context ended";
+  - landing order: after that branch;
+  - the stalled `playlistItems.insert` is follow-up FU-1, and full pagination every run is FU-2.
+
+The [index](index.md) entries are updated.
+
+**Renumbered: ADR-040 → ADR-042 and ARS-022 → ARS-024 (no content change).** The unmerged branch `fix/channel-advisories` already uses ADR-040, ADR-041, ARS-022 and ARS-023. File names, titles and every reference (ADR-020, ADR-032, ADR-033, ARD-006, ARS-009, ARS-010, the index and the entry below) now use ADR-042 and ARS-024. Both numbers are free on `origin/main` and on that branch.
+
+**ADR-042 gains a "Collaboration" section.** That branch's ARD-012 counts a run's videos in channel figures only when the run's `discovery_scan_outcome` is `completed`. The new section states, for that branch to rely on:
+- the scan outcome remains a fact about the run's scan, and its values and writes are unchanged;
+- every saved video's discovery credit stays with its discovering run, whatever the scan outcome;
+- the handoff moves processing to a later run, never discovery;
+- `completed` can still include skipped channels;
+- no per-video completion flag exists.
+
+It notes that more delivered videos would fall outside ARD-012's counted runs, which is that branch's decision. [ARS-024](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) §14 points to the section.
+
+**Discovery survives transient read faults and saves its progress page by page (decision and contract; not implemented).**
+
+*Why.* Production run 109 (v1.5.2) failed in discovery after 6 min 13 s and 895 units with `unknown_error`. The debugger's evidence points to one transport fault on one admitted read. Source facts at `686d426`:
+- no per-request bound on headers or body;
+- no retry;
+- discovery buffered everything until `persist`;
+- only `404 playlistNotFound` was isolated per channel.
+
+*Owner direction, recorded as the source of the saving rule.* "Progress in discovery should probably be saved. It should just be put straight on the queue."
+
+*New documents.*
+- [ADR-042](decisions/adr-042-discovery-survives-transient-read-faults.md):
+  - a 30 s per-attempt read deadline;
+  - one explicit, separately charged retry of a transient discovery read (at most 20 per execution);
+  - transient channel skip with a `transient` source row, and an outage stop after 3 consecutive such channels (run Failed, `cut_short`);
+  - per-page commits into run ownership, with the scan point only in a channel's last page;
+  - best-effort enrichment;
+  - phase-ordered processing with a readiness check before evaluating the run's own discoveries;
+  - handoff of saved work to Deferred (`discovery_processing_pending`) when the run fails in discovery, and in BR-002 AC10's resumed case.
+
+  Rejected: `http.Client.Timeout` (it reads as an interruption), a retry inside the adapter for all callers, several retries, failing the run on any transient error, per-channel commits, per-page metadata fetches (quota), enqueuing every found video as a Deferred item, and routing during discovery (needs ARD-005's coordinator).
+- [ARS-024](spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md): the exact contract, the write boundary and tests T1–T18 with a fault-injecting fake YouTube.
+
+*Dated notes added* (no other content changed): [ADR-020](decisions/adr-020-interim-channel-granular-uploads-isolation.md) (D1 widened, D2/D3 replaced, G2 closed), [ARS-009](spec/ars-009-durable-discovery-page-handoff.md) (partly realized; the rest stays proposed), [ARS-010](spec/ars-010-durable-source-failure-record.md) (first transient writer), [ARD-006](design/ard-006-isolate-uploads-source-failures.md), [ADR-032](decisions/adr-032-read-adapter-owns-actual-call-accounting.md) (attempt deadline) and [ADR-033](decisions/adr-033-atomic-quota-admission-and-single-attempt-transport.md) (the retry is explicit read recovery; ADR-033 is unchanged).
+
+*Index.* The [index](index.md) gains the two entries and ID-table rows.
+
+*Open.*
+- The migration number is assigned at integration.
+- Designer copy is needed for the new Deferred reason, the Run Detail handoff sentence and the `transient` source row label.
+- The send-guard owner should consider a response bound for POSTs.
+- No requirement changed.
+- Not yet independently critiqued.
+
 **ARS-022 WP1 implemented (branch `feat/insights-figures-wp1`, not merged).** Migration `034_retire_channel_advisories` (§2.1); retained increment, advisory generation, `internal/advisory` and the advisory and retention-signal endpoints removed (§5.5); channel figures read model and wire types (§5.1, §6, §7) in `internal/stats/figures.go` with `stats.EndedProductionRun` and `stats.DiscoveryFinished`; trend settings (§5.4) in `internal/channeltrend`; slow-read WARN (§6.4); `cmd/figurestiming` for the production-copy timing. Choices recorded in [ARS-022](spec/ars-022-channel-figures-and-keeper-playlists.md) §10: keep status reads the active retention playlists until WP2; the §6.2 SQL is restructured (identical rows, about half the cost); remedy (1) of §6.4 was measured and gave no gain, so it is not applied. Synthetic production-size timing: table median 1.28 s, slowest 1.33 s. **Release gate still open:** the production-copy timing (owner). Updated [ARD-001](design/ard-001-yuhaul-system-architecture.md) (implemented-by-WP1 markings, API table, channel statistics, advisory section), [ARD-012](design/ard-012-channel-figures-and-keeper-keep-signal.md) and ARS-022 status lines.
 
 **Owner decisions on the critic's open items (2026-12-11), applied.**

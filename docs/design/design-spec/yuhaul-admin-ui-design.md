@@ -631,6 +631,40 @@ In every variant the list is only the channels with a recorded failure. Do not u
 *API needs.* Already in ARS-010: the cross-run list and the run list with a cursor, `channel_id`, nullable `channel_name`, `occurred_at`, a vetted `reason`, and `run_id`. Optional, each with fixed copy above: (1) per entry, whether a later run recorded a failure for the same channel (derivable now); (2) per entry, whether and when the channel scanned successfully after the failure, and whether that evidence is complete (not derivable until successful scans are recorded, as ARS-009's later coverage rows will). Neither is needed for a first release.
 
 **Design decision:** Reuse Run Detail and Errors rather than a new destination or a retryable video-shaped row. A single run failure banner alone hides which source failed; actionable queue controls would falsely imply a user-controlled retry or suppression policy. Preserve existing capacity and authorization amendments independently.
+#### Discovery Survives Temporary YouTube Faults — Copy
+
+**Status and scope (accepted design, 2026-12-11; implemented 2026-12-11 on branch `feat/discovery-transient-faults`, PR #26).** Copy for [ADR-042](/docs/architecture/decisions/adr-042-discovery-survives-transient-read-faults.md) and [ARS-024](/docs/architecture/spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md) (`59f288c`), §10–§11: discovery saves each page as it is found, retries a temporary YouTube read failure once, skips a channel that still fails, and hands saved but unprocessed videos to the deferred queue. Copy is written in this specification's words ("run"); the Depot Board §4 substitutions apply on screen ("haul", "Holding bay"), and the on-screen form is given in brackets where it matters. It follows the conventions of “Incomplete channel scans — Run Detail and Errors”, the Deferred reason table and “Errors — Category and Reason Presentation”: state what the record shows, promise no time, and never imply that a later run has already processed anything.
+
+**1. Deferred reason `discovery_processing_pending`.**
+- Label, in the Deferred tab row, the `Reason` filter option and the Videos page's queue state: **`Picked up, not yet routed`** (on screen the same). It replaces the earlier `Saved discovery awaiting processing`: "picked up" is the depot word for discovered, and "not yet routed" says what is missing without naming internal phases.
+- Videos page: `In the deferred queue — pending. Reason: Picked up, not yet routed.` (and the claimed form, unchanged).
+- The row keeps its eligibility indicator and controls. No row sentence is added: the label names the state, and the eligibility column says when it can be taken. The label never says failed, error or quota; a handoff for quota or YouTube access uses those reasons' own labels.
+
+**2. Run Detail: videos saved and queued (`discovery_handoff_count`).** Shown only for a production run whose count is above 0 (simulations send `null`; 0 shows nothing). Placement: with the saved status and progress, directly after the run-level reason and before the channel coverage block and the video results. Ordinary text (`ink`), with the link **View deferred queue** (on screen "View holding bay") to the Deferred tab. It is persistent text: it is not announced and moves no focus.
+
+| Run | Sentence (`{N}` = the count; "1 video … was" for one) |
+|---|---|
+| `failed` | `{N} videos found before the failure were saved and queued for a later run. They show as Not evaluated in this run.` |
+| `interrupted` by the time limit during discovery (Run Now; `interrupt_cause = time_limit`) | `{N} videos found before the time limit were saved and queued for a later run. They show as Not evaluated in this run, and resuming this run with Run Now skips them.` |
+| `completed` | `Channel scanning is incomplete: {N} saved videos were queued for a later run instead of being processed in this one. They show as Not evaluated in this run.` |
+| any other status with a count | `{N} videos found by this run were saved and queued for a later run. They show as Not evaluated in this run.` |
+
+- On screen: "haul" for "run" and "Haul Now" for "Run Now", for example `12 videos found before the failure were saved and queued for a later haul. They show as Not evaluated in this haul.`
+- "A later run", not "the next run": the queue's own reason (quota, YouTube access, or `Picked up, not yet routed`) and its eligibility decide when, and the next run may itself stop first. The count is what this run handed over; it does not shrink when a later run processes the items, so the sentence never says they are still waiting.
+- The second sentence ties the count to the `Not evaluated` figure in the count strip, so the two don't look contradictory.
+
+**3. Channel scan entry in the `transient` category.** One entry per skipped channel and run, in Run Detail's channel coverage list only, built like a permanent entry with these differences. Errors → Channel scan errors does not list temporary skips: `GET /api/errors/sources` returns permanent rows only (ARS-024 T16; decided 2026-12-11 on the PR #26 review). The section's earlier placement in Errors is withdrawn.
+- Text label: **`Channel skipped (temporary problem)`** instead of `Channel scan error` (text, in the warning style, never colour alone).
+- Line 3: `YouTube couldn't be read for this channel after one retry, so it was skipped in this run. It is polled again in the next run.` then the reason sentence: rate-limit evidence → `YouTube asked YuHaul to slow down.`; backend evidence → `YouTube reported a problem on its side.`; anything else, including a connection fault with no reason → `The specific reason is unavailable.` (the existing fallback; no status number or raw text).
+- Run Detail: transient entries sit in the same `Channels not scanned:` list as permanent ones, each with its own label, and the block's variant sentence is unchanged (ARS-010 §4.5). "Polled again in the next run" describes YuHaul's rule (ARS-024 §4.2), not a promise that the next run reaches the channel.
+- Category comes from the API's `category` field, never from the reason text. An entry with an unknown category keeps the permanent wording.
+
+**Accessibility.** WCAG 2.2 AA, as in the sections this extends: labels are text with the existing styles (SC 1.4.1); the Run Detail sentence and its link are in reading order with the status region (SC 1.3.2); nothing new is announced; text wraps at 320 CSS px (SC 1.4.10).
+
+**Checks.** A failed run with 12 handed-off videos shows the failed sentence and the Deferred tab lists 12 `Picked up, not yet routed` rows (or quota rows when that was the reason); the same run read after a later run processed them still shows 12. A Run Now time-limit run shows the time-limit sentence. A simulation and a run with 0 show nothing. A transient skip shows `Channel skipped (temporary problem)` on Run Detail and does not appear in Errors; a permanent one keeps `Channel scan error` in both places.
+
+**API needs (architect).** The run's channel scan read (`GET /api/runs/{id}/discovery-source-errors`) carries `category` and the vetted reason for transient rows. The Run Detail time-limit sentence uses the existing `interrupt_cause`.
+
 #### Playlist Capacity — Run Evidence and Deferred Work
 
 **Design amendment (2026-11-18):** This is design only, not a claim that the experience is implemented. It refines the existing Run Detail → Decision Detail and Errors → Deferred journeys under [BR-040](/docs/requirements/requirements/br-040-respect-youtube-playlist-capacity.md), [BR-041](/docs/requirements/requirements/br-041-bound-playlist-full-waiting-work.md) and [OC-007](/docs/requirements/obligation-contracts/oc-007-playlist-capacity-deferral-handoff.md). It qualifies generic deferred eligibility, retry and dismissal copy below for capacity work. It does not introduce a new recovery action.
@@ -1331,7 +1365,7 @@ An active simulation does not cause a refusal. A production run starting, a Disc
   | `stopped_by_user` | `Stopped by user` |
   | `discarded_by_user` | `Discarded by user` |
   | `api_rate_limited` | `Rate limited by YouTube` |
-  | `discovery_processing_pending` | `Saved discovery awaiting processing` |
+  | `discovery_processing_pending` | `Picked up, not yet routed` *(2026-12-11, was `Saved discovery awaiting processing`; see “Discovery Survives Temporary YouTube Faults — Copy”)* |
 
   The discovery label identifies saved video work awaiting a later processing pass, not a channel scan failure or a promise of when processing will complete. Keep the existing eligibility indicator and controls. For other unrecognized reasons, use `Waiting for the next run.` without echoing raw values; an unrecognized `reason` in the URL shows `Unknown reason filter. Showing all reasons.` and is ignored. Apply the separate capacity amendment where applicable. The label `Rate limited by YouTube` is a short, plain statement of the cause; it makes no promise about when the item will be tried, which the row's eligibility column states.
 - Rows: unchanged (title, channel, reason, next eligibility, manual retry, `Dismiss`). A video with no held title shows `Video title unavailable` with `Video ID: {id}` beside it. The reason for a re-queued row is `Re-queued by user`.

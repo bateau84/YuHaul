@@ -126,7 +126,7 @@ describe('Deferred tab paging (G4)', () => {
 })
 
 describe('Deferred reason filter (G4)', () => {
-  it('offers exactly the six stored reasons and All reasons, with no Other', async () => {
+  it('offers exactly the seven stored reasons and All reasons, with no Other', async () => {
     await openDeferred()
     const options = within(screen.getByLabelText('Reason')).getAllByRole('option')
     expect(options.map((o) => o.getAttribute('value'))).toEqual(['', ...deferredReasons])
@@ -138,6 +138,7 @@ describe('Deferred reason filter (G4)', () => {
       'Stopped by user',
       'Discarded by user',
       'Rate limited by YouTube',
+      'Picked up, not yet routed',
     ])
   })
 

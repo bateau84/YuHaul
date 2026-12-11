@@ -347,9 +347,9 @@ func (p *Pipeline) executeHeld(ctx context.Context, runID int64, resumeAdmitted 
 		if r := recover(); r != nil {
 			reason := (diag.Facts{Phase: "unknown", Operation: "unknown", Code: "panic"}).String()
 			logger.ErrorContext(ctx, "pipeline panic", "diagnostic", reason)
-			p.retainThenFail(ctx, runID, reason, "", func(retainCtx context.Context, qs *queue.Store, tx *sql.Tx) error {
-				return sweepStrandedWork(retainCtx, qs, tx, runID, reason)
-			})
+			// A panic during discovery hands the saved work to the queue,
+			// not to Errors (ARS-024 §9.1).
+			p.retainThenFail(ctx, runID, reason, "", p.failureRetention(ctx, runID, reason))
 		}
 	}()
 
@@ -505,6 +505,15 @@ func (p *Pipeline) executeHeld(ctx context.Context, runID int64, resumeAdmitted 
 	// phase failure keeps the known selection; a run that never reaches this
 	// point keeps a NULL (unknown) count.
 	p.captureSelectedCount(ctx, runID, len(videos)+retryMembers)
+	if startPhase == PhaseExclusion && p.isProductionRun(run.RunType) {
+		// Selected is captured above, so a video deferred here still counts
+		// as selected (ARS-024 §8).
+		videos, err = p.readyOwnDiscoveries(ctx, runID, videos)
+		if err != nil {
+			p.failRun(ctx, runID, "readiness before evaluation failed", err)
+			return
+		}
+	}
 	if startPhase == PhaseExclusion {
 		videos, err = p.phaseExclusion(ctx, runID, videos)
 		if err != nil {
@@ -657,7 +666,11 @@ func (p *Pipeline) failRun(ctx context.Context, runID int64, message string, err
 		// resumable, not failed (ADR-036 §3.1, ADR-035 §2.1). No sweep runs;
 		// current_phase and every committed disposition stay. The reason
 		// carries only the registered canceled/timeout code.
-		p.interruptRunWithCause(ctx, runID, diag.InterruptReason(err, ctx.Err(), message), interruptCauseFor(ctx))
+		cause := interruptCauseFor(ctx)
+		if cause == state.InterruptCauseTimeLimit {
+			p.handOffAtTimeLimit(ctx, runID)
+		}
+		p.interruptRunWithCause(ctx, runID, diag.InterruptReason(err, ctx.Err(), message), cause)
 		return
 	}
 	// The AC8 failure sets the run's scan outcome in the same terminal UPDATE.
@@ -665,9 +678,7 @@ func (p *Pipeline) failRun(ctx context.Context, runID int64, message string, err
 	if errors.Is(err, discovery.ErrNoSourceScanned) {
 		scanOutcome = state.ScanOutcomeNoSourceScanned
 	}
-	p.retainThenFail(ctx, runID, reason, scanOutcome, func(retainCtx context.Context, qs *queue.Store, tx *sql.Tx) error {
-		return sweepStrandedWork(retainCtx, qs, tx, runID, reason)
-	})
+	p.retainThenFail(ctx, runID, reason, scanOutcome, p.failureRetention(ctx, runID, reason))
 }
 
 // runFinalizationContext detaches terminal bookkeeping from execution

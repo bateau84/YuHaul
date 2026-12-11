@@ -65,7 +65,8 @@ type isoHarness struct {
 	reqs    map[string]int // playlist ID -> playlistItems requests
 	specs   map[string]srcSpec
 	baseURL string
-	// videosFail makes videos.list answer 500 (a later prefetch failure).
+	// videosFail makes videos.list answer 400 (a later, non-transient
+	// prefetch failure).
 	videosFail bool
 	state      *state.Store
 	// subsFail makes subscriptions.list answer 403 quotaExceeded.
@@ -74,6 +75,12 @@ type isoHarness struct {
 	// quotaExceeded (0: none). channelCalls counts the calls received.
 	channelsFailCall int
 	channelCalls     int
+	// faults scripts per-request faults (see resilience_test.go), keyed by
+	// "<playlist>:<page>" for playlistItems and "videos" for videos.list; each
+	// request takes the next one.
+	faults map[string][]fault
+	// videoCalls counts videos.list requests.
+	videoCalls int
 	// breakLedgerAfterChannels drops the quota settings table once channels.list
 	// answered, so the next budget check hits a storage error.
 	breakLedgerAfterChannels bool
@@ -144,6 +151,9 @@ func newIsoHarness(t *testing.T, specs []srcSpec, limit int) *isoHarness {
 		if tok := r.URL.Query().Get("pageToken"); tok != "" {
 			_, _ = fmt.Sscanf(tok, "p%d", &page)
 		}
+		if h.inject(w, r, fmt.Sprintf("%s:%d", s.playlist(), page)) {
+			return
+		}
 		if s.failAt == page {
 			w.WriteHeader(s.failStatus)
 			_, _ = w.Write([]byte(s.failBody))
@@ -179,10 +189,14 @@ func newIsoHarness(t *testing.T, specs []srcSpec, limit int) *isoHarness {
 	mux.HandleFunc("/videos", func(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
 		fail := h.videosFail
+		h.videoCalls++
 		h.mu.Unlock()
+		if h.inject(w, r, "videos") {
+			return
+		}
 		if fail {
-			w.WriteHeader(http.StatusInternalServerError)
-			_, _ = w.Write([]byte(`{"error":{"errors":[{"reason":"backendError"}]}}`))
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"errors":[{"reason":"badRequest"}]}}`))
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"items": []map[string]any{}})
@@ -198,7 +212,7 @@ func newIsoHarness(t *testing.T, specs []srcSpec, limit int) *isoHarness {
 	h.ledger = quota.New(h.db)
 	require.NoError(t, h.ledger.SetDailyLimit(ctx, limit))
 	logger := slog.New(slog.NewTextHandler(h.logs, nil))
-	h.engine = NewEngine(service, state.NewMachine(st), h.ledger, h.db, WithBaseURL(server.URL), WithLogger(logger))
+	h.engine = NewEngine(service, state.NewMachine(st), h.ledger, h.db, WithBaseURL(server.URL), WithLogger(logger), WithTransientReadPolicy(fastPolicy))
 	return h
 }
 
@@ -321,7 +335,9 @@ func TestUnavailableSourceIsSkippedWhereverItSits(t *testing.T) {
 	}
 }
 
-func TestLaterPageFailureDiscardsTheChannelAndLeavesItsFloor(t *testing.T) {
+// T15 (ARS-024; ADR-020 G2 closed): pages read before a permanent failure
+// stay committed and belong to the run; the channel's floor does not move.
+func TestLaterPageFailureKeepsCommittedPagesAndLeavesItsFloor(t *testing.T) {
 	// B has pages 1 and 2, then 404 on page 3.
 	b := notFoundSpec('B', 3, []string{"vB1"}, []string{"vB2"}, []string{"vB3"})
 	a := okSpec('A', []string{"vA1"})
@@ -329,9 +345,11 @@ func TestLaterPageFailureDiscardsTheChannelAndLeavesItsFloor(t *testing.T) {
 	res, err := h.run()
 	require.NoError(t, err)
 	require.Equal(t, 1, res.SourcesFailedLocal)
-	require.Equal(t, 0, h.videoCount(t, "vB1"))
-	require.Equal(t, 0, h.videoCount(t, "vB2"))
-	require.Equal(t, channelRow{}, h.channel(t, chID('B')))
+	require.Equal(t, 3, res.VideosDiscovered)
+	require.Equal(t, 1, h.videoCount(t, "vB1"))
+	require.Equal(t, 1, h.videoCount(t, "vB2"))
+	require.Equal(t, 0, h.videoCount(t, "vB3"))
+	require.False(t, h.channel(t, chID('B')).floor.Valid, "B's floor must not move")
 	require.Equal(t, 1, h.videoCount(t, "vA1"))
 
 	// A later run where B succeeds discovers its items, including ones older
@@ -353,7 +371,7 @@ func TestCrossChannelDuplicateIsPersistedOnce(t *testing.T) {
 		_, err := h.run()
 		require.NoError(t, err)
 		require.Equal(t, 1, h.videoCount(t, "vShared"))
-		require.Equal(t, 0, h.videoCount(t, "vB1"))
+		require.Equal(t, 1, h.videoCount(t, "vB1"), "B's committed page 1 stays")
 	})
 	t.Run("completed channel first, failed channel after", func(t *testing.T) {
 		h := newIsoHarness(t, []srcSpec{okSpec('C', []string{"vShared"}), dupB()}, 1000)
@@ -377,7 +395,6 @@ func TestNonLocalErrorsStillFailDiscovery(t *testing.T) {
 		"mixed reasons":               {failStatus: 404, failBody: `{"error":{"errors":[{"reason":"playlistNotFound"},{"reason":"quotaExceeded"}]}}`},
 		"404 unregistered reason":     {failStatus: 404, failBody: `{"error":{"errors":[{"reason":"somethingElse"}]}}`},
 		"404 no body":                 {failStatus: 404, failBody: `{}`},
-		"500 backendError":            {failStatus: 500, failBody: `{"error":{"errors":[{"reason":"backendError"}]}}`},
 		"401 authError":               {failStatus: 401, failBody: `{"error":{"errors":[{"reason":"authError"}]}}`},
 	}
 	for name, bad := range cases {
@@ -388,7 +405,8 @@ func TestNonLocalErrorsStillFailDiscovery(t *testing.T) {
 			require.Error(t, err)
 			require.NotErrorIs(t, err, ErrNoSourceScanned)
 			require.NotContains(t, h.logs.String(), "uploads source skipped")
-			require.Equal(t, 0, h.videoCount(t, "vC1"), "discovery fails before any persistence")
+			require.Equal(t, 1, h.videoCount(t, "vA1"), "A's page was committed before B failed")
+			require.Equal(t, 0, h.videoCount(t, "vC1"), "discovery fails before C is scanned")
 		})
 	}
 }
@@ -509,7 +527,8 @@ func TestSkipLogRecordIsSafe(t *testing.T) {
 	out := h.logs.String()
 	require.Equal(t, 1, strings.Count(out, "discovery: uploads source skipped"))
 	require.Contains(t, out, "diagnostic=\"diag:v1 phase=discovery operation=playlist_items_list code=provider_error status=404 reason=playlistNotFound\"")
-	require.Contains(t, out, "pages_discarded=1")
+	require.Contains(t, out, "pages_committed=1")
+	require.Contains(t, out, "category=permanent")
 	require.Contains(t, out, "source_channel_id="+chID('B'))
 	require.NotContains(t, out, "source_channel_id_valid")
 	require.NotContains(t, out, "UU"+strings.Repeat("B", 22), "uploads playlist ID")
@@ -528,7 +547,7 @@ func TestInvalidChannelIDIsNotIsolated(t *testing.T) {
 	require.NotErrorIs(t, err, ErrNoSourceScanned)
 	require.Empty(t, h.failureRows(t))
 	require.NotContains(t, h.logs.String(), "uploads source skipped")
-	require.Equal(t, 0, h.videoCount(t, "vA1"))
+	require.Equal(t, 1, h.videoCount(t, "vA1"), "A's committed page stays")
 }
 
 func TestSkipLogCarriesLocalRefWhenChannelRowExists(t *testing.T) {
@@ -704,8 +723,8 @@ func TestScanOutcomeCutShortWhenABudgetStopFollowsLocalFailures(t *testing.T) {
 
 func TestScanOutcomeStaysCutShortOnARunWideProviderError(t *testing.T) {
 	for name, bad := range map[string]srcSpec{
-		"authError":    {failStatus: 401, failBody: `{"error":{"errors":[{"reason":"authError"}]}}`},
-		"backendError": {failStatus: 500, failBody: `{"error":{"errors":[{"reason":"backendError"}]}}`},
+		"authError": {failStatus: 401, failBody: `{"error":{"errors":[{"reason":"authError"}]}}`},
+		"forbidden": {failStatus: 403, failBody: `{"error":{"errors":[{"reason":"forbidden"}]}}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			bad.id, bad.pages, bad.failAt = chID('B'), [][]string{{"vB1"}}, 1

@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+- [Upgrade notes](upgrade-notes.md): new section **Database version 35: discovery keeps what it found (unreleased)** and its release-table row (PR #26). It covers what changes, the version 34 starting point, the backup, deploying after `v1.8.0`, why the upgrade cannot be undone in place, rollback by restore, and what was and was not checked.
+
 **Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md), database version 34: release `v1.8.0`; the release gate passed on the production database (table slowest 861 ms).
 
 **Updated:** [Upgrade notes](/docs/user-docs/upgrade-notes.md), database version 34: `figurestiming` exits 0 on PASS, 3 on FAIL and 1 when it could not run.

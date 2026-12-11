@@ -102,7 +102,7 @@ func TestExclusionGate_MarksFullyExcludedVideo(t *testing.T) {
 	require.NoError(t, err)
 
 	runID := createInterruptedRunAtExclusion(t, ctx, deps)
-	video := discoverVideo(t, ctx, deps, runID, "vid1", "ch1", "")
+	video := discoverVideo(t, ctx, deps, runID, "vid1", "ch1", "Title one") // readiness (ARS-024 §8) needs the title before evaluation
 
 	deps.pipeline.Execute(ctx, runID)
 
@@ -196,7 +196,7 @@ func TestExclusionGate_PartialExclusionStillRoutes(t *testing.T) {
 	require.NoError(t, err)
 
 	runID := createInterruptedRunAtExclusion(t, ctx, deps)
-	video := discoverVideo(t, ctx, deps, runID, "vid1", "ch1", "")
+	video := discoverVideo(t, ctx, deps, runID, "vid1", "ch1", "Title one")
 
 	deps.pipeline.Execute(ctx, runID)
 

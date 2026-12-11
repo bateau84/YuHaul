@@ -419,7 +419,8 @@ type unfinishedMember struct {
 }
 
 // unfinishedRunMembersTx selects the videos a production run has not finished
-// (ADR-035 §3). A non-production run has none.
+// (ADR-035 §3). A non-production run has none. A video this run already
+// handed to the queue is excluded: it has its owner (ARS-024 §9.0).
 func unfinishedRunMembersTx(ctx context.Context, tx *sql.Tx, runID int64) ([]unfinishedMember, error) {
 	var runType string
 	if err := tx.QueryRowContext(ctx, `SELECT run_type FROM run WHERE id=?`, runID).Scan(&runType); err != nil {
@@ -441,7 +442,7 @@ func unfinishedRunMembersTx(ctx context.Context, tx *sql.Tx, runID int64) ([]unf
 	  AND v.processing_state <> 'completed'
 	  AND NOT `+state.FinalVideo+`
 	  AND NOT EXISTS(SELECT 1 FROM run_video_outcome o WHERE o.run_id=?1 AND o.video_id=v.id
-	   AND o.final_outcome IN ('accepted','rejected','excluded','deferred','failed','unavailable_on_youtube'))
+	   AND o.final_outcome IN ('accepted','rejected','excluded','deferred','failed','unavailable_on_youtube'))`+handedOffClause+`
 	 ORDER BY v.id`, runID)
 	if err != nil {
 		return nil, fmt.Errorf("select unfinished videos: %w", err)

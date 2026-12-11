@@ -622,15 +622,15 @@ func TestRunBoundAdmittedNoResponseRecordsAttempt(t *testing.T) {
 	runID, err := st.CreateRun(ctx, &state.Run{StartedAt: time.Now().UTC(), RunType: state.RunTypeManual, Status: state.RunStatusRunning})
 	require.NoError(t, err)
 	ledger := quota.New(db)
-	engine := NewEngine(service, state.NewMachine(st), ledger, db, WithBaseURL(server.URL))
+	engine := NewEngine(service, state.NewMachine(st), ledger, db, WithBaseURL(server.URL), WithTransientReadPolicy(fastPolicy))
 	_, err = engine.RunBound(ctx, runID, binding)
 	require.Error(t, err)
-	require.EqualValues(t, 1, calls.Load())
+	require.EqualValues(t, 2, calls.Load(), "the reset is transient: one retry")
 	var count int
 	var category string
 	var status sql.NullInt64
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT count(*), min(outcome_category), min(http_status) FROM quota_ledger WHERE run_id = ?`, runID).Scan(&count, &category, &status))
-	require.Equal(t, 1, count)
+	require.Equal(t, 2, count)
 	require.Equal(t, "transient", category)
 	require.False(t, status.Valid)
 }

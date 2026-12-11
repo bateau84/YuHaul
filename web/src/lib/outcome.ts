@@ -155,7 +155,7 @@ export function formatElapsed(seconds: number): string {
   return `${s} s`
 }
 
-// Labels for the six stored deferral reasons (ARS-017 §7.3). Used by the
+// Labels for the seven stored deferral reasons (ARS-017 §7.3, ARS-024 §10). Used by the
 // Deferred reason filter; unknown stored values render verbatim.
 export const deferredReasonLabels: Record<DeferredReason, string> = {
   quota_exhausted: 'Quota exhausted',
@@ -164,4 +164,5 @@ export const deferredReasonLabels: Record<DeferredReason, string> = {
   stopped_by_user: 'Stopped by user',
   discarded_by_user: 'Discarded by user',
   requeued_by_user: 'Re-queued by user',
+  discovery_processing_pending: 'Picked up, not yet routed',
 }

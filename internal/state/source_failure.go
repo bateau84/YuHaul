@@ -52,6 +52,32 @@ func RecordUploadsSourceFailureTx(ctx context.Context, tx *sql.Tx, runID int64, 
 	return nil
 }
 
+// RecordTransientSourceFailureTx writes one transient incident of channelID
+// in runID inside tx (ARS-024 §4.2): the uploads read still failed after its
+// one retry. httpStatus is nil for a transport fault. reason is stored only
+// when it is a provider reason diag admits; otherwise NULL. Several transient
+// rows may exist for the same run and channel, and none of them marks the
+// channel as already failed on resume.
+func RecordTransientSourceFailureTx(ctx context.Context, tx *sql.Tx, runID int64, channelID string, at time.Time, httpStatus *int, reason string) error {
+	if !ValidSourceChannelID(channelID) {
+		return errors.New("state: invalid source channel id")
+	}
+	var status, why any
+	if httpStatus != nil && *httpStatus >= 100 && *httpStatus <= 599 {
+		status = *httpStatus
+	}
+	if reason != "" && diag.ProviderReasonAdmitted(reason) {
+		why = reason
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO discovery_source_failure (run_id, channel_id, occurred_at, category, operation, http_status, reason)
+		 VALUES (?, ?, ?, 'transient', 'playlist_items_list', ?, ?);`,
+		runID, channelID, formatRunTime(at), status, why); err != nil {
+		return fmt.Errorf("record transient source failure: %w", err)
+	}
+	return nil
+}
+
 type rowsQueryer interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }

@@ -22,6 +22,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.4.0` (`7fee2be`) and `v1.4.1` (`d69dfc5`) | 32 (no migration) | [Initial upload lookback](#initial-upload-lookback-no-database-change-v140) |
 | Unreleased: branch `fix/playlist-list-quota` (saved playlist list) | 33 | [Database version 33](#database-version-33-saved-playlist-list-unreleased) |
 | `v1.8.0` (channel figures without advisories, PR #25) | 34 | [Database version 34](#database-version-34-channel-advisories-retired-v180) |
+| Unreleased: branch `feat/discovery-transient-faults` (discovery survives temporary YouTube faults; PR #26, after `v1.8.0`) | 35 | [Database version 35](#database-version-35-discovery-keeps-what-it-found-unreleased) |
 
 The release-to-version mapping was read from the migration files in each tag on 2026-12-09. Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
@@ -304,3 +305,61 @@ go run ./cmd/figurestiming --db=/path/to/copy/yuhaul.db --runs=10
 ```
 
 It prints the median and the slowest of 10 requests for the channels table (all time, saved trend periods) and for the detail of the channel with the most videos, for example `table (all time): 10 requests, median 1.28s, slowest 1.333s`, and ends with a verdict line: `release gate (ARS-022 §6.4): PASS: the slowest table request, 1.333s, is under 2s`, or `FAIL: … is not under 2s; do not release`. The slowest table request must be under 2 s. The exit status says the same: **0** for PASS, **3** for FAIL, **1** if the timing could not run (for example a wrong path). **Status: met.** The owner ran it on 2026-12-11 on the production database (106,555 videos from 87 channels): table median 482 ms, slowest 861 ms; detail median 84 ms, slowest 92 ms; `PASS`. A request of 2 s or more also logs `channel figures slow` to stderr. Add `--immutable` for a copy whose `-wal` file was checkpointed into the main file; without it SQLite may create empty `-wal`/`-shm` files beside the copy.
+## Database version 35: discovery keeps what it found (unreleased)
+
+Written on 2026-12-11 for PR #26, branch `feat/discovery-transient-faults` ([ADR-042](../architecture/decisions/adr-042-discovery-survives-transient-read-faults.md), [ARS-024](../architecture/spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md)). It is not merged, tagged or deployed.
+
+**Start from a version 34 database** (`v1.8.0`). Deploy this release only **after** `v1.8.0`. The migration tool never applies a lower version once a higher one is recorded. If version 35 were applied first, a later image carrying `034` would never run it.
+
+**What changes.** Migration `035` makes two changes:
+
+- It rebuilds the `deferred_item` table so that it accepts a new reason, `discovery_processing_pending`. Every row, ID and timestamp is kept.
+- It adds one column, `channel.last_completed_scan_run_id`. It is empty on every existing channel.
+
+The release also changes how a haul runs:
+
+- Each YouTube read stops after 30 seconds.
+- A temporary YouTube failure is retried once after 3 seconds.
+- A channel that still fails is skipped for that haul and polled again in the next one.
+- Videos found are saved page by page. If a haul then fails, or stops at its Haul Now time limit during discovery, its saved videos go to the holding bay (Deferred tab) as **Picked up, not yet routed**. The next haul routes them.
+- A resumed haul does not list again the channels it already finished.
+
+**What you will see after upgrading.**
+
+- **Holding bay.** It can show **Picked up, not yet routed** rows.
+- **Haul Detail** can say how many videos were saved and queued. For example: "12 videos found before the failure were saved and queued for a later haul."
+- **Haul Detail channel list.** It can show **Channel skipped (temporary problem)** entries.
+- **Errors → Channel scan errors.** It still lists only permanent failures (a missing uploads playlist). Temporary skips appear only on the haul's own page.
+
+**Upgrade steps.**
+
+1. Stop YuHaul.
+2. Copy `yuhaul.db` together with its `yuhaul.db-wal` and `yuhaul.db-shm` files, if present, from the same stopped state. Label the copy with the image it belongs to and `version 34`.
+3. Deploy the new image and let it start.
+4. With YuHaul stopped or on a copy, check that the database is at version 35 and not dirty: `sqlite3 /data/yuhaul.db "SELECT version, dirty FROM schema_migrations;"` should print `35|0`.
+
+**This upgrade cannot be undone in place.** Migration `035` has no down file, and the old `deferred_item` table is replaced. An image that does not know version 35 refuses to start with `no migration found for version 35`. The database stays at version 35 and is not damaged. Rolling back the image alone does not work.
+
+**Rollback.**
+
+1. Stop YuHaul.
+2. Restore all three files from the version 34 backup exactly as copied. Remove any newer `-wal` and `-shm` files.
+3. Start the older image.
+
+Anything recorded after the backup is not in the restored database: hauls, decisions, playlist actions and queued items. Do not edit `schema_migrations` by hand to make an older image start.
+
+**Checked (2026-12-11, before merge).**
+
+- Migration test `TestMigration035AddsDiscoveryReasonAndCompletionMark` passed. It upgrades a version 33 database and checks that:
+  - the deferred rows (including `closed_reason`), IDs, indexes and the ID sequence are kept;
+  - the new reason is accepted and an unknown one is refused;
+  - the new column is empty and is cleared when its haul is deleted.
+- Two hauls ran on the real server binary against a local fake YouTube that injected faults, using a disposable database:
+  - the first recovered a reset by retrying, skipped failing channels, stopped on an outage and queued its 5 saved videos;
+  - the second routed those 5 videos.
+
+**Not established.**
+
+- An upgrade from a real version 34 database. The test above started from version 33, because version 34 is not on this branch.
+- An upgrade of a copy of the production database.
+- The rollback on real binaries.

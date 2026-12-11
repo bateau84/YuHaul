@@ -171,6 +171,8 @@ func TestGuardedFreshFinalQuotaRefusalPipeline(t *testing.T) {
 	require.NoError(t, tx.Commit())
 	video, err := p.machine.DiscoverVideo(ctx, run.ID, "V1", "UC1")
 	require.NoError(t, err)
+	// Current inputs, so readiness before evaluation (ARS-024 §8) makes no read.
+	seedCurrentMetadata(t, db, "V1")
 	require.NoError(t, p.stateStore.SetRunPhase(ctx, run.ID, string(PhaseExclusion)))
 	require.NoError(t, p.stateStore.InterruptRun(ctx, run.ID, "fixture restart"))
 	p.Execute(ctx, run.ID)

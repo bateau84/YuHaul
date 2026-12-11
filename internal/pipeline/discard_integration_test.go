@@ -271,7 +271,10 @@ func TestDiscardIsAtomic(t *testing.T) {
 			require.NoError(t, err)
 			qs, err := queue.NewStore(e.db())
 			require.NoError(t, err)
-			item, err := qs.CreateDeferredItem(e.ctx, &queue.DeferredItem{VideoID: v3.ID, RunID: runID, Reason: queue.DeferredReasonQuotaExhausted, Status: queue.DeferredStatusPending, CreatedAt: time.Now().UTC()})
+			// Not a discovery handoff reason: a pending quota_exhausted item of
+			// this run would make V3 already handed off (ARS-024 §9.0) and leave
+			// the handoff nothing to write.
+			item, err := qs.CreateDeferredItem(e.ctx, &queue.DeferredItem{VideoID: v3.ID, RunID: runID, Reason: queue.DeferredReasonAPIRateLimited, Status: queue.DeferredStatusPending, CreatedAt: time.Now().UTC()})
 			require.NoError(t, err)
 			require.NoError(t, qs.WithRetryTx(e.ctx, func(tx *sql.Tx) error {
 				_, _, err := qs.ClaimDeferredGroupTx(e.ctx, tx, item, runID, time.Now())

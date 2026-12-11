@@ -128,7 +128,7 @@ func (s *Store) ListRuns(ctx context.Context) ([]Run, error) {
 		        selected_video_count, initiated_by, interrupt_cause, published_from, published_to, stop_requested_at,
 		        (SELECT COUNT(DISTINCT rd.video_id) FROM route_decision rd
 		         WHERE rd.run_id = run.id) AS videos_evaluated,
-		        discovery_scan_outcome
+		        discovery_scan_outcome, `+discoveryHandoffCountExpr+`
 		 FROM run ORDER BY started_at DESC;`)
 	if err != nil {
 		return nil, fmt.Errorf("listing runs: %w", err)
@@ -161,7 +161,7 @@ func (s *Store) ListInterruptedRuns(ctx context.Context) ([]Run, error) {
 		        selected_video_count, initiated_by, interrupt_cause, published_from, published_to, stop_requested_at,
 		        (SELECT COUNT(DISTINCT rd.video_id) FROM route_decision rd
 		         WHERE rd.run_id = run.id) AS videos_evaluated,
-		        discovery_scan_outcome
+		        discovery_scan_outcome, `+discoveryHandoffCountExpr+`
 		 FROM run WHERE status = ? AND completed_at IS NULL
 		   AND run_type IN ('manual','scheduled')
 		   AND mutation_safety_version = 1 AND action_authority_version = 1
@@ -195,7 +195,7 @@ func (s *Store) GetRun(ctx context.Context, id int64) (*Run, error) {
 		        selected_video_count, initiated_by, interrupt_cause, published_from, published_to, stop_requested_at,
 		        (SELECT COUNT(DISTINCT rd.video_id) FROM route_decision rd
 		         WHERE rd.run_id = run.id) AS videos_evaluated,
-		        discovery_scan_outcome
+		        discovery_scan_outcome, `+discoveryHandoffCountExpr+`
 		 FROM run WHERE id = ?;`, id)
 	r, err := scanRun(row)
 	if err != nil {
@@ -1083,6 +1083,18 @@ func parseStoredTimestamp(value sql.NullString) (*time.Time, error) {
 	return nil, fmt.Errorf("parse stored timestamp %q", value.String)
 }
 
+// discoveryHandoffCountExpr counts the videos a production run discovered,
+// left not_yet_evaluated and handed to the Deferred queue (ARS-024 §11),
+// whatever the queue item's status now. It is NULL for simulations. It is read
+// in the same statement, and so the same read view, as the run's status.
+const discoveryHandoffCountExpr = `CASE WHEN run.run_type IN ('manual','scheduled') THEN
+		  (SELECT COUNT(*) FROM video v
+		    JOIN run_video_outcome o ON o.run_id = run.id AND o.video_id = v.id AND o.final_outcome = 'not_yet_evaluated'
+		   WHERE v.discovered_in_run_id = run.id
+		     AND EXISTS (SELECT 1 FROM deferred_item d WHERE d.video_id = v.id AND d.run_id = run.id
+		       AND d.deferral_reason IN ('discovery_processing_pending','quota_exhausted','authorization_pending')))
+		END AS discovery_handoff_count`
+
 func scanRun(sc interface {
 	Scan(dest ...any) error
 }) (*Run, error) {
@@ -1093,13 +1105,18 @@ func scanRun(sc interface {
 	var configVersionID sql.NullInt64
 	var selectedVideoCount sql.NullInt64
 	var scanOutcome sql.NullString
+	var handoffCount sql.NullInt64
 	err := sc.Scan(&r.ID, &r.StartedAt, &completedAt, &r.RunType, &r.Status,
 		&configVersionID, &r.VideosDiscovered, &r.VideosAccepted, &r.VideosRejected,
 		&r.VideosExcluded, &r.VideosDeferred, &r.VideosFailed, &r.VideosNotYetEvaluated, &r.VideosUnavailable,
 		&r.QuotaCost, &durationSeconds, &interruptReason, &currentPhase, &r.ActionAuthorityVersion,
-		&selectedVideoCount, &initiatedBy, &interruptCause, &publishedFrom, &publishedTo, &stopRequestedAt, &r.VideosEvaluated, &scanOutcome)
+		&selectedVideoCount, &initiatedBy, &interruptCause, &publishedFrom, &publishedTo, &stopRequestedAt, &r.VideosEvaluated, &scanOutcome, &handoffCount)
 	if err != nil {
 		return nil, err
+	}
+	if handoffCount.Valid {
+		n := int(handoffCount.Int64)
+		r.DiscoveryHandoffCount = &n
 	}
 	if scanOutcome.Valid {
 		r.DiscoveryScanOutcome = &scanOutcome.String

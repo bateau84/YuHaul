@@ -201,6 +201,10 @@ func TestC3_NonLimitTimeoutHasNoCause(t *testing.T) {
 	// Retention cannot write, so failure handling falls back to interruption.
 	_, err = e.db().Exec(`CREATE TRIGGER reject_retention BEFORE INSERT ON error_entry BEGIN SELECT RAISE(ABORT,'injected'); END`)
 	require.NoError(t, err)
+	// The stored phase is discovery, so retention hands saved videos to the
+	// Deferred queue (ARS-024 §9.1); block that sink too.
+	_, err = e.db().Exec(`CREATE TRIGGER reject_handoff BEFORE INSERT ON deferred_item BEGIN SELECT RAISE(ABORT,'injected'); END`)
+	require.NoError(t, err)
 
 	e.pipeline.failRun(e.ctx, adm.RunID(), "action execution phase failed", &net.DNSError{Err: "i/o timeout", IsTimeout: true})
 

@@ -125,6 +125,10 @@ export interface Run {
   // in_progress: the scan has started and the run is still running. null or
   // absent: unknown (never scanned, a simulation, or an older server).
   discovery_scan?: 'completed' | 'cut_short' | 'no_source_scanned' | 'in_progress' | null
+  // Videos this production run discovered and saved, then handed to the
+  // deferred queue instead of processing (ARS-024 §11). null for simulations;
+  // absent from older servers. It never shrinks when a later run takes them.
+  discovery_handoff_count?: number | null
   // Closed-set provenance, always present in server JSON and null when unknown
   // or legacy. Run Detail uses both only to tell a manual Run Now run that
   // stopped at its time limit apart from every other interrupted run.
@@ -618,8 +622,9 @@ export type DeferredReason =
   | 'stopped_by_user'
   | 'discarded_by_user'
   | 'requeued_by_user'
+  | 'discovery_processing_pending'
 
-// The six stored deferral reasons, in the order the Deferred reason filter
+// The seven stored deferral reasons, in the order the Deferred reason filter
 // offers them: the order of the admin UI design's reason table. There is no
 // "other" value.
 export const deferredReasons: readonly DeferredReason[] = [
@@ -629,6 +634,7 @@ export const deferredReasons: readonly DeferredReason[] = [
   'stopped_by_user',
   'discarded_by_user',
   'api_rate_limited',
+  'discovery_processing_pending',
 ]
 
 export interface DeferredItem {
