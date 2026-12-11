@@ -29,7 +29,6 @@ import (
 	"github.com/bateau84/YuHaul/internal/quota"
 	"github.com/bateau84/YuHaul/internal/router"
 	"github.com/bateau84/YuHaul/internal/state"
-	"github.com/bateau84/YuHaul/internal/store"
 	"github.com/bateau84/YuHaul/internal/youtube"
 )
 
@@ -345,7 +344,7 @@ func setupIdempotencyTestOpen(t *testing.T, videos []mockVideo, open func(ctx co
 	path := filepath.Join(dir, "idempotency.db")
 
 	if open == nil {
-		open = store.Open
+		open = openMigratedCopy
 	}
 	db, err := open(ctx, path)
 	require.NoError(t, err)
