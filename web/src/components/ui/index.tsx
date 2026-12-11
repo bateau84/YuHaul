@@ -17,14 +17,17 @@ export interface PanelProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
   // Heading level for the title; defaults to h2 (the page h1 is outside).
   headingLevel?: 2 | 3 | 4
   as?: 'section' | 'div'
+  // A source label (BR-048) that sits in the heading row, after the heading.
+  label?: ReactNode
 }
 
-export function Panel({ title, headingLevel = 2, as = 'section', className, children, ...rest }: PanelProps) {
+export function Panel({ title, headingLevel = 2, as = 'section', className, label, children, ...rest }: PanelProps) {
   const Heading = `h${headingLevel}` as const
   const Tag = as
+  const heading = title !== undefined && <Heading className="ui-panel__title">{title}</Heading>
   return (
     <Tag className={cx('ui-panel', className)} {...rest}>
-      {title !== undefined && <Heading className="ui-panel__title">{title}</Heading>}
+      {label ? <div className="source-row">{heading}{label}</div> : heading}
       {children}
     </Tag>
   )
