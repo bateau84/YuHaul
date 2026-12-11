@@ -139,13 +139,13 @@ func (p *Pipeline) AdmitRunNow(ctx context.Context) (*RunNowAdmission, error)
 
 `StartRun` keeps its signature and blocking behavior for the scheduler. The server no longer calls it for Run Now.
 
-**Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) (not implemented):** step 2's `TryLock` refusal becomes `p.acquireForAdmission(ctx, "run_now")` (§2.2.1). The press is still refused at once while a haul is working. When the gate's holder is a production run whose terminal state is already committed, the press waits up to 2 seconds for the gate instead of refusing. On success, before returning the admission, `AdmitRunNow` calls `gate.SetHolderRun(admittedRunID)`. *Previous step 2, kept for history: “`if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`.”* `productionMu` is replaced by the gate in §2.2.1 throughout this specification.
+**Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) (not implemented):** step 2's `TryLock` refusal becomes `p.acquireForAdmission(ctx, "run_now")` (§2.2.1). The press is still refused at once while a haul is working. When the gate's holder is a production run whose terminal state is already committed, the press waits for the gate instead of refusing ([BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC23). On success, before returning the admission, `AdmitRunNow` calls `gate.SetHolderRun(admittedRunID)`. *Previous step 2, kept for history: “`if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`.”* `productionMu` is replaced by the gate in §2.2.1 throughout this specification.
 
 ### 2.2.1 Production gate and the ending wait (added 2026-12-11, ADR-045)
 
 **What the two sides agree on.** An admission (Run Now, Discard, Mark as ended, Requeue) and the run that holds production execution agree on one fact: whether that run's terminal state is already committed. The holder publishes the fact at its terminal commit, the moment the terminal row is visible, before any further read or write. The admission reads it together with the gate's state:
 
-- **Holder ended:** the admission waits for the gate's release, for at most 2 s.
+- **Holder ended:** the admission waits for the gate's release, or until its own context ends. It is never refused on account of the ended run (BR-017 AC23); a wait longer than 2 s is logged.
 - **Anything else:** the admission refuses as before.
 
 Example: run 52's terminal `UPDATE` commits `completed`, and run 52 is still reading the row back. A press reads `held=true, holderRun=52, holderEnded=true`. It waits about 200 µs for the release and starts run 53. A press during run 52's routing reads `holderEnded=false` and gets `ErrProductionRunActive` at once.
@@ -225,14 +225,14 @@ If the writer later fails, for example `GetRun` or `RecomputeRunCounters` after 
 **Admission helper.**
 
 ```go
-const endingWaitBound = 2 * time.Second // p.endingWait overrides it in tests only
+const endingWaitWarnAfter = 2 * time.Second // p.endingWarnAfter overrides it in tests only
 func (p *Pipeline) acquireForAdmission(ctx context.Context, action string) error
 ```
 
-It returns `nil` with the gate held (`holderRun` 0), `ErrProductionRunActive`, or an error for which `errors.Is(err, ctx.Err())` holds. In order:
+It returns `nil` with the gate held (`holderRun` 0), `ErrProductionRunActive` (only for a holder that has not ended, or has no run), or an error for which `errors.Is(err, ctx.Err())` holds. It never returns `ErrProductionRunActive` because of an ended holder. In order:
 
 1. If `TryLock(0)` succeeds, return `nil`.
-2. Start a timer for `p.endingWait` (default `endingWaitBound`) and stop it on return. Record the start time.
+2. Start a timer for `p.endingWarnAfter` (default `endingWaitWarnAfter`) and stop it on return. Record the start time.
 3. Loop:
    1. Read `held, holderRun, holderEnded, released := gate.state()`.
    2. If `!held`, try `TryLock(0)`. On success, return `nil`, logging *waited* if the admission had waited. On failure, continue the loop.
@@ -240,14 +240,14 @@ It returns `nil` with the gate held (`holderRun` 0), `ErrProductionRunActive`, o
    4. Otherwise `select`:
       - `<-released`: continue the loop. A new holder is judged afresh, so a working holder that won the gate means refusal.
       - `<-ctx.Done()`: log *abandoned* and return the context error.
-      - timer: log *timed out* and return `ErrProductionRunActive`.
+      - timer: log *still waiting* once, set the timer's channel to nil so it does not fire again, and continue the `select` with the same `released` and `ctx`. *(Until the 2026-12-11 AC23 alignment this branch returned `ErrProductionRunActive`.)*
 
 `AdmitRunNow` calls it inside `initiationMu`, after `refuseWhileRecovering`. The refusal order of §3.1 is unchanged. The HTTP mapping is unchanged:
 
 - `ErrProductionRunActive` is still `409 production_run_active`.
 - A context error is handled as a client abort through the server's existing abort handling, with no ERROR log, never 409 and never 500.
 
-`RequeueStranded` receives the detached bounded context its handler already supplies.
+`RequeueStranded` receives the detached 2-minute context its handler already supplies (`requeueDeadline`). A context end while waiting maps to Requeue's existing not-applied response, never to `production_run_active`. For the request-bound admissions (Run Now, Discard, Mark as ended), a context end is a client abort.
 
 **"Genuinely working", one definition:**
 
@@ -261,8 +261,8 @@ It returns `nil` with the gate held (`holderRun` 0), `ErrProductionRunActive`, o
 
 | Event | Level | Message | Attributes |
 |---|---|---|---|
-| Admitted after waiting | INFO | `production admission waited for an ended run` | `action`, `ended_run_id`, `waited_us` |
-| Bound reached | WARN | `production admission wait timed out` | `action`, `ended_run_id`, `waited_us`, `bound_ms` |
+| Admitted after waiting | INFO, or WARN if the *still waiting* line was logged | `production admission waited for an ended run` | `action`, `ended_run_id`, `waited_us` |
+| Wait passes the threshold (2 s), still waiting | WARN | `production admission still waiting for an ended run` | `action`, `ended_run_id`, `waited_us`, `warn_after_ms` |
 | Genuine refusal | INFO | `production admission refused` | `action`, `holder_run_id` (0 when the holder has no run) |
 | Context ended while waiting | INFO | `production admission abandoned` | `action`, `ended_run_id`, `waited_us` |
 
@@ -463,7 +463,7 @@ Each test uses real migrated SQLite (`store.ApplyMigrations`) unless marked *uni
    - Discard, Mark as ended and Requeue, each paused in its transaction seam;
    - `StartRun` paused after it takes the gate;
    - `RetryQueueEntry` paused before its creating transaction commits.
-- **A15 timeout.** Set `p.endingWait = 100ms` and block the hook for 3 s. The press returns `ErrProductionRunActive` after at least 100 ms, and logs WARN `production admission wait timed out` (not `refused`). The only upper bound asserted is that it returns before the hook is released (under 3 s), which tolerates `-race` and a loaded host. *(Loosened 2026-12-11; it was “less than 250 ms”.)* After the hook returns, a new press is admitted.
+- **A15 long wait (revised 2026-12-11 for BR-017 AC23).** Set `p.endingWarnAfter = 100ms` and block the hook for 1 s. The press is still waiting at 500 ms. It has logged WARN `production admission still waiting for an ended run` exactly once (not `refused`). After the hook returns, it is admitted with no `ErrProductionRunActive`, and its final line is WARN `production admission waited for an ended run` with `waited_us` ≥ 1 s. No upper time bound is asserted beyond the test timeout, which tolerates `-race` and a loaded host. *(It first asserted a 409 under 250 ms, then a 409 under 3 s; both are withdrawn.)*
 - **A16 cancellation.** Cancel the press context while it waits. The error satisfies `errors.Is(err, context.Canceled)`, no run is created, the press never holds the gate, and the log says `abandoned`. Through `POST /api/runs`, a client that disconnects produces neither a 409 nor an ERROR log.
 - **A17 no mark without a commit.**
    - (a) Make the terminal `UPDATE` fail on both `CompleteRun` attempts. No mark is set, the row stays `running`, and a press is refused at once.
@@ -528,7 +528,7 @@ Both must show zero `409` responses. Record the host, the load and the counts in
 |---|---|---|---|
 | Ranged selection excludes videos whose local metadata has expired (30-day lifecycle unless refreshed), so ranges over older periods may select few or none. | Follows accepted INV-9 and the decision-evidence release rule; reported, not escalated. Revisit if compliance establishes that `published_at` may be kept and used after expiry. | Product owner (awareness); compliance for any widening | No |
 | Run Now during an active production run changes from "request waits" to `409 production_run_active`. | Decided in ADR-022 within BR-017 AC6 ("prevented"). Designer to supply the refusal copy. | Designer | No |
-| *(2026-12-11)* A press after a haul's terminal commit and before the lock is released was refused `409`. The window is about 0.23–0.48 ms on an idle host and longer under load: the writer's read-back and recompute take about 270 µs median (critic probe), then the broadcast and `finishRun` about 10–25 µs (debugger). | Fixed in design by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and §2.2.1: wait up to 2 s for an ended holder. Not implemented. The owner's rule (“once a haul reads terminal, Haul Now must not be refused because of it”) was relayed in the assignment and is not yet in BR-017. | Coder (implementation); specifier (record the rule in BR-017, non-blocking) | No |
+| *(2026-12-11)* A press after a haul's terminal commit and before the lock is released was refused `409`. The window is about 0.23–0.48 ms on an idle host and longer under load: the writer's read-back and recompute take about 270 µs median (critic probe), then the broadcast and `finishRun` about 10–25 µs (debugger). | Fixed in design by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and §2.2.1: wait for an ended holder, never refusing on its account (BR-017 AC23). Not implemented. The owner's rule is [BR-017](../../requirements/requirements/br-017-manual-run-initiation.md) AC23 (recorded 2026-12-11), and the wait never ends in a refusal on account of the ended run. | Coder (implementation) | No |
 | *(2026-12-11, critic)* `machine.FailRunWithScanOutcome` can return an error after `failed` is committed. `retainThenFail` then calls `interruptAuthorityRun`, and `Store.InterruptRun` (`store.go:287–299`, guarded only by `stop_requested_at IS NULL`) overwrites `failed` with `interrupted`, which startup recovery can resume. | Pre-existing; separate from ADR-045. Recorded in ADR-045's Findings for a follow-up decision. | Architect (follow-up) | No |
 | Pre-024 time-limit-interrupted manual runs cannot be proven Run Now/time-limit runs. | Fail closed: not eligible for Run Now; still resumed by startup recovery. | — | No |
 | An unusable oldest candidate blocks every Run Now press until it is repaired. The next process start also blocks on it in startup classification (existing ADR-034 behavior). | Required by BR-017 AC11 (fail closed, no skip). **Updated 2026-11-10:** BR-017 AC13–21 add a user Discard, realized in [ADR-024](../decisions/adr-024-discard-unusable-time-limit-run.md)/[ARS-014](ars-014-discard-unusable-time-limit-run.md). The startup block remains and makes Discard unreachable after a restart; escalated in ADR-024 Findings. | Product owner (startup behavior) | No |
