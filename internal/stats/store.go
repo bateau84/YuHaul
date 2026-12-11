@@ -774,6 +774,7 @@ func (s *Store) ListRetentionPlaylists(ctx context.Context) ([]RetentionPlaylist
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, playlist_id, playlist_name, designated_at, un_designated_at, is_active, last_checked_at
 		 FROM retention_playlist
+		 WHERE is_active = 1
 		 ORDER BY designated_at DESC;`)
 	if err != nil {
 		return nil, fmt.Errorf("list retention playlists: %w", err)
@@ -796,21 +797,21 @@ func (s *Store) ListRetentionPlaylists(ctx context.Context) ([]RetentionPlaylist
 
 // CreateRetentionPlaylist designates a playlist as a retention signal source.
 func (s *Store) CreateRetentionPlaylist(ctx context.Context, playlistID, playlistName string) (*RetentionPlaylist, error) {
-	res, err := s.db.ExecContext(ctx,
+	// On the update path (re-designating a removed playlist) LastInsertId does
+	// not identify the upserted row, so RETURNING id is used instead.
+	var id int64
+	err := s.db.QueryRowContext(ctx,
 		`INSERT INTO retention_playlist (playlist_id, playlist_name, designated_at, is_active)
 		 VALUES (?, ?, ?, 1)
 		 ON CONFLICT(playlist_id) DO UPDATE SET
 		  playlist_name = excluded.playlist_name,
 		  un_designated_at = NULL,
 		  is_active = 1,
-		  designated_at = excluded.designated_at;`,
-		playlistID, playlistName, time.Now().UTC())
+		  designated_at = excluded.designated_at
+		 RETURNING id;`,
+		playlistID, playlistName, time.Now().UTC()).Scan(&id)
 	if err != nil {
 		return nil, fmt.Errorf("create retention playlist: %w", err)
-	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return nil, fmt.Errorf("read retention playlist id: %w", err)
 	}
 	return s.GetRetentionPlaylist(ctx, id)
 }

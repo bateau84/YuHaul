@@ -429,8 +429,35 @@ func TestService_RetentionPlaylist(t *testing.T) {
 
 	playlists, err = service.RetentionPlaylists(ctx)
 	require.NoError(t, err)
-	require.Len(t, playlists, 1)
-	assert.False(t, playlists[0].IsActive)
+	assert.Empty(t, playlists, "a removed designation must not be listed")
+}
+
+func TestService_RetentionPlaylistReAddAfterRemove(t *testing.T) {
+	ctx := context.Background()
+	_, _, service, cleanup := setupStatsTest(t)
+	defer cleanup()
+
+	first, err := service.DesignateRetentionPlaylist(ctx, "PL1", "Rotation")
+	require.NoError(t, err)
+	_, err = service.DesignateRetentionPlaylist(ctx, "PL2", "Other")
+	require.NoError(t, err)
+	require.NoError(t, service.RemoveRetentionPlaylist(ctx, first.ID))
+
+	readded, err := service.DesignateRetentionPlaylist(ctx, "PL1", "Rotation renamed")
+	require.NoError(t, err)
+	assert.Equal(t, first.ID, readded.ID)
+	assert.Equal(t, "PL1", readded.PlaylistID)
+	assert.Equal(t, "Rotation renamed", readded.PlaylistName)
+	assert.True(t, readded.IsActive)
+	assert.Nil(t, readded.UnDesignatedAt)
+
+	playlists, err := service.RetentionPlaylists(ctx)
+	require.NoError(t, err)
+	ids := make([]string, 0, len(playlists))
+	for _, p := range playlists {
+		ids = append(ids, p.PlaylistID)
+	}
+	assert.ElementsMatch(t, []string{"PL1", "PL2"}, ids)
 }
 
 func TestService_ChannelDetail(t *testing.T) {
