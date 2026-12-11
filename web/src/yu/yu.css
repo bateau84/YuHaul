@@ -27,6 +27,8 @@
 @keyframes yu-pom-lively { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
 @keyframes yu-flutter { 0%, 100% { transform: skewY(0); } 50% { transform: skewY(-6deg); } }
 @keyframes yu-scarf-flutter { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(8deg); } }
+/* Lucia bow tails and the witch hat tip swing outward, away from the wheel and the face. */
+@keyframes yu-soft-swing { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-8deg); } }
 @keyframes yu-soft-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 @keyframes yu-speed-long { 0% { transform: translateX(0) scaleX(1.2); opacity: 0.9; } 100% { transform: translateX(-4px) scaleX(1.2); opacity: 0.2; } }
 @keyframes yu-rise { from { transform: translate(0, 40px); opacity: 0; } 20% { opacity: 0.9; } to { transform: translate(24px, -90px); opacity: 0; } }
@@ -182,6 +184,9 @@
 .yu-scene--animated .yu-ambient--cloud { animation: yu-cloud 60s linear infinite; }
 .yu-scene--animated .yu-ambient--shooting-star { animation: yu-shoot 20s linear infinite; }
 .yu-scene--animated .yu-bats--flap { animation: yu-flap 1.4s ease-in-out infinite; transform-origin: 50% 50%; }
+.yu--animated .yu-flame-candle { animation: yu-flicker 1.4s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
+.yu--animated.yu--lively .yu-lucia-tails { animation: yu-soft-swing 2.4s ease-in-out infinite; transform-box: view-box; transform-origin: 105px 79px; }
+.yu--animated.yu--lively .yu-witch-tip { animation: yu-soft-swing 2.8s ease-in-out infinite; transform-box: view-box; transform-origin: 60px 6px; }
 .yu-scene--animated .yu-flame { animation: yu-flicker 1.4s ease-in-out infinite; transform-origin: 50% 100%; transform-box: fill-box; }
 
 /* ---- Stage ---- */

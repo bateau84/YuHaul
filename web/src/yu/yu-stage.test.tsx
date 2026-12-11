@@ -115,7 +115,7 @@ describe('outfit and sky layers (design §6.4, §6.5)', () => {
 
   it('every mood renders with every outfit and prop', () => {
     for (const mood of moods) {
-      const { container, unmount } = render(<Yu mood={mood} outfit="christmas" prop="clipboard" night roofLights />)
+      const { container, unmount } = render(<Yu mood={mood} outfit="christmas" prop="clipboard" sky={{ sky: 'night', lightNight: false }} roofLights />)
       expect(container.querySelector(`[data-face="${mood}"]`)).not.toBeNull()
       unmount()
     }
@@ -423,7 +423,7 @@ describe('YuStage Ill', () => {
   it('the Ill drawing: droopy face and a thermometer beside Yu, with every outfit, day and night', () => {
     for (const outfit of [null, ...outfits]) {
       for (const night of [false, true]) {
-        const { container, unmount } = render(<Yu mood="ill" outfit={outfit} night={night} roofLights={outfit === 'christmas' && night} />)
+        const { container, unmount } = render(<Yu mood="ill" outfit={outfit} sky={{ sky: night ? 'night' : 'day', lightNight: false }} roofLights={outfit === 'christmas' && night} />)
         expect(container.querySelector('[data-face="ill"]')).not.toBeNull()
         expect(container.querySelector('[data-extra-mood="thermometer"]')).not.toBeNull()
         // Ill, not asleep: the headlights stay on at night.
@@ -703,5 +703,129 @@ describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
     expect(within(group).getByRole('radio', { name: 'Still' })).toHaveAccessibleDescription('Yu and the scene stay still.')
     expect(within(group).getByRole('radio', { name: 'Cozy' })).toHaveAccessibleDescription('Yu breathes and blinks; a little snow, leaves or sparkle in season.')
     expect(within(group).getByRole('radio', { name: 'Lively' })).toHaveAccessibleDescription('Yu hops and looks around now and then, more falls from the sky, and the Board celebrates new deliveries.')
+  })
+})
+
+describe('Lucia day, the witch hat and night-readable extras (design §6.3, §6.4)', () => {
+  const at = (d: Date) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(d)
+  }
+  const yuSvg = () => stage().querySelector('svg.yu')!
+  const LUCIA_NIGHT = new Date(2026, 11, 13, 22, 0)
+  const css = readFileSync(join(process.cwd(), 'src/yu/yu.css'), 'utf8')
+
+  it('13 Dec: the candle crown and gown replace the Christmas outfit, the tree gets a candle, no roof lights, and Yu says "Happy Lucia day!"', () => {
+    at(LUCIA_NIGHT)
+    setYuPrefs({ motion: 'cozy' })
+    renderStage(<YuStage mood="ready" bubbles={[{ text: 'All quiet.' }]} />)
+    expect(yuSvg()).toHaveAttribute('data-outfit', 'lucia')
+    expect(yuSvg().querySelectorAll('[data-outfit="lucia"] .yu-flame-candle')).toHaveLength(5)
+    expect(yuSvg().querySelector('[data-outfit="christmas"]')).toBeNull()
+    expect(yuSvg().querySelector('[data-roof-lights]')).toBeNull()
+    expect([...stage().querySelectorAll('.yu-scene-slot [data-extra]')].map((e) => e.getAttribute('data-extra'))).toEqual(['tree', 'candle'])
+    expect(stage().querySelector('.yu-ground')).toHaveClass('yu-ground--snow')
+    expect(within(stage()).getByText('Happy Lucia day! All quiet.')).toBeInTheDocument()
+  })
+
+  it('12 Dec at night keeps the Christmas outfit and its roof lights', () => {
+    at(new Date(2026, 11, 12, 22, 0))
+    renderStage(<YuStage mood="ready" />)
+    expect(yuSvg()).toHaveAttribute('data-outfit', 'christmas')
+    expect(yuSvg().querySelector('[data-roof-lights]')).not.toBeNull()
+  })
+
+  it('the flames flicker in Cozy and Lively and stand steady under Still, reduced motion and Pause', () => {
+    // The flicker is the existing 1.4 s flame cycle, only under the animated classes.
+    expect(css).toMatch(/\.yu--animated \.yu-flame-candle \{[^}]*animation: yu-flicker 1\.4s/)
+    expect(css).toMatch(/\.yu-scene--animated \.yu-flame \{[^}]*animation: yu-flicker 1\.4s/)
+    // The halo never pulses: it carries no flame class.
+    expect(css).not.toMatch(/yu-halo[^{]*\{[^}]*animation/)
+    at(LUCIA_NIGHT)
+    for (const motion of ['cozy', 'lively'] as const) {
+      setYuPrefs({ motion })
+      const r = renderStage(<YuStage mood="ready" />)
+      expect(yuSvg()).toHaveClass('yu--animated')
+      expect(stage().querySelector('.yu-scene')).toHaveClass('yu-scene--animated')
+      expect(stage().querySelector('[data-extra="candle"] .yu-flame')).not.toBeNull()
+      r.unmount()
+    }
+    const steady = () => {
+      expect(yuSvg().querySelectorAll('.yu-flame-candle')).toHaveLength(5)
+      expect(stage().querySelector('[data-extra="candle"]')).not.toBeNull()
+      expect(stage().querySelectorAll('.yu--animated, .yu-scene--animated')).toHaveLength(0)
+    }
+    setYuPrefs({ motion: 'still' })
+    const still = renderStage(<YuStage mood="ready" />)
+    steady()
+    still.unmount()
+    setYuPrefs({ motion: 'lively' })
+    mockReducedMotion(true)
+    const reduced = renderStage(<YuStage mood="ready" />)
+    steady()
+    reduced.unmount()
+    mockReducedMotion(false)
+    renderStage(<YuStage mood="ready" />)
+    act(() => fireEvent.click(within(stage()).getByRole('button', { name: 'Pause animation' })))
+    steady()
+  })
+
+  it('the bow tails and the witch hat tip are the soft parts that swing only in Lively', () => {
+    expect(css).toMatch(/\.yu--animated\.yu--lively \.yu-lucia-tails \{[^}]*animation:/)
+    expect(css).toMatch(/\.yu--animated\.yu--lively \.yu-witch-tip \{[^}]*animation:/)
+    const lucia = render(<Yu mood="ready" outfit="lucia" motion="lively" />)
+    expect(lucia.container.querySelector('.yu-lucia-tails')).not.toBeNull()
+    lucia.unmount()
+    const witch = render(<Yu mood="ready" outfit="halloween" motion="lively" />)
+    expect(witch.container.querySelector('.yu-witch-tip')).not.toBeNull()
+  })
+
+  it('the witch hat (25–31 Oct) has a light rim at dusk and night and a darker rim by day', () => {
+    const rim = (sky: Parameters<typeof Yu>[0]['sky']) => {
+      const r = render(<Yu mood="ready" outfit="halloween" sky={sky} />)
+      const strokes = [...r.container.querySelectorAll('[data-outfit="halloween"] [data-rim]')].map((e) => e.getAttribute('stroke'))
+      r.unmount()
+      return [...new Set(strokes)]
+    }
+    expect(rim({ sky: 'night', lightNight: false })).toEqual(['#b69cff'])
+    expect(rim({ sky: 'night', lightNight: true })).toEqual(['#b69cff'])
+    expect(rim({ sky: 'dusk', lightNight: false })).toEqual(['#b69cff'])
+    expect(rim({ sky: 'day', lightNight: false })).toEqual(['#8b5cf6'])
+    expect(rim({ sky: 'morning', lightNight: false })).toEqual(['#8b5cf6'])
+    // The pumpkin stays in the scenery slot; nothing is held.
+    at(new Date(2026, 9, 31, 22, 0))
+    renderStage(<YuStage mood="ready" prop="magnifier" />)
+    expect(yuSvg().querySelector('[data-outfit="halloween"] [data-rim]')).not.toBeNull()
+    expect(stage().querySelector('.yu-scene-slot [data-extra="pumpkin"]')).not.toBeNull()
+  })
+
+  it('"z z" and "?" follow the sky actually shown: ink on light skies, light on dusk and night', () => {
+    const fill = (mood: 'out-of-fuel' | 'stuck', sky: Parameters<typeof Yu>[0]['sky']) => {
+      const r = render(<Yu mood={mood} sky={sky} />)
+      const f = r.container.querySelector('[data-extra-mood]')!.getAttribute('fill')
+      r.unmount()
+      return f
+    }
+    for (const mood of ['out-of-fuel', 'stuck'] as const) {
+      expect(fill(mood, { sky: 'morning', lightNight: false })).toBe('#2b1a05')
+      expect(fill(mood, { sky: 'day', lightNight: false })).toBe('#2b1a05')
+      expect(fill(mood, { sky: 'night', lightNight: true })).toBe('#2b1a05')
+      expect(fill(mood, { sky: 'dusk', lightNight: false })).toBe('#fff3e0')
+      expect(fill(mood, { sky: 'night', lightNight: false })).toBe('#fff3e0')
+    }
+  })
+
+  it('the Settings sky preview decides the colours, not the clock', () => {
+    at(new Date(2026, 9, 28, 12, 0)) // a Halloween day
+    const r = renderStage(<YuStage mood="out-of-fuel" previewSky={{ sky: 'night', lightNight: false }} />)
+    expect(stage().querySelector('[data-extra-mood="zz"]')).toHaveAttribute('fill', '#fff3e0')
+    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#b69cff')
+    expect(stage().querySelector('[data-extra="bats"] path')).toHaveAttribute('stroke', '#cbbfe6')
+    r.unmount()
+    at(new Date(2026, 9, 28, 23, 0)) // a Halloween night, previewing day
+    renderStage(<YuStage mood="out-of-fuel" previewSky={{ sky: 'day', lightNight: false }} />)
+    expect(stage().querySelector('[data-extra-mood="zz"]')).toHaveAttribute('fill', '#2b1a05')
+    expect(stage().querySelector('[data-outfit="halloween"] [data-rim]')).toHaveAttribute('stroke', '#8b5cf6')
+    expect(stage().querySelector('[data-extra="bats"]')).toBeNull()
   })
 })
