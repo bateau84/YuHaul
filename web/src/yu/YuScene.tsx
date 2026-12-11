@@ -50,8 +50,10 @@ function particles(kind: Kind, n: number, lively: boolean, cls = 'yu-particle') 
     if (kind === 'flag') style.background = flagColours[i % flagColours.length]
     if (kind === 'seed' || kind === 'firefly') style.top = `${18 + ((i * 37) % 60)}%`
     let c = kind === 'snow' ? cls : `${cls} ${cls}--${kind}`
-    if (lively && i % 2 === 1) c += ` ${cls}--big`
-    if (lively && i % 3 === 2) c += ` ${cls}--slow`
+    // Confetti falls a set number of times; its size and speed don't vary.
+    const varied = lively && kind !== 'confetti'
+    if (varied && i % 2 === 1) c += ` ${cls}--big`
+    if (varied && i % 3 === 2) c += ` ${cls}--slow`
     if (i >= PHONE_MAX) c += ` ${cls}--extra`
     return <span key={`${kind}-${i}`} className={c} style={style} />
   })

@@ -22,6 +22,7 @@
 @keyframes yu-flourish-hop { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-6px); } }
 @keyframes yu-flourish-double-hop { 0%, 50%, 100% { transform: translateY(0); } 22%, 72% { transform: translateY(-6px); } }
 @keyframes yu-flourish-look { 0%, 100% { transform: translateX(0); } 20%, 45% { transform: translateX(-2px); } 60%, 85% { transform: translateX(2px); } }
+@keyframes yu-flourish-wheel { to { transform: rotate(360deg); } }
 @keyframes yu-flourish-bump { 0%, 100% { transform: translateY(0) rotate(0); } 35% { transform: translateY(-2px) rotate(-1deg); } 70% { transform: translateY(1px) rotate(0.5deg); } }
 @keyframes yu-pom-lively { 0%, 100% { transform: rotate(-16deg); } 50% { transform: rotate(16deg); } }
 @keyframes yu-flutter { 0%, 100% { transform: skewY(0); } 50% { transform: skewY(-6deg); } }
@@ -56,6 +57,12 @@
 .yu--animated[data-flourish='hop'] .yu-actor { animation: yu-flourish-hop 0.5s ease-out 1; }
 .yu--animated[data-flourish='double-hop'] .yu-actor { animation: yu-flourish-double-hop 1s ease-out 1; }
 .yu--animated[data-flourish='bump'] .yu-actor { animation: yu-flourish-bump 0.4s ease-out 1; }
+/* A hop turns the wheels once (§8). */
+.yu--animated[data-flourish='hop'] .yu-wheel { animation: yu-flourish-wheel 0.5s linear 1; transform-origin: center; transform-box: fill-box; }
+/* The flourish replaces the body's own lift while it plays, so Yu never rises
+   more than 6 px (§8 limits). */
+.yu--animated[data-flourish='hop'] .yu-breathe { animation: none; }
+.yu--animated[data-flourish='double-hop'] .yu-hop { animation: none; }
 .yu--animated[data-flourish='look'] [data-face] { animation: yu-flourish-look 1s ease-in-out 1; }
 .yu--animated.yu--lively .yu-pom { animation: yu-pom-lively 3.2s ease-in-out infinite; transform-origin: 0% 100%; transform-box: fill-box; }
 .yu--animated.yu--lively .yu-flag { animation: yu-flutter 1.6s ease-in-out infinite; transform-origin: 0% 50%; transform-box: fill-box; }
