@@ -53,11 +53,10 @@ change at least:
      --build-arg BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ) .
    ```
 
-   Release images are also published, for example
-   `ghcr.io/bateau84/yuhaul:v1.8.1`, but the package is **private**: an
-   anonymous pull is refused, so your cluster needs registry credentials
-   with access to it (see [Releases and published
-   images](#releases-and-published-images)). Building your own needs none.
+   Instead of building, you can use a public release image directly, for
+   example `ghcr.io/bateau84/yuhaul:v1.8.2`. No registry login or pull
+   secret is needed (see [Releases and published
+   images](#releases-and-published-images)).
 
    The running build is reported once in the startup log and by
    `GET /api/version` (`{"version","commit","built_at"}`; `unknown` when
@@ -634,7 +633,7 @@ A successfully published GitHub release passes its exact SHA/tag to the image
 job **in the same run**. A separate release-event workflow would not be triggered
 by this token-created release. The image is `linux/amd64`, named
 `ghcr.io/<lowercase-owner>/<lowercase-repository>:vX.Y.Z` (for example
-`ghcr.io/bateau84/yuhaul:v1.8.1`). There is no
+`ghcr.io/bateau84/yuhaul:v1.8.2`). The package is **public**: anyone can pull it without logging in. There is no
 `latest` or moving major/minor alias. OCI labels record source/version/SHA; the
 image job summary records the pushed digest. Prefer the digest for exact artifact
 identity. Mutable base images mean rebuilding a tag can produce a new digest;
@@ -645,18 +644,20 @@ neither reproducible builds nor registry-enforced tag immutability is promised.
 - Repository administrators must allow Actions and `contents: write` for the
   release job and `packages: write` for the image job. Protect/review `main` where
   supported: publication trusts repository writers, not a configured review gate.
-- New GHCR packages default **private**. Before enabling publication, an
-  administrator must confirm any existing package is private and grants this
-  repository Actions write access. The workflow does not change visibility or
-  automatically verify it: the Packages REST API documents classic-PAT
+- New GHCR packages default **private**. The owner made `ghcr.io/bateau84/yuhaul`
+  **public** on 2026-12-11; an anonymous pull of `v1.8.2` succeeds. The package
+  must grant this repository Actions write access. The workflow does not change
+  visibility or verify it: the Packages REST API documents classic-PAT
   authentication, so a mandatory REST preflight would undermine the no-extra-token
-  path. Do not activate publication over a public package or add broader
-  credentials to bypass a denial. Publication works in practice: the `image`
+  path. Do not add broader credentials to bypass a denial. The image carries no
+  secret: the Dockerfile copies only source and build files (an allow-list
+  `.dockerignore`), and its only build arguments are `VERSION`, `COMMIT` and
+  `BUILT_AT`. Publication works in practice: the `image`
   job succeeded in the release run that published `v1.8.1` (Actions run
   48737534890).
-- Private pulls require operator-provisioned authentication outside this pipeline.
-  Update deployment image references/pull configuration yourself; this change
-  provisions no cluster credentials and modifies no deployment manifests.
+- Update deployment image references yourself; the pipeline modifies no
+  deployment manifests. A fork that keeps its package private needs its own
+  pull credentials in the cluster.
 - Release and registry publication are **not atomic**. If the image job fails,
   the Git tag/release remain. Inspect the failure and rerun **only the failed image
   job**, retaining the successful release outputs. Rerunning the entire release
