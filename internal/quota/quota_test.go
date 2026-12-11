@@ -409,8 +409,6 @@ func TestAttemptMigrationPreservesLegacyRows(t *testing.T) {
 		// Migration 034 deletes advisory settings and drops channel.total_retained.
 		`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`,
 		`CREATE TABLE channel (id INTEGER PRIMARY KEY, channel_id TEXT, total_retained INTEGER)`,
-		// Migration 035 adds a column to channel.
-		`CREATE TABLE channel (id INTEGER PRIMARY KEY, channel_id TEXT)`,
 		`CREATE TABLE quota_ledger (id INTEGER PRIMARY KEY, date TEXT, operation_type TEXT, units_consumed INTEGER, call_count INTEGER, run_id INTEGER, recorded_at DATETIME)`,
 		`INSERT INTO quota_ledger (date, operation_type, units_consumed, call_count, recorded_at) VALUES ('2020-01-01', 'videos_list', 3, 3, '2020-01-01T00:00:00Z')`,
 	} {
