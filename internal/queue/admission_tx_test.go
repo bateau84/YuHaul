@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -89,21 +90,34 @@ func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 	ctx := context.Background()
 	s := newSharedStore(t)
 
+	// ADR-046 Confirmation 1: holdWriter returns only once the writer is held,
+	// so the waiter is contended from its first attempt; the cancel fires
+	// 300 ms into that wait. A return before the cancel, or the old 5 s
+	// busy_timeout, fails.
 	t.Run("cancel while waiting for the writer", func(t *testing.T) {
 		release, holder := holdWriter(t, s)
-		reqCtx, cancel := context.WithCancel(ctx)
-		ran := false
-		errc := make(chan error, 1)
-		go func() {
-			errc <- s.WithAdmissionTx(reqCtx, 30*time.Second, func(context.Context, *sql.Tx) error { ran = true; return nil })
+		defer func() {
+			close(release)
+			if err := <-holder; err != nil {
+				t.Fatal(err)
+			}
 		}()
-		cancel()
-		if err := <-errc; !errors.Is(err, context.Canceled) || ran {
-			t.Fatalf("err=%v ran=%v, want a cancelled wait that never ran", err, ran)
+		reqCtx, cancel := context.WithCancel(ctx)
+		var cancelledAt atomic.Int64
+		timer := time.AfterFunc(300*time.Millisecond, func() { cancelledAt.Store(time.Now().UnixNano()); cancel() })
+		defer timer.Stop()
+		ran := false
+		start := time.Now()
+		err := s.WithAdmissionTx(reqCtx, 30*time.Second, func(context.Context, *sql.Tx) error { ran = true; return nil })
+		returned := time.Now()
+		if !errors.Is(err, context.Canceled) || errors.Is(err, ErrAdmissionWriterUnavailable) || ran {
+			t.Fatalf("err=%v ran=%v, want the request's cancellation and no admission", err, ran)
 		}
-		close(release)
-		if err := <-holder; err != nil {
-			t.Fatal(err)
+		if at := cancelledAt.Load(); at == 0 || returned.UnixNano() < at {
+			t.Fatalf("returned before the cancel (after %v)", returned.Sub(start))
+		}
+		if d := returned.Sub(start); d > 1500*time.Millisecond {
+			t.Fatalf("returned after %v, want within 1.5s", d)
 		}
 	})
 
@@ -122,13 +136,30 @@ func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 		}
 	})
 
+	// ADR-046 Confirmation 2: the 100 ms bound, not busy_timeout, ends the wait.
 	t.Run("a bounded wait runs out", func(t *testing.T) {
 		release, holder := holdWriter(t, s)
-		err := s.WithAdmissionTx(ctx, 100*time.Millisecond, func(context.Context, *sql.Tx) error { return nil })
+		start := time.Now()
+		err := s.WithAdmissionTx(ctx, 100*time.Millisecond, func(context.Context, *sql.Tx) error {
+			t.Error("fn ran without the writer")
+			return nil
+		})
+		elapsed := time.Since(start)
 		close(release)
-		<-holder
-		if err == nil {
-			t.Fatal("the wait for the writer was unbounded")
+		if herr := <-holder; herr != nil {
+			t.Fatal(herr)
+		}
+		if !errors.Is(err, ErrAdmissionWriterUnavailable) || !errors.Is(err, store.ErrWriterWaitBound) {
+			t.Fatalf("err=%v, want ErrAdmissionWriterUnavailable wrapping ErrWriterWaitBound", err)
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("a bound must stay distinguishable from a request deadline: %v", err)
+		}
+		if got := diag.Classify(err, "unknown", "unknown").SQLite; got != "SQLITE_BUSY" {
+			t.Fatalf("diag SQLite=%q, want SQLITE_BUSY (err=%v)", got, err)
+		}
+		if elapsed < 100*time.Millisecond || elapsed > 1500*time.Millisecond {
+			t.Fatalf("returned after %v, want between the bound (100ms) and 1.5s", elapsed)
 		}
 	})
 
@@ -139,58 +170,6 @@ func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 		}
 		if err := s.WithRetryTx(ctx, func(*sql.Tx) error { return nil }); err != nil {
 			t.Fatal(err)
-		}
-	})
-}
-
-// ADR-046: on a file-backed database with the writer held by another
-// connection, the request's cancel and the scope's bound end the wait
-// promptly, not after SQLite's 5 s busy_timeout.
-func TestWithAdmissionTxContendedWriterHonoursCancelAndBound(t *testing.T) {
-	s := newSharedStore(t)
-	hold := func(t *testing.T) {
-		release, holder := holdWriter(t, s)
-		t.Cleanup(func() {
-			close(release)
-			if err := <-holder; err != nil {
-				t.Errorf("holder: %v", err)
-			}
-		})
-	}
-
-	t.Run("cancel", func(t *testing.T) {
-		hold(t)
-		ctx, cancel := context.WithCancel(context.Background())
-		timer := time.AfterFunc(300*time.Millisecond, cancel)
-		defer timer.Stop()
-		ran := false
-		start := time.Now()
-		err := s.WithAdmissionTx(ctx, 5*time.Second, func(context.Context, *sql.Tx) error { ran = true; return nil })
-		elapsed := time.Since(start)
-		if !errors.Is(err, context.Canceled) || errors.Is(err, ErrAdmissionWriterUnavailable) || ran {
-			t.Fatalf("err=%v ran=%v, want the request's cancellation and no admission", err, ran)
-		}
-		if elapsed < 300*time.Millisecond || elapsed > 1500*time.Millisecond {
-			t.Fatalf("returned after %v, want between the cancel (300ms) and 1.5s", elapsed)
-		}
-	})
-
-	t.Run("bound", func(t *testing.T) {
-		hold(t)
-		start := time.Now()
-		err := s.WithAdmissionTx(context.Background(), 100*time.Millisecond, func(context.Context, *sql.Tx) error {
-			t.Fatal("fn ran without the writer")
-			return nil
-		})
-		elapsed := time.Since(start)
-		if !errors.Is(err, ErrAdmissionWriterUnavailable) {
-			t.Fatalf("err=%v, want ErrAdmissionWriterUnavailable", err)
-		}
-		if got := diag.Classify(err, "unknown", "unknown").SQLite; got != "SQLITE_BUSY" {
-			t.Fatalf("diag SQLite=%q, want SQLITE_BUSY (err=%v)", got, err)
-		}
-		if elapsed < 100*time.Millisecond || elapsed > 1500*time.Millisecond {
-			t.Fatalf("returned after %v, want between the bound (100ms) and 1.5s", elapsed)
 		}
 	})
 }
