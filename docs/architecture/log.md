@@ -91,6 +91,16 @@ The harness was throwaway and is not committed.
 
 **Run-video thumbnails decided ([ADR-044](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md); proposed, not implemented).** Answers the Depot Board design's §13 "Thumbnails for run videos" (owner: architect). The thumbnail URL Store A already keeps is released in ARS-007's `current_local_metadata` as `thumbnail_url` and `thumbnail_url_availability`, under the title's eligibility rules plus an `https` `*.ytimg.com` validity test. It costs no quota and adds no storage. The rejected options are a URL built from the video ID (bypasses the 30-day lifecycle; undocumented path) and a server image proxy. [ARS-007](spec/ars-007-current-local-run-video-metadata.md) gains a dated note, and the [index](index.md) gains an entry and an ID row. Open conditions: the BR-047 privacy text must mention image loading from YouTube; YouTube attribution (§III.F.2.a) is missing on pages that show YouTube content and is routed to design and requirements; the haul-row display is the designer's and owner's call.
 
+**ADR-045 critic recheck: SOUND; the bounded wait was accepted by General.** [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1, §3.1 and §8.3:
+
+- **Bounded wait.** The wait for an ended holder is bounded at 30 s, about 2–3 times the legitimate worst case of roughly 10–15 s. At the bound, the admission returns `ErrProductionEndingStalled`, mapped to `503 production_ending_stalled` (“The previous haul is still finishing. Try again in a moment.”), with an ERROR log and never a `409`. The WARN at 2 s stays. Requeue keeps its 2-minute detached context with the bound inside.
+- **AC23.** The 503 satisfies BR-017 AC23: it is a server-fault answer, not a concurrent-run refusal.
+- **Initiation section.** `initiationMu` becomes a context-aware semaphore, so queued admissions honour client disconnects.
+- **Mark.** An error from `RowsAffected()` means no mark. Closing `ended` is idempotent through a `sync.Once`.
+- **Tests.** New A15b (stalled holder: 503, ERROR, no second holder) and A16b (queued admission cancels). A17 (c)–(e) cover the observer firing twice and the `RowsAffected` error.
+- **Other documents.** The 503 row is added to the HTTP tables of ARS-013 §3.1, ARS-014, ARS-016 and ARS-017. The ADR-022 pointer and the index are updated.
+- **Design follow-up (designer):** copy for `503 production_ending_stalled` on Haul Now, Discard, Mark as ended and Requeue (Re-queue stranded videos) in the web app. Until then the server message is shown.
+
 **ADR-045 aligned with BR-017 AC23.** The specifier recorded the owner's rule as [BR-017](../requirements/requirements/br-017-manual-run-initiation.md) AC23 (`fbed265`, `fe1ebf9`): the answer may take longer, but it is never a refusal because of the ended run.
 
 - [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1 no longer end the wait with `409` at 2 s. The wait ends only on the gate's release or the admission's context. At 2 s it logs WARN `production admission still waiting for an ended run` once.

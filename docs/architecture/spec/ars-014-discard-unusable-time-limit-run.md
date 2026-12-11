@@ -105,7 +105,7 @@ Add `initiationMu sync.Mutex` to `Pipeline`. Lock order: `initiationMu` then `pr
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
 2. `p.initiationMu.Lock(); defer p.initiationMu.Unlock()`.
-3. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`; `defer p.productionMu.Unlock()`. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "discard")` and a deferred gate `Unlock`. It refuses at once while a haul works and waits for a holder that has already ended, never refusing on its account (BR-017 AC23); see [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
+3. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`; `defer p.productionMu.Unlock()`. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "discard")` and a deferred gate `Unlock`. It refuses at once while a haul works and waits for a holder that has already ended, never refusing on its account (BR-017 AC23). After 30 s it answers `503 production_ending_stalled`. `initiationMu` becomes the context-aware initiation semaphore; see [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
 4. `quotaCost := p.machine.RunQuotaCost(ctx, runID)` — export the existing `state.Machine.runQuotaCost` (`machine.go:547`) unchanged. This ledger read happens before the transaction because `WithRetryTx` forbids a second connection inside it; no execution can add ledger rows for this run while the lock is held. An error → `ErrDiscardNotApplied`.
 5. `qs.WithRetryTx(ctx, func(tx) error { … })`, in order:
    1. `SELECT status FROM run WHERE id=?`. No row → `&DiscardRefusedError{runID, "run_not_found"}`. `failed`/`completed` → `run_ended` with `Status`.
@@ -160,6 +160,7 @@ Registered on the API mux next to `POST /api/runs`, so it has the same access as
 | Shutting down | `503` | `{"error":"server is shutting down","code":"shutting_down","run_id":<id>}` |
 | Startup recovery | `503` | `{"error":"<ErrStartupRecoveryActive text>","code":"startup_recovery_active","run_id":<id>}` |
 | Production active | `409` | `{"error":"a production run is already active","code":"production_run_active","run_id":<id>}` |
+| Ended haul still holding production after 30 s *(added 2026-12-11, [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md))* | `503` | `{"error":"The previous haul is still finishing. Try again in a moment.","code":"production_ending_stalled","run_id":<id>}` |
 | Not found | `404` | `{"error":"run <id> does not exist","code":"run_not_found","run_id":<id>}` |
 | Already ended | `409` | `{"error":"run <id> has already ended","code":"run_ended","run_id":<id>,"status":"failed\|completed"}` |
 | Not discardable | `409` | `{"error":"run <id> is not the run that Run Now cannot resume","code":"run_not_discardable","run_id":<id>,"reason":"resumable\|not_oldest\|not_eligible"}` |

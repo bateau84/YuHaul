@@ -382,7 +382,7 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
 2. `initiationMu.Lock()`; deferred unlock.
-3. `productionMu.TryLock()`, or `ErrProductionRunActive`; deferred unlock. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "requeue")`, which waits for a holder that has already ended, never refusing on its account (BR-017 AC23); a context end maps to the existing not-applied response. `productionRegistered` here and in `PreviewStranded` skips registered runs whose terminal state is committed. See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
+3. `productionMu.TryLock()`, or `ErrProductionRunActive`; deferred unlock. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "requeue")`, which waits for a holder that has already ended, never refusing on its account (BR-017 AC23). After 30 s (inside the 2-minute context) it answers `503 production_ending_stalled`. A context end maps to the existing not-applied response. `initiationMu` becomes the context-aware initiation semaphore. `productionRegistered` here and in `PreviewStranded` skips registered runs whose terminal state is committed. See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
 4. `productionRegistered(…)` → `ErrProductionRunActive`.
 5. **Phase A:** a `ReadOnly` transaction runs `scanStrandedTx` and returns `report` and `plan`. A read error → `ErrRequeueNotApplied`.
 6. If `plan` is empty, return `Requeued: 0` with nothing written.
@@ -989,6 +989,7 @@ Body: `{"expected_requeue": <int ≥ 0>}`, or empty. Handler order:
 | Shutting down | `503` | `{"error":"server is shutting down","code":"shutting_down"}` |
 | Startup recovery | `503` | `{"error":"<ErrStartupRecoveryActive text>","code":"startup_recovery_active"}` |
 | Production run active | `409` | `{"error":"a production run is already active","code":"production_run_active"}` |
+| Ended haul still holding production after 30 s *(added 2026-12-11, [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md))* | `503` | `{"error":"The previous haul is still finishing. Try again in a moment.","code":"production_ending_stalled"}` |
 | Not applied | `500` | `{"error":"the re-queue did not take effect; nothing changed","code":"requeue_failed"}` |
 | Outcome unknown | `500` | `{"error":"could not confirm whether the videos were re-queued; reload the preview; repeating is safe","code":"requeue_outcome_unknown"}` |
 

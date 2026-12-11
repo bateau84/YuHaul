@@ -116,7 +116,7 @@ It does one `SELECT run_type, status, mutation_safety_version FROM run WHERE id=
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
 2. `p.initiationMu.Lock(); defer p.initiationMu.Unlock()`.
-3. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`; `defer p.productionMu.Unlock()`. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "end_legacy")`, which waits for a holder that has already ended, never refusing on its account (BR-017 AC23). `registeredRunIDs()` skips controls whose terminal state is committed (`hasEnded`). See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
+3. `if !p.productionMu.TryLock() { return nil, ErrProductionRunActive }`; `defer p.productionMu.Unlock()`. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), not implemented: `p.acquireForAdmission(ctx, "end_legacy")`, which waits for a holder that has already ended, never refusing on its account (BR-017 AC23). After 30 s it answers `503 production_ending_stalled`. `initiationMu` becomes the context-aware initiation semaphore. `registeredRunIDs()` skips controls whose terminal state is committed (`hasEnded`). See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
 4. `stored := diag.Facts{Phase:"unknown", Operation:"end_legacy_run", Code:"ended_by_user"}.String()`.
 5. `runTx(ctx, func(tx) error { … })` (`endTx` or `qs.WithRetryTx`). In order:
    1. `SELECT run_type, status, mutation_safety_version FROM run WHERE id=?`. Apply `classifyEndRow` and return any refusal. Remember `status` as `prior`.
@@ -168,6 +168,7 @@ The action runs synchronously in the request.
 | Shutting down | `503` | `{"error":"server is shutting down","code":"shutting_down","run_id":<id>}` |
 | Startup recovery | `503` | `{"error":"<ErrStartupRecoveryActive text>","code":"startup_recovery_active","run_id":<id>}` |
 | Production run active | `409` | `{"error":"a production run is already active","code":"production_run_active","run_id":<id>}` |
+| Ended haul still holding production after 30 s *(added 2026-12-11, [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md))* | `503` | `{"error":"The previous haul is still finishing. Try again in a moment.","code":"production_ending_stalled","run_id":<id>}` |
 | Not applied | `500` | `{"error":"the end did not take effect; run <id> is unchanged","code":"end_failed","run_id":<id>,"status":"running\|interrupted"}` (`status` omitted when unknown) |
 | Outcome unknown | `500` | `{"error":"could not confirm whether run <id> was marked as ended; reload the run","code":"end_outcome_unknown","run_id":<id>}` |
 
