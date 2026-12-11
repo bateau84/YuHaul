@@ -36,6 +36,24 @@ export function dayName(date: string, f: QuotaFormat = {}): string {
   return dateWords(new Date(Date.UTC(y, m - 1, d, 12)), f, 'UTC')
 }
 
+/**
+ * A day button's two lines, the weekday and the day number, from their own
+ * Intl parts: month-first locales put the month between them ("Tue, Dec 8").
+ */
+export function dayButtonParts(date: string, f: QuotaFormat = {}): { weekday: string; day: string } {
+  const [y, m, d] = date.split('-').map(Number)
+  const parts = new Intl.DateTimeFormat(locales(f), { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(y, m - 1, d, 12)))
+  return {
+    weekday: parts.find((p) => p.type === 'weekday')?.value ?? '',
+    day: parts.find((p) => p.type === 'day')?.value ?? String(d),
+  }
+}
+
+/** "1 call", "2 calls", "1,000 units". */
+export function countText(n: number, noun: string, f: QuotaFormat = {}): string {
+  return `${num(n, f)} ${n === 1 ? noun : `${noun}s`}`
+}
+
 /** "18:00", "18:00 tomorrow" or "Sat 12 Dec 18:00" relative to now. */
 export function whenText(iso: string, now: Date, f: QuotaFormat = {}): string {
   const at = new Date(iso)
@@ -438,6 +456,25 @@ export function failedTotals(day: QuotaDay): { units: number; calls: number } {
   return day.outcomes
     .filter((o) => (failureOrder as readonly string[]).includes(o.outcome))
     .reduce((s, o) => ({ units: s.units + o.units, calls: s.calls + o.calls }), { units: 0, calls: 0 })
+}
+
+/** Calls counted without a recorded result: their units and their calls. */
+export function notRecordedTotals(day: QuotaDay): { units: number; calls: number } {
+  const o = day.outcomes.find((x) => x.outcome === 'not_recorded')
+  return { units: o?.units ?? 0, calls: o?.calls ?? 0 }
+}
+
+/** The calls a result group covers, each named once (merged across HTTP statuses). */
+export function callsCovered(o: QuotaDay['outcomes'][number]): Array<{ name: string; calls: number; units: number }> {
+  const out = new Map<string, { name: string; calls: number; units: number }>()
+  for (const op of o.operations) {
+    const name = isKnownCall(op.operation_type) ? callName(op.operation_type) : `${callName(op.operation_type)} ${op.operation_type}`
+    const v = out.get(name) ?? { name, calls: 0, units: 0 }
+    v.calls += op.calls
+    v.units += op.units
+    out.set(name, v)
+  }
+  return [...out.values()]
 }
 
 export function notRecordedUnits(day: QuotaDay): number {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { QuotaDay, QuotaForecast } from '../api/analytics'
 import { buildQuotaInsights } from '../api/mock-quota'
 import {
+  callsCovered, countText, dayButtonParts, notRecordedTotals,
   chosenDay, dayButtonName, dayInterval, didntSucceedText, failedLead, failedTotals, fitText, hourSummary, niceCeil,
   pastDayText, quotaBubble, resetScheduleLine, shareText, spenderName, typical, usedUp, whenText, whereLead,
 } from './quota'
@@ -212,5 +213,31 @@ describe('names and shares', () => {
   })
   it('leads "Where it went" with the call that took at least half', () => {
     expect(whereLead(buildQuotaInsights(now).day, fmt)).toBe('Adding videos to playlists costs 50 units each, so today\'s 13 additions used 82 % of what was spent. Everything else costs 1 unit a call.')
+  })
+})
+
+describe('review fixes', () => {
+  it('splits a day button into weekday and day number in any locale', () => {
+    expect(dayButtonParts('2026-12-08', { locale: 'en-US' })).toEqual({ weekday: 'Tue', day: '8' })
+    expect(dayButtonParts('2026-12-08', { locale: 'en-GB' })).toEqual({ weekday: 'Tue', day: '8' })
+    expect(dayButtonParts('2026-11-28', { locale: 'en-US' })).toEqual({ weekday: 'Sat', day: '28' })
+  })
+  it('counts with the right plural', () => {
+    expect([countText(1, 'call'), countText(2, 'call'), countText(1, 'unit'), countText(1000, 'unit')]).toEqual(['1 call', '2 calls', '1 unit', '1,000 units'])
+  })
+  it('lists each call once in "Calls it covers", merged across HTTP statuses', () => {
+    expect(callsCovered({ outcome: 'transient', units: 6, calls: 6, first_at: null, last_at: null, operations: [
+      { operation_type: 'playlist_items_list', http_status: 503, units: 3, calls: 3 },
+      { operation_type: 'videos_list', http_status: 500, units: 1, calls: 1 },
+      { operation_type: 'playlist_items_list', http_status: null, units: 2, calls: 2 },
+    ] })).toEqual([
+      { name: 'Reading channel uploads', calls: 5, units: 5 },
+      { name: 'Reading video details', calls: 1, units: 1 },
+    ])
+  })
+  it('totals unrecorded calls as calls, not units', () => {
+    const day = buildQuotaInsights(now).day
+    const withUnits = { ...day, outcomes: day.outcomes.map((o) => (o.outcome === 'not_recorded' ? { ...o, units: 500, calls: 137 } : o)) }
+    expect(notRecordedTotals(withUnits)).toEqual({ units: 500, calls: 137 })
   })
 })

@@ -267,6 +267,42 @@ describe('Insights · Quota', () => {
     expect(await screen.findByText(/^A new quota day started at /)).toBeInTheDocument()
   })
 
+  it('reads once on open, also when the depot read arrives after the page', async () => {
+    const spy = quotaFrom()
+    const overview = { last_run: { id: 113, status: 'completed' }, runs_today: 1, quota: { daily_limit: 10000, consumed_today: 792, remaining: 9208 }, error_count: 0, deferred_count: 0 } as unknown as Overview
+    const view = (o: Overview | null) => (
+      <MemoryRouter initialEntries={['/analytics?tab=quota']}>
+        <DepotContext.Provider value={{ overview: o, account: null }}>
+          <Routes><Route path="/analytics" element={<QuotaView />} /></Routes>
+        </DepotContext.Provider>
+      </MemoryRouter>
+    )
+    const { rerender } = render(view(null))
+    await screen.findByRole('heading', { name: "Today's quota" })
+    rerender(view(overview))
+    await act(async () => {})
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
+
+  it('announces a day change once: the loading line is not a status of its own', async () => {
+    let release: () => void = () => {}
+    const held = new Promise<void>((r) => { release = r })
+    vi.spyOn(mock, 'getQuota').mockImplementation(async (date?: string | null) => {
+      if (date) await held
+      return buildQuotaInsights(new Date(), date)
+    })
+    const user = userEvent.setup()
+    renderAt('/analytics?tab=quota')
+    const group = await screen.findByRole('group', { name: 'Quota day' })
+    await user.click(within(group).getAllByRole('button')[10])
+    const loading = await screen.findByText(/^Loading \w{3}/)
+    expect(loading.closest('[role="status"]')).toBeNull()
+    release()
+    await screen.findByText(/the quota was used up at/)
+    const statuses = [...document.querySelectorAll('main [role="status"]')].filter((e) => e.textContent)
+    expect(statuses.map((e) => e.textContent)).toEqual([expect.stringMatching(/^Showing /)])
+  })
+
   it('reads again when a haul ends, and not on other depot changes', async () => {
     const spy = quotaFrom()
     const overview = (status: string, id = 113) => ({ last_run: { id, status }, runs_today: 1, quota: { daily_limit: 10000, consumed_today: 792, remaining: 9208 }, error_count: 0, deferred_count: 0 }) as unknown as Overview

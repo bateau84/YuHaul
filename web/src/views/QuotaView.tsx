@@ -15,7 +15,7 @@ import { useNow } from '../yu/prefs'
 import {
   activityDescriptions, activityName, callName, chosenDay, clock, dayBarShare, dayButtonName, dayInterval, dayName,
   dayWord, didntSucceedText, failedLead, failedTotals, failureNames, failureOrder, fitText, hourSummary, hourUnits,
-  isKnownCall, mixText, niceCeil, notRecordedUnits, num, pastDayText, quotaBubble, resetScheduleLine, shareText,
+  isKnownCall, mixText, dayButtonParts, countText, callsCovered, notRecordedTotals, niceCeil, notRecordedUnits, num, pastDayText, quotaBubble, resetScheduleLine, shareText,
   spanText, spenderName, typical, unitsPerCall, untilText, usedUp, whereLead,
 } from '../lib/quota'
 import './quota.css'
@@ -118,11 +118,14 @@ export function QuotaView() {
   const haulKey = lastRun ? `${lastRun.id}:${lastRun.status}` : ''
   const prevHaul = useRef<string | null>(null)
   useEffect(() => {
+    // No depot read yet: nothing to compare. The first read is the baseline,
+    // not a haul that ended.
+    if (!depot) return
     const prev = prevHaul.current
     prevHaul.current = haulKey
     if (prev === null || prev === haulKey || !lastRun || lastRun.status === 'running') return
     if (prev.endsWith(':running') || !prev.startsWith(`${lastRun.id}:`)) void refresh()
-  }, [haulKey, lastRun, refresh])
+  }, [depot, haulKey, lastRun, refresh])
 
   const choose = (date: string) => {
     if (!today) return
@@ -178,7 +181,7 @@ export function QuotaView() {
 
   let below: ReactNode
   if (chosen && chosen.state === 'loading') {
-    below = <p className="page-muted quota-loading" role="status">Loading {dayName(chosen.date)}…</p>
+    below = <p className="page-muted quota-loading">Loading {dayName(chosen.date)}…</p>
   } else if (chosen && chosen.state === 'error') {
     below = (
       <DayError
@@ -276,7 +279,7 @@ function DayPicker({ today, selected, onChoose, asOf, shownDay, now, onRefresh, 
       <div className="quota-days__row" role="group" aria-label="Quota day">
         {days.map((d) => {
           const up = usedUp(d, limit)
-          const [wd, dn] = dayName(d.date).split(' ')
+          const { weekday: wd, day: dn } = dayButtonParts(d.date)
           return (
             <button
               key={d.date}
@@ -461,7 +464,7 @@ function WhoSpent({ day, forecast, phone }: { day: QuotaDay; forecast: QuotaFore
   const est = forecast?.estimate
   const nextRow = day.is_today && est && forecast?.next_haul_at && forecast.schedule_state === 'on' && !forecast.next_haul_after_reset
   if (day.spenders.length === 0 && !nextRow) return null
-  const totalFailed = didntSucceedText({ failed: failedTotals(day), not_recorded: { units: notRecordedUnits(day), calls: notRecordedUnits(day) } })
+  const totalFailed = didntSucceedText({ failed: failedTotals(day), not_recorded: notRecordedTotals(day) })
   if (phone) {
     return (
       <Panel title="Who spent it" headingLevel={3} className="quota-who">
@@ -470,7 +473,7 @@ function WhoSpent({ day, forecast, phone }: { day: QuotaDay; forecast: QuotaFore
             {day.spenders.map((s, i) => (
               <div role="row" className="quota-card" key={`${s.kind}-${s.run_id ?? i}-${s.first_at ?? 'x'}`}>
                 <div role="cell" className="quota-card__head"><span className="quota-time">{spanText(s.first_at, s.last_at)}</span> <What s={s} /></div>
-                <div role="cell">{num(s.units)} units · {num(s.calls)} {s.calls === 1 ? 'call' : 'calls'}</div>
+                <div role="cell">{countText(s.units, 'unit')} · {countText(s.calls, 'call')}</div>
                 <div role="cell">{mixText(s.activities)}</div>
                 <div role="cell">Didn't succeed: {didntSucceedText(s)}</div>
                 <ActivityBar className="quota-bar--card" activities={s.activities} total={s.units} left={0} />
@@ -483,7 +486,7 @@ function WhoSpent({ day, forecast, phone }: { day: QuotaDay; forecast: QuotaFore
             )}
             {day.spenders.length > 0 && (
               <div role="row" className="quota-card quota-card--total">
-                <div role="cell">{day.is_today ? 'Total so far' : 'Total'}: {num(day.units)} units · {num(day.calls)} calls · Didn't succeed: {totalFailed}</div>
+                <div role="cell">{day.is_today ? 'Total so far' : 'Total'}: {countText(day.units, 'unit')} · {countText(day.calls, 'call')} · Didn't succeed: {totalFailed}</div>
               </div>
             )}
           </div>
@@ -630,13 +633,12 @@ function WhereItWent({ day, phone }: { day: QuotaDay; phone: boolean }) {
 // ---- Calls that didn't succeed -------------------------------------------------
 
 function CallsCovered({ o }: { o: QuotaDay['outcomes'][number] | undefined }) {
-  if (!o || o.operations.length === 0) return <>none</>
+  const calls = o ? callsCovered(o) : []
+  if (calls.length === 0) return <>none</>
   return (
     <ul className="quota-calls">
-      {o.operations.map((op) => (
-        <li key={`${op.operation_type}-${op.http_status}`}>
-          {callName(op.operation_type)}: {num(op.calls)} {op.calls === 1 ? 'call' : 'calls'}, {num(op.units)} {op.units === 1 ? 'unit' : 'units'}
-        </li>
+      {calls.map((c) => (
+        <li key={c.name}>{c.name}: {countText(c.calls, 'call')}, {countText(c.units, 'unit')}</li>
       ))}
     </ul>
   )
@@ -655,7 +657,7 @@ function Failed({ day, phone }: { day: QuotaDay; phone: boolean }) {
             {rows.map(({ name, o, n }) => (
               <div role="row" className={`quota-card${o ? '' : ' quota-zero'}`} key={name}>
                 <div role="cell" className="quota-card__head">{n.symbol} {n.text}</div>
-                <div role="cell">{num(o?.calls ?? 0)} {(o?.calls ?? 0) === 1 ? 'call' : 'calls'} · {num(o?.units ?? 0)} units</div>
+                <div role="cell">{countText(o?.calls ?? 0, 'call')} · {countText(o?.units ?? 0, 'unit')}</div>
                 <div role="cell"><CallsCovered o={o} /></div>
               </div>
             ))}
