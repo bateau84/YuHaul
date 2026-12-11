@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/bateau84/YuHaul/internal/auth"
+	"github.com/bateau84/YuHaul/internal/channeltrend"
 	"github.com/bateau84/YuHaul/internal/lookback"
 	"github.com/bateau84/YuHaul/internal/router"
 	"github.com/bateau84/YuHaul/internal/scheduler"
@@ -350,9 +351,24 @@ func (h *Handler) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		QuotaLimit         *int     `json:"quota_limit"`
 		DuplicateThreshold *float64 `json:"duplicate_threshold"`
 		DuplicateBehavior  *string  `json:"duplicate_behavior"`
+		TrendRecentDays    *float64 `json:"channel_trend_recent_days"`
+		TrendEarlierDays   *float64 `json:"channel_trend_earlier_days"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	// The trend lengths are validated before anything is written, so a refused
+	// value changes no setting (ARS-022 §5.4).
+	trendRecent, ok := wholeDays(body.TrendRecentDays, channeltrend.RecentKey)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_setting", "field": channeltrend.RecentKey})
+		return
+	}
+	trendEarlier, ok := wholeDays(body.TrendEarlierDays, channeltrend.EarlierKey)
+	if !ok {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_setting", "field": channeltrend.EarlierKey})
 		return
 	}
 
@@ -387,6 +403,14 @@ func (h *Handler) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		if err := h.service.SetDuplicateThreshold(ctx, *body.DuplicateThreshold); err != nil {
 			h.logger.ErrorContext(ctx, "set duplicate threshold failed", "error", err)
 			writeError(w, http.StatusInternalServerError, "failed to update duplicate threshold")
+			return
+		}
+	}
+
+	if trendRecent != nil || trendEarlier != nil {
+		if err := h.service.SetChannelTrendDays(ctx, trendRecent, trendEarlier); err != nil {
+			h.logger.ErrorContext(ctx, "set channel trend failed", "error", err)
+			writeError(w, http.StatusInternalServerError, "failed to update channel trend")
 			return
 		}
 	}
@@ -462,18 +486,38 @@ func (h *Handler) settingsResponse(ctx context.Context) (map[string]any, error) 
 		return nil, err
 	}
 
+	trendRecent, trendEarlier, err := h.service.ChannelTrendDays(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	return map[string]any{
-		"schedule":                schedule,
-		"initial_upload_lookback": initialLookback,
-		"quota_limit":             quotaLimit,
-		"duplicate_threshold":     threshold,
-		"duplicate_behavior":      behavior,
-		"account_connected":       accountConnected,
+		"channel_trend_recent_days":  trendRecent,
+		"channel_trend_earlier_days": trendEarlier,
+		"schedule":                   schedule,
+		"initial_upload_lookback":    initialLookback,
+		"quota_limit":                quotaLimit,
+		"duplicate_threshold":        threshold,
+		"duplicate_behavior":         behavior,
+		"account_connected":          accountConnected,
 		// authorization_state is the truthful account state; account_connected
 		// is only a convenience boolean derived from it.
 		"authorization_state":  authorizationState,
 		"authorization_reason": authorizationReason,
 	}, nil
+}
+
+// wholeDays reports whether an optional JSON number is a whole number of days
+// allowed for key. Absent is valid and returns nil.
+func wholeDays(v *float64, key string) (*int, bool) {
+	if v == nil {
+		return nil, true
+	}
+	n := int(*v)
+	if float64(n) != *v || !channeltrend.Valid(key, n) {
+		return nil, false
+	}
+	return &n, true
 }
 
 func isLookbackRejection(err error) bool {

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/bateau84/YuHaul/internal/channeltrend"
 	"github.com/bateau84/YuHaul/internal/duplicate"
 	"github.com/bateau84/YuHaul/internal/lookback"
 	"github.com/bateau84/YuHaul/internal/router"
@@ -27,6 +28,7 @@ type ConfigStore interface {
 	GetSetting(ctx context.Context, key string) (string, error)
 	LookupSetting(ctx context.Context, key string) (string, bool, error)
 	SetSetting(ctx context.Context, key, value string) error
+	SetSettings(ctx context.Context, values map[string]string) error
 	RouteIdentities(ctx context.Context) (map[int64]string, error)
 }
 
@@ -214,6 +216,30 @@ func (s *Service) SetInitialUploadLookback(ctx context.Context, text string) (lo
 		return lookback.Lookback{}, err
 	}
 	return l, nil
+}
+
+// ChannelTrendDays returns the effective channel trend lengths (BR-045 AC7).
+func (s *Service) ChannelTrendDays(ctx context.Context) (recent, earlier int, err error) {
+	return channeltrend.Days(ctx, s.store)
+}
+
+// SetChannelTrendDays saves the given lengths; a nil value is left unchanged.
+// Callers validate with channeltrend.Valid first; an invalid value is refused
+// here too, before anything is written. Both values are saved together.
+func (s *Service) SetChannelTrendDays(ctx context.Context, recent, earlier *int) error {
+	writes := map[string]*int{channeltrend.RecentKey: recent, channeltrend.EarlierKey: earlier}
+	for key, v := range writes {
+		if v != nil && !channeltrend.Valid(key, *v) {
+			return fmt.Errorf("config: %s out of range: %d", key, *v)
+		}
+	}
+	values := make(map[string]string, len(writes))
+	for key, v := range writes {
+		if v != nil {
+			values[key] = strconv.Itoa(*v)
+		}
+	}
+	return s.store.SetSettings(ctx, values)
 }
 
 // DuplicateBehavior returns fixed continuation. Legacy settings are inert;
