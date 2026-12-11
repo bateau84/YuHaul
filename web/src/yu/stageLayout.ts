@@ -159,6 +159,9 @@ export const yuLooks = ['tv-cart', 'classic'] as const satisfies readonly YuLook
 // above y 81.5, so the boxes start there.
 export const shelfSlot: Box = { x: 40, y: 78, w: 60, h: 15 }
 
+// The three parcels on the TV cart's shelf when no page prop stands there.
+export const defaultShelfBox: Box = { x: 42, y: 81.5, w: 54, h: 11.5 }
+
 // On the TV cart the parcels and the toolbox stand on the shelf instead of
 // being held; every other prop is held as on Classic.
 const tvCartShelf: Partial<Record<YuProp, Box[]>> = {

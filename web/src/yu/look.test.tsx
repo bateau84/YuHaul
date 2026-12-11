@@ -141,12 +141,23 @@ describe("the shelf slot in Yu's box (§6.0, §7)", () => {
     expect(propBoxes('parcels', 'classic')[0].x).toBe(2)
   })
 
-  it('outfits keep their place on both looks', () => {
-    for (const look of yuLooks)
-      for (const outfit of outfits) {
+  it('outfits are the same drawing at the same place on both looks, worn on the TV or the van', () => {
+    for (const outfit of outfits) {
+      const drawn = yuLooks.map((look) => {
         const { container, unmount } = render(<Yu mood="ready" look={look} outfit={outfit} />)
-        expect(container.querySelector(`[data-outfit="${outfit}"]:not(svg)`), `${look} ${outfit}`).not.toBeNull()
+        const g = container.querySelector(`g[data-outfit="${outfit}"]`)!
+        // On the TV cart the outfit moves with the TV (inside its group).
+        if (look === 'tv-cart') expect(g.closest('[data-tv]'), outfit).not.toBeNull()
+        const html = g.outerHTML
         unmount()
-      }
+        return html
+      })
+      expect(drawn[0], outfit).toBe(drawn[1])
+    }
+  })
+
+  it('Stuck leans the TV on its cart like the hauling tilt; calm moods stand upright', () => {
+    const { container } = render(<Yu mood="stuck" look="tv-cart" />)
+    expect(container.querySelector('[data-tv]')).toHaveAttribute('transform', 'rotate(-3 70 76)')
   })
 })

@@ -26,6 +26,7 @@ import {
   type YuProp,
   shelfSlot,
   yuLooks,
+  defaultShelfBox,
 } from './stageLayout'
 
 // The stage grows when the label or a bubble wraps (on phones it is often
@@ -193,6 +194,8 @@ describe("Yu's box: fixed prop sides (§7)", () => {
         for (const outfit of [null, ...outfits]) {
           const items: Array<[string, Box]> = []
           if (prop) for (const b of propBoxes(prop, look)) items.push([`prop ${prop}`, b])
+          // The TV cart's default three parcels, wherever no prop takes the shelf.
+          if (look === 'tv-cart' && prop !== 'parcels' && prop !== 'workshop') items.push(['shelf parcels', defaultShelfBox])
           for (const b of moodExtraBox(mood)) items.push([`mood ${mood}`, b])
           for (const b of outfitBoxes(outfit)) items.push([`outfit ${outfit}`, b])
           for (let i = 0; i < items.length; i++)

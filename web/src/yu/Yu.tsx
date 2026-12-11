@@ -339,6 +339,19 @@ function RoofLights() {
   )
 }
 
+// The workshop's wrench (§7 workshop props), held upright at Yu's left.
+// .yu-wrench turns about the ring in Lively's wrench-turn flourish.
+function Wrench() {
+  return (
+    <g className="yu-wrench">
+      <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke={INK} strokeWidth={6.2} fill="none" strokeLinecap="round" />
+      <circle cx={8.7} cy={74} r={3.6} fill="none" stroke={INK} strokeWidth={5} />
+      <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke="#d7dde6" strokeWidth={3.6} fill="none" strokeLinecap="round" />
+      <circle cx={8.7} cy={74} r={3.6} fill="none" stroke="#d7dde6" strokeWidth={2.4} />
+    </g>
+  )
+}
+
 // The open toolbox (§7 workshop props): on the ground at Yu's left on
 // Classic; on the TV cart's shelf at 62 %.
 function Toolbox({ transform }: { transform?: string }) {
@@ -403,15 +416,9 @@ const propLayers: Record<YuProp, ReactNode> = {
   // Settings (§7 workshop props, owner decision 2026-12-11): a wrench held
   // upright and an open toolbox on the ground. The wrench is the design's
   // drawing moved 3 units down, so its head clears Proud's left sparkle.
-  // .yu-wrench turns about the ring in Lively's wrench-turn flourish.
   workshop: (
     <g data-prop="workshop">
-      <g className="yu-wrench">
-        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke={INK} strokeWidth={6.2} fill="none" strokeLinecap="round" />
-        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke={INK} strokeWidth={5} />
-        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke="#d7dde6" strokeWidth={3.6} fill="none" strokeLinecap="round" />
-        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke="#d7dde6" strokeWidth={2.4} />
-      </g>
+      <Wrench />
       <Toolbox />
     </g>
   ),
@@ -425,14 +432,10 @@ const propLayers: Record<YuProp, ReactNode> = {
 }
 
 // On the TV cart the toolbox stands on the shelf; the wrench stays in hand.
+// On the TV cart the toolbox stands on the shelf; the wrench stays in hand.
 const tvCartWorkshop = (
   <g data-prop="workshop">
-      <g className="yu-wrench">
-        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke={INK} strokeWidth={6.2} fill="none" strokeLinecap="round" />
-        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke={INK} strokeWidth={5} />
-        <path d="M9.5 72 L18 52 M14.2 43.2 a6.2 6.2 0 1 0 9.2 6.6" stroke="#d7dde6" strokeWidth={3.6} fill="none" strokeLinecap="round" />
-        <circle cx={8.7} cy={74} r={3.6} fill="none" stroke="#d7dde6" strokeWidth={2.4} />
-      </g>
+    <Wrench />
   </g>
 )
 
@@ -516,7 +519,8 @@ function Cart({ prop, spin }: { prop: YuProp | null; spin: boolean }) {
 function TvSet({ c, mood, night, children }: { c: ReturnType<typeof bodyColours>; mood: Mood; night: boolean; children: ReactNode }) {
   const dim = mood === 'out-of-fuel'
   return (
-    <g data-tv transform={mood === 'hauling' ? 'rotate(-3 70 76)' : undefined}>
+    // Hauling tilts the TV as it rolls; Stuck leans it on its cart (§6.2).
+    <g data-tv transform={mood === 'hauling' || mood === 'stuck' ? 'rotate(-3 70 76)' : undefined}>
       <rect x={26} y={28} width={88} height={48} rx={11} fill={c.body} />
       <rect x={26} y={68} width={88} height={8} rx={4} fill={c.bumper} />
       {night && mood !== 'offline' && (
