@@ -81,7 +81,7 @@ The system SHALL allow the user to configure a schedule for processing runs, inc
 
 ## Implementation status
 
-- 2026-12-11: AC4 implemented on branch `fix/scheduler-restart-catch-up`; see [ARD-001 §Scheduling and Recovery](../../architecture/design/ard-001-yuhaul-system-architecture.md). Before it, every process start ran a haul on the first scheduler check (incident 2026-12-11, run 109, logged `scheduled_for=0001-01-01T06:00:00Z`). AC6 (showing the next scheduled time) is unchanged by this work. AC7 (schedule time zone, AC7.1–AC7.8), the AC4a/e/f and AC6 amendments of 2026-12-11 are implemented on branch `feat/schedule-browser-timezone-impl` (not yet merged or released); evidence in [ARS-025](../../architecture/spec/ars-025-schedule-zone-settings-and-next-run-api.md) §9.1. Before it, cron fields were matched in the process's local time zone.
+- 2026-12-11: AC4 implemented in PR #22, released in `v1.7.2`; see [ARD-001 §Scheduling and Recovery](../../architecture/design/ard-001-yuhaul-system-architecture.md). Before it, every process start ran a haul on the first scheduler check (incident 2026-12-11, run 109, logged `scheduled_for=0001-01-01T06:00:00Z`). AC6 (showing the next scheduled time) is unchanged by this work. AC7 (schedule time zone, AC7.1–AC7.8), the AC4a/e/f and AC6 amendments of 2026-12-11 are implemented on branch `feat/schedule-browser-timezone-impl` (not yet merged or released); evidence in [ARS-025](../../architecture/spec/ars-025-schedule-zone-settings-and-next-run-api.md) §9.1. Before it, cron fields were matched in the process's local time zone.
 
 ## Depends on
 

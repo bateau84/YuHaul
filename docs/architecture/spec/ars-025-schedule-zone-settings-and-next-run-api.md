@@ -6,7 +6,7 @@ tags: [architecture, specification, scheduling, time-zone, dst, settings, api, o
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted specification, 2026-12-11; recheck fix the same day: `@every` is never stopped by the zone (§2, §5.2 steps 3–4, test 13e) and the clock-step-backwards bound is recorded (§5.5). Revised earlier the same day after critic review of `4788005` (SOUND WITH CHANGES): `schedule_status.state` (§2, §5.3), write-locked saves and a conditional slot claim (§1.1, §5.2, §5.5), validation of every field before any write (§3), the empty-segment rule (§3.1) and zone equivalence in the check endpoint (§4). Implemented on branch `feat/schedule-browser-timezone-impl` (2026-12-11, not yet merged or released). Realizes [ADR-043](../decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md). Conformance evidence: §9.1.
+**Status:** accepted specification, 2026-12-11; recheck fix the same day: `@every` is never stopped by the zone (§2, §5.2 steps 3–4, test 13e) and the clock-step-backwards bound is recorded (§5.5). Revised earlier the same day after critic review of `4788005` (SOUND WITH CHANGES): `schedule_status.state` (§2, §5.3), write-locked saves and a conditional slot claim (§1.1, §5.2, §5.5), validation of every field before any write (§3), the empty-segment rule (§3.1) and zone equivalence in the check endpoint (§4). Implemented in PR #35 and released in `v1.12.0` (`c86de9e`, 2026-12-11). Realizes [ADR-043](../decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md). Conformance evidence: §9.1.
 
 ## Purpose and scope
 
