@@ -1,32 +1,29 @@
-# React + TypeScript + Vite
+# YuHaul web interface
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The Depot Board: YuHaul's admin interface, a React and TypeScript single-page app built with Vite. The Go server serves the built files and the REST API on one port. How to use it is in the [user guide](../docs/user-docs/user-guide.md); the accepted design is the [Depot Board design specification](../docs/design/design-spec/depot-board-redesign.md).
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Node 24 is used in CI.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci          # install the locked dependencies
+npm run dev     # Vite dev server on http://localhost:5173, /api proxied to http://localhost:8080
+npm test        # Vitest (jsdom)
+npm run lint    # Oxlint
+npm run build   # type-check and build into dist/
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+`npm run dev` needs a YuHaul server on port 8080 for the API. The tests use a fetch mock (`src/test/setup.ts`) over the demo data in `src/api/mock.ts`, so they need no server.
+
+## Where things are
+
+| Path | Contents |
+|---|---|
+| `src/views/` | One component per page (Board is `Overview.tsx`, journeys are `DecisionDetailView.tsx`) |
+| `src/components/ui/` | Shared parts: `YuStage`, `Board`, `Panel`, `Chip`, `Switch` and others |
+| `src/yu/` | Yu: the drawing (`Yu.tsx`), its scene, moods, speech, calendar outfits, sky and the "Yu & looks" preferences |
+| `src/api/` | API client; `mock.ts` holds demo data for tests |
+| `src/index.css` | Design tokens (colours, radii, type) as CSS custom properties |
+
+The README images of Yu in `docs/assets/` were rendered from `src/yu/Yu.tsx`; re-render them if Yu's drawing changes.
