@@ -10,6 +10,23 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-11
 
+**ADR-048 hold spike measured; one stop condition raised; constants stay provisional.** [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 now records:
+
+- the hold against size (p50, p95 and max) for `Expire`, reconcile adds, optimize steps and importer chunks;
+- the linear fits;
+- how often `COMMIT` ran a checkpoint;
+- the paced and unpaced totals for a 5,000-row sweep and a 150,000-title backfill.
+
+The measurements used a disk under `$HOME` (an NVMe drive with ext4) and the `store.Open` DSN (WAL, `synchronous` FULL), on a shared host with a 1-minute load average of 4–8.
+
+- **F is about 10 ms.** That is the median hold of a one-row commit.
+- **`Expire` is not linear.** It costs about 2 ms per row at 20–50 rows and about 0.55 ms per row at 200 rows and above. The line through its medians therefore crosses zero at 22–35 ms, at or above ADR-048's 30 ms stop line. The constants are not set; the architect decides.
+- **Pacing cost.** At a 40 ms target the sweep is 2.4× and the backfill 4.4× slower than unpaced. At 60 ms they are 1.8× and 2.2×.
+- **The floor rule trips on noise.** Checkpoints right after a shrink raised the floor to 128–358 rows in every paced backfill.
+- **Recommendation, pending the architect's decision.** `TargetWriteHold` 40 ms. Start sizes: `Expire` 20, reconcile 200, optimize 100, importer 100. `Expire`'s `maxSize` 200.
+
+The harness was throwaway and is not committed.
+
 **ADR-048 revised after critic review of `e3801f8` (SOUND WITH CHANGES).** [ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) and [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10.
 
 - **Long gap.** An over-limit hold, including every loop's first hold at `maxSize`, left waiters on 100 ms polls that 50 or 100 ms cycles starved (probe: waits of 0.94–5.1 s and `SQLITE_BUSY` at 5 s). Paced loops now leave 110 ms after any hold over 120 ms and after every 8th transaction; no two tries are ever more than 100 ms apart, so every waiter is served at the next long gap. Loops start at the size they last used, or at a conservative start size.
