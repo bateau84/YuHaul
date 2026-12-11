@@ -58,7 +58,7 @@ The full tour is in the [user guide](docs/user-docs/user-guide.md).
 
 YuHaul is one container: the web interface and API on one port, and a SQLite database on a persistent volume. Kubernetes is the supported target.
 
-1. Build the image with `docker build -t yuhaul:latest .` and make it available to your cluster. (Release images are published to `ghcr.io/bateau84/yuhaul:vX.Y.Z`, but that package is private: pulling it needs registry credentials with access.)
+1. Use a public release image, `ghcr.io/bateau84/yuhaul:<version>` (for example `ghcr.io/bateau84/yuhaul:v1.8.2`; no registry login needed), or build your own with `docker build -t yuhaul:latest .`.
 2. Create a Google OAuth client for the YouTube Data API with the redirect URL `https://<your-host>/api/auth/callback`, and a 32-byte encryption key.
 3. Fill in `k8s/secret.example.yaml` as `k8s/secret.yaml`, create the BasicAuth secret, replace the example host with yours, and apply the manifests in the order given in the [deployment guide](docs/user-docs/deployment.md). Keep your own image and namespace in your copies.
 4. Open YuHaul, connect your YouTube account in **Settings**, press **Load playlists from YouTube** once, and create your first route.

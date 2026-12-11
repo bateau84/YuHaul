@@ -8,7 +8,7 @@ timestamp: 2026-12-11T00:00:00Z
 
 # Using YuHaul
 
-This guide describes the web interface as released in `v1.8.1`. Where something is planned but not released yet, it says **coming**.
+This guide describes the web interface as released in `v1.8.2`. Where something is planned but not released yet, it says **coming**.
 
 YuHaul checks the channels you subscribe to on a schedule, tests each new video against your routes, and adds the videos that pass to YouTube playlists. Each check is called a **haul**. The home page, the **Board**, shows the latest haul like a departures board, with **Yu**, a small orange moving van, telling you in words how things stand.
 
@@ -97,12 +97,17 @@ Each page gives Yu a small prop (a clipboard on Routes, binoculars on Insights, 
 
 In **Settings → Yu & looks**. These are saved in this browser only and apply at once, with no save button.
 
-- **Seasonal outfits**: on by default. Off removes outfits and seasonal scene extras.
+- **Seasonal outfits**: on by default. Off removes outfits and seasonal scene extras. Seasonal set pieces (the Christmas tree, the solstice lantern, the Midsummer bonfire, the Halloween pumpkin) stand in their own corner of Yu's scene, clear of Yu and the page prop, and show at every motion level.
 - **Time-of-day sky**: on by default. Off always shows the day sky.
 - **Motion**:
-  - **Still**: Yu holds a still pose; nothing moves.
-  - **Cozy** (default): Yu breathes, blinks and moves with its mood; small seasonal extras (snow, leaves) move inside Yu's scene.
-  - **Lively**: as Cozy, plus seasonal particles (snow, leaves or confetti) drifting across the top of the departures board while seasonal outfits are on, and a burst of confetti once when new deliveries first appear in Just delivered; New Year adds confetti in Yu's scene.
+  - **Still**: Yu holds a still pose and nothing moves. Seasonal set pieces are shown at rest.
+  - **Cozy** (default): Yu breathes, blinks and moves with its mood; the Santa-hat pompom swings gently, tree bulbs twinkle, and a few seasonal particles (snow, leaves) fall inside Yu's scene.
+  - **Lively**: everything in Cozy, plus:
+    - in the Ready, Proud and Hauling moods, a short idle flourish every 8–14 seconds (a small hop, a look around, a bump on the road). A worried, ill or sleeping Yu doesn't hop;
+    - soft parts of the outfit move more (pompom, flag, scarf ends, the spring flower, the Easter chick);
+    - about twice as many particles across the whole scene;
+    - something in the sky every day: petals in spring, slow confetti on 17 May, dandelion seeds or fireflies in summer, leaves and flapping bats at Halloween, and with outfits off, drifting clouds by day or a rare shooting star at night;
+    - on the Board, seasonal particles across the top of the departures board, and a burst of confetti once when new deliveries first appear in Just delivered.
   - If your device asks for **reduced motion**, Yu stays still whatever you choose here.
 - **Pause animation**: the small ⏸ button in the corner of Yu's scene pauses all motion for the current browser session. It is not shown when nothing moves.
 - **Yu's chattiness**: **Chatty** (default) adds a greeting such as "Morning!"; **Brief** gives only the facts.
@@ -149,13 +154,12 @@ These are figures, not advice: since `v1.8.0` YuHaul no longer flags channels as
 
 ## Coming
 
-Planned and designed, but not in `v1.8.1`:
+Planned and designed, but not in `v1.8.2`:
 
 - **Keeper playlists** and measured *Kept* figures on Insights.
 - Setting the schedule in **your browser's time zone** instead of the server's.
-- Yu's page props drawn clear of the scenery.
 - **Terms of use and privacy policy** pages with an agreement screen.
-- Seasonal details beyond the current outfits (for example a Lucia outfit).
+- More seasonal details, for example a Lucia day crown and a Halloween witch hat.
 
 ## Related
 

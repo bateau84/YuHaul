@@ -23,7 +23,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.5.0` (`197c300`, Depot Board redesign) and `v1.5.1` (`308cee7`) | 32 (no migration) | none: these releases add no migration |
 | `v1.5.2` (`e8b84be`, saved playlist list) to `v1.7.2` (`736d934`) | 33 | [Database version 33](#database-version-33-saved-playlist-list-v152) |
 | `v1.8.0` (`ff9f049`, channel figures without advisories, PR #25) | 34 | [Database version 34](#database-version-34-channel-advisories-retired-v180) |
-| `v1.8.1` (`7e49e1e`, discovery survives temporary YouTube faults, PR #26) | 35 | [Database version 35](#database-version-35-discovery-keeps-what-it-found-v181) |
+| `v1.8.1` (`7e49e1e`, discovery survives temporary YouTube faults, PR #26) and `v1.8.2` (`e094b89`, no migration) | 35 | [Database version 35](#database-version-35-discovery-keeps-what-it-found-v181) |
 
 The release-to-version mapping was read from the migration files in each tag on 2026-12-09, and for `v1.5.0` to `v1.8.1` on 2026-12-11. Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
