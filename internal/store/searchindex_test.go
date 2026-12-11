@@ -426,8 +426,12 @@ func TestSearchRecreateTransactionCleanup(t *testing.T) {
 			if tc.cancel && !errors.Is(err, context.Canceled) {
 				t.Fatalf("expected cancellation, got %v", err)
 			}
-			if tc.failRollback && !strings.Contains(err.Error(), "injected rollback failure") {
-				t.Fatalf("rollback failure lost: %v", err)
+			// The cancel fires inside BEGIN IMMEDIATE, i.e. during
+			// store.BeginImmediate's acquisition. That cleanup is the
+			// helper's: its failure is logged, never joined, so the outcome
+			// stays a cancellation (ADR-046); the discard below still applies.
+			if tc.failRollback && strings.Contains(err.Error(), "injected rollback failure") {
+				t.Fatalf("acquisition cleanup failure relabelled the outcome: %v", err)
 			}
 			if errors.Is(err, sql.ErrConnDone) {
 				t.Fatalf("expected discard must not add a closed-connection error: %v", err)
