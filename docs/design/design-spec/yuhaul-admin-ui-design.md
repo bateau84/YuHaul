@@ -2223,7 +2223,7 @@ Removed from the detail: the Summary card (Discovered, Routed, Usefulness, Yield
 
 #### Terms of Use, Privacy Policy and Agreement
 
-**Status and scope (accepted design, 2026-12-11; design only, not implemented; the policy and terms text need the owner's contact address and approval).** Realizes [BR-047](/docs/requirements/requirements/br-047-terms-of-use-and-privacy-policy.md) (YouTube API Services Developer Policies §III.A, a mandatory obligation). The architect owns the agreement gate (including scheduled runs), how the agreement and the policy version are recorded, and where the documents' text lives. Story and scenario: [US-024](../user-stories/us-024-know-and-agree-to-what-yuhaul-does-with-my-data.md), [SC-011](../scenarios/sc-011-agreeing-before-first-use-and-after-a-change.md).
+**Status and scope (accepted design, 2026-12-11; design only, not implemented; the owner supplied the privacy contact address, privacy@internettledelsen.net, on 2026-12-11; the owner's approval of the full policy and terms text is still pending and is required before the agreement work (WP3) ships).** Realizes [BR-047](/docs/requirements/requirements/br-047-terms-of-use-and-privacy-policy.md) (YouTube API Services Developer Policies §III.A, a mandatory obligation). The architect owns the agreement gate (including scheduled runs), how the agreement and the policy version are recorded, and where the documents' text lives. Story and scenario: [US-024](../user-stories/us-024-know-and-agree-to-what-yuhaul-does-with-my-data.md), [SC-011](../scenarios/sc-011-agreeing-before-first-use-and-after-a-change.md).
 
 **Walkthrough.** The day this ships, Mats opens YuHaul. Instead of the Board he sees **Before you start**, with Yu holding a clipboard: *"Hi, I'm Yu. Before I haul anything for you, here's how I handle your data."* Five short lines sum it up, with links to the privacy policy and the terms of use. Below: *"Until you agree, YuHaul does nothing for you, and scheduled hauls don't start. Your routes and settings stay as they are."* He opens the privacy policy, reads it, and presses **Agree and continue** at its end. He lands on the Board, where he was going. In January the policy is updated to cover keeper checks; the next time he opens YuHaul he sees **The privacy policy has changed** with that one change in plain words, and keeper checks begin only after he agrees again.
 
@@ -2274,7 +2274,7 @@ Removed from the detail: the Summary card (Discovered, Routed, Usefulness, Yield
 
 ##### What the documents must say (draft structure for the owner)
 
-The owner writes the final text and supplies the contact address; the architect confirms every data fact against the real inventory (BR-047 AC4.3, AC5). Placeholders are in square brackets. Keep each document short, in the plain style of this interface.
+The owner approves the final text (contact address supplied 2026-12-11: privacy@internettledelsen.net); the architect confirms every data fact against the real inventory (BR-047 AC4.3, AC5). Placeholders are in square brackets. Keep each document short, in the plain style of this interface.
 
 *Terms of use* (BR-047 AC1):
 
@@ -2284,11 +2284,11 @@ The owner writes the final text and supplies the contact address; the architect 
 4. **What YuHaul does for you.** "It acts only as your routes and settings say. It never subscribes or unsubscribes you, and it never removes videos from playlists."
 5. **No guarantee.** [Owner: wording for "provided as it is".]
 6. **Changes.** "If these terms or the privacy policy change, YuHaul asks you to agree again before you continue."
-7. **Contact.** [Owner's contact address.]
+7. **Contact.** "Questions about these terms: privacy@internettledelsen.net."
 
 *Privacy policy* (each heading names the BR-047 AC4 item it satisfies):
 
-1. **Who we are and how to reach us** (AC4.8): [owner], [contact address], for questions or complaints about YuHaul's privacy practices.
+1. **Who we are and how to reach us** (AC4.8): [owner], privacy@internettledelsen.net, for questions or complaints about YuHaul's privacy practices.
 2. **YouTube API Services** (AC4.1, AC4.2): "YuHaul uses YouTube API Services." Link to the YouTube Terms of Service and to the Google Privacy Policy, <http://www.google.com/policies/privacy>.
 3. **What YuHaul reads from YouTube, and why** (AC4.3): your subscriptions and their channels; the channels' new videos and their details (title, channel, duration, publication date, live status); your playlists (names and IDs); the contents of the keeper playlists you choose [from the version that adds keeper checks]. [Architect: complete from the actual calls.]
 4. **What YuHaul changes on YouTube**: it adds videos to the playlists your routes name. Nothing else.
@@ -2867,7 +2867,7 @@ The owner writes the final text and supplies the contact address; the architect 
 - Default: Yu on the agreement screen only, not on the two documents. Alternative: a small Yu stage on the documents too. Recommendation: none on the documents, so they read as calm reference text.
 
 **OQ-7: Policy and terms text** *(owner-owned, blocking for BR-047 release, not for implementation of the screens)*
-- The owner supplies the contact address and approves the final text drafted from “What the documents must say”; the architect confirms the data inventory, browser storage and cookie facts.
+- The contact address is supplied (privacy@internettledelsen.net, owner, 2026-12-11). Still open: the owner approves the final text drafted from “What the documents must say”, before the agreement work (WP3) ships; the architect confirms the data inventory, browser storage and cookie facts.
 
 ### Derived from
 
