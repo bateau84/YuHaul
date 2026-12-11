@@ -155,9 +155,10 @@ func TestRunBoundKeepsExplicitlyEmptyChannelNameAndFallsBackWhenAbsent(t *testin
 	require.Equal(t, "Channel One", absent.channel.String, "an absent by-ID name keeps the channels.list fallback")
 }
 
-// persist keeps presence for the channel name the way it does for description
-// and duration: a supplied value (even "") is stored, anything else is NULL.
-func TestPersistChannelNamePresence(t *testing.T) {
+// storeMetadata keeps presence for the channel name the way it does for
+// description and duration: a supplied value (even "") is stored, anything
+// else is NULL.
+func TestStoreMetadataChannelNamePresence(t *testing.T) {
 	ctx := context.Background()
 	runStart := time.Date(2026, 9, 8, 12, 0, 0, 0, time.UTC)
 	eng, st, _, db := newTestEngine(t, "http://unused.invalid", 10_000)
@@ -175,13 +176,20 @@ func TestPersistChannelNamePresence(t *testing.T) {
 	}
 	notSupplied := &youtube.VideoDetail{PublishedAt: runStart.Add(-time.Hour)} // ChannelTitle "" but Present false
 
-	require.NoError(t, eng.persist(ctx, runID, runStart, []*discoveredVideo{
+	for _, v := range []*discoveredVideo{
 		video("suppliedEmpty", "Listing", supplied("")),
 		video("suppliedName", "Listing", supplied("Real name")),
 		video("notSupplied", "Listing", notSupplied),
 		video("noDetailBlankListing", "", nil),
 		video("noDetailListing", "Listing", nil),
-	}))
+	} {
+		tx, err := db.BeginTx(ctx, nil)
+		require.NoError(t, err)
+		_, err = eng.machine.DiscoverVideoTx(ctx, tx, runID, v.VideoID, v.ChannelID)
+		require.NoError(t, err)
+		require.NoError(t, eng.storeMetadata(ctx, tx, v, runStart))
+		require.NoError(t, tx.Commit())
+	}
 
 	cases := []struct {
 		id    string

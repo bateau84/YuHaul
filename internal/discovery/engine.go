@@ -22,6 +22,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/duplicate"
 	"github.com/bateau84/YuHaul/internal/lookback"
 	"github.com/bateau84/YuHaul/internal/metadata"
+	"github.com/bateau84/YuHaul/internal/queue"
 	"github.com/bateau84/YuHaul/internal/quota"
 	"github.com/bateau84/YuHaul/internal/state"
 	"github.com/bateau84/YuHaul/internal/titlekey"
@@ -53,6 +54,10 @@ type Engine struct {
 	// now is the run clock. A run's start time is the origin of the first-use
 	// lookback bound and of every scan point it saves.
 	now func() time.Time
+	// policy holds the transient read constants (ARS-024 §1).
+	policy TransientReadPolicy
+	// beginTx opens every discovery writer transaction. Tests count it.
+	beginTx func(context.Context) (*sql.Tx, error)
 }
 
 // Option configures an Engine.
@@ -103,7 +108,9 @@ func NewEngine(auth TokenProvider, machine *state.Machine, ledger *quota.Ledger,
 		logger:    slog.Default(),
 		batchSize: 50,
 		now:       time.Now,
+		policy:    DefaultTransientReadPolicy,
 	}
+	e.beginTx = e.beginWriteTx
 	for _, opt := range opts {
 		opt(e)
 	}
@@ -111,6 +118,24 @@ func NewEngine(auth TokenProvider, machine *state.Machine, ledger *quota.Ledger,
 		e.factory = e.defaultClientFactory
 	}
 	return e
+}
+
+// beginWriteTx opens a writer transaction and takes SQLite's write lock with
+// its first statement. A page transaction reads (the authoritative existence
+// check) before it writes; under WAL a deferred transaction that reads first
+// and then upgrades fails with SQLITE_BUSY at once when another writer
+// commits in between, without waiting for busy_timeout (ARS-020 §10.5, R9).
+// A no-op UPDATE acquires the lock up front, so busy_timeout applies.
+func (e *Engine) beginWriteTx(ctx context.Context) (*sql.Tx, error) {
+	tx, err := e.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE channel SET total_discovered = total_discovered WHERE 0;`); err != nil {
+		_ = tx.Rollback()
+		return nil, err
+	}
+	return tx, nil
 }
 
 func (e *Engine) defaultClientFactory(ctx context.Context, token *oauth2.Token, recorder youtube.CostRecorder) *youtube.Client {
@@ -169,24 +194,39 @@ func (e *Engine) Run(ctx context.Context, runID int64) (*Result, error) {
 }
 
 // runWithClient runs one discovery. byID selects the guarded by-ID metadata
-// read; isolateSources enables D1 source isolation. They are independent:
-// neither is derived from the other.
+// read; isolateSources enables source isolation (permanent and transient
+// skips, the outage stop and the AC10 handoff). They are independent: neither
+// is derived from the other.
+//
+// Every uploads page is committed before the next provider request (ARS-024
+// §5): a video found is saved as a not_yet_evaluated member of this run as
+// soon as its page is read, so a later failure never loses it.
 func (e *Engine) runWithClient(ctx context.Context, runID int64, client *youtube.Client, byID, isolateSources bool) (*Result, error) {
-
 	result := &Result{}
 	runStart := e.now().UTC()
+	rt := &readRetrier{e: e, runID: runID, left: e.policy.RetryBudget}
 
-	subChannelIDs, err := e.fetchSubscriptions(ctx, client, result)
+	// Saved native members from an earlier, interrupted execution of this run
+	// (ARS-024 §7). Read before any provider request.
+	var saved []savedMember
+	if isolateSources {
+		var err error
+		if saved, err = e.savedNativeMembers(ctx, runID); err != nil {
+			return nil, fmt.Errorf("discovery: %w", err)
+		}
+	}
+
+	subChannelIDs, err := e.fetchSubscriptions(ctx, client, result, rt)
 	if err != nil {
 		return e.preScanOutcome(ctx, runID, result, quota.OpSubscriptionsList, err)
 	}
 
-	channels, err := e.fetchChannels(ctx, client, subChannelIDs, result)
+	channels, err := e.fetchChannels(ctx, client, subChannelIDs, result, rt)
 	if err != nil {
 		return e.preScanOutcome(ctx, runID, result, quota.OpChannelsList, err)
 	}
 
-	newVideos, err := e.fetchNewVideos(ctx, runID, runStart, client, channels, result, isolateSources)
+	admitted, err := e.fetchNewVideos(ctx, runID, runStart, client, channels, result, isolateSources, rt)
 	if err != nil {
 		return nil, err
 	}
@@ -199,18 +239,84 @@ func (e *Engine) runWithClient(ctx context.Context, runID int64, client *youtube
 		return nil, fmt.Errorf("discovery: %w", ErrNoSourceScanned)
 	}
 
-	if err := e.prefetchMetadata(ctx, client, newVideos, result, byID); err != nil {
-		return nil, err
+	if len(saved) > 0 {
+		if err := e.handOffUnsubscribed(ctx, runID, saved, subChannelIDs); err != nil {
+			return nil, err
+		}
 	}
 
-	if err := e.persist(ctx, runID, runStart, newVideos); err != nil {
+	if err := e.enrich(ctx, runID, runStart, client, admitted, byID, rt); err != nil {
 		return nil, err
 	}
-	result.VideosDiscovered = len(newVideos)
+	result.VideosDiscovered = len(admitted)
 
 	e.logDiscoveryComplete(ctx, runID, result)
 
 	return result, nil
+}
+
+// TransientReadPolicy holds the constants of ARS-024 §1. They are not user
+// settings; tests inject shorter values.
+type TransientReadPolicy struct {
+	// AttemptDeadline bounds one read attempt, dispatch to end of body.
+	AttemptDeadline time.Duration
+	// RetryDelay is the wait before the one retry of a transient read.
+	RetryDelay time.Duration
+	// RetryBudget is the number of retries one discovery execution may make.
+	RetryBudget int
+	// OutageThreshold is the number of consecutive non-chronic channels
+	// ending in a transient skip that stop the scan.
+	OutageThreshold int
+}
+
+// DefaultTransientReadPolicy is the production policy.
+var DefaultTransientReadPolicy = TransientReadPolicy{
+	AttemptDeadline: youtube.ReadAttemptDeadline,
+	RetryDelay:      3 * time.Second,
+	RetryBudget:     20,
+	OutageThreshold: 3,
+}
+
+// WithTransientReadPolicy overrides DefaultTransientReadPolicy. Intended for
+// tests and the fault-injection acceptance run.
+func WithTransientReadPolicy(p TransientReadPolicy) Option {
+	return func(e *Engine) { e.policy = p }
+}
+
+// ErrDiscoveryReadOutage stops the uploads scan after OutageThreshold
+// consecutive channels failed transiently (ARS-024 §4.3). It is always joined
+// with the last transient error, so the stored diagnostic carries its
+// transport or provider code.
+var ErrDiscoveryReadOutage = errors.New("discovery: YouTube reads kept failing; scan stopped")
+
+// readRetrier is the one discovery retry rule (ARS-024 §3): a transient read
+// is asked once more after RetryDelay, within the execution's retry budget.
+type readRetrier struct {
+	e     *Engine
+	runID int64
+	left  int
+}
+
+func (r *readRetrier) do(ctx context.Context, op quota.Operation, call func() error) error {
+	err := call()
+	if err == nil || ctx.Err() != nil || !youtube.IsTransientRead(err) || r.left <= 0 {
+		return err
+	}
+	r.left--
+	r.e.logger.WarnContext(ctx, "discovery: read retried",
+		"run_id", r.runID, "operation", string(op),
+		"diagnostic", diag.Encode(err, "discovery", string(op)), "retries_left", r.left)
+	timer := time.NewTimer(r.e.policy.RetryDelay)
+	select {
+	case <-ctx.Done():
+		timer.Stop()
+		return fmt.Errorf("discovery: %w", ctx.Err())
+	case <-timer.C:
+	}
+	if err := r.e.requireBudget(ctx, op, 1); err != nil {
+		return err
+	}
+	return call()
 }
 
 func (e *Engine) logDiscoveryComplete(ctx context.Context, runID int64, result *Result) {
@@ -299,6 +405,7 @@ func (e *Engine) RunBound(ctx context.Context, runID int64, binding auth.Authori
 		}
 		opts := []youtube.Option{
 			youtube.WithQuotaReads(),
+			youtube.WithReadAttemptDeadline(e.policy.AttemptDeadline),
 			youtube.WithRequestDispatcher(func(ctx context.Context, req *http.Request, transport http.RoundTripper) (*http.Response, youtube.RequestAdmission, error) {
 				op, ok := youtube.ReadOperation(ctx)
 				if !ok {
@@ -325,7 +432,7 @@ func (e *Engine) RunBound(ctx context.Context, runID int64, binding auth.Authori
 	}
 }
 
-func (e *Engine) fetchSubscriptions(ctx context.Context, client *youtube.Client, result *Result) ([]string, error) {
+func (e *Engine) fetchSubscriptions(ctx context.Context, client *youtube.Client, result *Result, rt *readRetrier) ([]string, error) {
 	if err := e.requireBudget(ctx, quota.OpSubscriptionsList, 1); err != nil {
 		return nil, err
 	}
@@ -333,7 +440,12 @@ func (e *Engine) fetchSubscriptions(ctx context.Context, client *youtube.Client,
 	var all []string
 	var pageToken string
 	for {
-		resp, err := client.ListSubscriptions(ctx, pageToken)
+		var resp *youtube.SubscriptionList
+		err := rt.do(ctx, quota.OpSubscriptionsList, func() error {
+			var err error
+			resp, err = client.ListSubscriptions(ctx, pageToken)
+			return err
+		})
 		if err != nil {
 			return nil, fmt.Errorf("discovery: list subscriptions: %w", err)
 		}
@@ -355,7 +467,7 @@ func (e *Engine) fetchSubscriptions(ctx context.Context, client *youtube.Client,
 	return all, nil
 }
 
-func (e *Engine) fetchChannels(ctx context.Context, client *youtube.Client, channelIDs []string, result *Result) ([]youtube.Channel, error) {
+func (e *Engine) fetchChannels(ctx context.Context, client *youtube.Client, channelIDs []string, result *Result, rt *readRetrier) ([]youtube.Channel, error) {
 	var all []youtube.Channel
 	for i := 0; i < len(channelIDs); i += e.batchSize {
 		end := i + e.batchSize
@@ -365,7 +477,12 @@ func (e *Engine) fetchChannels(ctx context.Context, client *youtube.Client, chan
 		if err := e.requireBudget(ctx, quota.OpChannelsList, 1); err != nil {
 			return nil, err
 		}
-		batch, err := client.GetChannels(ctx, channelIDs[i:end])
+		var batch []youtube.Channel
+		err := rt.do(ctx, quota.OpChannelsList, func() error {
+			var err error
+			batch, err = client.GetChannels(ctx, channelIDs[i:end])
+			return err
+		})
 		if err != nil {
 			return nil, fmt.Errorf("discovery: get channels: %w", err)
 		}
@@ -375,20 +492,19 @@ func (e *Engine) fetchChannels(ctx context.Context, client *youtube.Client, chan
 	return all, nil
 }
 
-// discoveredVideo captures the data known about a video before metadata
-// pre-fetch. The metadata field is populated when videos.list succeeds.
+// discoveredVideo captures the data known about a video admitted from an
+// uploads page. Metadata is populated when enrichment's videos.list succeeds.
 type discoveredVideo struct {
 	VideoID   string
 	ChannelID string
 	// SourceChannelID is the scanned channel whose uploads list returned this
 	// video. The floor advances only when it equals ChannelID.
-	SourceChannelID     string
-	ChannelName         string
-	Title               string
-	PublishedAt         time.Time
-	ThumbnailURL        string
-	Metadata            *youtube.VideoDetail
-	EnumerationComplete bool
+	SourceChannelID string
+	ChannelName     string
+	Title           string
+	PublishedAt     time.Time
+	ThumbnailURL    string
+	Metadata        *youtube.VideoDetail
 }
 
 // isSourceLocal reports whether a ListPlaylistItems error is a complete 404
@@ -419,13 +535,30 @@ func isSourceLocal(ctx context.Context, err error) bool {
 }
 
 // recordSourceFailure commits the durable incident row for channelID in its own
-// short transaction (ARS-010 section 2), with no network I/O inside it.
-func (e *Engine) recordSourceFailure(ctx context.Context, runID int64, channelID string) error {
+// short transaction (ARS-010 section 2), with no network I/O inside it. A nil
+// transientErr records the permanent 404 playlistNotFound row; otherwise a
+// transient row with the provider status and single vetted reason, if any
+// (ARS-024 §4.2).
+func (e *Engine) recordSourceFailure(ctx context.Context, runID int64, channelID string, transientErr error) error {
 	tx, err := e.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin source failure transaction: %w", err)
 	}
-	if err := state.RecordUploadsSourceFailureTx(ctx, tx, runID, channelID, time.Now()); err != nil {
+	if transientErr == nil {
+		err = state.RecordUploadsSourceFailureTx(ctx, tx, runID, channelID, time.Now())
+	} else {
+		var status *int
+		reason := ""
+		var api *youtube.APIError
+		if errors.As(transientErr, &api) {
+			status = &api.Status
+			if len(api.Reasons) == 1 {
+				reason = api.Reasons[0]
+			}
+		}
+		err = state.RecordTransientSourceFailureTx(ctx, tx, runID, channelID, time.Now(), status, reason)
+	}
+	if err != nil {
 		_ = tx.Rollback()
 		return err
 	}
@@ -436,13 +569,15 @@ func (e *Engine) recordSourceFailure(ctx context.Context, runID int64, channelID
 }
 
 // logSourceSkipped records the one WARN per skipped source (ADR-020 D7), after
-// its incident row has committed. It never logs err, the uploads playlist ID, a page token, the channel title or
-// a URL.
-func (e *Engine) logSourceSkipped(ctx context.Context, runID int64, ch youtube.Channel, err error, pagesDiscarded int) {
+// its incident row has committed. It never logs err text, the uploads playlist
+// ID, a page token, the channel title or a URL. Pages read before the skip are
+// already committed (ARS-024 §5).
+func (e *Engine) logSourceSkipped(ctx context.Context, runID int64, ch youtube.Channel, err error, category string, pagesRead int) {
 	attrs := []any{
 		"run_id", runID,
+		"category", category,
 		"diagnostic", diag.Encode(err, "discovery", "playlist_items_list"),
-		"pages_discarded", pagesDiscarded,
+		"pages_committed", pagesRead,
 	}
 	// The validated channel ID may appear in this one server-log record (G3,
 	// accepted). Only a valid ID is ever isolated, so only a valid ID is logged.
@@ -475,25 +610,22 @@ func (e *Engine) firstUseBound(ctx context.Context, runStart time.Time) (time.Ti
 	return bound, nil
 }
 
-// fetchNewVideos scans each channel's uploads. isolate enables source-local
-// skipping and is set only on the guarded RunBound path: the legacy unguarded
-// Run never isolates a source.
+// fetchNewVideos scans each channel's uploads and commits every page that has
+// something to save before the next provider request (ARS-024 §5). It returns
+// the videos this execution admitted, for best-effort enrichment.
+//
+// isolate is set only on the guarded RunBound path. With it, a channel whose
+// uploads read fails permanently (404 playlistNotFound) or transiently (after
+// its one retry) is skipped with a durable source row and the scan goes on;
+// OutageThreshold consecutive transient skips stop the scan with
+// ErrDiscoveryReadOutage. The legacy unguarded Run never isolates a source.
 //
 // A channel with a watermark is scanned by the playlist-insertion rule alone.
 // A channel with none is on its first use: only an upload whose own publication
-// date (contentDetails.videoPublishedAt) is at or after the lookback bound from
-// runStart is imported, and the insertion time is never used in its place. The
-// bound is not saved, so an interrupted or unresolved first scan recomputes it
-// from the next run's start.
-func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.Time, client *youtube.Client, channels []youtube.Channel, result *Result, isolate bool) ([]*discoveredVideo, error) {
-	var out []*discoveredVideo
-	// A video listed twice (in one playlist page or by two channels) is
-	// discovered once; persisting it twice would violate video.video_id. It
-	// holds only items merged from completed or quota-stopped channels, so a
-	// skipped channel never hides a video another channel lists.
-	// The budget check exits only the page loop; later channels are refused
-	// before any request, so they are never "attempted".
-	listed := make(map[string]bool)
+// date is at or after the lookback bound from runStart is imported. The bound
+// is not saved, so an interrupted or unresolved first scan recomputes it from
+// the next run's start.
+func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.Time, client *youtube.Client, channels []youtube.Channel, result *Result, isolate bool, rt *readRetrier) ([]*discoveredVideo, error) {
 	// Written first, so every non-normal ending (error, stop, crash) leaves
 	// cut_short with no per-error path (ARS-010 section 4.5).
 	if err := e.machine.SetDiscoveryScanOutcome(ctx, runID, state.ScanOutcomeCutShort); err != nil {
@@ -501,12 +633,20 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.
 	}
 	// A resumed run repeats discovery. A source already recorded as failed in
 	// this run is not asked again and counts as attempted and failed locally.
-	var recorded map[string]bool
+	// A channel this run already finished is not listed again (§5.5).
+	var recorded, chronic map[string]bool
 	if isolate {
 		var err error
 		if recorded, err = state.PermanentSourceFailureChannels(ctx, e.db, runID); err != nil {
 			return nil, fmt.Errorf("discovery: %w", err)
 		}
+		if chronic, err = e.chronicChannels(ctx, runID); err != nil {
+			return nil, fmt.Errorf("discovery: %w", err)
+		}
+	}
+	finished, err := e.channelsFinishedInRun(ctx, runID)
+	if err != nil {
+		return nil, fmt.Errorf("discovery: %w", err)
 	}
 	// Watermarks are read, and the lookback resolved, before the first uploads
 	// request, so an unusable setting stops a run that needs it before any
@@ -514,7 +654,7 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.
 	watermarks := make(map[string]*time.Time, len(channels))
 	firstUse := false
 	for _, ch := range channels {
-		if ch.UploadsPlaylistID == "" || recorded[ch.ID] {
+		if ch.UploadsPlaylistID == "" || recorded[ch.ID] || finished[ch.ID] {
 			continue
 		}
 		w, err := e.channelWatermark(ctx, ch.ID)
@@ -526,11 +666,16 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.
 	}
 	var lowerBound time.Time
 	if firstUse {
-		var err error
 		if lowerBound, err = e.firstUseBound(ctx, runStart); err != nil {
 			return nil, err
 		}
 	}
+
+	var admitted []*discoveredVideo
+	// consecutiveTransient counts channels ending in a transient skip, in scan
+	// order. A completed or permanently skipped channel resets it; a chronic
+	// channel neither advances nor resets it (§4.3).
+	consecutiveTransient := 0
 	for _, ch := range channels {
 		if ch.UploadsPlaylistID == "" {
 			e.logger.DebugContext(ctx, "discovery: channel has no uploads playlist")
@@ -541,18 +686,18 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.
 			result.SourcesFailedLocal++
 			continue
 		}
-		watermark := watermarks[ch.ID]
-
-		// The channel's items stay in a local buffer until its pagination
-		// ends, so a source-local failure leaves no page behind.
-		var buf []*discoveredVideo
-		bufSeen := make(map[string]bool)
+		if finished[ch.ID] {
+			result.SourcesAttempted++
+			result.SourcesCompleted++
+			if !chronic[ch.ID] {
+				consecutiveTransient = 0
+			}
+			continue
+		}
+		scan := channelScan{ch: ch, watermark: watermarks[ch.ID], lowerBound: lowerBound}
 		var pageToken string
-		complete, attempted, skipped, pages := false, false, false, 0
-		// unresolved counts first-use items whose publication date is missing
-		// or unusable and that are not yet known. They cannot be admitted or
-		// ruled out, so the channel's scan point must not advance past them.
-		unresolved := 0
+		attempted := false
+	pages:
 		for {
 			if err := e.requireBudget(ctx, quota.OpPlaylistItemsList, 1); err != nil {
 				if !quotaStop(err) {
@@ -567,89 +712,70 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.
 				attempted = true
 				result.SourcesAttempted++
 			}
-			items, next, err := client.ListPlaylistItems(ctx, ch.UploadsPlaylistID, pageToken)
+			var items []youtube.PlaylistItem
+			var next string
+			err := rt.do(ctx, quota.OpPlaylistItemsList, func() error {
+				var err error
+				items, next, err = client.ListPlaylistItems(ctx, ch.UploadsPlaylistID, pageToken)
+				return err
+			})
 			if err != nil {
-				if quotaStop(err) {
+				switch {
+				case quotaStop(err):
 					result.ScanStopped = true
-					break
-				}
+					break pages
 				// A skip that cannot be recorded must not happen: an invalid
 				// channel ID is not isolated, and a failed insert fails the
-				// run (ARS-010 section 2). The reason is fixed by
-				// isSourceLocal and is in diag's provider-reason set.
-				if isolate && isSourceLocal(ctx, err) && state.ValidSourceChannelID(ch.ID) {
-					if rerr := e.recordSourceFailure(ctx, runID, ch.ID); rerr != nil {
+				// run (ARS-010 section 2).
+				case isolate && isSourceLocal(ctx, err) && state.ValidSourceChannelID(ch.ID):
+					if rerr := e.recordSourceFailure(ctx, runID, ch.ID, nil); rerr != nil {
 						return nil, fmt.Errorf("discovery: record source failure for %s: %w", ch.ID, rerr)
 					}
 					result.SourcesFailedLocal++
-					e.logSourceSkipped(ctx, runID, ch, err, pages)
-					skipped = true
-					break
+					e.logSourceSkipped(ctx, runID, ch, err, state.SourceFailurePermanent, scan.pages)
+					if !chronic[ch.ID] {
+						consecutiveTransient = 0
+					}
+					break pages
+				case isolate && ctx.Err() == nil && youtube.IsTransientRead(err) && state.ValidSourceChannelID(ch.ID):
+					if rerr := e.recordSourceFailure(ctx, runID, ch.ID, err); rerr != nil {
+						return nil, fmt.Errorf("discovery: record source failure for %s: %w", ch.ID, rerr)
+					}
+					result.SourcesFailedLocal++
+					e.logSourceSkipped(ctx, runID, ch, err, state.SourceFailureTransient, scan.pages)
+					if chronic[ch.ID] {
+						break pages
+					}
+					consecutiveTransient++
+					if consecutiveTransient >= e.policy.OutageThreshold {
+						e.logger.WarnContext(ctx, "discovery: read outage, scan stopped",
+							"run_id", runID, "consecutive_channels", consecutiveTransient,
+							"diagnostic", diag.Encode(err, "discovery", "playlist_items_list"))
+						return nil, fmt.Errorf("discovery: %w", errors.Join(ErrDiscoveryReadOutage, err))
+					}
+					break pages
 				}
 				return nil, fmt.Errorf("discovery: list playlist items for %s: %w", ch.ID, err)
 			}
-			pages++
-
-			for _, it := range items {
-				// Out-of-window items are decided before any database read.
-				switch {
-				case watermark != nil:
-					if !it.PublishedAt.After(*watermark) {
-						continue
-					}
-				case it.VideoPublishedAtValid && it.VideoPublishedAt.Before(lowerBound):
-					continue
-				}
-				exists, err := e.videoExists(ctx, it.VideoID)
-				if err != nil {
-					return nil, err
-				}
-				if exists || bufSeen[it.VideoID] {
-					continue
-				}
-				if watermark == nil && !it.VideoPublishedAtValid {
-					// No publication date, and the insertion time is not one:
-					// the item can be neither admitted nor ruled out.
-					unresolved++
-					continue
-				}
-				bufSeen[it.VideoID] = true
-				buf = append(buf, &discoveredVideo{
-					VideoID:         it.VideoID,
-					ChannelID:       it.ChannelID,
-					SourceChannelID: ch.ID,
-					ChannelName:     ch.Title,
-					Title:           it.Title,
-					PublishedAt:     it.PublishedAt,
-					ThumbnailURL:    it.ThumbnailURL,
-				})
+			scan.pages++
+			last := next == ""
+			videos, err := e.admitPage(ctx, runID, runStart, &scan, items, last)
+			if err != nil {
+				return nil, err
 			}
-
-			pageToken = next
-			if pageToken == "" {
-				complete = true
+			admitted = append(admitted, videos...)
+			if last {
 				result.SourcesCompleted++
+				if !chronic[ch.ID] {
+					consecutiveTransient = 0
+				}
+				if scan.unresolved > 0 {
+					e.logger.WarnContext(ctx, "discovery: uploads without a publication date were not imported and the channel's scan point was not saved",
+						"run_id", runID, "undated_uploads", scan.unresolved)
+				}
 				break
 			}
-		}
-		if skipped {
-			continue
-		}
-		// A run-time timestamp is a safe watermark only after the uploads
-		// playlist was fully enumerated, and only for the scanned channel's
-		// own videos. Otherwise older unseen pages could be filtered forever
-		// on the next run. An undated first-use item is unseen evidence too.
-		if unresolved > 0 {
-			e.logger.WarnContext(ctx, "discovery: uploads without a publication date were not imported and the channel's scan point was not saved",
-				"run_id", runID, "undated_uploads", unresolved)
-		}
-		for _, v := range buf {
-			if listed[v.VideoID] {
-				continue
-			}
-			listed[v.VideoID] = true
-			v.EnumerationComplete = complete && unresolved == 0 && v.ChannelID == v.SourceChannelID
-			out = append(out, v)
+			pageToken = next
 		}
 	}
 	// The loop visited every in-scope channel with no budget or refusal break.
@@ -658,53 +784,313 @@ func (e *Engine) fetchNewVideos(ctx context.Context, runID int64, runStart time.
 			return nil, fmt.Errorf("discovery: %w", err)
 		}
 	}
-	return out, nil
+	return admitted, nil
 }
 
-// prefetchMetadata attaches videos.list details to the discovered videos. A
-// video whose batch was refused, skipped or unusable keeps no details, so its
-// description and duration are stored as not supplied. With byID the read keeps
-// true field presence (a real empty description or P0D duration stays a real
-// value). Without it (the legacy unguarded client) GetVideos cannot tell an
-// omitted field from an empty one, so only a non-empty string or non-zero
-// duration counts as supplied.
-func (e *Engine) prefetchMetadata(ctx context.Context, client *youtube.Client, videos []*discoveredVideo, result *Result, byID bool) error {
-	ids := make([]string, 0, len(videos))
-	seen := make(map[string]bool, len(videos))
-	for _, v := range videos {
-		if !seen[v.VideoID] {
-			seen[v.VideoID] = true
-			ids = append(ids, v.VideoID)
+// channelScan is the state of one channel's uploads scan in one execution.
+type channelScan struct {
+	ch         youtube.Channel
+	watermark  *time.Time
+	lowerBound time.Time
+	pages      int
+	// unresolved counts first-use items whose publication date is missing or
+	// unusable and that are not yet known. They cannot be admitted or ruled
+	// out, so the channel is neither marked complete nor given a scan point.
+	unresolved int
+	// ownSeen: this execution saw at least one own in-window item that was
+	// admitted now or is already a member of this run (§5.2).
+	ownSeen bool
+}
+
+// admitPage classifies one decoded uploads page (window, existence, undated
+// first use; ARS-024 §5.1) and, when there is something to write, commits it
+// in one writer transaction with no network I/O. The last page of a channel
+// whose pagination completed with no unresolved item also writes the §5.5
+// completion mark and, where §5.2 allows, the scan point.
+func (e *Engine) admitPage(ctx context.Context, runID int64, runStart time.Time, scan *channelScan, items []youtube.PlaylistItem, last bool) ([]*discoveredVideo, error) {
+	ch := scan.ch
+	var candidates []*discoveredVideo
+	inPage := make(map[string]bool)
+	for _, it := range items {
+		// 1. Window, before any database read.
+		switch {
+		case scan.watermark != nil:
+			if !it.PublishedAt.After(*scan.watermark) {
+				continue
+			}
+		case it.VideoPublishedAtValid && it.VideoPublishedAt.Before(scan.lowerBound):
+			continue
+		}
+		if inPage[it.VideoID] {
+			continue
+		}
+		inPage[it.VideoID] = true
+		// 2. Existence: a known video is never written again.
+		known, ownInRun, err := e.knownVideo(ctx, e.db, runID, it.VideoID)
+		if err != nil {
+			return nil, fmt.Errorf("discovery: %w", err)
+		}
+		if known {
+			if ownInRun && it.ChannelID == ch.ID {
+				scan.ownSeen = true
+			}
+			continue
+		}
+		// 3. Undated first use: neither admitted nor ruled out.
+		if scan.watermark == nil && !it.VideoPublishedAtValid {
+			scan.unresolved++
+			continue
+		}
+		candidates = append(candidates, &discoveredVideo{
+			VideoID:         it.VideoID,
+			ChannelID:       it.ChannelID,
+			SourceChannelID: ch.ID,
+			ChannelName:     ch.Title,
+			Title:           it.Title,
+			PublishedAt:     it.PublishedAt,
+			ThumbnailURL:    it.ThumbnailURL,
+		})
+	}
+	complete := last && scan.unresolved == 0
+	if len(candidates) == 0 && !complete {
+		return nil, nil
+	}
+
+	tx, err := e.beginTx(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("discovery: begin page transaction: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	var admitted []*discoveredVideo
+	for _, v := range candidates {
+		// The read above was advisory; this one, inside the writer
+		// transaction, is authoritative.
+		known, ownInRun, err := e.knownVideo(ctx, tx, runID, v.VideoID)
+		if err != nil {
+			return nil, fmt.Errorf("discovery: %w", err)
+		}
+		if known {
+			if ownInRun && v.ChannelID == ch.ID {
+				scan.ownSeen = true
+			}
+			continue
+		}
+		if _, err := e.machine.DiscoverVideoTx(ctx, tx, runID, v.VideoID, v.ChannelID); err != nil {
+			return nil, fmt.Errorf("discovery: persist video %s: %w", v.VideoID, err)
+		}
+		if v.Title != "" {
+			if err := e.storeMetadata(ctx, tx, v, runStart); err != nil {
+				return nil, err
+			}
+		}
+		var name *string
+		if v.ChannelID == ch.ID && ch.Title != "" {
+			name = &ch.Title
+		}
+		if err := e.upsertChannel(ctx, tx, v.ChannelID, name, runStart); err != nil {
+			return nil, fmt.Errorf("discovery: update channel %s: %w", v.ChannelID, err)
+		}
+		if v.ChannelID == ch.ID {
+			scan.ownSeen = true
+		}
+		admitted = append(admitted, v)
+	}
+	if complete {
+		if _, err := tx.ExecContext(ctx, `UPDATE channel SET last_completed_scan_run_id = ? WHERE channel_id = ?;`, runID, ch.ID); err != nil {
+			return nil, fmt.Errorf("discovery: mark channel %s complete: %w", ch.ID, err)
+		}
+		if scan.ownSeen {
+			if err := advanceScanPointTx(ctx, tx, ch.ID, runStart); err != nil {
+				return nil, fmt.Errorf("discovery: save scan point for %s: %w", ch.ID, err)
+			}
 		}
 	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("discovery: commit page: %w", err)
+	}
+	return admitted, nil
+}
+
+// advanceScanPointTx sets the channel's scan point to at unless the stored
+// one is later: a scan point never moves backward (§5.2).
+func advanceScanPointTx(ctx context.Context, tx *sql.Tx, channelID string, at time.Time) error {
+	var stored sql.NullTime
+	err := tx.QueryRowContext(ctx, `SELECT last_discovered_at FROM channel WHERE channel_id = ?;`, channelID).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if stored.Valid && !at.After(stored.Time) {
+		return nil
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE channel SET last_discovered_at = ? WHERE channel_id = ?;`, at.UTC(), channelID)
+	return err
+}
+
+type rowQueryer interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
+// knownVideo reports whether videoID exists and whether this run discovered
+// it.
+func (e *Engine) knownVideo(ctx context.Context, q rowQueryer, runID int64, videoID string) (known, ownInRun bool, err error) {
+	var origin sql.NullInt64
+	err = q.QueryRowContext(ctx, `SELECT discovered_in_run_id FROM video WHERE video_id = ?;`, videoID).Scan(&origin)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	return true, origin.Valid && origin.Int64 == runID, nil
+}
+
+// chronicChannels returns the channels that failed transiently in the most
+// recent earlier production run that reached the uploads scan (§4.3).
+func (e *Engine) chronicChannels(ctx context.Context, runID int64) (map[string]bool, error) {
+	return e.channelSet(ctx, `SELECT DISTINCT channel_id FROM discovery_source_failure
+		WHERE category = 'transient'
+		  AND run_id = (SELECT MAX(id) FROM run
+		                WHERE id < ?1 AND run_type IN ('manual','scheduled')
+		                  AND discovery_scan_outcome IS NOT NULL);`, runID)
+}
+
+// channelsFinishedInRun returns the channels whose uploads scan this run
+// already completed in an earlier execution (§5.5). A fresh run gets none.
+func (e *Engine) channelsFinishedInRun(ctx context.Context, runID int64) (map[string]bool, error) {
+	return e.channelSet(ctx, `SELECT channel_id FROM channel WHERE last_completed_scan_run_id = ?1;`, runID)
+}
+
+func (e *Engine) channelSet(ctx context.Context, query string, runID int64) (map[string]bool, error) {
+	rows, err := e.db.QueryContext(ctx, query, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		out[id] = true
+	}
+	return out, rows.Err()
+}
+
+// savedMember is a native member of this run still waiting for evaluation.
+type savedMember struct {
+	id        int64
+	channelID string
+}
+
+// savedNativeMembers returns this run's own discoveries that are still
+// not_yet_evaluated with no route decision: work an earlier, interrupted
+// execution saved.
+func (e *Engine) savedNativeMembers(ctx context.Context, runID int64) ([]savedMember, error) {
+	rows, err := e.db.QueryContext(ctx, `SELECT v.id, v.channel_id FROM video v
+		JOIN run_video_outcome o ON o.run_id = ?1 AND o.video_id = v.id
+		WHERE v.discovered_in_run_id = ?1 AND o.final_outcome = 'not_yet_evaluated'
+		  AND NOT EXISTS (SELECT 1 FROM route_decision r WHERE r.run_id = ?1 AND r.video_id = v.id)
+		ORDER BY v.id;`, runID)
+	if err != nil {
+		return nil, fmt.Errorf("list saved discoveries: %w", err)
+	}
+	defer rows.Close()
+	var out []savedMember
+	for rows.Next() {
+		var m savedMember
+		if err := rows.Scan(&m.id, &m.channelID); err != nil {
+			return nil, fmt.Errorf("scan saved discovery: %w", err)
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// handOffUnsubscribed hands saved videos whose channel is no longer
+// subscribed to the Deferred queue (BR-002 AC10, ARS-024 §7). They are not
+// polled, not routed by this run, and keep not_yet_evaluated.
+func (e *Engine) handOffUnsubscribed(ctx context.Context, runID int64, saved []savedMember, subscribed []string) error {
+	subs := make(map[string]bool, len(subscribed))
+	for _, id := range subscribed {
+		subs[id] = true
+	}
+	var ids []int64
+	for _, m := range saved {
+		if !subs[m.channelID] {
+			ids = append(ids, m.id)
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	qs, err := queue.NewStore(e.db)
+	if err != nil {
+		return fmt.Errorf("discovery: %w", err)
+	}
+	tx, err := e.beginTx(ctx)
+	if err != nil {
+		return fmt.Errorf("discovery: begin handoff: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	created, err := qs.HandOffDiscoveredTx(ctx, tx, runID, queue.DeferredReasonDiscoveryProcessingPending, ids)
+	if err != nil {
+		return fmt.Errorf("discovery: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("discovery: commit handoff: %w", err)
+	}
+	e.logger.InfoContext(ctx, "discovery: saved videos of unsubscribed channels queued", "run_id", runID, "videos", created)
+	return nil
+}
+
+// enrich fetches details for the videos this execution admitted and updates
+// their Store A rows (ARS-024 §6). It is best effort: a quota refusal or a
+// transient failure that survived its retry stops it without an error, and
+// readiness before evaluation (§8) fetches whatever is still missing. A video
+// whose batch was refused, skipped or unusable keeps its listing values.
+//
+// With byID the read keeps true field presence. Without it (the legacy
+// unguarded client) only a non-empty string or non-zero duration counts as
+// supplied.
+func (e *Engine) enrich(ctx context.Context, runID int64, runStart time.Time, client *youtube.Client, videos []*discoveredVideo, byID bool, rt *readRetrier) error {
 	batchSize := e.batchSize
 	if byID && batchSize > 50 {
 		batchSize = 50
 	}
-
-	for i := 0; i < len(ids); i += batchSize {
-		end := i + batchSize
-		if end > len(ids) {
-			end = len(ids)
+	stop := func(reason string, unenriched int) {
+		e.logger.WarnContext(ctx, "discovery: enrichment stopped", "run_id", runID, "reason", reason, "unenriched", unenriched)
+	}
+	for i := 0; i < len(videos); i += batchSize {
+		end := min(i+batchSize, len(videos))
+		ids := make([]string, 0, end-i)
+		for _, v := range videos[i:end] {
+			ids = append(ids, v.VideoID)
 		}
 		if err := e.requireBudget(ctx, quota.OpVideosList, 1); err != nil {
-			e.logger.WarnContext(ctx, "discovery: insufficient quota for metadata fetch", "diagnostic", diag.Encode(err, "discovery", "videos_list"))
-			break
+			if !quotaStop(err) {
+				return err
+			}
+			stop("quota", len(videos)-i)
+			return nil
 		}
 		var batch []youtube.VideoDetail
-		var err error
-		if byID {
-			var returned youtube.VideoIDs
-			batch, returned, err = client.GetVideosWithReturnedIDs(ctx, ids[i:end])
-			if err == nil && !returned.Complete {
-				// Receiving may use the identified peers of a response with an
-				// anonymous element (ARS-017 §6.1, D7). Discovery keeps its rule
-				// that an unusable response supplies nothing for the batch.
-				e.logger.WarnContext(ctx, "discovery: metadata response unusable", "count", end-i)
-				continue
+		unusable := false
+		err := rt.do(ctx, quota.OpVideosList, func() error {
+			var err error
+			if byID {
+				var returned youtube.VideoIDs
+				batch, returned, err = client.GetVideosWithReturnedIDs(ctx, ids)
+				// Receiving may use the identified peers of a response with
+				// an anonymous element (ARS-017 §6.1, D7). Discovery keeps its
+				// rule that an unusable response supplies nothing.
+				unusable = err == nil && !returned.Complete
+				return err
 			}
-		} else {
-			batch, err = client.GetVideos(ctx, ids[i:end])
+			batch, err = client.GetVideos(ctx, ids)
 			for j := range batch {
 				d := &batch[j]
 				d.Present = youtube.VideoDetailPresence{
@@ -712,99 +1098,102 @@ func (e *Engine) prefetchMetadata(ctx context.Context, client *youtube.Client, v
 					Description: d.Description != "", Duration: d.DurationSeconds != 0,
 				}
 			}
-		}
+			return err
+		})
 		if err != nil {
 			var readErr *youtube.ReadError
 			var invalid *youtube.InvalidResponseError
 			switch {
-			case errors.Is(err, auth.ErrQuotaRefused):
+			case quotaStop(err):
+				stop("quota", len(videos)-i)
 				return nil
 			case byID && !errors.As(err, &readErr) && errors.As(err, &invalid):
-				// An unusable response means "not supplied" for this batch only.
 				e.logger.WarnContext(ctx, "discovery: metadata response unusable", "count", end-i)
 				continue
+			case ctx.Err() == nil && youtube.IsTransientRead(err):
+				stop("transient", len(videos)-i)
+				return nil
 			}
 			return fmt.Errorf("discovery: get videos metadata: %w", err)
+		}
+		if unusable {
+			e.logger.WarnContext(ctx, "discovery: metadata response unusable", "count", end-i)
+			continue
 		}
 		byVideo := make(map[string]youtube.VideoDetail, len(batch))
 		for _, d := range batch {
 			byVideo[d.ID] = d
 		}
-		for _, v := range videos {
-			if d, ok := byVideo[v.VideoID]; ok {
-				d := d
-				v.Metadata = &d
+		tx, err := e.beginTx(ctx)
+		if err != nil {
+			return fmt.Errorf("discovery: begin enrichment: %w", err)
+		}
+		for _, v := range videos[i:end] {
+			d, ok := byVideo[v.VideoID]
+			if !ok {
+				continue
 			}
+			v.Metadata = &d
+			if err := e.storeMetadata(ctx, tx, v, runStart); err != nil {
+				_ = tx.Rollback()
+				return err
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("discovery: commit enrichment: %w", err)
 		}
 	}
 	return nil
 }
 
-func (e *Engine) persist(ctx context.Context, runID int64, runStart time.Time, videos []*discoveredVideo) error {
-	for _, v := range videos {
-		tx, err := e.db.BeginTx(ctx, nil)
-		if err != nil {
-			return fmt.Errorf("discovery: begin transaction: %w", err)
+// storeMetadata writes the video's title fingerprint and Store A row from
+// the listing, merged with its details when present: the playlist snippet
+// supplies title, channel name, thumbnail and published time when there are
+// no details or the details lack that field; description and duration come
+// only from details whose Present flag is set, otherwise they are NULL. The
+// fingerprint is written only when a title is known; ADR-013's eligibility
+// rule is kept by its upsert.
+func (e *Engine) storeMetadata(ctx context.Context, tx *sql.Tx, v *discoveredVideo, runStart time.Time) error {
+	title := v.Title
+	channelName := v.ChannelName
+	// storedChannelName is nil (NULL) unless a name was supplied. A name the
+	// by-ID response supplied as "" is a real value and stays "".
+	var storedChannelName *string
+	if channelName != "" {
+		storedChannelName = &channelName
+	}
+	publishedAt := v.PublishedAt
+	thumbnail := v.ThumbnailURL
+	var description *string
+	var duration *int
+	titleKnown := v.Title != ""
+	if d := v.Metadata; d != nil {
+		if d.Present.Title {
+			title = d.Title
+			titleKnown = true
 		}
-
-		if _, err := e.machine.DiscoverVideoTx(ctx, tx, runID, v.VideoID, v.ChannelID); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("discovery: persist video %s: %w", v.VideoID, err)
+		if d.Present.ChannelTitle {
+			storedChannelName = &d.ChannelTitle
 		}
-
-		// The playlist snippet is real provider data, so it supplies title,
-		// channel name, thumbnail and published time when there are no details
-		// or the details lack that field. Description and duration come only
-		// from details whose Present flag is set; otherwise they are NULL.
-		title := v.Title
-		channelName := v.ChannelName
-		// storedChannelName is nil (NULL) unless a name was supplied. A name
-		// the by-ID response supplied as "" is a real value and stays "".
-		var storedChannelName *string
-		if channelName != "" {
-			storedChannelName = &channelName
+		if d.Present.Description {
+			description = &d.Description
 		}
-		publishedAt := v.PublishedAt
-		thumbnail := v.ThumbnailURL
-		var description *string
-		var duration *int
-
-		if d := v.Metadata; d != nil {
-			if d.Present.Title {
-				title = d.Title
-			}
-			if d.Present.ChannelTitle {
-				channelName = d.ChannelTitle
-				storedChannelName = &d.ChannelTitle
-			}
-			if d.Present.Description {
-				description = &d.Description
-			}
-			if d.Present.Duration {
-				duration = &d.DurationSeconds
-			}
-			publishedAt = d.PublishedAt
-			if d.ThumbnailURL != "" {
-				thumbnail = d.ThumbnailURL
-			}
+		if d.Present.Duration {
+			duration = &d.DurationSeconds
 		}
-
-		if _, err := duplicate.SaveFingerprint(ctx, tx, v.VideoID, v.ChannelID, "api_discovery", title, false, nil); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("discovery: save fingerprint for %s: %w", v.VideoID, err)
+		publishedAt = d.PublishedAt
+		if d.ThumbnailURL != "" {
+			thumbnail = d.ThumbnailURL
 		}
-		if err := e.upsertTransientMetadata(ctx, tx, v.VideoID, title, storedChannelName, description, duration, thumbnail, publishedAt, runStart); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("discovery: save metadata for %s: %w", v.VideoID, err)
-		}
-		if err := e.upsertChannel(ctx, tx, v.ChannelID, channelName, runStart, v.EnumerationComplete); err != nil {
-			_ = tx.Rollback()
-			return fmt.Errorf("discovery: update channel %s: %w", v.ChannelID, err)
-		}
-
-		if err := tx.Commit(); err != nil {
-			return fmt.Errorf("discovery: commit video %s: %w", v.VideoID, err)
-		}
+	}
+	if !titleKnown {
+		return nil
+	}
+	if _, err := duplicate.SaveFingerprint(ctx, tx, v.VideoID, v.ChannelID, "api_discovery", title, false, nil); err != nil {
+		return fmt.Errorf("discovery: save fingerprint for %s: %w", v.VideoID, err)
+	}
+	if err := e.upsertTransientMetadata(ctx, tx, v.VideoID, title, storedChannelName, description, duration, thumbnail, publishedAt, runStart); err != nil {
+		return fmt.Errorf("discovery: save metadata for %s: %w", v.VideoID, err)
 	}
 	return nil
 }
@@ -834,19 +1223,6 @@ func (e *Engine) channelWatermark(ctx context.Context, channelID string) (*time.
 		return &t.Time, nil
 	}
 	return nil, nil
-}
-
-func (e *Engine) videoExists(ctx context.Context, videoID string) (bool, error) {
-	var id int64
-	err := e.db.QueryRowContext(ctx,
-		`SELECT id FROM video WHERE video_id = ?;`, videoID).Scan(&id)
-	if err == sql.ErrNoRows {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return true, nil
 }
 
 // upsertTransientMetadata stores the Store A row. A nil channel name,
@@ -901,19 +1277,21 @@ func (e *Engine) upsertTransientMetadata(ctx context.Context, tx *sql.Tx, videoI
 	return metadata.IndexTitleTx(ctx, tx, titlekey.NewFolder(), videoID, fetchedAt.UTC())
 }
 
-func (e *Engine) upsertChannel(ctx context.Context, tx *sql.Tx, channelID, channelName string, discoveredAt time.Time, enumerationComplete bool) error {
-	var watermark any
-	if enumerationComplete {
-		watermark = discoveredAt.UTC()
+// upsertChannel records one more discovered video for channelID. A nil name
+// keeps the stored one. It never sets the scan point: only a channel's last
+// page does (ARS-024 §5.2).
+func (e *Engine) upsertChannel(ctx context.Context, tx *sql.Tx, channelID string, name *string, discoveredAt time.Time) error {
+	var nameArg any
+	if name != nil {
+		nameArg = *name
 	}
 	_, err := tx.ExecContext(ctx,
-		`INSERT INTO channel (channel_id, channel_name, first_discovered_at, last_discovered_at, total_discovered)
-		 VALUES (?, ?, ?, ?, 1)
+		`INSERT INTO channel (channel_id, channel_name, first_discovered_at, total_discovered)
+		 VALUES (?, ?, ?, 1)
 		 ON CONFLICT(channel_id) DO UPDATE SET
 		  channel_name = COALESCE(excluded.channel_name, channel.channel_name),
-		  last_discovered_at = COALESCE(excluded.last_discovered_at, channel.last_discovered_at),
 		  total_discovered = channel.total_discovered + 1;`,
-		channelID, channelName, discoveredAt.UTC(), watermark,
+		channelID, nameArg, discoveredAt.UTC(),
 	)
 	return err
 }

@@ -226,3 +226,45 @@ func TestFailRunWithScanOutcomeSetsItInTheSameUpdate(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, ScanOutcomeCutShort, *r.DiscoveryScanOutcome)
 }
+
+// ARS-024 §4.2: transient rows repeat, carry a vetted reason or NULL, do not
+// mark the channel as already failed, and appear in the run's list but not in
+// the permanent-only list.
+func TestRecordTransientSourceFailure(t *testing.T) {
+	ctx := context.Background()
+	s := newStore(t)
+	run, err := insertRunSQL(t, s, "manual", "running", nil, nil)
+	require.NoError(t, err)
+	at := time.Date(2026, 12, 11, 1, 0, 0, 0, time.UTC)
+	s503 := 503
+	write := func(status *int, reason string) {
+		tx, err := s.db.Begin()
+		require.NoError(t, err)
+		require.NoError(t, RecordTransientSourceFailureTx(ctx, tx, run, srcChan('T'), at, status, reason))
+		require.NoError(t, tx.Commit())
+	}
+	write(nil, "")
+	write(&s503, "backendError")
+	write(&s503, "not a vetted reason")
+
+	page, err := s.ListSourceFailures(ctx, SourceFailureQuery{RunID: run, Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, page.Items, 3)
+	require.Equal(t, "transient", page.Items[0].Category)
+	require.Nil(t, page.Items[0].Reason)
+	require.Equal(t, "backendError", *page.Items[1].Reason)
+	require.Equal(t, 503, *page.Items[1].HTTPStatus)
+	require.Nil(t, page.Items[2].HTTPStatus)
+
+	perm, err := PermanentSourceFailureChannels(ctx, s.db, run)
+	require.NoError(t, err)
+	require.Empty(t, perm)
+	only, err := s.ListSourceFailures(ctx, SourceFailureQuery{PermanentOnly: true, Limit: 10})
+	require.NoError(t, err)
+	require.Empty(t, only.Items)
+
+	tx, err := s.db.Begin()
+	require.NoError(t, err)
+	require.Error(t, RecordTransientSourceFailureTx(ctx, tx, run, "bad", at, nil, ""))
+	require.NoError(t, tx.Rollback())
+}
