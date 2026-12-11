@@ -7,6 +7,7 @@ import { YuStage } from '../components/ui'
 import { Yu } from './Yu'
 import { YuLooksSettings } from './YuLooksSettings'
 import { todaysLook } from './wardrobe'
+import { propBoxes } from './stageLayout'
 import { moods } from './mood'
 import { outfits } from './calendar'
 import { setYuPrefs } from './prefs'
@@ -524,6 +525,10 @@ describe('Lively, Cozy and Still on the stage (design §7, §8)', () => {
       // Lively is still visible: the outfit and scene move more.
       expect(svg()).toHaveClass('yu--lively')
       unmount()
+      // Settings' wrench turn belongs to Ready only.
+      const ws = renderStage(<YuStage mood={mood} prop="workshop" greet={false} />)
+      expect(watch(30_000, 500).size, `${mood} in the workshop`).toBe(0)
+      ws.unmount()
     }
     setYuPrefs({ motion: 'cozy' })
     renderStage(<YuStage mood="ready" greet={false} />)
@@ -881,6 +886,47 @@ describe("Yu's workshop on Settings (design §7 workshop props, §8)", () => {
       if (extras) expect(extras.compareDocumentPosition(ws) & Node.DOCUMENT_POSITION_FOLLOWING, mood).toBeTruthy()
       unmount()
     }
+  })
+
+  it("the model's wrench boxes match the drawn wrench (head, handle and ring with their ink outline)", () => {
+    const { container } = render(<Yu mood="ready" prop="workshop" />)
+    const outline = container.querySelector('.yu-wrench path')!
+    const ring = container.querySelector('.yu-wrench circle')!
+    const n = outline.getAttribute('d')!.match(/-?[\d.]+/g)!.map(Number)
+    // M x0 y0 L x1 y1 M ax ay a r r 0 1 0 dx dy
+    const [x0, y0, x1, y1, ax, ay, r, , , , , dx, dy] = n
+    const half = Number(outline.getAttribute('stroke-width')) / 2
+    // The open-jaw arc: large arc, counter-clockwise, from (ax, ay) to (bx, by).
+    const [bx, by] = [ax + dx, ay + dy]
+    const [mx, my, d] = [(ax + bx) / 2, (ay + by) / 2, Math.hypot(dx, dy)]
+    const h = Math.sqrt(r * r - (d * d) / 4)
+    const centres = [[mx - (h * dy) / d, my + (h * dx) / d], [mx + (h * dy) / d, my - (h * dx) / d]]
+    const pts: number[][] = []
+    for (const [cx, cy] of centres) {
+      const a1 = Math.atan2(ay - cy, ax - cx)
+      let span = a1 - Math.atan2(by - cy, bx - cx)
+      while (span < 0) span += 2 * Math.PI
+      if (span <= Math.PI) continue
+      for (let i = 0; i <= 200; i++) pts.push([cx + r * Math.cos(a1 - (span * i) / 200), cy + r * Math.sin(a1 - (span * i) / 200)])
+    }
+    const extent = (ps: number[][], pad: number) => ({
+      x: Math.min(...ps.map((p) => p[0])) - pad,
+      y: Math.min(...ps.map((p) => p[1])) - pad,
+      r: Math.max(...ps.map((p) => p[0])) + pad,
+      b: Math.max(...ps.map((p) => p[1])) + pad,
+    })
+    const [cx, cy, rr] = ['cx', 'cy', 'r'].map((a) => Number(ring.getAttribute(a)))
+    const ringPad = rr + Number(ring.getAttribute('stroke-width')) / 2
+    const headE = extent(pts, half)
+    const handleE = extent([[x0, y0], [x1, y1]], half)
+    const handleWithRing = { x: Math.min(handleE.x, cx - ringPad), y: handleE.y, r: handleE.r, b: Math.max(handleE.b, cy + ringPad) }
+    const [head, handle] = propBoxes('workshop')
+    const near = (box: { x: number; y: number; w: number; h: number }, e: typeof headE, what: string) => {
+      for (const [k, got, want] of [['x', box.x, e.x], ['y', box.y, e.y], ['right', box.x + box.w, e.r], ['bottom', box.y + box.h, e.b]] as const)
+        expect(Math.abs(got - want), `${what} ${k}: model ${got} drawing ${want.toFixed(2)}`).toBeLessThanOrEqual(0.6)
+    }
+    near(head, headE, 'head')
+    near(handle, handleWithRing, 'handle')
   })
 
   it('Lively adds a wrench turn to Ready on Settings only', () => {
