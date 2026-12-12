@@ -525,3 +525,16 @@ func TestWriterWaitSharedContextDeadlineIsNotABound(t *testing.T) {
 		assert.Equal(t, "deadline", recs[0].attrs["cause"].String(), "run %d", i)
 	}
 }
+
+// The helper's pauses must equal SQLite's own busy-handler back-off, so
+// helper writers compete for a freed lock on the same terms as writers still
+// waiting in SQLite's handler (ADR-046; ADR-048 relies on it). This is
+// sqliteDefaultBusyCallback's delays[] in modernc.org/sqlite v1.58.0
+// (lib/sqlite.go, _delays): the last value repeats for every later pause.
+func TestWriterPausesMatchSQLiteBusyBackoff(t *testing.T) {
+	sqliteDelaysMS := []int64{1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50, 100}
+	for i := range 40 {
+		want := sqliteDelaysMS[min(i, len(sqliteDelaysMS)-1)]
+		assert.Equal(t, time.Duration(want)*time.Millisecond, store.WriterPause(i), "pause %d", i)
+	}
+}

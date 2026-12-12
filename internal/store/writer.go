@@ -39,6 +39,14 @@ var writerPauses = [...]time.Duration{
 
 const writerPauseCap = 100 * time.Millisecond
 
+// writerPause is the pause after the (i+1)th contended attempt.
+func writerPause(i int) time.Duration {
+	if i < len(writerPauses) {
+		return writerPauses[i]
+	}
+	return writerPauseCap
+}
+
 // writerRestoreFault, when set by a test, makes every busy_timeout restore fail.
 var writerRestoreFault func() error
 
@@ -193,10 +201,7 @@ func (a *writerAcquisition) run(db *sql.DB) (*sql.Conn, time.Duration, error) {
 			return nil, a.waited(), a.finish(a.outcome(fmt.Errorf("take write lock: %w", err)))
 		}
 		a.lastBusy = err
-		pause := writerPauseCap
-		if i < len(writerPauses) {
-			pause = writerPauses[i]
-		}
+		pause := writerPause(i)
 		if rem := time.Until(a.deadline()); rem < pause {
 			pause = max(rem, 0)
 		}
