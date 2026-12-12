@@ -10,9 +10,15 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+- **Docker and OAuth safety:** [Deploying YuHaul](/docs/user-docs/deployment.md) requires Docker Engine 28.0.0 or later for its loopback example, explains its callback and login limits, and clarifies that the client secret is also used for token refresh.
+- **Installation and deployment integration:** Preserved private no-overwrite Secret creation, callback recovery and the Docker example while updating installation links for the optional gateway deployment guide.
+
 - **Installation and Google setup:** Clarified private Secret creation, callback correction and the local-only release-image Docker example. Added the [installation guide](/docs/user-docs/installation.md) for the released v1.17.0 deployment, and linked it from the deployment guide and README.
 
 - **Santa stage:** [Using YuHaul](/docs/user-docs/user-guide.md) describes the December 24–25 stage, its phone layout and the unchanged Christmas postcard outfit.
+- **Gateway verification:** [Deploying YuHaul](/docs/user-docs/deployment.md) accepts a gateway's documented unauthenticated response, including a plain API `401`, while requiring evidence that the request did not reach YuHaul.
+- **Deployment verification:** [Deploying YuHaul](/docs/user-docs/deployment.md) adds gateway-neutral pre-exposure checks, clarifies the cross-origin guard and published image platform, and the README points to the protected deployment path before credentials are provisioned.
+- **Deployment guide:** [Deploying YuHaul](/docs/user-docs/deployment.md) now leads with operator-provided login and HTTPS, a Kubernetes walkthrough, and Traefik as an optional example. It distinguishes YouTube authorization and links to the ingress contract and upgrade instructions.
 - **Board outcome navigation and touch target:** [Using YuHaul](/docs/user-docs/user-guide.md) explains which Haul filter the row opens and the desktop No entry link, and its introduction no longer claims the guide is limited to `v1.12.0`. The desktop Board image shows the current link; the phone outcome link has at least a 24 px touch target without adding row height.
 - **WP1 release evidence:** Removed the expired timing gate procedure from the upgrade notes while retaining the measurement and migration recovery limits.
 
