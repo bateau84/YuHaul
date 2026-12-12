@@ -90,8 +90,10 @@ func TestFrameProtectionOnEveryResponse(t *testing.T) {
 	}
 }
 
-// TestNoOtherCodeReplacesFrameHeaders enforces ADR-051's "add, never Set":
-// only the wrapper may Set these headers, or it would replace the frame rule.
+// TestNoOtherCodeReplacesFrameHeaders enforces ADR-051: only the wrapper may
+// touch these headers. Any mention elsewhere (Set, Del, a direct map write, a
+// constant holding the name, any letter case) could replace or remove the
+// frame rule, so the scan fails on a case-insensitive mention of either name.
 func TestNoOtherCodeReplacesFrameHeaders(t *testing.T) {
 	root := filepath.Join("..", "..")
 	wrapper := filepath.Join(root, "cmd", "server", "frame_protection.go")
@@ -115,14 +117,15 @@ func TestNoOtherCodeReplacesFrameHeaders(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		for _, needle := range []string{`Set("Content-Security-Policy"`, `Set("X-Frame-Options"`} {
-			if strings.Contains(string(src), needle) {
-				offenders = append(offenders, path+": "+needle)
+		lower := strings.ToLower(string(src))
+		for _, name := range []string{"content-security-policy", "x-frame-options"} {
+			if strings.Contains(lower, name) {
+				offenders = append(offenders, path+": "+name)
 			}
 		}
 		return nil
 	})
 	require.NoError(t, err)
 	require.Greater(t, scanned, 100, "the scan must cover the module's Go files")
-	require.Empty(t, offenders, "use Header().Add for a further CSP; Set replaces the frame rule (ADR-051)")
+	require.Empty(t, offenders, "only cmd/server/frame_protection.go may name these headers; add a further CSP there with Header().Add (ADR-051)")
 }
