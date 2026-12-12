@@ -273,9 +273,10 @@ func TestRunChunkedReportsPacerStats(t *testing.T) {
 func TestRunChunkedHoldsTheTurnAcrossTheGap(t *testing.T) {
 	src, schema := seedRows(t, 4)
 	dest, conn := pacedDest(t)
-	old := store.MinWriteGap
-	store.MinWriteGap = 500 * time.Millisecond
-	t.Cleanup(func() { store.MinWriteGap = old })
+	// Both gap lengths: a first hold over OverLimitHold picks the long gap.
+	oldMin, oldLong := store.MinWriteGap, store.LongWriteGap
+	store.MinWriteGap, store.LongWriteGap = 500*time.Millisecond, 500*time.Millisecond
+	t.Cleanup(func() { store.MinWriteGap, store.LongWriteGap = oldMin, oldLong })
 
 	done := make(chan error, 1)
 	go func() {

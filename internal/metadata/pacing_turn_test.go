@@ -13,12 +13,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// setMinGap forces MinWriteGap for one test.
-func setMinGap(t *testing.T, d time.Duration) {
+// setGaps forces both gap lengths for one test, so the gap is d whether or
+// not the last hold was over OverLimitHold (a slow first hold would otherwise
+// pick the 110 ms long gap and leave the turn check little margin).
+func setGaps(t *testing.T, d time.Duration) {
 	t.Helper()
-	old := store.MinWriteGap
-	store.MinWriteGap = d
-	t.Cleanup(func() { store.MinWriteGap = old })
+	oldMin, oldLong := store.MinWriteGap, store.LongWriteGap
+	store.MinWriteGap, store.LongWriteGap = d, d
+	t.Cleanup(func() { store.MinWriteGap, store.LongWriteGap = oldMin, oldLong })
 }
 
 // pacedLoops are the search-index write loops, each set up to need at least
@@ -72,7 +74,7 @@ func TestPacedLoopsHoldTheTurnAcrossTheGap(t *testing.T) {
 	for _, loop := range pacedLoops() {
 		t.Run(loop.name, func(t *testing.T) {
 			run := loop.setup(t)
-			setMinGap(t, 500*time.Millisecond)
+			setGaps(t, 500*time.Millisecond)
 			firstCommit := make(chan struct{})
 			commits := 0
 			metadata.SetTestHooks(t, metadata.TestHooks{Commit: func(ctx context.Context, c *sql.Conn) error {
