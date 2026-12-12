@@ -143,6 +143,60 @@ const rowText = (table: HTMLElement, name: RegExp) =>
   within(table).getByRole('rowheader', { name }).closest('tr')!.textContent
 
 describe('Departures board', () => {
+  it.each(['pending', 'failed'] as const)('does not claim all quiet when the finished haul read is %s', async (state) => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, run_type: 'dry_run' }, quota: { ...overview.quota, remaining: 100 }, schedule_status: null })
+    if (state === 'pending') listRuns.mockReturnValue(new Promise(() => {}))
+    else listRuns.mockRejectedValue(new Error('down'))
+    setMotion('still')
+    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'still', chattiness: 'chatty' }))
+    renderBoard()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    if (state === 'failed') await screen.findByText('The latest production haul could not be read.')
+    expect(within(stage).getByText('Yu · ready')).toBeInTheDocument()
+    expect(stage.querySelectorAll('.ui-bubble__text')).toHaveLength(0)
+  })
+
+  it.each(['pending', 'failed'] as const)('keeps known schedule information when the finished haul read is %s', async (state) => {
+    const schedule = { state: 'off', enabled: false, next_run_at: null, zone: { source: 'saved' as const, name: 'UTC', utc_offset_seconds: 0 } }
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, run_type: 'dry_run' }, quota: { ...overview.quota, remaining: 100 }, schedule_status: schedule })
+    if (state === 'pending') listRuns.mockReturnValue(new Promise(() => {}))
+    else listRuns.mockRejectedValue(new Error('down'))
+    setMotion('still')
+    renderBoard()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    if (state === 'failed') await screen.findByText('The latest production haul could not be read.')
+    expect(within(stage).getByText('Scheduling is off.')).toBeInTheDocument()
+  })
+
+  it('restores ready or proud speech when the finished haul is known', async () => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, run_type: 'dry_run' }, quota: { ...overview.quota, remaining: 100 }, schedule_status: null })
+    listRuns.mockResolvedValue([])
+    setMotion('still')
+    const first = renderBoard()
+    expect(await screen.findByText('All quiet.')).toBeInTheDocument()
+    first.unmount()
+    listRuns.mockResolvedValue([run])
+    renderBoard()
+    expect(await screen.findByText('I delivered 3 videos in haul 42.')).toBeInTheDocument()
+  })
+
+  it('keeps higher-priority error speech when the finished haul read fails', async () => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, run_type: 'dry_run' }, error_count: 1, quota: { ...overview.quota, remaining: 100 } })
+    listRuns.mockRejectedValue(new Error('down'))
+    setMotion('still')
+    renderBoard()
+    expect(await screen.findByText('1 thing went wrong and is waiting in Errors.')).toBeInTheDocument()
+  })
+
+  it('uses the known haul count for Proud even if its video read is pending', async () => {
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 100 } })
+    getRunVideos.mockReturnValue(new Promise(() => {}))
+    setMotion('still')
+    renderBoard()
+    expect(await screen.findByText('I delivered 3 videos in haul 42.')).toBeInTheDocument()
+    expect(screen.getByText('Loading delivered videos…')).toBeInTheDocument()
+  })
+
   it('releases routes and deliveries independently of optional reads', async () => {
     getRouteMatchRates.mockReturnValue(new Promise(() => {}))
     getAccountStatus.mockReturnValue(new Promise(() => {}))

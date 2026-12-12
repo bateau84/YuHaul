@@ -235,6 +235,7 @@ function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, a
       bubbles={boardBubbles(mood, {
         runId: mood === 'proud' ? boardRun?.id : mood === 'stuck' && resumeRunId !== undefined ? resumeRunId : overview?.last_run?.id,
         deliveredCount: mood === 'proud' ? boardRun?.videos_accepted : undefined,
+        proudInputUnknown: boardRun === undefined,
         phaseLabel: phaseLabel(overview?.last_run?.current_phase),
         deferredCount: overview?.deferred_count,
         quotaResetTime: clock(overview?.quota.reset_at),
