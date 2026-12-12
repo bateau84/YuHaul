@@ -59,18 +59,18 @@ func BeginWriterTx(waitCtx, txCtx context.Context, db *sql.DB, w WriterWait) (*s
 	var tx *sql.Tx
 	a := writerAcquisition{
 		waitCtx: waitCtx, txCtx: txCtx, w: w,
-		attempt: func(conn *sql.Conn) error {
+		attempt: func(conn *sql.Conn) (error, error) {
 			t, err := conn.BeginTx(txCtx, nil)
 			if err != nil {
-				return err
+				return err, nil
 			}
 			// `run` exists from migration 001; its triggers name other
 			// columns, so this statement takes the write lock and fires none.
 			if _, err := t.ExecContext(context.WithoutCancel(waitCtx), `UPDATE run SET id = id WHERE 0`); err != nil {
-				return errors.Join(err, closeAttemptTx(t))
+				return err, closeAttemptTx(t)
 			}
 			tx = t
-			return nil
+			return nil, nil
 		},
 		release: func(*sql.Conn) error { return closeAttemptTx(tx) },
 	}
@@ -95,12 +95,12 @@ func BeginWriterTx(waitCtx, txCtx context.Context, db *sql.DB, w WriterWait) (*s
 func BeginImmediate(ctx context.Context, db *sql.DB, w WriterWait) (*sql.Conn, time.Duration, error) {
 	a := writerAcquisition{
 		waitCtx: ctx, w: w,
-		attempt: func(conn *sql.Conn) error {
+		attempt: func(conn *sql.Conn) (error, error) {
 			_, err := conn.ExecContext(context.WithoutCancel(ctx), `BEGIN IMMEDIATE`)
 			if err != nil {
-				return errors.Join(err, rollbackConn(ctx, conn))
+				return err, rollbackConn(ctx, conn)
 			}
-			return nil
+			return nil, nil
 		},
 		release: func(conn *sql.Conn) error { return rollbackConn(ctx, conn) },
 	}
@@ -129,8 +129,8 @@ type writerAcquisition struct {
 	waitCtx context.Context
 	txCtx   context.Context // nil for BeginImmediate
 	w       WriterWait
-	attempt func(*sql.Conn) error // takes the lock; on failure leaves no transaction open
-	release func(*sql.Conn) error // ends a held transaction
+	attempt func(*sql.Conn) (error, error) // attempt error and separate cleanup error
+	release func(*sql.Conn) error          // ends a held transaction
 
 	start    time.Time
 	bound    time.Time // zero when there is no bound deadline
@@ -192,7 +192,15 @@ func (a *writerAcquisition) run(db *sql.DB) (*sql.Conn, time.Duration, error) {
 			return nil, a.waited(), a.finish(err)
 		}
 		a.attempts++
-		err := a.attempt(conn)
+		err, cleanupErr := a.attempt(conn)
+		if isBusy(err) {
+			a.lastBusy = err
+		}
+		if cleanupErr != nil {
+			a.cleanupWarn(cleanupErr)
+			a.discard(conn)
+			return nil, a.waited(), a.finish(a.outcome(fmt.Errorf("take write lock: %w", err)))
+		}
 		if err == nil {
 			break
 		}
@@ -200,7 +208,6 @@ func (a *writerAcquisition) run(db *sql.DB) (*sql.Conn, time.Duration, error) {
 			a.cleanup(conn, false)
 			return nil, a.waited(), a.finish(a.outcome(fmt.Errorf("take write lock: %w", err)))
 		}
-		a.lastBusy = err
 		pause := writerPause(i)
 		if rem := time.Until(a.deadline()); rem < pause {
 			pause = max(rem, 0)
