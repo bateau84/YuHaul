@@ -538,3 +538,15 @@ func TestWriterPausesMatchSQLiteBusyBackoff(t *testing.T) {
 		assert.Equal(t, time.Duration(want)*time.Millisecond, store.WriterPause(i), "pause %d", i)
 	}
 }
+
+// The pacer tests (ADR-048) model waiters with busyDelays; they must keep
+// using the same schedule as the writer helper.
+func TestWritePacerBusyDelaysEqualWriterPauses(t *testing.T) {
+	for i := range len(busyDelays) + 5 {
+		want := 100 * time.Millisecond
+		if i < len(busyDelays) {
+			want = busyDelays[i] * time.Millisecond
+		}
+		assert.Equal(t, want, store.WriterPause(i), "pause %d", i)
+	}
+}
