@@ -3,12 +3,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { useState } from 'react'
 import { Yu } from './Yu'
 import { YuLooksSettings } from './YuLooksSettings'
 import { YuStage } from '../components/ui'
-import { defaultYuPrefs, setYuPrefs } from './prefs'
+import { defaultYuPrefs, setYuPrefs, useYuPrefs } from './prefs'
 import { moods } from './mood'
-import { outfits } from './calendar'
+import { outfits, stageOutfitForDate } from './calendar'
+import { previewStageProps, todaysLook } from './wardrobe'
 import { intersects, propBoxes, shelfSlot, yuLooks, yuProps } from './stageLayout'
 
 const NIGHT = { sky: 'night', lightNight: false } as const
@@ -123,6 +125,56 @@ describe('the TV cart drawing', () => {
     expect(container.querySelector('[data-headlights]')).not.toBeNull()
     expect(container.querySelectorAll('.yu-wheel')).toHaveLength(2)
     expect(container.querySelector('g[data-prop="workshop"] [data-toolbox]')).not.toBeNull()
+  })
+})
+
+describe('Santa costume', () => {
+  it('dresses both looks without replacing the mood face or TV controls', () => {
+    for (const look of ['tv-cart', 'classic'] as const) {
+      for (const mood of moods) {
+        const { container, unmount } = render(<Yu mood={mood} look={look} outfit="santa" motion="still" />)
+        expect(container.querySelector('[data-outfit="santa"]')).not.toBeNull()
+        expect(container.querySelector('[data-santa-coat]')).not.toBeNull()
+        expect(container.querySelector('[data-santa-hat]')).not.toBeNull()
+        expect(container.querySelector(`[data-face="${mood}"]`)).not.toBeNull()
+        if (look === 'tv-cart') {
+          const coat = container.querySelector('[data-santa-coat]')!
+          const knobs = container.querySelectorAll('[data-knob]')
+          expect(knobs).toHaveLength(2)
+          for (const knob of knobs) expect(coat.compareDocumentPosition(knob) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        }
+        unmount()
+      }
+    }
+  })
+
+  it('composes the real seasonal switch and wardrobe overrides with the selector', () => {
+    function Preview({ date }: { date: Date }) {
+      const prefs = useYuPrefs()
+      const [preview, setPreview] = useState(todaysLook)
+      const { previewOutfit } = previewStageProps(preview)
+      const outfit = stageOutfitForDate(date, prefs.seasonalOutfits, previewOutfit)
+      return <>
+        <Yu mood="out-of-fuel" outfit={outfit} />
+        <YuLooksSettings preview={preview} onPreviewChange={setPreview} />
+      </>
+    }
+    const { container, rerender } = render(<MemoryRouter><Preview date={new Date(2026, 11, 24, 12)} /></MemoryRouter>)
+    const drawing = () => container.querySelector('svg.yu')!
+    expect(drawing()).toHaveAttribute('data-outfit', 'santa')
+    fireEvent.click(screen.getByRole('switch', { name: 'Seasonal outfits' }))
+    expect(drawing()).toHaveAttribute('data-outfit', 'none')
+    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'spring' } })
+    expect(drawing()).toHaveAttribute('data-outfit', 'spring')
+    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'none' } })
+    expect(drawing()).toHaveAttribute('data-outfit', 'none')
+    fireEvent.change(screen.getByLabelText('Preview outfit'), { target: { value: 'today' } })
+    fireEvent.click(screen.getByRole('switch', { name: 'Seasonal outfits' }))
+    expect(drawing()).toHaveAttribute('data-outfit', 'santa')
+    fireEvent.change(screen.getByLabelText('Preview sky'), { target: { value: 'night' } })
+    expect(drawing()).toHaveAttribute('data-outfit', 'santa')
+    rerender(<MemoryRouter><Preview date={new Date(2026, 11, 26, 12)} /></MemoryRouter>)
+    expect(drawing()).toHaveAttribute('data-outfit', 'christmas')
   })
 })
 

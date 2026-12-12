@@ -10,6 +10,7 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+- **Santa stage:** [Using YuHaul](/docs/user-docs/user-guide.md) describes the December 24–25 stage, its phone layout and the unchanged Christmas postcard outfit.
 - **Board outcome navigation and touch target:** [Using YuHaul](/docs/user-docs/user-guide.md) explains which Haul filter the row opens and the desktop No entry link, and its introduction no longer claims the guide is limited to `v1.12.0`. The desktop Board image shows the current link; the phone outcome link has at least a 24 px touch target without adding row height.
 - **WP1 release evidence:** Removed the expired timing gate procedure from the upgrade notes while retaining the measurement and migration recovery limits.
 

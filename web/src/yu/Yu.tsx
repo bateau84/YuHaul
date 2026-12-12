@@ -4,7 +4,7 @@
 // Purely decorative: always aria-hidden. Outfits and props never cover eyes
 // or mouth.
 import type { ReactNode } from 'react'
-import type { Outfit } from './calendar'
+import type { Outfit, StageOutfit } from './calendar'
 import type { Flourish } from './flourish'
 import type { Mood } from './mood'
 import { EXTRA, INK, WITCH } from './palette'
@@ -17,7 +17,7 @@ export type { YuProp }
 
 export interface YuProps {
   mood: Mood
-  outfit?: Outfit | null
+  outfit?: StageOutfit | null
   prop?: YuProp | null
   // Rendered width in CSS px; height follows the 140 × 110 drawing.
   size?: number
@@ -327,6 +327,33 @@ const outfitLayers: Record<Exclude<Outfit, 'halloween'>, ReactNode> = {
   ),
 }
 
+// Draw the coat under the screen and controls so Yu's face and identity remain
+// legible while the suit covers the body, as in the approved study.
+function SantaCoat() {
+  return (
+    <g data-santa-coat>
+      <path d="M28 38 Q28 30 40 30 H100 Q112 30 112 38 V67 Q112 74 105 75 H35 Q28 74 28 67 Z" fill="#c1121f" />
+      <path d="M34 37 H106 M31 70 H109" stroke="#fffaf2" strokeWidth={4} />
+      <path d="M31 74 H109" stroke="#2b1a05" strokeWidth={4} />
+      <rect x={64} y={70} width={12} height={8} rx={1} fill="#f5c44b" stroke="#2b1a05" />
+      <rect x={67} y={72} width={6} height={4} fill="#2b1a05" />
+    </g>
+  )
+}
+
+function SantaHat() {
+  return (
+    <g data-outfit="santa" data-santa-hat>
+      <path d="M30 34 L72 7 L92 30 Z" fill="#d62828" />
+      <g className="yu-pom">
+        <path d="M72 7 Q91 5 98 19" stroke="#d62828" strokeWidth={10} fill="none" strokeLinecap="round" />
+        <circle cx={100} cy={21} r={7} fill="#fff" />
+      </g>
+      <rect x={26} y={26} width={70} height={10} rx={5} fill="#fff" transform="rotate(-8 60 30)" />
+    </g>
+  )
+}
+
 function RoofLights() {
   return (
     <g data-roof-lights>
@@ -516,13 +543,14 @@ function Cart({ prop, spin }: { prop: YuProp | null; spin: boolean }) {
 
 // The TV: orange casing, a darker base band, the screen (the face window) in
 // a dark bezel, a glare, two knobs and a speaker grille. No antennas.
-function TvSet({ c, mood, night, children }: { c: ReturnType<typeof bodyColours>; mood: Mood; night: boolean; children: ReactNode }) {
+function TvSet({ c, mood, night, coat, children }: { c: ReturnType<typeof bodyColours>; mood: Mood; night: boolean; coat?: ReactNode; children: ReactNode }) {
   const dim = mood === 'out-of-fuel'
   return (
     // Hauling tilts the TV as it rolls; Stuck leans it on its cart (§6.2).
     <g data-tv transform={mood === 'hauling' || mood === 'stuck' ? 'rotate(-3 70 76)' : undefined}>
       <rect x={26} y={28} width={88} height={48} rx={11} fill={c.body} />
       <rect x={26} y={68} width={88} height={8} rx={4} fill={c.bumper} />
+      {coat}
       {night && mood !== 'offline' && (
         <rect data-screen-glow x={32} y={34} width={76} height={40} rx={14} fill="none" stroke="#9fd8ff" strokeWidth={8} opacity={0.35} />
       )}
@@ -546,14 +574,14 @@ function TvSet({ c, mood, night, children }: { c: ReturnType<typeof bodyColours>
 
 // The body of either look with the shared face/outfit layer inside it. The
 // TV is the moving part on the cart; on Classic the van moves above its wheels.
-function Body({ shape, mood, night, prop, motionClass, children }: { shape: YuLook; mood: Mood; night: boolean; prop: YuProp | null; motionClass?: string; children: ReactNode }) {
+function Body({ shape, mood, night, prop, motionClass, coat, children }: { shape: YuLook; mood: Mood; night: boolean; prop: YuProp | null; motionClass?: string; coat?: ReactNode; children: ReactNode }) {
   const c = bodyColours(mood, night)
   if (shape === 'tv-cart') {
     return (
       <>
         <Cart prop={prop} spin={mood === 'hauling'} />
         <g className={motionClass}>
-          <TvSet c={c} mood={mood} night={night}>
+          <TvSet c={c} mood={mood} night={night} coat={coat}>
             {children}
           </TvSet>
         </g>
@@ -571,6 +599,7 @@ function Body({ shape, mood, night, prop, motionClass, children }: { shape: YuLo
         )}
         <rect x={24} y={30} width={92} height={56} rx={18} fill={c.body} />
         <rect x={24} y={74} width={92} height={12} rx={6} fill={c.bumper} />
+        {coat}
         <circle cx={34} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
         <circle cx={106} cy={80} r={3.5} fill={night && mood !== 'offline' ? '#fff3b0' : '#ffe2c2'} />
         <rect x={38} y={40} width={64} height={28} rx={11} fill={c.face} />
@@ -630,7 +659,7 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
     <>
       <Face mood={mood} />
       {/* The Halloween pumpkin stands in the scenery slot (§7); Yu wears the hat. */}
-      {outfit === 'halloween' ? <WitchHat /> : outfit && outfitLayers[outfit]}
+      {outfit === 'santa' ? <SantaHat /> : outfit === 'halloween' ? <WitchHat /> : outfit && outfitLayers[outfit]}
       {roofLights && <RoofLights />}
     </>
   )
@@ -653,7 +682,7 @@ export function Yu({ mood, outfit = null, prop = null, size = 120, motion = 'coz
       {/* In front of the mood extras: Hauling's speed lines pass behind the toolbox (§7). */}
       {prop && propLayer(prop, shape)}
       <g className="yu-actor">
-        <Body shape={shape} mood={mood} night={night} prop={prop} motionClass={bodyMotion[mood]}>
+        <Body shape={shape} mood={mood} night={night} prop={prop} motionClass={bodyMotion[mood]} coat={outfit === 'santa' ? <SantaCoat /> : undefined}>
           {dressed}
         </Body>
       </g>

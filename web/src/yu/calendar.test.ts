@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysToChristmasEve, isWinterSolstice, outfitForDate, westernEaster } from './calendar'
+import { daysToChristmasEve, isWinterSolstice, outfitForDate, stageOutfitForDate, westernEaster } from './calendar'
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day, 12, 0)
 const ymd = (x: Date) => [x.getFullYear(), x.getMonth() + 1, x.getDate()]
@@ -79,5 +79,23 @@ describe('solstice and the Christmas countdown', () => {
     expect(daysToChristmasEve(d(2026, 12, 23))).toBe(1)
     expect(daysToChristmasEve(d(2026, 12, 24))).toBeNull()
     expect(daysToChristmasEve(d(2026, 11, 30))).toBeNull()
+  })
+})
+
+describe('stage Santa selection', () => {
+  it('uses Santa only on 24–25 December when seasonal outfits are enabled', () => {
+    for (const day of [23, 24, 25, 26]) {
+      const date = d(2026, 12, day)
+      expect(stageOutfitForDate(date, true)).toBe(day === 24 || day === 25 ? 'santa' : 'christmas')
+      expect(stageOutfitForDate(date, false)).toBeNull()
+      expect(outfitForDate(date)).toBe('christmas') // postcard calendar remains ordinary Christmas
+    }
+    expect(stageOutfitForDate(d(2026, 12, 13), true)).toBe('lucia')
+    expect(stageOutfitForDate(d(2026, 12, 24), false, 'spring')).toBe('spring')
+    expect(stageOutfitForDate(d(2026, 12, 24), true, null)).toBeNull()
+    expect(stageOutfitForDate(new Date(2026, 11, 23, 23, 59), true)).toBe('christmas')
+    expect(stageOutfitForDate(new Date(2026, 11, 24, 0, 0), true)).toBe('santa')
+    expect(stageOutfitForDate(new Date(2026, 11, 25, 23, 59), true)).toBe('santa')
+    expect(stageOutfitForDate(new Date(2026, 11, 26, 0, 0), true)).toBe('christmas')
   })
 })
