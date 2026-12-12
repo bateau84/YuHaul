@@ -1,7 +1,7 @@
 ---
 type: decision
 title: ADR-051 — Deny Framing of YuHaul
-description: "Every response from the YuHaul server carries X-Frame-Options: DENY and Content-Security-Policy: frame-ancestors 'none', set by one wrapper around the root handler, so no page on another site can frame YuHaul and trick the owner into a same-origin click (clickjacking). Nothing frames YuHaul legitimately. No other CSP directive is added. A later full CSP must keep frame-ancestors 'none'."
+description: "Every response a YuHaul handler produces carries X-Frame-Options: DENY and Content-Security-Policy: frame-ancestors 'none', set by one wrapper around the root handler, so no page on another site can frame YuHaul and trick the owner into a same-origin click (clickjacking). Nothing frames YuHaul legitimately. No other CSP directive is added. A later full CSP must keep frame-ancestors 'none'."
 tags: [architecture, decision, security, clickjacking, http, headers]
 timestamp: 2026-12-12T00:00:00Z
 ---
@@ -10,7 +10,7 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## Decision
 
-`cmd/server` wraps its root handler in a small header wrapper. Before calling the next handler, it sets two headers on **every** response: SPA files, `index.html`, the API, the run event stream, error responses (404, ADR-050's 403) and redirects.
+`cmd/server` wraps its root handler in a small header wrapper. Before calling the next handler, it sets two headers on **every response a handler produces**: SPA files, `index.html`, the API, the run event stream, error responses (404, ADR-050's 403) and redirects. Errors that Go's HTTP server writes itself before any handler runs (for example `400 Bad Request` for a malformed request, `431` for oversized headers) do not carry them; they are plain-text, not pages that can carry a clickjacking target.
 
 ```
 X-Frame-Options: DENY
@@ -27,7 +27,7 @@ Content-Security-Policy: frame-ancestors 'none'
 
   Embedding YuHaul in a dashboard is not supported. If it is ever wanted, it needs its own decision, for example an exact `frame-ancestors` origin list from configuration.
 - **Order.** The wrapper is the outermost one, outside ADR-050's cross-origin protection, so its 403 refusals carry the headers too.
-- **Existing CSP.** The app sets none today. A later CSP must be **added** as its own header with `Header().Add`, never with `Set`, which would replace the frame rule. Browsers enforce every CSP header, so the frame rule still applies. Test 2 enforces this.
+- **Existing CSP.** The app sets none today. Only the wrapper (`cmd/server/frame_protection.go`) may name these headers. A later CSP goes there, **added** as its own header with `Header().Add`; `Set`, `Del` or a direct map write would replace or remove the frame rule. Browsers enforce every CSP header, so the frame rule still applies. Test 2 enforces this.
 
 **Example.** A hostile page puts `https://yuhaul.example` in an invisible `<iframe>` over a "Claim your prize" button. The browser receives `frame-ancestors 'none'` and refuses to render the frame. The owner's click hits nothing, and no haul starts.
 
@@ -48,6 +48,7 @@ YuHaul sends neither `X-Frame-Options` nor a CSP anywhere (search of the code, t
 
 - **Positive.** Closes the framing path. Together with ADR-050, a third-party page can no longer cause actions in YuHaul.
 - **Negative.** YuHaul cannot be embedded anywhere. Nothing does that today.
+- **Dev only.** Pages served by the Vite dev server are not frame-protected, because Vite serves `index.html` itself; the API it proxies is.
 
 ## Confirmation (tests, for the coder)
 
@@ -61,7 +62,7 @@ YuHaul sends neither `X-Frame-Options` nor a CSP anywhere (search of the code, t
    - the run event stream's headers;
    - an ADR-050 cross-site `POST` refused with 403;
    - the OAuth callback redirect.
-2. **No replacement.** A Go test scans the non-test `.go` files for `Set("Content-Security-Policy"` or `Set("X-Frame-Options"` outside the wrapper and fails if it finds any.
+2. **No replacement.** A Go test scans the non-test `.go` files outside the wrapper and fails on any case-insensitive mention of `Content-Security-Policy` or `X-Frame-Options`. That catches `Set`, `Del`, a direct map write and a constant holding the name.
 3. **Composition.** The real `cmd/server` root handler, started with a test web root, returns both headers on `/` and on `/api/version`.
 4. **Web.** The existing web tests and the dev server run unchanged.
 
