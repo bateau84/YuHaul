@@ -43,6 +43,12 @@ func openDestDB(t *testing.T) *sql.DB {
 func openDestDBFile(t *testing.T) (*sql.DB, string) {
 	t.Helper()
 	pinPacing(t, time.Hour)
+	return newDestDBFile(t)
+}
+
+// newDestDBFile is openDestDBFile without pinning the pacing.
+func newDestDBFile(t *testing.T) (*sql.DB, string) {
+	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "dest.db")
 	db, err := sql.Open("sqlite", path)

@@ -196,6 +196,12 @@ type Progress struct {
 	// nil for intermediate snapshots and when a terminal state cannot read the
 	// destination (ARS-002 failed-state semantics).
 	TotalCorpusSize *int64
+
+	// Pacing is the write pacer's counters for this run so far (ADR-048):
+	// transactions, the longest measured hold, holds over the limit, long
+	// gaps, and transactions at the minimum size still over the target.
+	// Callers log them; the importer does not log.
+	Pacing store.PacerStats
 }
 
 // snapshot returns a copy whose reason map cannot alias the live import state.
@@ -368,36 +374,51 @@ func (i *Importer) RunChunked(ctx context.Context, schema *SourceSchema, report 
 	}
 	pending := readChunk(make([]sourceEntry, 0, min(i.chunkSize, 1024)))
 	next := make([]sourceEntry, 0, min(i.chunkSize, 1024))
+	// pacedChunk commits pending and, unless it was the last chunk, leaves the
+	// gap, all under the pacing turn. The turn is released by defer, so a
+	// panic cannot leave the process-wide turn held. committed says whether
+	// pending committed; commitErr is a commit failure and stopErr a lock or
+	// gap cancellation.
+	pacedChunk := func() (committed bool, commitErr, stopErr error) {
+		if err := store.PacingTurn.Lock(ctx); err != nil {
+			return false, nil, err
+		}
+		defer store.PacingTurn.Unlock()
+		work, commit, err := i.commitChunk(ctx, pending, &p)
+		if err != nil {
+			return false, err, nil
+		}
+		pacer.Committed(work, commit)
+		next = readChunk(next)
+		if len(next) > 0 {
+			stopErr = pacer.Gap(ctx)
+		}
+		p.Pacing = pacer.Stats()
+		return true, nil, stopErr
+	}
 	for len(pending) > 0 {
 		if cErr := ctx.Err(); cErr != nil {
 			return i.cancelledResult(p, ctx, cErr)
 		}
-		if err := store.PacingTurn.Lock(ctx); err != nil {
-			return i.cancelledResult(p, ctx, err)
-		}
-		work, commit, err := i.commitChunk(ctx, pending, &p)
-		if err != nil {
-			store.PacingTurn.Unlock()
+		committed, commitErr, stopErr := pacedChunk()
+		if commitErr != nil {
 			if cErr := ctx.Err(); cErr != nil {
 				return i.cancelledResult(p, ctx, cErr)
 			}
 			_ = i.attachCorpusSize(&p, ctx)
-			return p, err
+			return p, commitErr
 		}
-		pacer.Committed(work, commit)
-		next = readChunk(next)
-		var gapErr error
-		if len(next) > 0 {
-			gapErr = pacer.Gap(ctx)
+		if !committed {
+			// Cancelled while waiting for the turn: nothing new to report.
+			return i.cancelledResult(p, ctx, stopErr)
 		}
-		store.PacingTurn.Unlock()
 		// The report runs outside the turn: it is the caller's code and may
 		// block, and the turn is process-wide.
 		if report != nil {
 			report(p.snapshot())
 		}
-		if gapErr != nil {
-			return i.cancelledResult(p, ctx, gapErr)
+		if stopErr != nil {
+			return i.cancelledResult(p, ctx, stopErr)
 		}
 		pending, next = next, pending
 	}
@@ -525,8 +546,9 @@ type sourceEntry struct {
 //
 // It returns the chunk's two measures for the pacer (ADR-048): work, from
 // BeginTx to just before Commit, and commit, the duration of Commit alone.
-// BeginTx is deferred, so work overstates the hold by the reads before the
-// first write; that errs toward smaller chunks.
+// BeginTx is deferred, so work is not only the hold: it also includes the
+// reads before the first write and the wait for the write lock at that first
+// write. Both only overstate the hold, which errs toward smaller chunks.
 func (i *Importer) commitChunk(ctx context.Context, chunk []sourceEntry, p *Progress) (work, commit time.Duration, err error) {
 	began := time.Now()
 	tx, err := i.dest.BeginTx(ctx, nil)

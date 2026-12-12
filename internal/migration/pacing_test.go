@@ -48,10 +48,10 @@ func pacedDest(t *testing.T) (importer *sql.DB, competitor *sql.Conn) {
 	return importer, competitor
 }
 
-// rival counts what a competing writer saw: importer commits and its own wins.
+// rival counts a competing writer's wins.
 type rival struct {
-	wins, commits atomic.Int64
-	stop          func()
+	wins atomic.Int64
+	stop func()
 }
 
 // competitor tries to take the write lock once in each gap of the importer.
@@ -91,7 +91,6 @@ func competitor(t *testing.T, conn *sql.Conn, onWin func()) *rival {
 			if v == seen {
 				continue // no new commit yet
 			}
-			r.commits.Add(v - seen)
 			seen = v
 			// The importer just committed: try once, inside the gap.
 			time.Sleep(store.MinWriteGap / 2)
@@ -125,22 +124,21 @@ func TestRunChunkedGapLetsAnotherWriterIn(t *testing.T) {
 
 	imp := migration.NewImporterWithChunkSize(src, dest, "batch-gap", chunk)
 	p, err := imp.RunChunked(context.Background(), schema, nil)
-	// The importer's last commit is its success marker, after which the lock
-	// stays free; wait until the competitor has seen it.
-	require.Eventually(t, func() bool { return r.commits.Load() >= int64(chunks+1) }, 5*time.Second, time.Millisecond)
-	require.Eventually(t, func() bool { return r.wins.Load() >= r.commits.Load()-1 }, time.Second, time.Millisecond,
-		"the competitor wins the free lock after the marker")
-	r.stop()
-	wins, commits := int(r.wins.Load()), int(r.commits.Load())
 	require.NoError(t, err)
 	require.True(t, p.Completed)
 	assert.Equal(t, rows, p.Inserted)
-	assert.Equal(t, chunks+1, commits, "one commit per chunk, then the success marker")
-	// The competitor should win after each of the chunks-1 gaps, after the
-	// last chunk (the lock is free while the marker is prepared) and after the
-	// marker. The Eventually above allows one lost gap for a descheduled
-	// goroutine on a loaded host.
-	t.Logf("competitor won %d of %d commits", wins, commits)
+	require.Equal(t, chunks, p.Pacing.Transactions)
+	// The importer commits each chunk and then its success marker. data_version
+	// only says that something changed since the competitor last looked, so
+	// two commits inside one lost gap look like one; count commits from the
+	// importer, not the competitor. The lock is free after the marker, so the
+	// competitor's last try wins; wait for it.
+	commits := chunks + 1
+	need := commits - 2 // one lost gap, for a descheduled goroutine on a loaded host
+	require.Eventually(t, func() bool { return int(r.wins.Load()) >= need }, 5*time.Second, time.Millisecond,
+		"the competitor took the lock in nearly every gap: won %d of %d", r.wins.Load(), commits)
+	r.stop()
+	t.Logf("competitor won %d of %d commits", r.wins.Load(), commits)
 }
 
 // A cancel that arrives during a gap returns through the ordinary
@@ -189,4 +187,80 @@ func TestRunChunkedShrinksChunksAfterALongHold(t *testing.T) {
 	require.True(t, p.Completed)
 	assert.Equal(t, 12, p.Inserted)
 	assert.Equal(t, []int{10, 11, 12}, processed, "the first chunk is the configured 10 rows; after its long hold each chunk is 1 row")
+}
+
+// PR #46 review: the progress callback runs outside PacingTurn. With the
+// callback parked, another paced loop can still take the turn.
+func TestRunChunkedReportsOutsideThePacingTurn(t *testing.T) {
+	src, schema := seedRows(t, 4)
+	dest := openDestDB(t)
+
+	parked, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	done := make(chan error, 1)
+	imp := migration.NewImporterWithChunkSize(src, dest, "batch-report-turn", 2)
+	go func() {
+		_, err := imp.RunChunked(context.Background(), schema, func(migration.Progress) {
+			once.Do(func() { close(parked); <-release })
+		})
+		done <- err
+	}()
+	<-parked
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	err := store.PacingTurn.Lock(ctx)
+	if err == nil {
+		store.PacingTurn.Unlock()
+	}
+	close(release)
+	require.NoError(t, <-done)
+	require.NoError(t, err, "the turn is free while the progress callback runs")
+}
+
+// ADR-048: no gap follows the last chunk. With a 2 s gap, a one-chunk
+// import finishes well inside one gap even on a loaded host; the two-chunk
+// control waits one gap.
+func TestRunChunkedNoGapAfterTheLastChunk(t *testing.T) {
+	old := store.MinWriteGap
+	store.MinWriteGap = 2 * time.Second
+	t.Cleanup(func() { store.MinWriteGap = old })
+
+	run := func(rows, chunk int) time.Duration {
+		src, schema := seedRows(t, rows)
+		dest := openDestDB(t)
+		start := time.Now()
+		p, err := migration.NewImporterWithChunkSize(src, dest, "batch-last-gap", chunk).RunChunked(context.Background(), schema, nil)
+		require.NoError(t, err)
+		require.True(t, p.Completed)
+		return time.Since(start)
+	}
+	assert.GreaterOrEqual(t, run(4, 2), store.MinWriteGap, "control: two chunks have one gap between them")
+	assert.Less(t, run(4, 10), store.MinWriteGap/2, "one chunk: no gap after it")
+}
+
+// PR #46 review: five small imports leave the learned start size unchanged.
+// Each import's single chunk is short, so the pacer wants to grow; the start
+// of the next import must still be 100, not 200, 400, 800, 1000.
+func TestRunChunkedSmallImportsKeepTheStartSize(t *testing.T) {
+	pinPacing(t, time.Hour) // every hold is short: the pacer wants to grow
+	for i := range 5 {
+		src, schema := seedRows(t, 5)
+		dest, _ := newDestDBFile(t)
+		p, err := migration.NewImporterWithChunkSize(src, dest, fmt.Sprintf("batch-small-%d", i), 1000).RunChunked(context.Background(), schema, nil)
+		require.NoError(t, err)
+		require.Equal(t, 1, p.Pacing.Transactions)
+	}
+	assert.Equal(t, 100, store.NewWritePacer("import", 100, 1, 1000).Size())
+}
+
+// ADR-048: the run's pacer counters are on Progress, so callers can log them.
+func TestRunChunkedReportsPacerStats(t *testing.T) {
+	src, schema := seedRows(t, 6)
+	dest := openDestDB(t)
+	var last migration.Progress
+	p, err := migration.NewImporterWithChunkSize(src, dest, "batch-stats", 2).RunChunked(context.Background(), schema, func(s migration.Progress) { last = s })
+	require.NoError(t, err)
+	assert.Equal(t, 3, p.Pacing.Transactions)
+	assert.Positive(t, p.Pacing.Longest)
+	assert.Equal(t, 3, last.Pacing.Transactions, "snapshots carry the counters too")
 }
