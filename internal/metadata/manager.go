@@ -11,6 +11,7 @@ import (
 
 	"github.com/bateau84/YuHaul/internal/auth"
 	"github.com/bateau84/YuHaul/internal/quota"
+	"github.com/bateau84/YuHaul/internal/store"
 	"github.com/bateau84/YuHaul/internal/youtube"
 )
 
@@ -121,11 +122,12 @@ func NewManager(store *Store, fetcher Fetcher, ledger *quota.Ledger, opts ...Opt
 func (m *Manager) RunLifecycle(ctx context.Context) error {
 	var errs []error
 
-	expired, expireErr := m.ExpireStale(ctx)
+	expired, expirePacing, expireErr := m.expireStale(ctx)
 	if expireErr != nil {
 		errs = append(errs, expireErr)
 	}
-	m.logger.InfoContext(ctx, "metadata lifecycle expired stale records", "count", expired, "failed", expireErr != nil)
+	m.logger.InfoContext(ctx, "metadata lifecycle expired stale records",
+		append([]any{"count", expired, "failed", expireErr != nil}, pacerLogAttrs(expirePacing)...)...)
 
 	db := m.store.DB()
 	rec, err := ReconcileSearchIndex(ctx, db, m.now().UTC())
@@ -133,8 +135,8 @@ func (m *Manager) RunLifecycle(ctx context.Context) error {
 		errs = append(errs, fmt.Errorf("metadata: reconcile search index: %w", err))
 	}
 	m.logger.InfoContext(ctx, "metadata lifecycle reconciled search index",
-		"orphans_removed", rec.OrphansRemoved, "purged", rec.Purged, "added", rec.Added,
-		"batches", rec.Batches, "longest_hold", rec.LongestHold, "failed", err != nil)
+		append([]any{"orphans_removed", rec.OrphansRemoved, "purged", rec.Purged, "added", rec.Added,
+			"batches", rec.Batches, "longest_hold", rec.LongestHold, "failed", err != nil}, pacerLogAttrs(rec.Pacing)...)...)
 
 	opt, err := OptimizeSearchIndex(ctx, db)
 	if err != nil {
@@ -146,8 +148,8 @@ func (m *Manager) RunLifecycle(ctx context.Context) error {
 		level = slog.LevelWarn
 	}
 	m.logger.Log(ctx, level, "metadata lifecycle optimized search index",
-		"steps", opt.Steps, "complete", opt.Complete, "longest", opt.Longest,
-		"total", opt.Total, "failed", err != nil)
+		append([]any{"steps", opt.Steps, "complete", opt.Complete, "longest", opt.Longest,
+			"total", opt.Total, "failed", err != nil}, pacerLogAttrs(opt.Pacing)...)...)
 
 	if expireErr == nil {
 		refreshed, err := m.RefreshRoutedNearExpiry(ctx)
@@ -169,37 +171,51 @@ func (m *Manager) CleanupExpired(ctx context.Context) (int, error) {
 	return m.store.CleanupExpired(ctx, cutoff, 10000)
 }
 
+// Expire pacing sizes, in IDs per Expire transaction (ADR-048). The maximum
+// is IndexWriteBatch.
+const expireStartSize = 20
+
 // ExpireStale marks active records past expires_at as expired, clearing raw
-// metadata fields. It lists up to 10,000 IDs and expires them in chunks of at
-// most IndexWriteBatch, one transaction per chunk, so no write lock is held
-// for long, and leaves the lock free between chunks so other writers get it
-// (yieldWriteLock, ARS-020 §10.10). It returns the number of records expired.
-// If a chunk fails, or ctx ends during a yield, it returns the count of the
-// chunks already committed with the error; those stay committed and the next
-// sweep continues.
+// metadata fields. It lists up to 10,000 IDs and expires them in chunks, one
+// transaction per chunk. It is a paced write loop (ADR-048, ARS-020 §10.10):
+// each chunk takes store.PacingTurn for the transaction and the gap after it,
+// its size is the pacer's (start 20, at least 1, at most IndexWriteBatch), and
+// a gap follows every chunk but the last. It returns the number of records
+// expired. If a chunk fails, or ctx ends while waiting for the turn or during
+// a gap, it returns the count of the chunks already committed with the error;
+// those stay committed and the next sweep continues.
 func (m *Manager) ExpireStale(ctx context.Context) (int, error) {
+	n, _, err := m.expireStale(ctx)
+	return n, err
+}
+
+func (m *Manager) expireStale(ctx context.Context) (int, store.PacerStats, error) {
 	now := m.now().UTC()
 	ids, err := m.store.ListActivePastExpiry(ctx, now, 10000)
 	if err != nil {
-		return 0, err
+		return 0, store.PacerStats{}, err
 	}
+	loop := pacedLoop("expire", expireStartSize, 1, IndexWriteBatch)
 	expired := 0
 	for len(ids) > 0 {
-		n := min(IndexWriteBatch, len(ids))
-		held, err := m.store.expire(ctx, ids[:n], now)
-		if err != nil {
-			return expired, err
+		n := min(loop.size(), len(ids))
+		r := loop.step(ctx, func() (time.Duration, time.Duration, bool, error) {
+			work, commit, err := m.store.expire(ctx, ids[:n], now)
+			return work, commit, n == len(ids), err
+		})
+		if !r.committed {
+			if r.txErr != nil {
+				return expired, loop.stats(), r.txErr
+			}
+			return expired, loop.stats(), fmt.Errorf("metadata: expire stale: yield: %w", r.stopErr)
 		}
 		expired += n
 		ids = ids[n:]
-		if len(ids) == 0 {
-			break
-		}
-		if err := yieldWriteLock(ctx, held); err != nil {
-			return expired, fmt.Errorf("metadata: expire stale: yield: %w", err)
+		if r.stopErr != nil {
+			return expired, loop.stats(), fmt.Errorf("metadata: expire stale: yield: %w", r.stopErr)
 		}
 	}
-	return expired, nil
+	return expired, loop.stats(), nil
 }
 
 // RefreshRoutedNearExpiry refreshes active records for routed videos whose

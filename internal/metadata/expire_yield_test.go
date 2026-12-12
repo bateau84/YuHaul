@@ -23,6 +23,7 @@ func TestExpireStaleYieldsWriteLockBetweenChunks(t *testing.T) {
 	chunks := rows / batch
 	setBatch(t, batch)
 	later := seedHeld(t, ms, rows, "yield")
+	pinPacer(t, "expire", batch)
 	var logs logRecords
 	mgr := lifecycleManager(t, ms, later, &logs)
 
@@ -99,6 +100,7 @@ func TestExpireStaleYieldHonoursCancellation(t *testing.T) {
 	ms, _ := openIndexDB(t)
 	setBatch(t, 50)
 	later := seedHeld(t, ms, 150, "cancel")
+	pinPacer(t, "expire", 50)
 	var logs logRecords
 	mgr := lifecycleManager(t, ms, later, &logs)
 

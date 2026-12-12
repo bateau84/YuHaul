@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"time"
 )
 
 // TestHooks exposes the transaction-boundary hooks to external tests.
 type TestHooks struct {
 	BeforeCommit func(ReconcileStats) error
+	Begin        func(ctx context.Context, c *sql.Conn) error
 	Rollback     func(ctx context.Context, c *sql.Conn) error
 	Commit       func(ctx context.Context, c *sql.Conn) error
 }
@@ -17,6 +19,12 @@ type TestHooks struct {
 // run in parallel.
 func SetTestHooks(t testing.TB, h TestHooks) {
 	t.Helper()
-	hooks = testHooks{beforeCommit: h.BeforeCommit, rollback: h.Rollback, commit: h.Commit}
+	hooks = testHooks{beforeCommit: h.BeforeCommit, begin: h.Begin, rollback: h.Rollback, commit: h.Commit}
 	t.Cleanup(func() { hooks = testHooks{} })
+}
+
+// ReconcileAtFixedSize runs the reconcile unpaced with batches of size
+// changes, for tests of a batch's own bounds rather than of pacing.
+func ReconcileAtFixedSize(ctx context.Context, db *sql.DB, now time.Time, size int) (ReconcileStats, error) {
+	return reconcileSearchIndex(ctx, db, now, unpacedLoop(size))
 }

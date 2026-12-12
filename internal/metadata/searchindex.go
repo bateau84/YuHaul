@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bateau84/YuHaul/internal/store"
 	"github.com/bateau84/YuHaul/internal/titlekey"
 )
 
@@ -39,8 +40,10 @@ type ReconcileStats struct {
 	Batches int
 	// LongestHold is the longest time one batch held the write lock, from
 	// BEGIN IMMEDIATE to the end of COMMIT. It excludes lock wait and the
-	// pauses between batches.
+	// gaps between batches.
 	LongestHold time.Duration
+	// Pacing is the write pacer's counters (ADR-048); zero when unpaced.
+	Pacing store.PacerStats
 }
 
 // Indexable reports whether row may have an index entry when written at now:
@@ -154,15 +157,27 @@ func SearchIndexReady(ctx context.Context, tx *sql.Tx) (bool, error) {
 	return builtAt.Valid && version.Valid && version.String == titlekey.Version(), nil
 }
 
-// reconcileScanPage bounds how many index rows one batch examines. It is
-// larger than IndexWriteBatch because examining a row that needs no change is
-// cheap, while each change costs index writes.
-const reconcileScanPage = 2000
+// reconcileScanPage bounds how many index rows a batch of IndexWriteBatch
+// changes examines. It is larger than IndexWriteBatch because examining a row
+// that needs no change is cheap, while each change costs index writes. A paced
+// batch's page scales with its size, and is at least minReconcileScanPage.
+const (
+	reconcileScanPage    = 2000
+	minReconcileScanPage = 10
+)
+
+// scanPageFor is the scan page of a batch of size changes.
+func scanPageFor(size int) int {
+	return max(reconcileScanPage*size/max(IndexWriteBatch, 1), minReconcileScanPage)
+}
 
 // ReconcileSearchIndex repairs the index in batches (ARS-020 §10.4). Each batch
 // is one write-lock-first transaction that reads its work under the lock,
-// applies at most IndexWriteBatch changes, examines at most reconcileScanPage
-// rows and commits. The scan is one pass per call, tracked by keyset cursors,
+// applies at most the pacer's size of changes (ADR-048: start IndexWriteBatch,
+// at most 4 × IndexWriteBatch), examines at most a scan page that scales with
+// that size, and commits. It is a paced write loop: it takes store.PacingTurn
+// for each batch and the gap after it, and leaves a gap after every batch but
+// the last. PrepareSearchIndex runs it unpaced at startup. The scan is one pass per call, tracked by keyset cursors,
 // so the cost is linear in the index and source sizes:
 //
 //  1. FTS rows with no document are removed (cursor: FTS rowid);
@@ -179,6 +194,10 @@ const reconcileScanPage = 2000
 // It returns ErrSearchIndexVersion when a stored key_version differs from
 // titlekey.Version(). Committed batches stay committed when a later one fails.
 func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time, opts ...ReconcileOption) (ReconcileStats, error) {
+	return reconcileSearchIndex(ctx, db, now, pacedLoop("reconcile", IndexWriteBatch, 1, 4*IndexWriteBatch), opts...)
+}
+
+func reconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time, loop *writeLoop, opts ...ReconcileOption) (ReconcileStats, error) {
 	var cfg reconcileConfig
 	for _, o := range opts {
 		o(&cfg)
@@ -197,21 +216,30 @@ func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time, opts .
 		var final bool
 		saved := st
 		attempt := time.Now()
-		held, err := inWriteTxHeld(ctx, db, func(c *sql.Conn) error {
-			var err error
-			batch, final, err = reconcileBatch(ctx, c, f, now.UTC(), &st, IndexWriteBatch)
-			if err != nil {
-				return err
-			}
-			if hooks.beforeCommit != nil {
-				return hooks.beforeCommit(batch)
-			}
-			return nil
+		size := loop.size()
+		r := loop.step(ctx, func() (time.Duration, time.Duration, bool, error) {
+			work, commit, err := inWriteTxHeld(ctx, db, func(c *sql.Conn) error {
+				var err error
+				batch, final, err = reconcileBatch(ctx, c, f, now.UTC(), &st, size, scanPageFor(size))
+				if err != nil {
+					return err
+				}
+				if hooks.beforeCommit != nil {
+					return hooks.beforeCommit(batch)
+				}
+				return nil
+			})
+			return work, commit, final, err
 		})
-		if err != nil {
+		stats.Pacing = loop.stats()
+		if !r.committed {
 			st = saved
-			return stats, err
+			if r.txErr != nil {
+				return stats, r.txErr
+			}
+			return stats, r.stopErr
 		}
+		held := r.hold
 		// A batch's counters apply only once its COMMIT succeeded.
 		stats.OrphansRemoved += batch.OrphansRemoved
 		stats.Purged += batch.Purged
@@ -235,8 +263,8 @@ func ReconcileSearchIndex(ctx context.Context, db *sql.DB, now time.Time, opts .
 		if final {
 			return stats, nil
 		}
-		if err := yieldWriteLock(ctx, held); err != nil {
-			return stats, err
+		if r.stopErr != nil {
+			return stats, r.stopErr
 		}
 	}
 }
@@ -303,7 +331,7 @@ type reconcileCursor struct {
 	rowAfter string // last candidate video_id examined
 }
 
-func reconcileBatch(ctx context.Context, c *sql.Conn, f *titlekey.Folder, now time.Time, st *reconcileCursor, limit int) (ReconcileStats, bool, error) {
+func reconcileBatch(ctx context.Context, c *sql.Conn, f *titlekey.Folder, now time.Time, st *reconcileCursor, limit, scanPage int) (ReconcileStats, bool, error) {
 	var out ReconcileStats
 	if limit < 1 {
 		limit = 1
@@ -318,7 +346,7 @@ func reconcileBatch(ctx context.Context, c *sql.Conn, f *titlekey.Folder, now ti
 	}
 
 	changes := func() int { return out.OrphansRemoved + out.Purged + out.Added }
-	scanLeft := reconcileScanPage
+	scanLeft := scanPage
 	for st.phase != phaseDone && changes() < limit && scanLeft > 0 {
 		var examined int
 		var full bool
@@ -516,6 +544,7 @@ func collectRows(ctx context.Context, x dbx, after string, limit int) ([]LocalRo
 // transaction boundaries without sleeping.
 type testHooks struct {
 	beforeCommit func(ReconcileStats) error
+	begin        func(ctx context.Context, c *sql.Conn) error
 	rollback     func(ctx context.Context, c *sql.Conn) error
 	commit       func(ctx context.Context, c *sql.Conn) error
 }
@@ -532,17 +561,19 @@ var hooks testHooks
 // the same connection under a fresh bounded context. If closure cannot be
 // confirmed the physical connection is discarded rather than pooled.
 func inWriteTx(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) error {
-	_, err := inWriteTxHeld(ctx, db, fn)
+	_, _, err := inWriteTxHeld(ctx, db, fn)
 	return err
 }
 
-// inWriteTxHeld is inWriteTx that also reports how long the write lock was
-// held: from the successful BEGIN IMMEDIATE to the end of COMMIT. Time spent
-// waiting for the lock is not included. It is zero when BEGIN failed.
-func inWriteTxHeld(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) (held time.Duration, err error) {
+// inWriteTxHeld is inWriteTx that also reports the two measures of a paced
+// transaction (ADR-048): work, from the successful BEGIN IMMEDIATE to the
+// start of COMMIT, and commit, the duration of COMMIT. Time spent waiting for
+// the lock is not included. Both are zero when BEGIN failed; commit is zero
+// when fn failed.
+func inWriteTxHeld(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) (work, commit time.Duration, err error) {
 	conn, err := db.Conn(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("metadata: acquire search index connection: %w", err)
+		return 0, 0, fmt.Errorf("metadata: acquire search index connection: %w", err)
 	}
 	discarded := false
 	defer func() {
@@ -577,13 +608,20 @@ func inWriteTxHeld(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) 
 		}
 	}()
 
-	if _, err = conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
-		return 0, fmt.Errorf("metadata: begin search index transaction: %w", err)
+	if hooks.begin != nil {
+		err = hooks.begin(ctx, conn)
+	} else {
+		_, err = conn.ExecContext(ctx, "BEGIN IMMEDIATE")
+	}
+	if err != nil {
+		return 0, 0, fmt.Errorf("metadata: begin search index transaction: %w", err)
 	}
 	lockedAt := time.Now()
 	if err = fn(conn); err != nil {
-		return time.Since(lockedAt), err
+		return time.Since(lockedAt), 0, err
 	}
+	committing := time.Now()
+	work = committing.Sub(lockedAt)
 	var commitErr error
 	if hooks.commit != nil {
 		commitErr = hooks.commit(ctx, conn)
@@ -592,36 +630,9 @@ func inWriteTxHeld(ctx context.Context, db *sql.DB, fn func(c *sql.Conn) error) 
 	}
 	if commitErr != nil {
 		// The commit may or may not have happened; never report it as done.
-		return time.Since(lockedAt), fmt.Errorf("metadata: commit search index transaction: %w", commitErr)
+		return work, time.Since(committing), fmt.Errorf("metadata: commit search index transaction: %w", commitErr)
 	}
-	held = time.Since(lockedAt)
+	commit = time.Since(committing)
 	committed = true
-	return held, nil
-}
-
-// Between two batches the write lock is free for a pause of about half the time
-// it was just held, so that another writer, whose SQLite busy handler only
-// polls, finds it free and does not wait out busy_timeout against a chain of
-// back-to-back transactions. The pause scales with the hold, so the cost stays
-// linear and a reconcile of cheap batches is barely slowed.
-const (
-	minBatchYield = time.Millisecond
-	maxBatchYield = 20 * time.Millisecond
-)
-
-func batchYield(held time.Duration) time.Duration {
-	return min(max(held/2, minBatchYield), maxBatchYield)
-}
-
-// yieldWriteLock sleeps for batchYield(held) or until ctx ends, and returns
-// ctx's error in the latter case.
-func yieldWriteLock(ctx context.Context, held time.Duration) error {
-	t := time.NewTimer(batchYield(held))
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
+	return work, commit, nil
 }

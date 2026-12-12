@@ -52,14 +52,16 @@ func PrepareSearchIndex(ctx context.Context, db *sql.DB, now time.Time, opts ...
 		stats.Recreated = true
 	}
 
-	rec, err := ReconcileSearchIndex(ctx, db, now, opts...)
+	// Startup runs before any other writer exists, so its loops are unpaced:
+	// no turn, no gaps, full size (ADR-048).
+	rec, err := reconcileSearchIndex(ctx, db, now, unpacedLoop(4*IndexWriteBatch), opts...)
 	stats.Reconcile = rec
 	if err != nil {
 		return stats, fmt.Errorf("metadata: reconcile search index: %w", err)
 	}
 
 	if rec.OrphansRemoved+rec.Purged > 0 {
-		opt, err := OptimizeSearchIndex(ctx, db)
+		opt, err := optimizeSearchIndex(ctx, db, unpacedLoop(OptimizeMergePages))
 		stats.Optimize = &opt
 		if err != nil {
 			return stats, fmt.Errorf("metadata: optimize search index: %w", err)

@@ -160,3 +160,29 @@ func TestPrepareSearchIndexReturnsFirstError(t *testing.T) {
 	assert.Nil(t, stats.Optimize)
 	assert.False(t, stats.Recreated)
 }
+
+// ADR-048: startup runs before any other writer exists, so PrepareSearchIndex
+// is unpaced: it takes no pacing turn (it completes while another loop holds
+// the turn), leaves no gaps, and uses the full size of 4 × IndexWriteBatch.
+func TestPrepareSearchIndexIsUnpaced(t *testing.T) {
+	setBatch(t, 2)
+	ms, _ := openIndexDB(t)
+	db := ms.DB()
+	now := time.Now().UTC()
+	seedRaw(t, db, 40, now)
+
+	require.NoError(t, store.PacingTurn.Lock(context.Background()))
+	defer store.PacingTurn.Unlock()
+	var sizes []int
+	metadata.SetTestHooks(t, metadata.TestHooks{BeforeCommit: func(b metadata.ReconcileStats) error {
+		sizes = append(sizes, b.Added)
+		return nil
+	}})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	stats, err := metadata.PrepareSearchIndex(ctx, db, now)
+	require.NoError(t, err, "startup does not wait for the pacing turn")
+	assert.Equal(t, 40, stats.Reconcile.Added)
+	assert.Zero(t, stats.Reconcile.Pacing, "no pacer runs at startup")
+	assert.Equal(t, 8, sizes[0], "the full size, 4 × IndexWriteBatch")
+}
