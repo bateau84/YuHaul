@@ -413,13 +413,25 @@ func TestSavedPlaylists_BlobCleanup(t *testing.T) {
 		for _, tc := range []struct {
 			column string
 			value  []byte
+			zero   bool
 		}{
-			{"authorization_id", []byte("other")}, {"fetched_at", []byte("bad-time")}, {"playlists", []byte(`["bad playlist"]`)},
+			{"authorization_id", []byte("other"), false}, {"fetched_at", []byte("bad-time"), false}, {"playlists", []byte(`["bad playlist"]`), false},
+			{"authorization_id", nil, true}, {"fetched_at", nil, true},
 		} {
-			t.Run(touch+"/"+tc.column, func(t *testing.T) {
+			name := touch + "/" + tc.column
+			if tc.zero {
+				name += "/empty"
+			}
+			t.Run(name, func(t *testing.T) {
 				h := newSavedPlaylistsHarness(t)
 				h.loadTwoPages()
-				if _, err := h.db.Exec("UPDATE saved_playlist_list SET "+tc.column+" = ?", tc.value); err != nil {
+				var err error
+				if tc.zero {
+					_, err = h.db.Exec("UPDATE saved_playlist_list SET " + tc.column + " = zeroblob(0)")
+				} else {
+					_, err = h.db.Exec("UPDATE saved_playlist_list SET "+tc.column+" = ?", tc.value)
+				}
+				if err != nil {
 					t.Fatal(err)
 				}
 				var beforeToken, afterToken string

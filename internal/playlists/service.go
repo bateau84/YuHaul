@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"reflect"
 	"sync"
 	"time"
 
@@ -115,7 +114,13 @@ type saved struct {
 	rawFetchedAt                        string
 	rawPlaylists                        string
 	rawAuthorization, rawTime, rawItems any
+	identity                            [3]sqlIdentity
 	playlists                           []Playlist
+}
+
+type sqlIdentity struct {
+	class string
+	value any
 }
 
 func (c saved) list() List {
@@ -253,7 +258,7 @@ func (s *Service) observe(ctx context.Context, logDelete bool) (result List, err
 			if err != nil || !found {
 				return err
 			}
-			if previous != nil && reflect.DeepEqual(previous.rawAuthorization, cur.rawAuthorization) && reflect.DeepEqual(previous.rawTime, cur.rawTime) && reflect.DeepEqual(previous.rawItems, cur.rawItems) {
+			if previous != nil && previous.identity == cur.identity {
 				err := fmt.Errorf("%w: unchanged saved playlist list was not deleted", ErrLocal)
 				if logDelete {
 					deleteErr = err
@@ -292,15 +297,22 @@ func (s *Service) servable(c saved, identity string) bool {
 func (s *Service) read(ctx context.Context, decode bool) (saved, bool, error) {
 	var c saved
 	err := s.db.QueryRowContext(ctx,
-		`SELECT authorization_id, fetched_at, playlists FROM saved_playlist_list WHERE id = 1`,
-	).Scan(&c.rawAuthorization, &c.rawTime, &c.rawItems)
+		`SELECT authorization_id, fetched_at, playlists,
+		 typeof(authorization_id), CASE WHEN typeof(authorization_id) IN ('text', 'blob') THEN hex(authorization_id) ELSE authorization_id END,
+		 typeof(fetched_at), CASE WHEN typeof(fetched_at) IN ('text', 'blob') THEN hex(fetched_at) ELSE fetched_at END,
+		 typeof(playlists), CASE WHEN typeof(playlists) IN ('text', 'blob') THEN hex(playlists) ELSE playlists END
+		 FROM saved_playlist_list WHERE id = 1`,
+	).Scan(&c.rawAuthorization, &c.rawTime, &c.rawItems,
+		&c.identity[0].class, &c.identity[0].value,
+		&c.identity[1].class, &c.identity[1].value,
+		&c.identity[2].class, &c.identity[2].value)
 	if errors.Is(err, sql.ErrNoRows) {
 		return saved{}, false, nil
 	}
 	if err != nil {
 		return saved{}, false, fmt.Errorf("%w: read saved playlist list: %w", ErrLocal, err)
 	}
-	// Preserve SQLite storage classes for the conditional delete; decoding is separate.
+	// Identity is captured separately from the values used for decoding.
 	c.authorizationID = rawString(c.rawAuthorization)
 	c.rawFetchedAt = rawString(c.rawTime)
 	c.rawPlaylists = rawString(c.rawItems)
@@ -349,10 +361,13 @@ func (s *Service) write(ctx context.Context, c saved) error {
 func (s *Service) deleteExact(ctx context.Context, c saved) (bool, error) {
 	res, err := s.db.ExecContext(ctx,
 		`DELETE FROM saved_playlist_list
-		 WHERE id = 1 AND authorization_id IS ? AND typeof(authorization_id) = typeof(?)
-         AND fetched_at IS ? AND typeof(fetched_at) = typeof(?)
-         AND playlists IS ? AND typeof(playlists) = typeof(?)`,
-		c.rawAuthorization, c.rawAuthorization, c.rawTime, c.rawTime, c.rawItems, c.rawItems)
+		 WHERE id = 1
+		 AND typeof(authorization_id) = ? AND (CASE WHEN typeof(authorization_id) IN ('text', 'blob') THEN hex(authorization_id) ELSE authorization_id END) IS ?
+		 AND typeof(fetched_at) = ? AND (CASE WHEN typeof(fetched_at) IN ('text', 'blob') THEN hex(fetched_at) ELSE fetched_at END) IS ?
+		 AND typeof(playlists) = ? AND (CASE WHEN typeof(playlists) IN ('text', 'blob') THEN hex(playlists) ELSE playlists END) IS ?`,
+		c.identity[0].class, c.identity[0].value,
+		c.identity[1].class, c.identity[1].value,
+		c.identity[2].class, c.identity[2].value)
 	if err != nil {
 		return false, fmt.Errorf("%w: delete saved playlist list: %w", ErrLocal, err)
 	}

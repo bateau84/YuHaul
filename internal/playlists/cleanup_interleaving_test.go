@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/bateau84/YuHaul/internal/auth"
 	"github.com/bateau84/YuHaul/internal/playlists"
 	"modernc.org/sqlite"
 )
@@ -20,6 +22,72 @@ type deleteBarrierDriver struct {
 	dsn     string
 	entered chan int
 	proceed chan struct{}
+}
+
+func TestRefresh_DisabledReobservesReplacedSQLiteValues(t *testing.T) {
+	for _, tc := range []struct{ name, initial, replacement string }{
+		{"authorization storage", "authorization_id = zeroblob(0)", "authorization_id = x'01'"},
+		{"authorization equivalent bytes different storage", "authorization_id = x'616263'", "authorization_id = 'abc'"},
+		{"timestamp storage", "fetched_at = zeroblob(0)", "fetched_at = ''"},
+		{"timestamp content", "fetched_at = zeroblob(0)", "fetched_at = x'01'"},
+		{"payload content", "playlists = '[]'", `playlists = '[{"playlist_id":"new","playlist_name":"new"}]'`},
+		{"payload storage", "playlists = '[]'", "playlists = CAST('[]' AS BLOB)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, true)
+			f.load(t, pls(1))
+			if _, err := f.db.Exec("UPDATE saved_playlist_list SET " + tc.initial); err != nil {
+				t.Fatal(err)
+			}
+			var path string
+			if err := f.db.QueryRow(`SELECT file FROM pragma_database_list WHERE name = 'main'`).Scan(&path); err != nil {
+				t.Fatal(err)
+			}
+			barrier := &deleteBarrierDriver{dsn: path, entered: make(chan int), proceed: make(chan struct{})}
+			db := sql.OpenDB(barrier)
+			db.SetMaxOpenConns(1)
+			t.Cleanup(func() { _ = db.Close() })
+			svc := playlists.NewService(db, auth.NewDisabledService(), f.fetcher)
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			done := make(chan error, 1)
+			go func() { _, err := svc.Refresh(ctx); done <- err }()
+			wait := func(want int) {
+				t.Helper()
+				select {
+				case n := <-barrier.entered:
+					if n != want {
+						t.Fatalf("delete attempt %d, want %d", n, want)
+					}
+				case err := <-done:
+					t.Fatalf("refresh ended before delete %d: %v", want, err)
+				case <-ctx.Done():
+					t.Fatal(ctx.Err())
+				}
+			}
+			wait(1)
+			if _, err := f.db.Exec("UPDATE saved_playlist_list SET " + tc.replacement); err != nil {
+				t.Fatal(err)
+			}
+			barrier.proceed <- struct{}{}
+			wait(2)
+			if f.savedRows(t) != 1 {
+				t.Fatal("replacement deleted by stale observation")
+			}
+			barrier.proceed <- struct{}{}
+			select {
+			case err := <-done:
+				if !errors.Is(err, playlists.ErrNotConnected) {
+					t.Fatalf("refresh: %v", err)
+				}
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			}
+			if f.savedRows(t) != 0 || f.fetcher.calls.Load() != 0 {
+				t.Fatal("cleanup or provider calls incorrect")
+			}
+		})
+	}
 }
 
 func (d *deleteBarrierDriver) Connect(context.Context) (driver.Conn, error) {

@@ -326,11 +326,17 @@ func TestRefresh_DisabledCleansMalformedSavedCopy(t *testing.T) {
 		{"payload", "playlists", `["not a playlist"]`},
 		{"blob timestamp", "fetched_at", []byte("not-a-timestamp")},
 		{"blob payload", "playlists", []byte(`["not a playlist"]`)},
+		{"zero blob timestamp", "fetched_at", []byte{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t, true)
 			f.load(t, pls(1))
-			if _, err := f.db.Exec("UPDATE saved_playlist_list SET "+tc.column+" = ?", tc.value); err != nil {
+			query := "UPDATE saved_playlist_list SET " + tc.column + " = ?"
+			if tc.name == "zero blob timestamp" {
+				query = "UPDATE saved_playlist_list SET " + tc.column + " = zeroblob(?)"
+				tc.value = 0
+			}
+			if _, err := f.db.Exec(query, tc.value); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := f.svc.Saved(context.Background()); !errors.Is(err, playlists.ErrLocal) {
@@ -361,6 +367,34 @@ func TestRefresh_DisabledCleansMalformedSavedCopy(t *testing.T) {
 				t.Fatalf("saved rows=%d provider calls=%d, want none", rows, calls)
 			}
 		})
+	}
+}
+
+func TestRefresh_DisabledCleansZeroBlobAuthorization(t *testing.T) {
+	f := newFixture(t, true)
+	f.load(t, pls(1))
+	if _, err := f.db.Exec(`UPDATE saved_playlist_list SET authorization_id = zeroblob(0)`); err != nil {
+		t.Fatal(err)
+	}
+	before, err := f.tokens.Load(context.Background())
+	if err != nil || before == nil {
+		t.Fatalf("load token: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	if _, err := f.newService(auth.NewDisabledService()).Refresh(ctx); !errors.Is(err, playlists.ErrNotConnected) {
+		t.Fatalf("refresh: %v", err)
+	}
+	after, err := f.tokens.Load(context.Background())
+	if err != nil || after == nil || after.AuthorizationID != before.AuthorizationID || after.CredentialRevision != before.CredentialRevision {
+		t.Fatalf("token changed: before=%+v after=%+v err=%v", before, after, err)
+	}
+	var quota int
+	if err := f.db.QueryRow(`SELECT COUNT(*) FROM quota_ledger`).Scan(&quota); err != nil || quota != 0 {
+		t.Fatalf("quota rows = %d, err %v", quota, err)
+	}
+	if rows, calls := f.savedRows(t), f.fetcher.calls.Load(); rows != 0 || calls != 0 {
+		t.Fatalf("saved rows=%d provider calls=%d, want none", rows, calls)
 	}
 }
 
