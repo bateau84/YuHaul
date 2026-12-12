@@ -8,6 +8,9 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-12
 
+- **Setup-script download contract:** [first-run guide](/docs/design/design-spec/first-run-setup-guide.md) and both Google-step mock-ups now name the same-origin `/api/setup/setup-google.sh` attachment and local Bash command from accepted ADR-049 / ARS-027 §5.1 (`df248fb`), under existing agreement and access checks. The guide retains Google's official CLI installation link and manual Console path; ARS-027 §5 (`0e855ff`) clarifies using the exact expected callback if the helper cannot accept the origin. This is design alignment, not evidence the route or packaged image exists.
+
+
 - **Google Cloud CLI prerequisite:** the [first-run guide](/docs/design/design-spec/first-run-setup-guide.md) and both Google-step mock-ups identify the locally installed and signed-in Google Cloud CLI before the script command, link Google's official installation instructions, and say the manual Console path needs no `gcloud`. The install-guide owner needs the same information.
 
 
