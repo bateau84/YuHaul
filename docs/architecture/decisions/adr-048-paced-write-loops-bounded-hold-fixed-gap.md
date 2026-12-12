@@ -6,7 +6,7 @@ tags: [architecture, decision, sqlite, concurrency, write-lock, starvation, sear
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-11. It was revised twice the same day: after critic review of `e3801f8` (SOUND WITH CHANGES), and after the hold spike (`3a6d254`, figures in [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.10). See [Revisions](#revision-after-critic-review-2026-12-11). Implemented (2026-12-12): the `internal/store` helper (`writepacer.go`), the corpus importer (`internal/migration`, `RunChunked`) and the search-index loops (reconcile, optimize, `ExpireStale`; `internal/metadata/writeloop.go`), with tests R4a–R4f. Still open: R4c with ADR-046's helper as the waiter, once ADR-046 is merged. The rule, the helper's shape and **the constants are settled**. It replaces the mechanism of [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.10 *Yield between write transactions*, which PR #43 merged as `951e8bd`, and it settles the shared helper that [ARS-002](../spec/ars-002-web-corpus-import-api.md) Open questions item 3 needs.
+**Status:** accepted technical decision, 2026-12-11. It was revised twice the same day: after critic review of `e3801f8` (SOUND WITH CHANGES), and after the hold spike (`3a6d254`, figures in [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.10). See [Revisions](#revision-after-critic-review-2026-12-11). Implemented (2026-12-12): the `internal/store` helper (`writepacer.go`), the corpus importer (`internal/migration`, `RunChunked`) and the search-index loops (reconcile, optimize, `ExpireStale`; `internal/metadata/writeloop.go`), with tests R4a–R4f. R4c with ADR-046's helper as the waiter (`BeginImmediate` and `BeginWriterTx`) runs in PR #47, which also asserts that the helper's pause table equals the `busyDelays` used here. The rule, the helper's shape and **the constants are settled**. It replaces the mechanism of [ARS-020](../spec/ars-020-video-search-api-and-queries.md) §10.10 *Yield between write transactions*, which PR #43 merged as `951e8bd`, and it settles the shared helper that [ARS-002](../spec/ars-002-web-corpus-import-api.md) Open questions item 3 needs.
 
 ## Decision
 
@@ -168,7 +168,7 @@ ADR-046 does not need to change. Its helper retries on SQLite's back-off (ADR-04
 - **Pacer unit** tests for the resize rule (median of 3 sizing estimates), the sizing estimate's checkpoint exclusion and `Gap`'s length choice.
 - **Real SQLite with a controllable holder**, including the first-hold and two-loop cases.
 - **The control's inconclusive rate under `-race`** is measured before it becomes a hard failure.
-- Once ADR-046 is merged, R4c also runs with its helper as the waiter, because the margin after an overshoot is only a few milliseconds.
+- R4c also runs with ADR-046's helper as the waiter, because the margin after an overshoot is only a few milliseconds. Done in PR #47: the same cases, phases and bounds pass with `store.BeginImmediate` and `store.BeginWriterTx` as the waiter, and `TestWritePacerBusyDelaysEqualWriterPauses` asserts that `busyDelays` equals the helper's pauses and 100 ms cap.
 
 **Owner:** a coder for the spike and the implementation; review before merge.
 
@@ -185,7 +185,7 @@ The critic reviewed `e3801f8`: SOUND WITH CHANGES. The core claim was verified i
 | 5: two paced loops take each other's gaps (probe: up to 1.1 s) | Process-wide pacing turn across each hold and its gap. |
 | 6: R4c's 3 s holder cannot fit 20 phases; the control may be inconclusive under `-race`; the reconcile hold assertion will flake | The holder runs until the waiter finishes; the control's inconclusive rate is measured first; the reconcile test asserts the pacer's reaction. |
 | 7: `floor()` stalls at small sizes; the measured hold includes checkpoints | Rounding with a ±1 step; checkpoint overstatement is accepted (safe direction) and counted. |
-| 8: the overshoot margin is thin | R4c with ADR-046's helper as waiter once merged. |
+| 8: the overshoot margin is thin | R4c with ADR-046's helper as waiter (done in PR #47). |
 | Advisories | Startup runs unpaced; the `SQLITE_BUSY_SNAPSHOT` consequence is noted. |
 
 ## Revision after the hold spike (2026-12-11)

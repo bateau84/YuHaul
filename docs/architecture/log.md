@@ -44,6 +44,8 @@ The spike commit `3a6d254` is part of this branch.
 
 ## 2026-12-11
 
+**ADR-048's open item closed by ADR-046 (PR #47).** [ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) and [ARS-020](spec/ars-020-video-search-api-and-queries.md) R4c: R4c now also runs with ADR-046's helper (`BeginImmediate`, `BeginWriterTx`) as the waiter, and the helper's pause table is asserted equal to `busyDelays`. `inWriteTxHeld` takes the lock through `store.BeginImmediate`; R4f's begin hook is now a timestamp taken before it.
+
 **ADR-046 review fixes (PR #47).** [ADR-046](decisions/adr-046-cancellable-sqlite-writer-wait.md): the bound-deadline rule now says that a `txCtx` deadline equal to `waitCtx`'s deadline is the caller's own deadline, not a bound (reported as `DeadlineExceeded`); the status line names PR #47. The [index](index.md) "SQLite writer waits" summary now reads "implemented in PR #47, not yet released". [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.5's ADR-046 amendment states the acquisition-phase narrowing: the helper's own cleanup failures are logged, not joined.
 
 **ADR-046 implemented (branch `fix/write-lock-honours-cancel-impl`).** [ADR-046](decisions/adr-046-cancellable-sqlite-writer-wait.md) status set to implemented, with implementation notes; the ADR-046 amendments in [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.5 and [ARS-021](spec/ars-021-authorization-state-dispatch-and-send-guard.md) now read "implemented". `store.BeginWriterTx` and `store.BeginImmediate` take the writer at all eight caller sites. Test-only consequence recorded in the ADR: `storetest.Open` limits its in-memory pool to one connection, because the helper returns its connection asynchronously after the transaction ends.
