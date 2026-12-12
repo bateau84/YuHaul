@@ -8,7 +8,7 @@ timestamp: 2026-12-11T18:30:00Z
 
 # Using YuHaul
 
-This guide describes the web interface as released in `v1.12.0`. Where something is planned but not released yet, it says **coming**.
+This guide describes the current web interface. Where something is planned but not released yet, it says **coming**.
 
 YuHaul checks the channels you subscribe to on a schedule, tests each new video against your routes, and adds the videos that pass to YouTube playlists. Each check is called a **haul**. The home page, the **Board**, shows the latest haul like a departures board, with **Yu**, an orange old-school TV on a rolling cart, telling you in words how things stand.
 
