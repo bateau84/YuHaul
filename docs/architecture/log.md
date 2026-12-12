@@ -3,12 +3,57 @@ type: Log
 title: Architecture Change Log
 description: Chronological record of changes to the docs/architecture/ bundle.
 tags: [changelog, log, okf, architecture]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 # Architecture Update Log
 
+## 2026-12-12
+
+**PR #46 review fixes (ADR-048 importer).** [ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) *Built with the helper* and [ARS-002](spec/ars-002-web-corpus-import-api.md) item 3: the learned start size is the size last used, not the next size (it ratcheted 100 → 1,000 over five small imports); `PacerStats` are on `migration.Progress` and in the `corpus import finished` log; the turn is released by `defer`; `work` includes a deferred `BEGIN`'s lock wait; `cmd/migrate` is paced too. The ADR-048 row of the [index](index.md) moved into ID order.
+
+**ADR-048 pacer built; the corpus importer is a paced write loop (branch `fix/importer-yields-write-lock`).** [ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) status, [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 (its "not built" marker and the importer exception), [ARS-002](spec/ars-002-web-corpus-import-api.md) Open questions item 3 (struck) and implementation status, and the [index](index.md) now say current truth. `internal/store/writepacer.go` holds the constants, `PacingTurn` and `WritePacer` to ADR-048's final contract (`Committed(work, commit)`, sizing on work plus the shortest of the last 8 commits as the median of 3 estimates, no floor rule, `AtMinOverTarget`), plus `ResetWritePacerSizes` for tests; R4a and R4b are in `internal/store/writepacer_test.go`. `RunChunked` uses `NewWritePacer("import", 100, 1, chunkSize)`, holds the turn across each chunk and its gap, and reports progress after the gap and outside the turn, because a progress consumer that blocks must not hold the process-wide turn. The search-index loops and R4c–R4f remain for another task; `metadata.yieldWriteLock` still serves them until then.
+
+**ADR-048 constants set from the hold spike; checkpoint-free sizing replaces the floor rule ([ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) *Revision after the hold spike*, [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10, R4b, R4f).**
+
+- **Stop condition.** The stop condition is not met. F is defined as the median one-unit hold, measured at 8–12 ms. The 22–56 ms intercepts of line fits to `Expire` came from the curve's shape and from checkpoint-inflated holds. No owner decision is needed, and `synchronous` stays FULL.
+- **Sizing.** The pacer takes `Committed(work, commit)`. Gaps use the full measured hold. Sizing uses `work` plus the shortest `COMMIT` of the last 8 transactions, as a median of 3, so WAL checkpoints that `COMMIT` runs after releasing the lock no longer shrink batches.
+- **Floor rule.** The floor rule (which raised floors to 128–358 rows on noise) is removed; `AtMinOverTarget` is logged instead.
+- **Constants.** `TargetWriteHold` is 60 ms. Start/min/max: `Expire` 20/1/200, reconcile 200/1/800, optimize 100/16/500, importer 100/1/1,000. The startup backfill stays unpaced.
+- **`Expire`.** Its small-size cost (about 2 ms per row, in the statements, not `COMMIT`) is designed around. An FTS5 investigation is a non-blocking follow-up.
+
+The spike commit `3a6d254` is part of this branch.
+
 ## 2026-12-11
+
+**ADR-048 hold spike measured; one stop condition raised; constants stay provisional.** [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 now records:
+
+- the hold against size (p50, p95 and max) for `Expire`, reconcile adds, optimize steps and importer chunks;
+- the linear fits;
+- how often `COMMIT` ran a checkpoint;
+- the paced and unpaced totals for a 5,000-row sweep and a 150,000-title backfill.
+
+The measurements used a disk under `$HOME` (an NVMe drive with ext4) and the `store.Open` DSN (WAL, `synchronous` FULL), on a shared host with a 1-minute load average of 4–8.
+
+- **F is about 10 ms.** That is the median hold of a one-row commit.
+- **`Expire` is not linear.** It costs about 2 ms per row at 20–50 rows and about 0.55 ms per row at 200 rows and above. The line through its medians therefore crosses zero at 22–35 ms, at or above ADR-048's 30 ms stop line. The constants are not set; the architect decides.
+- **Pacing cost.** At a 40 ms target the sweep is 2.4× and the backfill 4.4× slower than unpaced. At 60 ms they are 1.8× and 2.2×.
+- **The floor rule trips on noise.** Checkpoints right after a shrink raised the floor to 128–358 rows in every paced backfill.
+- **Recommendation, pending the architect's decision.** `TargetWriteHold` 40 ms. Start sizes: `Expire` 20, reconcile 200, optimize 100, importer 100. `Expire`'s `maxSize` 200.
+
+The harness was throwaway and is not committed.
+
+**ADR-048 revised after critic review of `e3801f8` (SOUND WITH CHANGES).** [ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) and [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10.
+
+- **Long gap.** An over-limit hold, including every loop's first hold at `maxSize`, left waiters on 100 ms polls that 50 or 100 ms cycles starved (probe: waits of 0.94–5.1 s and `SQLITE_BUSY` at 5 s). Paced loops now leave 110 ms after any hold over 120 ms and after every 8th transaction; no two tries are ever more than 100 ms apart, so every waiter is served at the next long gap. Loops start at the size they last used, or at a conservative start size.
+- **Pacing turn.** A process-wide turn is held across each hold and its gap, so two paced loops (the importer during a sweep) no longer take each other's gaps.
+- **Cost.** The cost claim is withdrawn. A measurement spike on the gate disk (hold against size, fixed commit cost, checkpoint frequency, sweep and backfill totals) sets the target (40–60 ms), the start sizes and `maxSize`. The pacer may grow above `IndexWriteBatch`, and stops shrinking when shrinking no longer helps.
+- **Smaller fixes.** The short-gap limit is a remaining hold of 128 ms (threshold 120 ms). Test offsets are derived from the delay table that ADR-046 uses. The resize rule rounds with a ±1 step. Checkpoint overstatement of the hold is accepted.
+- **Tests and startup.** Tests are R4a–R4f, with the control's inconclusive rate measured under `-race` first and a reconcile test that asserts the pacer's reaction. Startup `PrepareSearchIndex` runs unpaced. The `SQLITE_BUSY_SNAPSHOT` consequence is noted.
+
+[ARS-002](spec/ars-002-web-corpus-import-api.md) item 3 is updated to match.
+
+**Paced write loops replace the proportional yield ([ADR-048](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md); accepted, not built).** A debugger confirmed that [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10's yield of `clamp(held/2, 1, 20 ms)`, merged in PR #43, resonates with SQLite's busy handler. Its gap is always shorter than the waiter's 100 ms poll step, and a loop cycling at about 100 ms produced waits of 0.4–2 s and `SQLITE_BUSY` at a 2 s timeout; this is the cause of `TestReconcileDoesNotStarveWriters` failing under `-race`. The new rule bounds each hold of a paced loop to about 40 ms (`store.TargetWriteHold`, adaptive sizes) and leaves a fixed 30 ms gap (`store.MinWriteGap`). A waiter's tries in its first 128 ms are at most 25 ms apart (SQLite's back-off, which ADR-046 copies), so any waiter arriving with up to 98 ms of a hold left gets the lock within about 128 ms, autocommit writers included. Rejected: a waiter-aware yield through ADR-046's helper (it sees no autocommit writers and depends on unmerged work), a jittered yield, an unconditional 100 ms or longer yield (about 4× cost), and widening the test bound. One shared `store.WritePacer` serves the search-index loops and the corpus importer. [ARS-002](spec/ars-002-web-corpus-import-api.md) item 3 now points to it. ARS-020 §10.10 is amended and adds deterministic tests R4a–R4c. Cost: background loops up to about 1.75× slower (estimated).
 
 **ARS-020 §10.10 scope narrowed; corpus importer recorded as an exception (PR #43 review, CHANGES REQUIRED).** The yield rule covered "every multi-transaction writer", but the corpus importer commits chunks of up to 1,000 rows back to back inside the server (`internal/migration/migration.go` `RunChunked` → `commitChunk`). [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 now governs only writers of `transient_metadata` and the search index, and states that a network request between commits satisfies the rule. It names the importer as a known exception. The follow-up is in [ARS-002](spec/ars-002-web-corpus-import-api.md) Open questions, item 3. Writers that other specs own were not audited. R7 now names `Store.expire`, the body of `Expire`, which the census keys since the SQL moved there. The two entries below and the index are corrected to match.
 

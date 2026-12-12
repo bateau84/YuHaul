@@ -40,6 +40,7 @@ import (
 	"time"
 
 	"github.com/bateau84/YuHaul/internal/fingerprint"
+	"github.com/bateau84/YuHaul/internal/store"
 
 	_ "modernc.org/sqlite"
 )
@@ -195,6 +196,12 @@ type Progress struct {
 	// nil for intermediate snapshots and when a terminal state cannot read the
 	// destination (ARS-002 failed-state semantics).
 	TotalCorpusSize *int64
+
+	// Pacing is the write pacer's counters for this run so far (ADR-048):
+	// transactions, the longest measured hold, holds over the limit, long
+	// gaps, and transactions at the minimum size still over the target.
+	// Callers log them; the importer does not log.
+	Pacing store.PacerStats
 }
 
 // snapshot returns a copy whose reason map cannot alias the live import state.
@@ -353,30 +360,67 @@ func (i *Importer) RunChunked(ctx context.Context, schema *SourceSchema, report 
 	}
 	defer rows.Close()
 
-	pending := make([]sourceEntry, 0, min(i.chunkSize, 1024))
-	for {
+	// The importer is a paced write loop (ADR-048): each chunk is sized from
+	// the last chunk's hold of the write lock, and the lock is left free after
+	// every chunk except the last. The pacing turn is held across a chunk and
+	// its gap, so another paced loop cannot take the gap.
+	pacer := store.NewWritePacer("import", 100, 1, i.chunkSize)
+	readChunk := func(buf []sourceEntry) []sourceEntry {
+		buf = buf[:0]
+		for len(buf) < pacer.Size() && rows.Next() {
+			buf = append(buf, scanSourceEntry(rows, schema))
+		}
+		return buf
+	}
+	pending := readChunk(make([]sourceEntry, 0, min(i.chunkSize, 1024)))
+	next := make([]sourceEntry, 0, min(i.chunkSize, 1024))
+	// pacedChunk commits pending and, unless it was the last chunk, leaves the
+	// gap, all under the pacing turn. The turn is released by defer, so a
+	// panic cannot leave the process-wide turn held. committed says whether
+	// pending committed; commitErr is a commit failure and stopErr a lock or
+	// gap cancellation.
+	pacedChunk := func() (committed bool, commitErr, stopErr error) {
+		if err := store.PacingTurn.Lock(ctx); err != nil {
+			return false, nil, err
+		}
+		defer store.PacingTurn.Unlock()
+		work, commit, err := i.commitChunk(ctx, pending, &p)
+		if err != nil {
+			return false, err, nil
+		}
+		pacer.Committed(work, commit)
+		next = readChunk(next)
+		if len(next) > 0 {
+			stopErr = pacer.Gap(ctx)
+		}
+		p.Pacing = pacer.Stats()
+		return true, nil, stopErr
+	}
+	for len(pending) > 0 {
 		if cErr := ctx.Err(); cErr != nil {
 			return i.cancelledResult(p, ctx, cErr)
 		}
-
-		pending = pending[:0]
-		for len(pending) < i.chunkSize && rows.Next() {
-			pending = append(pending, scanSourceEntry(rows, schema))
-		}
-		if len(pending) == 0 {
-			break
-		}
-
-		if err := i.commitChunk(ctx, pending, &p); err != nil {
+		committed, commitErr, stopErr := pacedChunk()
+		if commitErr != nil {
 			if cErr := ctx.Err(); cErr != nil {
 				return i.cancelledResult(p, ctx, cErr)
 			}
 			_ = i.attachCorpusSize(&p, ctx)
-			return p, err
+			return p, commitErr
 		}
+		if !committed {
+			// Cancelled while waiting for the turn: nothing new to report.
+			return i.cancelledResult(p, ctx, stopErr)
+		}
+		// The report runs outside the turn: it is the caller's code and may
+		// block, and the turn is process-wide.
 		if report != nil {
 			report(p.snapshot())
 		}
+		if stopErr != nil {
+			return i.cancelledResult(p, ctx, stopErr)
+		}
+		pending, next = next, pending
 	}
 
 	if err := rows.Err(); err != nil {
@@ -499,10 +543,17 @@ type sourceEntry struct {
 // The chunk's counters are applied to p only after the commit succeeds, so a
 // begin, row-processing, or commit failure reports only previously committed
 // rows. Row-level failures are recorded per row and do not abort the chunk.
-func (i *Importer) commitChunk(ctx context.Context, chunk []sourceEntry, p *Progress) error {
+//
+// It returns the chunk's two measures for the pacer (ADR-048): work, from
+// BeginTx to just before Commit, and commit, the duration of Commit alone.
+// BeginTx is deferred, so work is not only the hold: it also includes the
+// reads before the first write and the wait for the write lock at that first
+// write. Both only overstate the hold, which errs toward smaller chunks.
+func (i *Importer) commitChunk(ctx context.Context, chunk []sourceEntry, p *Progress) (work, commit time.Duration, err error) {
+	began := time.Now()
 	tx, err := i.dest.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("migration: begin destination transaction: %w", err)
+		return 0, 0, fmt.Errorf("migration: begin destination transaction: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
@@ -536,11 +587,14 @@ func (i *Importer) commitChunk(ctx context.Context, chunk []sourceEntry, p *Prog
 		}
 	}
 
+	committing := time.Now()
+	work = committing.Sub(began)
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("migration: commit destination transaction: %w", err)
+		return 0, 0, fmt.Errorf("migration: commit destination transaction: %w", err)
 	}
+	commit = time.Since(committing)
 	p.applyChunk(len(chunk), counters)
-	return nil
+	return work, commit, nil
 }
 
 // countSourceRows returns the complete source-table row count established

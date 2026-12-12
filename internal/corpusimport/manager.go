@@ -461,7 +461,14 @@ func (m *Manager) finish(j *job, p migration.Progress, runErr error) {
 		"processed", p.Processed,
 		"inserted", p.Inserted,
 		"skipped", p.Skipped,
-		"errors", p.Errors)
+		"errors", p.Errors,
+		// ADR-048 pacer counters; a recurring pacer_at_min_over_target is the
+		// revisit trigger.
+		"pacer_transactions", p.Pacing.Transactions,
+		"pacer_longest_hold_ms", p.Pacing.Longest.Milliseconds(),
+		"pacer_over_limit", p.Pacing.OverLimit,
+		"pacer_long_gaps", p.Pacing.LongGaps,
+		"pacer_at_min_over_target", p.Pacing.AtMinOverTarget)
 }
 
 // statusOf snapshots one job's public state.

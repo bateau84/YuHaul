@@ -41,6 +41,18 @@ type env struct {
 
 func newEnv(t *testing.T, maxUploadBytes int64, opts ...Option) *env {
 	t.Helper()
+	// The importer is a paced write loop (ADR-048) whose size is learned per
+	// process. These tests count rows per chunk, so they pin every chunk to the
+	// configured chunk size: an hour-long target makes every hold short, and
+	// sizes learned by earlier tests are forgotten. Pacing is tested in
+	// internal/store and internal/migration.
+	oldTarget := store.TargetWriteHold
+	store.TargetWriteHold = time.Hour
+	store.ResetWritePacerSizes()
+	t.Cleanup(func() {
+		store.TargetWriteHold = oldTarget
+		store.ResetWritePacerSizes()
+	})
 	dir := t.TempDir()
 	dest, err := store.Open(context.Background(), filepath.Join(dir, "yuhaul.db"))
 	require.NoError(t, err)
@@ -1234,4 +1246,53 @@ func requireLogsFreeOf(t *testing.T, e *env, secrets ...string) {
 	}
 	require.NotContains(t, logs, e.mgr.StagingDir())
 	require.NotContains(t, logs, migration.StagingFilePrefix)
+}
+
+// lockedBuffer is a bytes.Buffer safe for a logger and a test reading it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// ADR-048: the "corpus import finished" record carries the pacer's counters,
+// which are the revisit trigger, and no identifier beyond the import ID.
+func TestFinishedLogCarriesPacerStats(t *testing.T) {
+	logs := &lockedBuffer{}
+	e := newEnv(t, migration.DefaultMaxUploadBytes, WithChunkSize(1),
+		WithLogger(slog.New(slog.NewJSONHandler(logs, nil))))
+	content := writeSource(t, []srcRow{{id: "v1", title: "One"}, {id: "v2", title: "Two"}})
+	resp, body := e.doFile(t, http.MethodPost, "/api/corpus/import", "a.sqlite", content, nil)
+	require.Equal(t, http.StatusAccepted, resp.StatusCode)
+	require.Equal(t, StatusCompleted, e.waitTerminal(t, body["import_id"].(string)).Status)
+
+	var rec map[string]any
+	require.Eventually(t, func() bool {
+		for _, line := range strings.Split(logs.String(), "\n") {
+			if strings.Contains(line, `"corpus import finished"`) {
+				return json.Unmarshal([]byte(line), &rec) == nil
+			}
+		}
+		return false
+	}, 5*time.Second, 5*time.Millisecond)
+	require.EqualValues(t, 2, rec["pacer_transactions"])
+	// Over-limit holds depend on the host's fsync time; only the field's
+	// presence and type are fixed. At an hour-long target no transaction is
+	// over target, so AtMinOverTarget is exactly 0.
+	require.IsType(t, float64(0), rec["pacer_over_limit"])
+	require.EqualValues(t, 0, rec["pacer_at_min_over_target"])
+	require.Contains(t, rec, "pacer_long_gaps")
+	require.Contains(t, rec, "pacer_longest_hold_ms")
+	require.NotContains(t, logs.String(), "v1", "no video ID reaches the log")
 }
