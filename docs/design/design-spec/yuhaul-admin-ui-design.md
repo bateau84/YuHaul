@@ -901,7 +901,16 @@ A resumed run keeps its id and original settings. Run Detail shows “Running �
 | `production_run_active` | “Run Now did nothing. A production run is already running. Nothing was started or resumed.” | “View run” link when Overview knows the active run; otherwise “View runs”. Tell them to wait for it to finish, then press Run Now again. |
 | `resume_unavailable` | “Run Now did nothing. Run {id} stopped at its time limit but cannot be resumed safely. No new run was started and nothing was changed. {Reason sentence}” | Link “View run {id}”. Then, depending on `reason`: for `snapshot_unavailable`, `snapshot_unreadable`, `snapshot_inadmissible`, `checkpoint_unrecognized` and `terminal_timestamp_contradiction`: “While run {id} is the oldest run stopped this way, Run Now will keep refusing. To unblock Run Now, you can discard run {id}. The schedule is not affected.” and the button “Discard run {id}” (see “Run Now — Discarding a Run That Cannot Be Resumed”). For `recheck_at_write` use only the sentence in the reason table, with no refusal-will-continue claim and no button. For an unknown reason: “While run {id} is the oldest run stopped this way, Run Now may keep refusing. Open the run to see whether it can be discarded. The schedule is not affected.” with no button. Dry Run stays available. |
 | 503 | “Run Now did nothing. YuHaul can't accept a run right now. It may be starting up or shutting down. Nothing was started or resumed. Try again in a minute.” | “View runs” link. |
+| `503 production_ending_stalled` *(2026-12-12)* | “Run Now did nothing. The last run has ended, but it was still finishing up after 30 seconds. Nothing was started or resumed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.” | “View runs”. Run Now is re-enabled; no automatic retry. |
 | Other server error, or no response | “Could not confirm whether a run started or resumed. Check Runs before pressing Run Now again.” | “View runs”. No automatic retry (existing start-uncertainty rule, which this reuses). |
+
+**A run that ended but hasn't let go** (`503 production_ending_stalled`, ADR-045; the same rule for Run Now, Discard, Mark as ended and Re-queue, 2026-12-12):
+- **When it happens:** the action waited up to 30 s for a run that has already ended to finish, and it didn't. It is a server fault, not a busy depot, and should be rare.
+- **The message:** says that, says nothing was changed, and advises waiting a minute.
+- **Trying again:** the action's own button is enabled again, or the dialog stays open with its button. There is no separate Try again button and no automatic retry.
+- **If it keeps happening:** restart YuHaul. A restart is safe (startup recovery settles runs), and the server log has an ERROR from that moment naming what got stuck.
+- **Yu's mood doesn't change:** one refusal isn't depot state, and the message says it all.
+- **The web branches on the code,** never on the server's message text, which is only a fallback.
 
 `resume_unavailable` reason sentences (the `{Reason sentence}` above):
 
@@ -980,6 +989,7 @@ Links: “View deferred queue” (the Deferred tab of Errors) and, when not alre
 | Not the discardable run | closes | “Discard did nothing. Run {id} cannot be discarded now. Only the run that is blocking Run Now can be discarded, and run {id} is not that run. Its state may have changed. Nothing was changed.” Links “View run {id}” and “Go to Overview”. |
 | Production run active | stays open | “Discard did nothing. A production run is already running. Run {id} was not discarded and nothing was changed. Wait for it to finish, then try again.” “View run” link when known, else “View runs”. |
 | 503: startup recovery or shutdown | stays open | “Discard did nothing. YuHaul can't discard a run right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.” “View runs”. |
+| `503 production_ending_stalled` *(2026-12-12)* | stays open | “Discard did nothing. The last run has ended, but it was still finishing up after 30 seconds, so run {id} was not discarded. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.” |
 | Save failed; run stays interrupted | stays open | “Discard did nothing. Run {id} could not be saved as discarded, so it is still interrupted and nothing was changed. You can try again.” |
 | Other error, or no response | closes | “Could not confirm whether run {id} was discarded. Open the run to check its status before trying again.” Link “View run {id}”. No automatic retry. The saved state is either fully discarded or unchanged, never a mixture (AC15). |
 
@@ -1148,6 +1158,7 @@ For comparison, a discarded run reads “Run failed — discarded by user.” wi
 | Startup recovery in progress | stays open | “Mark as ended did nothing. YuHaul is starting up and recovering runs, so run {id} was not marked as ended. Nothing was changed. Try again in a minute.” |
 | Shutdown has begun | stays open | “Mark as ended did nothing. YuHaul is shutting down, so run {id} was not marked as ended. Nothing was changed. Try again after it has started again.” |
 | 503 without a code for the two cases above | stays open | “Mark as ended did nothing. YuHaul can't mark a run as ended right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.” |
+| `503 production_ending_stalled` *(2026-12-12)* | stays open | “Mark as ended did nothing. The last run has ended, but it was still finishing up after 30 seconds, so run {id} was not marked as ended. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.” |
 | Save failed; run keeps its earlier status | stays open | “Mark as ended did nothing. Run {id} could not be marked as ended, so it keeps its earlier status ({running | interrupted}). Nothing was changed. You can try again.” |
 | Other error, or no response | closes | “Could not confirm whether run {id} was marked as ended. Open the run to check its status. If it is not marked failed, you can try again; doing it twice has the same result as doing it once.” “View run {id}”. No automatic retry. |
 
@@ -1351,6 +1362,7 @@ Links: `View deferred queue` and `Preview again`. A repeat is harmless: it re-qu
 | Startup recovery in progress | stays open | `Re-queue did nothing. YuHaul is starting up and recovering runs, so no videos were re-queued. Nothing was changed. Try again in a minute.` |
 | Shutdown has begun | stays open | `Re-queue did nothing. YuHaul is shutting down, so no videos were re-queued. Nothing was changed. Try again after it has started again.` |
 | 503 without a code | stays open | `Re-queue did nothing. YuHaul can't re-queue videos right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.` |
+| `503 production_ending_stalled` *(2026-12-12)* | stays open | `Re-queue did nothing. The last run has ended, but it was still finishing up after 30 seconds, so no videos were re-queued. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.` |
 | Could not be saved | stays open | `Re-queue did nothing. The videos could not be saved to the deferred queue, so none was re-queued. Nothing was changed. You can try again.` |
 | Other error, or no response | closes | `Could not confirm whether the videos were re-queued. Open the deferred queue to check. If no items show “Re-queued by user”, you can try again; repeating it is safe.` Link `View deferred queue`. No automatic retry. |
 
