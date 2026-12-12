@@ -10,7 +10,7 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
-- **Installation and Google setup:** Added the [installation guide](/docs/user-docs/installation.md) for the released v1.17.0 deployment, and linked it from the deployment guide and README.
+- **Installation and Google setup:** Clarified private Secret creation, callback correction and the local-only release-image Docker example. Added the [installation guide](/docs/user-docs/installation.md) for the released v1.17.0 deployment, and linked it from the deployment guide and README.
 
 - **Santa stage:** [Using YuHaul](/docs/user-docs/user-guide.md) describes the December 24–25 stage, its phone layout and the unchanged Christmas postcard outfit.
 - **Board outcome navigation and touch target:** [Using YuHaul](/docs/user-docs/user-guide.md) explains which Haul filter the row opens and the desktop No entry link, and its introduction no longer claims the guide is limited to `v1.12.0`. The desktop Board image shows the current link; the phone outcome link has at least a 24 px touch target without adding row height.
