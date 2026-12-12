@@ -65,6 +65,7 @@ var (
 // Binder captures the current authorization without a network call.
 type Binder interface {
 	Bind(ctx context.Context) (auth.AuthorizationBinding, error)
+	WithBinding(ctx context.Context, fn func(auth.AuthorizationBinding, error) error) error
 }
 
 // Fetcher fetches the complete playlist list under binding, every page, in
@@ -111,6 +112,7 @@ type saved struct {
 	authorizationID string
 	fetchedAt       time.Time
 	rawFetchedAt    string
+	rawPlaylists    string
 	playlists       []Playlist
 }
 
@@ -126,40 +128,14 @@ func emptyList(status Status) List { return List{Status: status, Playlists: []Pl
 // logged and does not change the answer. Its only error is a local read
 // failure.
 func (s *Service) Saved(ctx context.Context) (List, error) {
-	identity, connected, err := s.currentIdentity(ctx)
-	if err != nil {
-		return List{}, err
-	}
-	cur, found, err := s.read(ctx)
-	if err != nil {
-		return List{}, err
-	}
-	if found && connected && s.servable(cur, identity) {
-		return cur.list(), nil
-	}
-	if found {
-		if err := s.deleteExact(ctx, cur); err != nil {
-			s.logger.ErrorContext(ctx, "delete unservable saved playlist list failed", "error", err)
-		}
-	}
-	if !connected {
-		return emptyList(StatusNotConnected), nil
-	}
-	return emptyList(StatusNotLoaded), nil
+	return s.observe(ctx, true)
 }
 
 // DeleteUnservable deletes a saved copy that is expired or belongs to an
 // authorization other than the current one (process startup).
 func (s *Service) DeleteUnservable(ctx context.Context) error {
-	identity, connected, err := s.currentIdentity(ctx)
-	if err != nil {
-		return err
-	}
-	cur, found, err := s.read(ctx)
-	if err != nil || !found || (connected && s.servable(cur, identity)) {
-		return err
-	}
-	return s.deleteExact(ctx, cur)
+	_, err := s.observe(ctx, false)
+	return err
 }
 
 // Refresh fetches the whole list from YouTube and, when every page
@@ -178,15 +154,23 @@ func (s *Service) Refresh(ctx context.Context) (List, error) {
 	}
 	defer func() { <-s.refreshSlot }()
 
-	binding, err := s.binder.Bind(ctx)
-	if err != nil {
-		if notConnected(err) {
-			if err := s.deleteAll(ctx); err != nil {
-				return List{}, err
-			}
+	var binding auth.AuthorizationBinding
+	for {
+		var err error
+		binding, err = s.binder.Bind(ctx)
+		if err == nil {
+			break
+		}
+		if !notConnected(err) {
+			return List{}, fmt.Errorf("%w: bind authorization: %w", ErrLocal, err)
+		}
+		list, err := s.observe(ctx, false)
+		if err != nil {
+			return List{}, err
+		}
+		if list.Status == StatusNotConnected {
 			return List{}, ErrNotConnected
 		}
-		return List{}, fmt.Errorf("%w: bind authorization: %w", ErrLocal, err)
 	}
 	identity, err := auth.BindingIdentity(binding)
 	if err != nil {
@@ -241,20 +225,52 @@ func notConnected(err error) bool {
 	return errors.Is(err, auth.ErrNoConnectedAccount) || errors.Is(err, auth.ErrNotConfigured)
 }
 
-// currentIdentity returns the current binding's identity, or connected=false.
-func (s *Service) currentIdentity(ctx context.Context) (identity string, connected bool, err error) {
-	binding, err := s.binder.Bind(ctx)
-	if err != nil {
-		if notConnected(err) {
-			return "", false, nil
+// observe holds auth authority before accessing SQLite, and re-reads if a
+// concurrent refresh replaced the row before the conditional deletion.
+func (s *Service) observe(ctx context.Context, logDelete bool) (result List, err error) {
+	var deleteErr error
+	err = s.binder.WithBinding(ctx, func(binding auth.AuthorizationBinding, bindErr error) error {
+		connected := bindErr == nil
+		var identity string
+		if bindErr != nil && !notConnected(bindErr) {
+			return fmt.Errorf("%w: bind authorization: %w", ErrLocal, bindErr)
 		}
-		return "", false, fmt.Errorf("%w: bind authorization: %w", ErrLocal, err)
+		if connected {
+			var err error
+			identity, err = auth.BindingIdentity(binding)
+			if err != nil {
+				return fmt.Errorf("%w: binding identity: %w", ErrLocal, err)
+			}
+			result = emptyList(StatusNotLoaded)
+		} else {
+			result = emptyList(StatusNotConnected)
+		}
+		for {
+			cur, found, err := s.read(ctx)
+			if err != nil || !found {
+				return err
+			}
+			if connected && s.servable(cur, identity) {
+				result = cur.list()
+				return nil
+			}
+			deleted, err := s.deleteExact(ctx, cur)
+			if err != nil {
+				if logDelete {
+					deleteErr = err
+					return nil
+				}
+				return err
+			}
+			if deleted {
+				return nil
+			}
+		}
+	})
+	if deleteErr != nil {
+		s.logger.ErrorContext(ctx, "delete unservable saved playlist list failed", "error", deleteErr)
 	}
-	identity, err = auth.BindingIdentity(binding)
-	if err != nil {
-		return "", false, fmt.Errorf("%w: binding identity: %w", ErrLocal, err)
-	}
-	return identity, true, nil
+	return result, err
 }
 
 func (s *Service) servable(c saved, identity string) bool {
@@ -263,10 +279,9 @@ func (s *Service) servable(c saved, identity string) bool {
 
 func (s *Service) read(ctx context.Context) (saved, bool, error) {
 	var c saved
-	var raw string
 	err := s.db.QueryRowContext(ctx,
 		`SELECT authorization_id, fetched_at, playlists FROM saved_playlist_list WHERE id = 1`,
-	).Scan(&c.authorizationID, &c.rawFetchedAt, &raw)
+	).Scan(&c.authorizationID, &c.rawFetchedAt, &c.rawPlaylists)
 	if errors.Is(err, sql.ErrNoRows) {
 		return saved{}, false, nil
 	}
@@ -276,7 +291,7 @@ func (s *Service) read(ctx context.Context) (saved, bool, error) {
 	if c.fetchedAt, err = time.Parse(time.RFC3339Nano, c.rawFetchedAt); err != nil {
 		return saved{}, false, fmt.Errorf("%w: parse saved fetched_at: %w", ErrLocal, err)
 	}
-	if err := json.Unmarshal([]byte(raw), &c.playlists); err != nil {
+	if err := json.Unmarshal([]byte(c.rawPlaylists), &c.playlists); err != nil {
 		return saved{}, false, fmt.Errorf("%w: decode saved playlists: %w", ErrLocal, err)
 	}
 	if c.playlists == nil {
@@ -302,21 +317,18 @@ func (s *Service) write(ctx context.Context, c saved) error {
 	return nil
 }
 
-// deleteExact deletes c only if it is still the stored copy, so it cannot
-// remove a copy a concurrent refresh has just saved.
-func (s *Service) deleteExact(ctx context.Context, c saved) error {
-	_, err := s.db.ExecContext(ctx,
-		`DELETE FROM saved_playlist_list WHERE id = 1 AND authorization_id = ? AND fetched_at = ?`,
-		c.authorizationID, c.rawFetchedAt)
+// deleteExact deletes only the row observed under the authority lock.
+func (s *Service) deleteExact(ctx context.Context, c saved) (bool, error) {
+	res, err := s.db.ExecContext(ctx,
+		`DELETE FROM saved_playlist_list
+		 WHERE id = 1 AND authorization_id = ? AND fetched_at = ? AND playlists = ?`,
+		c.authorizationID, c.rawFetchedAt, c.rawPlaylists)
 	if err != nil {
-		return fmt.Errorf("%w: delete saved playlist list: %w", ErrLocal, err)
+		return false, fmt.Errorf("%w: delete saved playlist list: %w", ErrLocal, err)
 	}
-	return nil
-}
-
-func (s *Service) deleteAll(ctx context.Context) error {
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM saved_playlist_list`); err != nil {
-		return fmt.Errorf("%w: delete saved playlist list: %w", ErrLocal, err)
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("%w: count deleted saved playlist list: %w", ErrLocal, err)
 	}
-	return nil
+	return n != 0, nil
 }

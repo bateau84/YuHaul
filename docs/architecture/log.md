@@ -10,6 +10,8 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+**Saved playlist cleanup correction implemented.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) and [ARS-001](spec/ars-001-route-and-playlist-api-contracts.md) distinguish the implemented protected cleanup and focused P15–P16 tests from the independent review and assembled-product acceptance that remain open.
+
 **Saved playlist cleanup effect clarified.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md#authority-at-the-cleanup-effect) and [ARS-001](spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists) preserve next-touch deletion, including disabled auth with retained credentials, without deleting a concurrent replacement's valid list. P15–P16 specify the new verification; implementation proof is open.
 
 **Re-queue writer acquisition correction.** Updated [ARS-017](spec/ars-017-requeue-stranded-videos.md) phase B and its timing description for ADR-046's context-aware acquisition retries; the write callback and error mapping are unchanged.

@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bateau84/YuHaul/internal/auth"
 	"github.com/bateau84/YuHaul/internal/pipeline"
 	"github.com/bateau84/YuHaul/internal/playlists"
 	"github.com/bateau84/YuHaul/internal/server"
@@ -143,6 +144,38 @@ func (h *savedPlaylistsHarness) loadTwoPages() {
 	}
 	h.forbidYouTube()
 	h.requests.Store(0)
+}
+
+func TestSavedPlaylists_DisabledWithRetainedCredentials(t *testing.T) {
+	for _, tc := range []struct {
+		name, method, path, status string
+		code                       int
+	}{
+		{"get", http.MethodGet, "/api/playlists", "not_connected", http.StatusOK},
+		{"refresh", http.MethodPost, "/api/playlists/refresh", "not_connected", http.StatusConflict},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newSavedPlaylistsHarness(t)
+			h.loadTwoPages()
+			before, _, _ := h.ledgerRows()
+			logger := slog.New(slog.NewTextHandler(h.logs, nil))
+			svc := playlists.NewService(h.db, auth.NewDisabledService(), h.fetcher, playlists.WithLogger(logger))
+			h.handler = server.NewServer(&fakePipeline{}, pipeline.NewBroadcaster(),
+				server.WithServerLogger(logger), server.WithPlaylistList(svc)).Handler()
+			code, body := h.do(tc.method, tc.path)
+			if code != tc.code || !strings.Contains(body, tc.status) {
+				t.Fatalf("response = %d %s, want %d %s", code, body, tc.code, tc.status)
+			}
+			var lists, tokens int
+			if err := h.db.QueryRow(`SELECT (SELECT COUNT(*) FROM saved_playlist_list), (SELECT COUNT(*) FROM auth_tokens)`).Scan(&lists, &tokens); err != nil {
+				t.Fatal(err)
+			}
+			after, _, _ := h.ledgerRows()
+			if lists != 0 || tokens != 1 || after != before || h.requests.Load() != 0 {
+				t.Fatalf("lists=%d tokens=%d ledger before=%d after=%d provider=%d", lists, tokens, before, after, h.requests.Load())
+			}
+		})
+	}
 }
 
 func TestSavedPlaylists_RefreshAllPagesThenGetIsFree(t *testing.T) { // P7, P1
