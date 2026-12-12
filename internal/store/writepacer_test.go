@@ -199,10 +199,28 @@ func TestR4bPacerLearnsStartSizePerKey(t *testing.T) {
 	assert.Equal(t, 100, p.Size())
 	p.Committed(400*time.Millisecond, 0)
 	require.Equal(t, 15, p.Size())
+	p.Committed(60*time.Millisecond, 0) // 15 used; median of 400, 60 is 230 ms: shrinks to 4
+	require.Equal(t, 4, p.Size())
 
-	assert.Equal(t, 15, store.NewWritePacer("learn", 100, 1, 1000).Size(), "the next run starts where this one left off")
+	// The next run starts at the size this run last used (15), not at the
+	// size it would have used next (4): a run's final, possibly short,
+	// transaction must not move the learned start (ADR-048 rule 2).
+	assert.Equal(t, 15, store.NewWritePacer("learn", 100, 1, 1000).Size(), "the next run starts at the size last used")
 	assert.Equal(t, 100, store.NewWritePacer("other", 100, 1, 1000).Size(), "keys do not share sizes")
 	assert.Equal(t, 20, store.NewWritePacer("learn", 100, 20, 1000).Size(), "a learned size is clamped to the range")
+}
+
+// Repeated short runs keep the learned start: each run uses its start size
+// for one short transaction whose estimate says "grow", and the learned
+// start must not ratchet 100 → 200 → 400 → … (PR #46 review).
+func TestR4bPacerShortRunsKeepTheStartSize(t *testing.T) {
+	setPacing(t, 60*time.Millisecond)
+	for range 5 {
+		p := store.NewWritePacer("short", 100, 1, 1000)
+		require.Equal(t, 100, p.Size())
+		p.Committed(5*time.Millisecond, 0)
+	}
+	assert.Equal(t, 100, store.NewWritePacer("short", 100, 1, 1000).Size())
 }
 
 // R4b checkpoint exclusion: a COMMIT that ran a WAL checkpoint after the lock
@@ -249,6 +267,32 @@ func TestR4bPacerSettlesAtMinSizeWhenFixedCostIsOverTarget(t *testing.T) {
 	q := store.NewWritePacer("min-control", 2, 2, 1000)
 	q.Committed(60*time.Millisecond, 0)
 	assert.Zero(t, q.Stats().AtMinOverTarget)
+}
+
+// R4b: the checkpoint-free commit cost is the shortest COMMIT of exactly the
+// last 8 transactions. With work 40 ms, one 1 ms commit and then 30 ms
+// commits, the estimate is 41 ms (grow) while the 1 ms commit is among the
+// last 8, and 70 ms (hold) once it is not. Sizing uses the median of 3, so
+// the size still grows after transaction 9 and stops after transaction 10.
+// A window of 2 stops far earlier; an unbounded window never stops.
+func TestR4bPacerCommitWindowIsEight(t *testing.T) {
+	ms := time.Millisecond
+	setPacing(t, 60*ms)
+	p := store.NewWritePacer("window", 1, 1, 1<<30)
+	sizes := []int{p.Size()}
+	for i := range 11 {
+		commit := 30 * ms
+		if i == 0 {
+			commit = ms
+		}
+		p.Committed(40*ms, commit)
+		sizes = append(sizes, p.Size())
+	}
+	for n := 1; n <= 9; n++ {
+		assert.Greater(t, sizes[n], sizes[n-1], "transaction %d: the 1 ms commit is still in the window, so the size grows", n)
+	}
+	assert.Equal(t, sizes[9], sizes[10], "transaction 10: the 1 ms commit left the window; the size holds")
+	assert.Equal(t, sizes[10], sizes[11])
 }
 
 // R4b: Stats counts transactions, the longest measured hold and holds over
@@ -300,6 +344,21 @@ func TestR4bPacerGapLength(t *testing.T) {
 	start := time.Now()
 	require.ErrorIs(t, p.Gap(ctx), context.Canceled)
 	assert.Less(t, time.Since(start), store.LongWriteGap/2, "a cancelled gap returns at once")
+}
+
+// Gap ends as soon as ctx ends, not at the end of the gap.
+func TestR4bPacerGapReturnsWhenCancelledMidWait(t *testing.T) {
+	setPacing(t, 60*time.Millisecond)
+	store.MinWriteGap = 400 * time.Millisecond
+	p := store.NewWritePacer("gap-cancel", 10, 1, 10)
+	p.Committed(40*time.Millisecond, 0)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	time.AfterFunc(20*time.Millisecond, cancel)
+	start := time.Now()
+	require.ErrorIs(t, p.Gap(ctx), context.Canceled)
+	assert.Less(t, time.Since(start), 200*time.Millisecond, "Gap returned well before its 400 ms")
 }
 
 // R4b: PacingTurn is one slot; Lock gives up with ctx's error while another

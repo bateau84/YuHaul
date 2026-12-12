@@ -138,7 +138,8 @@ func median(vs []time.Duration) time.Duration {
 // checkpoint after the lock is released, so sizing uses work plus the shortest
 // COMMIT among the last 8, which is checkpoint-free, and resizes on the median
 // of the last 3 such estimates. It remembers the size under the key for the
-// next run, and counts holds over OverLimitHold.
+// next run (the size this transaction used), and counts holds over
+// OverLimitHold.
 func (p *WritePacer) Committed(work, commit time.Duration) {
 	hold := work + commit
 	p.lastHold = hold
@@ -164,8 +165,12 @@ func (p *WritePacer) Committed(work, commit time.Duration) {
 	case est*4 < target*3: // under 0.75 × target
 		next = min(max(want, p.size+1), 2*p.size)
 	}
-	p.size = p.clamp(next)
+	// Remember the size this transaction used, not the next one: the next run
+	// starts at "the size the loop used last" (ADR-048 rule 2). The resize
+	// assumes the transaction used p.size units, which a run's short last
+	// transaction does not; learning its resize would ratchet the start up.
 	learnedSizes.Store(p.key, p.size)
+	p.size = p.clamp(next)
 }
 
 // Gap leaves the write lock free: MinWriteGap, or LongWriteGap when the last
