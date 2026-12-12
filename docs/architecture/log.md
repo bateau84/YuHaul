@@ -10,6 +10,8 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+**Saved playlist SQLite storage-class correction.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md#authority-at-the-cleanup-effect) records exact raw storage-class comparisons and a local error if a zero-row delete leaves the same copy, preventing an unbounded retry under the auth mutex.
+
 **Saved playlist cleanup review correction.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md#authority-at-the-cleanup-effect) clarifies that no-binding cleanup compares raw row fields even when contents cannot be decoded; with a binding, malformed data remains a local error.
 
 **Saved playlist cleanup correction implemented.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) and [ARS-001](spec/ars-001-route-and-playlist-api-contracts.md) distinguish the implemented protected cleanup and focused P15–P16 tests from the independent review and assembled-product acceptance that remain open.

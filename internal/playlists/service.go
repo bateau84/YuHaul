@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"sync"
 	"time"
 
@@ -109,11 +110,12 @@ func NewService(db *sql.DB, binder Binder, fetcher Fetcher, opts ...Option) *Ser
 }
 
 type saved struct {
-	authorizationID string
-	fetchedAt       time.Time
-	rawFetchedAt    string
-	rawPlaylists    string
-	playlists       []Playlist
+	authorizationID                     string
+	fetchedAt                           time.Time
+	rawFetchedAt                        string
+	rawPlaylists                        string
+	rawAuthorization, rawTime, rawItems any
+	playlists                           []Playlist
 }
 
 func (c saved) list() List {
@@ -245,9 +247,18 @@ func (s *Service) observe(ctx context.Context, logDelete bool) (result List, err
 		} else {
 			result = emptyList(StatusNotConnected)
 		}
+		var previous *saved
 		for {
 			cur, found, err := s.read(ctx, connected)
 			if err != nil || !found {
+				return err
+			}
+			if previous != nil && reflect.DeepEqual(previous.rawAuthorization, cur.rawAuthorization) && reflect.DeepEqual(previous.rawTime, cur.rawTime) && reflect.DeepEqual(previous.rawItems, cur.rawItems) {
+				err := fmt.Errorf("%w: unchanged saved playlist list was not deleted", ErrLocal)
+				if logDelete {
+					deleteErr = err
+					return nil
+				}
 				return err
 			}
 			if connected && s.servable(cur, identity) {
@@ -265,6 +276,7 @@ func (s *Service) observe(ctx context.Context, logDelete bool) (result List, err
 			if deleted {
 				return nil
 			}
+			previous = &cur
 		}
 	})
 	if deleteErr != nil {
@@ -281,13 +293,17 @@ func (s *Service) read(ctx context.Context, decode bool) (saved, bool, error) {
 	var c saved
 	err := s.db.QueryRowContext(ctx,
 		`SELECT authorization_id, fetched_at, playlists FROM saved_playlist_list WHERE id = 1`,
-	).Scan(&c.authorizationID, &c.rawFetchedAt, &c.rawPlaylists)
+	).Scan(&c.rawAuthorization, &c.rawTime, &c.rawItems)
 	if errors.Is(err, sql.ErrNoRows) {
 		return saved{}, false, nil
 	}
 	if err != nil {
 		return saved{}, false, fmt.Errorf("%w: read saved playlist list: %w", ErrLocal, err)
 	}
+	// Preserve SQLite storage classes for the conditional delete; decoding is separate.
+	c.authorizationID = rawString(c.rawAuthorization)
+	c.rawFetchedAt = rawString(c.rawTime)
+	c.rawPlaylists = rawString(c.rawItems)
 	// Without a binding the row is unservable regardless of its contents. Keep
 	// its raw fields for the exact conditional delete, even if decoding fails.
 	if !decode {
@@ -303,6 +319,13 @@ func (s *Service) read(ctx context.Context, decode bool) (saved, bool, error) {
 		c.playlists = []Playlist{}
 	}
 	return c, true, nil
+}
+
+func rawString(v any) string {
+	if b, ok := v.([]byte); ok {
+		return string(b)
+	}
+	return fmt.Sprint(v)
 }
 
 // write replaces the saved copy in one statement (atomic).
@@ -326,8 +349,10 @@ func (s *Service) write(ctx context.Context, c saved) error {
 func (s *Service) deleteExact(ctx context.Context, c saved) (bool, error) {
 	res, err := s.db.ExecContext(ctx,
 		`DELETE FROM saved_playlist_list
-		 WHERE id = 1 AND authorization_id = ? AND fetched_at = ? AND playlists = ?`,
-		c.authorizationID, c.rawFetchedAt, c.rawPlaylists)
+		 WHERE id = 1 AND authorization_id IS ? AND typeof(authorization_id) = typeof(?)
+         AND fetched_at IS ? AND typeof(fetched_at) = typeof(?)
+         AND playlists IS ? AND typeof(playlists) = typeof(?)`,
+		c.rawAuthorization, c.rawAuthorization, c.rawTime, c.rawTime, c.rawItems, c.rawItems)
 	if err != nil {
 		return false, fmt.Errorf("%w: delete saved playlist list: %w", ErrLocal, err)
 	}

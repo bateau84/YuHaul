@@ -281,7 +281,9 @@ func TestSaved_NotConfiguredDeletesExistingCopy(t *testing.T) {
 					t.Fatalf("got %+v, err %v; want not connected", got, err)
 				}
 			case "refresh":
-				if _, err := svc.Refresh(context.Background()); !errors.Is(err, playlists.ErrNotConnected) {
+				ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+				defer cancel()
+				if _, err := svc.Refresh(ctx); !errors.Is(err, playlists.ErrNotConnected) {
 					t.Fatalf("refresh: %v, want not connected", err)
 				}
 			case "enabled":
@@ -317,10 +319,13 @@ func TestSaved_NotConfiguredDeletesExistingCopy(t *testing.T) {
 
 func TestRefresh_DisabledCleansMalformedSavedCopy(t *testing.T) {
 	for _, tc := range []struct {
-		name, column, value string
+		name, column string
+		value        any
 	}{
 		{"timestamp", "fetched_at", "not-a-timestamp"},
 		{"payload", "playlists", `["not a playlist"]`},
+		{"blob timestamp", "fetched_at", []byte("not-a-timestamp")},
+		{"blob payload", "playlists", []byte(`["not a playlist"]`)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t, true)
@@ -339,7 +344,9 @@ func TestRefresh_DisabledCleansMalformedSavedCopy(t *testing.T) {
 				t.Fatalf("load token: %v", err)
 			}
 			svc := f.newService(auth.NewDisabledService())
-			if _, err := svc.Refresh(context.Background()); !errors.Is(err, playlists.ErrNotConnected) {
+			ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			defer cancel()
+			if _, err := svc.Refresh(ctx); !errors.Is(err, playlists.ErrNotConnected) {
 				t.Fatalf("disabled Refresh error = %v, want not connected", err)
 			}
 			after, err := f.tokens.Load(context.Background())
@@ -807,4 +814,37 @@ func TestDeleteUnservable_AtStartup(t *testing.T) { // P14
 			t.Fatal("servable copy deleted")
 		}
 	})
+}
+
+func TestCleanup_BlobAuthorizationAndIgnoredDelete(t *testing.T) {
+	for _, ignored := range []bool{false, true} {
+		t.Run(fmt.Sprintf("ignored=%v", ignored), func(t *testing.T) {
+			f := newFixture(t, true)
+			f.load(t, pls(1))
+			if _, err := f.db.Exec(`UPDATE saved_playlist_list SET authorization_id = ?`, []byte("other")); err != nil {
+				t.Fatal(err)
+			}
+			if ignored {
+				if _, err := f.db.Exec(`CREATE TRIGGER ignore_cleanup BEFORE DELETE ON saved_playlist_list BEGIN SELECT RAISE(IGNORE); END`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			err := f.newService(auth.NewDisabledService()).DeleteUnservable(ctx)
+			if ignored {
+				if !errors.Is(err, playlists.ErrLocal) {
+					t.Fatalf("ignored delete error = %v", err)
+				}
+				if f.savedRows(t) != 1 {
+					t.Fatal("row lost")
+				}
+			} else if err != nil || f.savedRows(t) != 0 {
+				t.Fatalf("cleanup error = %v", err)
+			}
+			if f.fetcher.calls.Load() != 0 {
+				t.Fatal("provider called")
+			}
+		})
+	}
 }

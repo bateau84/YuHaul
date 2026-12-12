@@ -407,3 +407,61 @@ func TestSavedPlaylists_SaveFailureAfterFetch(t *testing.T) { // P13
 		t.Fatalf("copy changed: %d", len(got.Playlists))
 	}
 }
+
+func TestSavedPlaylists_BlobCleanup(t *testing.T) {
+	for _, touch := range []string{"refresh", "startup"} {
+		for _, tc := range []struct {
+			column string
+			value  []byte
+		}{
+			{"authorization_id", []byte("other")}, {"fetched_at", []byte("bad-time")}, {"playlists", []byte(`["bad playlist"]`)},
+		} {
+			t.Run(touch+"/"+tc.column, func(t *testing.T) {
+				h := newSavedPlaylistsHarness(t)
+				h.loadTwoPages()
+				if _, err := h.db.Exec("UPDATE saved_playlist_list SET "+tc.column+" = ?", tc.value); err != nil {
+					t.Fatal(err)
+				}
+				var beforeToken, afterToken string
+				tokenQuery := tokenSnapshotQuery
+				if err := h.db.QueryRow(tokenQuery).Scan(&beforeToken); err != nil {
+					t.Fatal(err)
+				}
+				before, units, quota := h.ledgerRows()
+				logger := slog.New(slog.NewTextHandler(h.logs, nil))
+				svc := playlists.NewService(h.db, auth.NewDisabledService(), h.fetcher, playlists.WithLogger(logger))
+				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+				defer cancel()
+				if touch == "startup" {
+					if err := svc.DeleteUnservable(ctx); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					handler := server.NewServer(&fakePipeline{}, pipeline.NewBroadcaster(), server.WithServerLogger(logger), server.WithPlaylistList(svc)).Handler()
+					rec := httptest.NewRecorder()
+					handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/playlists/refresh", nil).WithContext(ctx))
+					if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "not_connected") {
+						t.Fatalf("response %d %s", rec.Code, rec.Body.String())
+					}
+				}
+				var rows int
+				if err := h.db.QueryRow(`SELECT count(*) FROM saved_playlist_list`).Scan(&rows); err != nil {
+					t.Fatal(err)
+				}
+				if err := h.db.QueryRow(tokenQuery).Scan(&afterToken); err != nil {
+					t.Fatal(err)
+				}
+				a, u, q := h.ledgerRows()
+				if rows != 0 || beforeToken != afterToken || a != before || u != units || q != quota || h.requests.Load() != 0 {
+					t.Fatalf("rows=%d tokenChanged=%v ledger=%d/%d/%d provider=%d", rows, beforeToken != afterToken, a, u, q, h.requests.Load())
+				}
+			})
+		}
+	}
+}
+
+// Capture every persisted token column, preserving NULL and blob representations.
+const tokenSnapshotQuery = `SELECT json_array(quote(id), quote(provider), quote(encrypted_access_token),
+ quote(encrypted_refresh_token), quote(token_type), quote(expiry), quote(scopes),
+ quote(connected_at), quote(updated_at), quote(authorization_id), quote(credential_revision),
+ quote(access_rejected), quote(renewal_failure)) FROM auth_tokens`
