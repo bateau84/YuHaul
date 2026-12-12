@@ -8,6 +8,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-12
 
+- **Board section loading:** [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 distinguishes pending route and delivery reads from failures, without blocking the overview or queue rows.
+
 - **Board outcome links** ([Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 and §10.2): the row opens a populated category when exactly one count is positive; when both are positive the row opens Turned away and the desktop secondary link opens No entry. Both zero defaults to Turned away. The accessible row name states both counts and the destination; the phone retains one row link.
 
 - **Released-state cleanup:** Updated the admin design and Depot Board status wording; retained the future keeper work, visual constraints and historical evidence.

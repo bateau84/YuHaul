@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Overview } from './Overview'
 import { zonePlace } from '../lib/schedule'
@@ -143,6 +143,104 @@ const rowText = (table: HTMLElement, name: RegExp) =>
   within(table).getByRole('rowheader', { name }).closest('tr')!.textContent
 
 describe('Departures board', () => {
+  it('releases routes and deliveries independently of optional reads', async () => {
+    getRouteMatchRates.mockReturnValue(new Promise(() => {}))
+    getAccountStatus.mockReturnValue(new Promise(() => {}))
+    renderBoard()
+    const table = await boardRows()
+    await waitFor(() => expect(rowText(table, /New Discoveries/)).toContain('+2'))
+    expect(await screen.findByText('Video a')).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: 'Holding bay (deferred)' })).toBeInTheDocument()
+  })
+
+  it('distinguishes pending, failed, and empty section reads while keeping the queue available', async () => {
+    let resolveRoutes!: (value: Route[]) => void
+    let rejectVideos!: (reason: Error) => void
+    listRoutes.mockReturnValue(new Promise<Route[]>((resolve) => { resolveRoutes = resolve }))
+    getRunVideos.mockReturnValue(new Promise((_, reject) => { rejectVideos = reject }))
+    renderBoard()
+    expect(await screen.findByText('Loading routes…')).toBeInTheDocument()
+    expect(screen.getByText('Loading delivered videos…')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Holding bay (deferred)' })).toBeInTheDocument()
+    await act(async () => { resolveRoutes([]); rejectVideos(new Error('down')) })
+    expect(await screen.findByText('No routes yet.')).toBeInTheDocument()
+    expect(screen.getByText('The delivered videos of haul 42 could not be read.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading routes…')).not.toBeInTheDocument()
+  })
+
+  it('shows routes while the latest finished haul is still being identified', async () => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, status: 'running' } })
+    listRuns.mockReturnValue(new Promise(() => {}))
+    renderBoard()
+    expect(await screen.findByRole('link', { name: /New Discoveries/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Holding bay (deferred)' })).toBeInTheDocument()
+  })
+
+  it('shows delivered videos while routes are still loading', async () => {
+    listRoutes.mockReturnValue(new Promise(() => {}))
+    renderBoard()
+    expect(await screen.findByText('Video a')).toBeInTheDocument()
+    expect(screen.getByText('Loading routes…')).toBeInTheDocument()
+    expect(screen.queryByText(/Routes could not be read/)).not.toBeInTheDocument()
+  })
+
+  it('shows a loading route status rather than quiet while deliveries are pending', async () => {
+    getRunVideos.mockReturnValue(new Promise(() => {}))
+    renderBoard()
+    const table = await boardRows()
+    expect(rowText(table, /New Discoveries/)).toContain('Loading route status…')
+    expect(rowText(table, /New Discoveries/)).not.toContain('QUIET')
+  })
+
+  it('keeps same-haul data visible during a refresh and replaces it when reads settle', async () => {
+    let resolveRefresh!: (value: unknown) => void
+    getOverview.mockResolvedValueOnce({ ...overview, last_run: { ...run, status: 'running' } })
+      .mockResolvedValue(overview)
+    getRunVideos.mockResolvedValueOnce({ videos: [video('old', 'r1')], totalPages: 1 })
+      .mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve }))
+    renderBoard()
+    const table = await boardRows()
+    await waitFor(() => expect(rowText(table, /New Discoveries/)).toContain('+1'))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(getRunVideos).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('Video old')).toBeInTheDocument()
+    expect(screen.queryByText('Loading delivered videos…')).not.toBeInTheDocument()
+    await act(async () => { resolveRefresh({ videos: [video('new', 'r1')], totalPages: 1 }) })
+    expect(await screen.findByText('Video new')).toBeInTheDocument()
+  })
+
+  it('ignores late deliveries from the previous haul after a refresh', async () => {
+    let resolveOld!: (value: unknown) => void
+    getOverview.mockResolvedValueOnce({ ...overview, last_run: { ...run, status: 'running' } })
+      .mockResolvedValue({ ...overview, last_run: { ...run, id: 43 } })
+    getRunVideos.mockImplementation((id: number) => id === 42
+      ? new Promise((resolve) => { resolveOld = resolve })
+      : Promise.resolve({ videos: [video('new', 'r1')], totalPages: 1 }))
+    renderBoard()
+    await waitFor(() => expect(getRunVideos).toHaveBeenCalledWith(42, expect.anything()))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByText('Video new')).toBeInTheDocument()
+    await act(async () => { resolveOld({ videos: [video('old', 'r1')], totalPages: 1 }) })
+    expect(screen.queryByText('Video old')).not.toBeInTheDocument()
+    expect(screen.getByText('Video new')).toBeInTheDocument()
+  })
+
+  it('ignores an older same-haul request that finishes after the refresh', async () => {
+    let resolveOld!: (value: unknown) => void
+    getOverview.mockResolvedValueOnce({ ...overview, last_run: { ...run, id: 44, status: 'running' } })
+      .mockResolvedValue({ ...overview, last_run: { ...run, id: 45, status: 'running' } })
+    getRunVideos.mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve }))
+      .mockResolvedValue({ videos: [video('new', 'r1')], totalPages: 1 })
+    renderBoard()
+    await waitFor(() => expect(getRunVideos).toHaveBeenCalledTimes(1))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(getRunVideos).toHaveBeenCalledTimes(2))
+    const table = await boardRows()
+    await waitFor(() => expect(rowText(table, /New Discoveries/)).toContain('+1'))
+    await act(async () => { resolveOld({ videos: [video('old', 'r1'), video('old2', 'r1')], totalPages: 1 }) })
+    expect(rowText(table, /New Discoveries/)).toContain('+1')
+  })
+
   it.each([
     [4, 0, 'rejected', 'Turned away'],
     [0, 4, 'excluded', 'No entry'],
