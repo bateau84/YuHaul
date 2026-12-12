@@ -75,6 +75,21 @@ describe('YuStage text and semantics (design §6.2, §6.3, §11.1)', () => {
 })
 
 describe('outfit and sky layers (design §6.4, §6.5)', () => {
+  it.each([
+    [23, true, false],
+    [24, true, true],
+    [25, true, true],
+    [26, true, false],
+    [24, false, false],
+    [25, false, false],
+  ])('shows the Santa scene on December %i with seasonal outfits %s: %s', (day, seasonalOutfits, expected) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, day, 12))
+    setYuPrefs({ seasonalOutfits })
+    renderStage(<YuStage mood="ready" />)
+    expect(stage().querySelector('[data-santa-reindeer]') !== null).toBe(expected)
+  })
+
   it('dresses for the date and paints the sky from the clock', () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 11, 9, 23, 10))
