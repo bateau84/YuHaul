@@ -13,7 +13,7 @@ timestamp: 2026-12-11T00:00:00Z
 The terms of use and the privacy policy are two Markdown files embedded in the server binary, with a small metadata file: the human label ("version 1.1"), the effective date, the agreement screen's summary and the change notes. Their **policy version** is the SHA-256 of all three, so any change to the texts, the summary or the label is a new version. The label is what the owner sees; the hash is what the server compares. An agreement is one row (`policy_version`, `agreed_at`) in an append-only table. The agreement is **current** when the latest row's version equals the shipped version. Until it is current:
 
 - every `/api/` request answers `403 agreement_required`, except `GET /api/version`, `GET /api/legal` (the texts and the agreement state) and `POST /api/legal/agreement`;
-- the scheduler starts no scheduled run. A due slot is marked handled first and then dropped, not saved for later ([ARS-023](../spec/ars-023-terms-and-privacy-agreement.md) §3.4, for both the current scheduler and PR #22's);
+- the scheduler starts no scheduled run. A due slot is marked handled first and then dropped, not saved for later ([ARS-023](../spec/ars-023-terms-and-privacy-agreement.md) §3.4);
 - the keeper loop starts no keeper check (it still clears expired item counts);
 - startup resume of interrupted production runs waits (the producer gate stays closed, as it does today until resume finishes).
 

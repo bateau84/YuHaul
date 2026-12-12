@@ -6,7 +6,7 @@ tags: [architecture, decision, discovery, resilience, retry, timeout, quota, que
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** accepted technical decision (architecture), 2026-12-11. Page-by-page saving follows the owner's direction of 2026-12-11 (below). Revised the same day after critic review of `41f0391` and `7f3338f` (SOUND WITH CHANGES, findings F1–F7 and advisories applied). **Implemented 2026-12-11** on branch `feat/discovery-transient-faults` (migration `035`); the deviations are listed in ARS-024's status. The exact contract is [ARS-024](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md). It lands after `fix/release-metadata-and-startup-logs` (see Findings). On 2026-12-11 the owner also decided that a resumed run skips channels it already finished (see "Owner decisions"). Nothing waits for the owner.
+**Status:** accepted technical decision (architecture), 2026-12-11. Page-by-page saving follows the owner's direction of 2026-12-11 (below). Revised the same day after critic review of `41f0391` and `7f3338f` (SOUND WITH CHANGES, findings F1–F7 and advisories applied). **Implemented 2026-12-11** (migration `035`); the deviations are listed in ARS-024's status. The exact contract is [ARS-024](../spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md). On 2026-12-11 the owner also decided that a resumed run skips channels it already finished (see "Owner decisions"). Nothing waits for the owner.
 
 ## Decision
 
@@ -171,10 +171,10 @@ ARS-024 §13 lists the required tests. The decisive ones:
 
 ## Collaboration: what `cut_short` and the handoff mean for each video
 
-**Who relies on this.** ARD-012 (channel figures and the keeper signal, on the unmerged branch `fix/channel-advisories`) uses its ARS-022 §6.1 "counted run" rule. A production run's videos are "picked up" only if the run is terminal and its `discovery_scan_outcome` is `completed` (or the value is NULL and the run is `completed`). Its critic found that a `cut_short` run's videos are therefore left out of every channel figure. That branch can rely on the facts below.
+**Who relies on this.** ARD-012 (channel figures and the keeper signal) originally used the ARS-022 §6.1 "counted run" rule. Under that former rule, a production run's videos were "picked up" only if the run was terminal and its `discovery_scan_outcome` is `completed` (or the value is NULL and the run is `completed`). Its critic found that a `cut_short` run's videos were therefore left out of every channel figure. The facts below describe the handoff.
 
-**Owner decision on that branch (2026-12-11, relayed by the dispatcher).** A video counts in channel figures once the run that discovered it has ended, regardless of `discovery_scan_outcome`. A `cut_short` run's videos are therefore no longer excluded there.
-- That branch must change its counted-run rule. As read on its worktree at `a67541e`, ARS-022 §6.1 and test F2 still state the old rule.
+**Owner decision (2026-12-11, relayed by the dispatcher).** A video counts in channel figures once the run that discovered it has ended, regardless of `discovery_scan_outcome`. A `cut_short` run's videos are therefore no longer excluded there.
+- The former ARS-022 §6.1 rule and test F2 at `a67541e` stated the old rule; ARS-022 now records the ended-run rule.
 - The decision matches the facts below: discovery credit belongs to each video's discovering run, and nothing about a single saved video depends on the scan outcome.
 
 **`discovery_scan_outcome` stays a fact about the run's scan, not about any video.** This decision keeps ARS-010 §4.5's values and writes unchanged:
@@ -201,11 +201,11 @@ ARS-024 §13 lists the required tests. The decisive ones:
    - It serves resumes only. Do not use it to decide whether an older run covered a channel.
    - The durable facts are the run's `discovery_scan_outcome`, the source-failure rows and the channel scan point. ARS-009's proposed per-source rows would add a per-run record.
 
-**Consequence for ARD-012.** Under this decision, a run that fails or is cut off in discovery keeps every video it saved, and a later run delivers them. Under the old counted-run rule those videos would have fallen outside channel figures, which would have widened that branch's finding F-1. The owner's decision above (count by the discovering run having ended) removes that gap and needs nothing more from this decision.
+**Consequence for ARD-012.** Under this decision, a run that fails or is cut off in discovery keeps every video it saved, and a later run delivers them. Under the old counted-run rule those videos would have fallen outside channel figures, which would have widened finding F-1. The owner's decision above (count by the discovering run having ended) removes that gap and needs nothing more from this decision.
 
 ## Findings and open items
 
-- **Landing order: after `fix/release-metadata-and-startup-logs`.** That branch carries the read-fault classification, observed uncommitted in its worktree on 2026-12-11:
+- **Read-fault classification:**
   - a failed 2xx body read becomes `ReadTransportError{Canceled}` instead of an untyped error;
   - `diag` gives `ReadTransportError` with `Canceled=false` the code `transport_error`;
   - `diag.Fingerprint` describes unclassified errors.

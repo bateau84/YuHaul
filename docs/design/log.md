@@ -9,6 +9,9 @@ timestamp: 2026-12-11T00:00:00Z
 ## 2026-12-12
 
 - **Board outcome links** ([Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 and §10.2): the row opens a populated category when exactly one count is positive; when both are positive the row opens Turned away and the desktop secondary link opens No entry. Both zero defaults to Turned away. The accessible row name states both counts and the destination; the phone retains one row link.
+
+- **Released-state cleanup:** Updated the admin design and Depot Board status wording; retained the future keeper work, visual constraints and historical evidence.
+
 - **Depot Board redesign §9.1 item 5** now links the four `503 production_ending_stalled` rows of the [admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md) for the per-action wording (PR #49 review advisory).
 - **Copy for `503 production_ending_stalled`** (PR #49, ADR-045's 30 s bound; designer's copy). [Admin interface design](/docs/design/design-spec/yuhaul-admin-ui-design.md): a new row in the refusal tables of Run Now, Discard, Mark as ended and Re-queue, and a shared rule. [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 item 5.
   - **Copy:** "{Action} did nothing. The last haul has ended, but it was still finishing up after 30 seconds. {What wasn't done.} Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck."

@@ -6,7 +6,7 @@ tags: [architecture, design, yuhaul, statistics, channels, retention, keeper-pla
 timestamp: 2026-12-11T00:00:00Z
 ---
 
-**Status:** proposed 2026-12-11. Critic review of `a28adab`: sound with changes. Findings 1 and 3–10 are applied, and finding 2 was decided by the owner the same day and applied (see the [architecture log](../log.md), 2026-12-11). The owner accepted the daily keeper check with a weekly full read and the wait of interrupted runs for agreement as defaults. Architecture is ready for downstream work. *Implementation (2026-12-11):* WP1 is implemented on branch `feat/insights-figures-wp1` (release gate met 2026-12-11 (owner-run on the production database: table slowest 861 ms); ships with PR #25 as v1.8.0; see [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §10); WP2–WP4 are not implemented. Implemented conformance needs the checks in [Verification](#verification-and-remaining-uncertainty).
+**Status:** proposed 2026-12-11. Critic review of `a28adab`: sound with changes. Findings 1 and 3–10 are applied, and finding 2 was decided by the owner the same day and applied (see the [architecture log](../log.md), 2026-12-11). The owner accepted the daily keeper check with a weekly full read and the wait of interrupted runs for agreement as defaults. Architecture is ready for downstream work. *Implementation (2026-12-11):* WP1 is implemented on branch `feat/insights-figures-wp1` (release gate met 2026-12-11 (owner-run on the production database: table slowest 861 ms); shipped with PR #25 as v1.8.0; see [ARS-022](../spec/ars-022-channel-figures-and-keeper-playlists.md) §10); WP2–WP4 are not implemented. Implemented conformance needs the checks in [Verification](#verification-and-remaining-uncertainty).
 
 ## Problem and proposed solution
 
@@ -142,7 +142,7 @@ At startup, the gate loads the latest agreement before the listener starts. Unti
 *Re-examined 2026-12-11 after the critic's measurement.* On a synthetic database of production size, the table took about 1.27 s and one channel's detail 1.05 s. SQLite materialized the cohort of every counted video and applied the channel filter afterwards. Three changes follow:
 
 - the detail query filters by channel inside the cohort (ARS-022 §6.2);
-- a timing on a copy of the production database is a release gate for WP1, with a fixed order of index remedies (ARS-022 §6.4);
+- the WP1 release gate timing and the ordered index remedies are recorded in ARS-022 §6.4;
 - both endpoints log one WARN at 2 s or more, as ADR-037's slow overview does.
 
 The approach and the 2-second revisit threshold stay. The measured time is below the threshold. Materializing aggregates would bring back the second truth this design removes, and the measurement did not show that indexes cannot fix it. If the production timing is 2 s or more after the index remedies, the choice returns to the architect.

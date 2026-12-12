@@ -242,7 +242,7 @@ Relative to `v1.3.0` (database version 32; `41a1423`) it adds no migration, so t
 
 ## Database version 33: saved playlist list (`v1.5.2`)
 
-Written on 2026-12-10 for the change on branch `fix/playlist-list-quota` ([ADR-039](../architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)), before it was merged. It shipped as `v1.5.2` (PR #17, tag on `e8b84be`). Start from a version 32 database (`v1.3.0` to `v1.5.1`).
+The saved playlist list ([ADR-039](../architecture/decisions/adr-039-saved-playlist-list-with-explicit-refresh.md)) shipped as `v1.5.2` (PR #17, tag on `e8b84be`). Start from a version 32 database (`v1.3.0` to `v1.5.1`).
 
 **What changes.** Migration `033` adds one table, `saved_playlist_list`, that holds at most one saved copy of the connected account's playlist list. Opening Settings, a route's delivery sheet or the Backtest editor now reads that copy and never asks YouTube, so viewing these pages uses no quota. YouTube is asked only when someone presses **Load playlists from YouTube** or **Refresh from YouTube**; that costs one quota unit per 50 playlists. The copy belongs to the connected authorization and is used for at most 30 days.
 
@@ -257,11 +257,11 @@ Written on 2026-12-10 for the change on branch `fix/playlist-list-quota` ([ADR-0
 
 **Rollback.** Migration `033` has no down file. An image that does not know version 33 (`v1.5.1` and earlier) refuses to start with `no migration found for version 33`, as older images did for versions 30 to 32. The independent reviewer rehearsed this rollback on 2026-12-10 with real binaries and a disposable database, and it behaved as described here. To roll back, stop YuHaul, restore all three files from the version 32 backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup is not in the restored database. Do not edit `schema_migrations` by hand to make an older image start.
 
-**Checked (2026-12-10, before merge).** Go and web test suites passed on the branch. On the real server binary with a local fake YouTube and a disposable database: opening Settings, a delivery sheet and the Backtest editor sent no request to YouTube and recorded no quota; one load sent one request per page (two pages, two ledger rows); with the daily limit used up, a refresh sent no request, answered `429` and wrote no ERROR log line. Not established: an upgrade of a real production version 32 database, and any run against YouTube or real OAuth.
+**Checked (2026-12-10).** Go and web test suites passed. On the real server binary with a local fake YouTube and a disposable database: opening Settings, a delivery sheet and the Backtest editor sent no request to YouTube and recorded no quota; one load sent one request per page (two pages, two ledger rows); with the daily limit used up, a refresh sent no request, answered `429` and wrote no ERROR log line. Not established: an upgrade of a real production version 32 database, and any run against YouTube or real OAuth.
 
 ## Database version 34: channel advisories retired (`v1.8.0`)
 
-Written on 2026-12-11 for branch `feat/insights-figures-wp1` (PR #25; ARS-022 work package 1, [§2.1](../architecture/spec/ars-022-channel-figures-and-keeper-playlists.md#21-migration-retire-channel-advisories-wp1)). It ships as release `v1.8.0`. The release gate below passed on 2026-12-11 on the production database. Start from a version 33 database.
+Released in `v1.8.0` (ARS-022 work package 1, [§2.1](../architecture/spec/ars-022-channel-figures-and-keeper-playlists.md#21-migration-retire-channel-advisories-wp1)). Start from a version 33 database.
 
 **What changes.** Insights no longer flags channels. Migration `034` deletes the channel advisories ("Low usefulness", "Declining yield", "High duplicate rate"), **including any "action taken" note you wrote on one**, the never-written retention signals, the three advisory threshold settings and the channel's "retained" count (which was a copy of the routed count). Insights · Channels now shows, per channel, the videos picked up, delivered and kept, both keep rates, duplicates and a trend, computed from YuHaul's own records. Kept and the keep rates read *not measured* until keeper checks exist. Your retention playlists are not touched; a later release turns them into keeper playlists.
 
@@ -289,19 +289,13 @@ Written on 2026-12-11 for branch `feat/insights-figures-wp1` (PR #25; ARS-022 wo
 
 **Rollback.** Migration `034` has no down file. An image that does not know version 34 refuses to start with `no migration found for version 34`. To roll back, stop YuHaul, restore all three files from the version 33 backup exactly as copied (removing any newer `-wal` and `-shm` files), and start the older image. Anything recorded after the backup is not in the restored database. Do not edit `schema_migrations` by hand.
 
-**Checked (2026-12-11, before merge).** The export command was run with the `sqlite3` 3.46.1 CLI on a disposable pre-migration database holding three advisories (one noted, with a comma and quotes in the channel name; one without a note; one whose note is only spaces): it exited 0 and wrote the header and exactly one row, correctly quoted. After `DROP TABLE advisory` it exited 1 with `Error: in prepare, no such table: advisory` and left an empty file. Migration test `TestMigration034RetiresChannelAdvisories` checks that the tables, settings and column are gone and every other channel value is unchanged. Not established: the export and the upgrade on a copy of the production database (ARS-022 test M3 asks for that before release).
+**Checked (2026-12-11).** The export command was run with the `sqlite3` 3.46.1 CLI on a disposable pre-migration database holding three advisories (one noted, with a comma and quotes in the channel name; one without a note; one whose note is only spaces): it exited 0 and wrote the header and exactly one row, correctly quoted. After `DROP TABLE advisory` it exited 1 with `Error: in prepare, no such table: advisory` and left an empty file. Migration test `TestMigration034RetiresChannelAdvisories` checks that the tables, settings and column are gone and every other channel value is unchanged. This rehearsal did not establish the export and upgrade on a copy of the production database.
 
-**Release gate: time the channel figures on a copy of the production database.** ARS-022 §6.4 requires this before the release ships. On a machine with Go and this branch checked out, run on a **copy** of the production database (never the live file; the command opens it read-only and applies no migration, so the version 33 backup works):
-
-```sh
-go run ./cmd/figurestiming --db=/path/to/copy/yuhaul.db --runs=10
-```
-
-It prints the median and the slowest of 10 requests for the channels table (all time, saved trend periods) and for the detail of the channel with the most videos, for example `table (all time): 10 requests, median 1.28s, slowest 1.333s`, and ends with a verdict line: `release gate (ARS-022 §6.4): PASS: the slowest table request, 1.333s, is under 2s`, or `FAIL: … is not under 2s; do not release`. The slowest table request must be under 2 s. The exit status says the same: **0** for PASS, **3** for FAIL, **1** if the timing could not run (for example a wrong path). **Status: met.** The owner ran it on 2026-12-11 on the production database (106,555 videos from 87 channels): table median 482 ms, slowest 861 ms; detail median 84 ms, slowest 92 ms; `PASS`. A request of 2 s or more also logs `channel figures slow` to stderr. Add `--immutable` for a copy whose `-wal` file was checkpointed into the main file; without it SQLite may create empty `-wal`/`-shm` files beside the copy.
+**Timing evidence (2026-12-11).** The owner measured the production database (106,555 videos from 87 channels): table median 482 ms, slowest 861 ms; detail median 84 ms, slowest 92 ms. A request taking 2 s or more logs `channel figures slow` to stderr.
 
 ## Schedule time zone: no database change (`v1.12.0`)
 
-Written on 2026-12-11 for the branch `feat/schedule-browser-timezone-impl`, before it was merged; it shipped as `v1.12.0` (PR #35, tag on `c86de9e`) ([BR-016](../requirements/requirements/br-016-configurable-scheduled-runs.md) AC7, [ADR-043](../architecture/decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md), [ARS-025](../architecture/spec/ars-025-schedule-zone-settings-and-next-run-api.md)). It adds no migration: the database stays at version 35, and no backup beyond the one in **Before any upgrade** is needed for this change.
+Schedule time zone support shipped as `v1.12.0` (PR #35, tag on `c86de9e`) ([BR-016](../requirements/requirements/br-016-configurable-scheduled-runs.md) AC7, [ADR-043](../architecture/decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md), [ARS-025](../architecture/spec/ars-025-schedule-zone-settings-and-next-run-api.md)). It adds no migration: the database stays at version 35, and no backup beyond the one in **Before any upgrade** is needed for this change.
 
 **What changes.** The schedule's times of day can follow a time zone you choose from your browser. The choice is two new rows in the existing `scheduler_settings` table: `schedule_zone` (for example `Europe/Oslo`) and `schedule_saved_at` (when the schedule, its on/off state or its zone last changed). Settings → Schedule shows which zone is in use and when the next haul is; the Board shows "Next haul …" under its header.
 
@@ -345,7 +339,7 @@ Written on 2026-12-12 for the branch `fix/csrf-same-origin`, before it was merge
 
 ## Database version 35: discovery keeps what it found (`v1.8.1`)
 
-Written on 2026-12-11 for PR #26, branch `feat/discovery-transient-faults` ([ADR-042](../architecture/decisions/adr-042-discovery-survives-transient-read-faults.md), [ARS-024](../architecture/spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md)), before it was merged. It shipped as `v1.8.1` (tag on `7e49e1e`). This page records no deployment of it.
+Discovery recovery ([ADR-042](../architecture/decisions/adr-042-discovery-survives-transient-read-faults.md), [ARS-024](../architecture/spec/ars-024-incremental-discovery-admission-and-transient-read-recovery.md)) shipped as `v1.8.1` (PR #26, tag on `7e49e1e`). This page records no deployment of it.
 
 **Start from a version 34 database** (`v1.8.0`). Deploy this release only **after** `v1.8.0`. The migration tool never applies a lower version once a higher one is recorded. If version 35 were applied first, a later image carrying `034` would never run it.
 
@@ -386,7 +380,7 @@ The release also changes how a haul runs:
 
 Anything recorded after the backup is not in the restored database: hauls, decisions, playlist actions and queued items. Do not edit `schema_migrations` by hand to make an older image start.
 
-**Checked (2026-12-11, before merge).**
+**Checked (2026-12-11).**
 
 - Migration test `TestMigration035AddsDiscoveryReasonAndCompletionMark` passed. It upgrades a version 33 database and checks that:
   - the deferred rows (including `closed_reason`), IDs, indexes and the ID sequence are kept;
@@ -398,6 +392,6 @@ Anything recorded after the backup is not in the restored database: hauls, decis
 
 **Not established.**
 
-- An upgrade from a real version 34 database. The test above started from version 33, because version 34 is not on this branch.
+- An upgrade from a real version 34 database. The test above started from version 33.
 - An upgrade of a copy of the production database.
 - The rollback on real binaries.

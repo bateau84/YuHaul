@@ -13,9 +13,9 @@ timestamp: 2026-12-11T00:00:00Z
 - F4: §4.3.
 - F5 and F6: §5.1.
 - F7: §9.3.
-- Advisories: §5.2, §8, §2 landing order and the type alignment.
+- Advisories: §5.2, §8, §2 read-fault classification and the type alignment.
 
-**Implemented 2026-12-11** on branch `feat/discovery-transient-faults`, on top of `main` v1.7.1 (which carries the read-fault classification of `fix/release-metadata-and-startup-logs`). The migration is `035_discovery_processing_pending` (`034` is taken by the open insights PR #25, which must merge first or be renumbered: golang-migrate never applies a lower version after a higher one). §5.5 (a resumed run skips channels it already finished) is part of the contract by owner decision of 2026-12-11. T1–T5, T7–T17, T19–T26 have run (engine cases in `internal/discovery/resilience_test.go`, assembled cases in `internal/pipeline/discovery_resilience_test.go`), plus one run through the binary via `YUHAUL_YOUTUBE_BASE_URL`.
+**Implemented 2026-12-11** with migration `035_discovery_processing_pending`. §5.5 (a resumed run skips channels it already finished) is part of the contract by owner decision of 2026-12-11. T1–T5, T7–T17, T19–T26 have run (engine cases in `internal/discovery/resilience_test.go`, assembled cases in `internal/pipeline/discovery_resilience_test.go`), plus one run through the binary via `YUHAUL_YOUTUBE_BASE_URL`.
 
 **Implementation notes and deviations (2026-12-11):**
 - §5.5: the mark is an `UPDATE` of the scanned channel's row. A channel with no `channel` row (it never had a stored own video) is not marked, so a resumed execution lists it again: listing units, no correctness change. No row is inserted for it, because channel rows are the channel figures' population.
@@ -103,7 +103,7 @@ This applies to every read sent through `getByID` on a client built by `youtube.
 
 It never classifies by error text. Quota reasons, `authError`, 401, other 4xx and `InvalidResponseError` are never transient.
 
-**Landing order.** ARS-024 lands after `fix/release-metadata-and-startup-logs`. That branch carries the read-fault classification: `ReadTransportError` for 2xx body failures, `diag` code `transport_error` and `diag.Fingerprint`. It was observed uncommitted in that branch's worktree on 2026-12-11. Do not create a second transport type. The run's stored diagnostic for an outage stop (§4.3) must be `transport_error` (or another registered provider code), never `unknown_error`.
+**Read-fault classification.** It uses `ReadTransportError` for 2xx body failures, `diag` code `transport_error` and `diag.Fingerprint`. Do not create a second transport type. The run's stored diagnostic for an outage stop (§4.3) must be `transport_error` (or another registered provider code), never `unknown_error`.
 
 ## 3. Discovery retry
 
@@ -440,7 +440,7 @@ Logs never include a URL, page token, playlist ID, channel title or `err.Error()
 
 ## 13. Conformance verification
 
-None of these has run. The coder writes them. The assembled cases use a **fault-injecting fake YouTube**: an `httptest` server reached through the guarded client and the real auth, quota and ledger path, as in `newBoundHarness`, plus one case through the binary via `YUHAUL_YOUTUBE_BASE_URL`. The fake can, per request:
+The implementation status above records which cases ran and their limits; T6 and T18 are not claimed as passed, and T10 did not exercise a process kill. The conformance cases below describe required observations, not additional test results. The assembled cases use a **fault-injecting fake YouTube**: an `httptest` server reached through the guarded client and the real auth, quota and ledger path, as in `newBoundHarness`, plus one case through the binary via `YUHAUL_YOUTUBE_BASE_URL`. The fake can, per request:
 
 - answer normally;
 - reset the connection after the headers (hijack and close mid-body);
@@ -500,7 +500,7 @@ It counts the requests it received, independently of the ledger. Inject the cons
 
 ## Write boundary
 
-- `internal/youtube/client.go`: §2, on top of `fix/release-metadata-and-startup-logs` (landing order, §2).
+- `internal/youtube/client.go`: §2 read-fault classification.
 - `internal/discovery/engine.go` (and new tests): §3–§7, including §5.5, and §12.
 - `internal/pipeline/pipeline.go`, `retry_readiness.go`, `run_now.go` and `authority.go`:
   - §8;
