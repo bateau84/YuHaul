@@ -212,7 +212,7 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
         </div>
       )}
       {videos === undefined ? (
-        <p className="board-muted" role="status">Loading delivered videos…</p>
+        <p className="board-muted">Loading delivered videos…</p>
       ) : videos === null ? (
         <p className="board-muted">The delivered videos of haul {runId} could not be read.</p>
       ) : n === 0 ? (

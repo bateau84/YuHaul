@@ -159,8 +159,8 @@ function useBoardExtras(runId: number | undefined, ready: boolean, refreshKey: s
     const update = (change: Partial<BoardExtras>) => {
       if (cancelled) return
       setState((previous) => ({
-        runId,
-        extras: { ...(previous && previous.runId === runId ? previous.extras : noExtras), ...change },
+        runId: 'delivered' in change ? runId : previous?.runId,
+        extras: { ...(previous?.extras ?? noExtras), ...change },
       }))
     }
     void attempt(() => api.listRoutes()).then(
@@ -186,7 +186,8 @@ function useBoardExtras(runId: number | undefined, ready: boolean, refreshKey: s
     }
     // refreshKey re-reads when the latest haul changes status.
   }, [runId, ready, key])
-  return state && state.runId === runId && ready ? state.extras : noExtras
+  if (!state || !ready) return noExtras
+  return state.runId === runId ? state.extras : { ...state.extras, delivered: undefined }
 }
 
 // The haul the Board reports deliveries for: the latest finished production
@@ -732,9 +733,6 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
         {haul.run === null && (
           <BoardRow cells={[overview.last_run ? 'No production hauls yet.' : 'No hauls yet.', '', '']} />
         )}
-        {haul.run === undefined && 'failed' in haul && haul.failed && (
-          <BoardRow cells={['The latest production haul could not be read.', '', '']} />
-        )}
         {routes.map((r) => {
           const num = r.is_enabled ? routeNumber(enabledIndex++) : '–'
           const count = run ? (delivered ? (delivered.get(r.id) ?? 0) : null) : null
@@ -748,9 +746,9 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
                   {num} {r.name}
                   {r.is_final && <span className="board-tag"> LAST<span className="board-narrow-sr"> STOP</span></span>}
                 </Link>,
-                <FlipNumber key="count" motion={motion} value={run ? (count === null ? (extras.delivered === undefined ? 'Loading' : 'Unknown') : count > 0 ? `+${count}` : '0') : '–'} />,
-                r.is_enabled && run && extras.delivered === undefined
-                  ? <span key="status">Loading route status…</span>
+                <FlipNumber key="count" motion={motion} value={run ? (count === null ? (extras.delivered === undefined ? 'Loading' : 'Unknown') : count > 0 ? `+${count}` : '0') : haul.run === undefined ? (haul.failed ? 'Unknown' : 'Loading') : '–'} />,
+                r.is_enabled && (haul.run === undefined || (run && count === null))
+                  ? <span key="status">{haul.run === undefined ? (haul.failed ? 'Route status unavailable' : 'Loading route status…') : extras.delivered === undefined ? 'Loading route status…' : 'Route status unavailable'}</span>
                   : status ? <BoardStatus key="status" tone={status.tone}>{compactStatus(status)}</BoardStatus> : '',
               ]}
             />
@@ -788,8 +786,8 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
           />
         )}
       </Board>
-      {extras.routes === undefined && <p className="board-muted" role="status">Loading routes…</p>}
-      {extras.routes === null && <p className="board-muted">Routes could not be read, so the board shows only the queue rows.</p>}
+      <p className="board-muted" role="status">{extras.routes === undefined ? 'Loading routes…' : extras.routes === null ? 'Routes could not be read, so the board shows only the queue rows.' : ''}</p>
+      <p className="board-muted" role="status">{haul.run === undefined ? (haul.failed ? 'The latest production haul could not be read.' : 'Loading latest production haul…') : run && extras.delivered === undefined ? 'Loading route deliveries…' : run && extras.delivered === null ? 'Route deliveries could not be read.' : ''}</p>
       {extras.routes?.length === 0 && <p className="board-muted">No routes yet.</p>}
     </div>
   )
