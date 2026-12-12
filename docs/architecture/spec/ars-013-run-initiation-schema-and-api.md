@@ -589,7 +589,7 @@ Test realization:
 
 ### 10.1 ADR-045 realization (2026-12-11, branch `fix/run-now-after-ending-impl`)
 
-The production gate, the terminal-commit observer and the ending wait of §2.2.1 are implemented in `internal/pipeline/gate.go`, `internal/pipeline/admission.go` and `internal/state/terminal_commit.go`. The server maps `ErrProductionEndingStalled` to `503 production_ending_stalled` and a context error from the four admissions to a client abort. The web app shows the designer's copy for the new 503 on all four actions (admin interface design, `c8eae61`): Haul Now is enabled again with a "View hauls" link, the three dialogs stay open for a retry, nothing retries automatically and Yu's mood is unchanged. It branches on the code, never on the server's message.
+The production gate, the terminal-commit observer and the ending wait of §2.2.1 are implemented in `internal/pipeline/gate.go`, `internal/pipeline/admission.go` and `internal/state/terminal_commit.go`. The server maps `ErrProductionEndingStalled` to `503 production_ending_stalled` and a context error from the four admissions to a client abort. The web app shows the designer's copy for the new 503 on all four actions (admin interface design, `aec209e`): Haul Now is enabled again with a "View hauls" link, the three dialogs stay open for a retry, nothing retries automatically and Yu's mood is unchanged. It branches on the code, never on the server's message.
 
 | # | Deviation | Effect |
 |---|---|---|
@@ -615,7 +615,7 @@ End-to-end under load (§8.3): host with 8 CPUs, `go test -tags integration -rac
 | same | after, reviewer's run on `21ef4d9`, `-count=3` | passed: 300 presses right after `completed`, no 409. |
 
 
-The reviewer also ran A12–A21 at `-count=10` on `21ef4d9` (A18: 210 iterations), all passing, and caught all 8 mutations it tried.
+The reviewer also ran A12–A21 at `-count=10` on `21ef4d9` (A18: 210 iterations), all passing except load-induced failures of the 4 s fixture limit, which also occur on `main` (the A14 Discard subtest failed that way under load), and caught all 8 mutations it tried.
 
 On `main`, PR #42 also saw `TestRequeueStrandedJourneyOverHTTP` fail 1 of 20 with `409 production_run_active`; that is this race.
 
