@@ -246,7 +246,7 @@ func (s *Service) observe(ctx context.Context, logDelete bool) (result List, err
 			result = emptyList(StatusNotConnected)
 		}
 		for {
-			cur, found, err := s.read(ctx)
+			cur, found, err := s.read(ctx, connected)
 			if err != nil || !found {
 				return err
 			}
@@ -277,7 +277,7 @@ func (s *Service) servable(c saved, identity string) bool {
 	return c.authorizationID == identity && s.now().Before(c.fetchedAt.Add(MaxAge))
 }
 
-func (s *Service) read(ctx context.Context) (saved, bool, error) {
+func (s *Service) read(ctx context.Context, decode bool) (saved, bool, error) {
 	var c saved
 	err := s.db.QueryRowContext(ctx,
 		`SELECT authorization_id, fetched_at, playlists FROM saved_playlist_list WHERE id = 1`,
@@ -287,6 +287,11 @@ func (s *Service) read(ctx context.Context) (saved, bool, error) {
 	}
 	if err != nil {
 		return saved{}, false, fmt.Errorf("%w: read saved playlist list: %w", ErrLocal, err)
+	}
+	// Without a binding the row is unservable regardless of its contents. Keep
+	// its raw fields for the exact conditional delete, even if decoding fails.
+	if !decode {
+		return c, true, nil
 	}
 	if c.fetchedAt, err = time.Parse(time.RFC3339Nano, c.rawFetchedAt); err != nil {
 		return saved{}, false, fmt.Errorf("%w: parse saved fetched_at: %w", ErrLocal, err)

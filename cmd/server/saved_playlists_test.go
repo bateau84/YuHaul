@@ -150,13 +150,20 @@ func TestSavedPlaylists_DisabledWithRetainedCredentials(t *testing.T) {
 	for _, tc := range []struct {
 		name, method, path, status string
 		code                       int
+		malformedTime              bool
 	}{
-		{"get", http.MethodGet, "/api/playlists", "not_connected", http.StatusOK},
-		{"refresh", http.MethodPost, "/api/playlists/refresh", "not_connected", http.StatusConflict},
+		{"get", http.MethodGet, "/api/playlists", "not_connected", http.StatusOK, false},
+		{"refresh", http.MethodPost, "/api/playlists/refresh", "not_connected", http.StatusConflict, false},
+		{"refresh malformed timestamp", http.MethodPost, "/api/playlists/refresh", "not_connected", http.StatusConflict, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newSavedPlaylistsHarness(t)
 			h.loadTwoPages()
+			if tc.malformedTime {
+				if _, err := h.db.Exec(`UPDATE saved_playlist_list SET fetched_at = 'not-a-timestamp'`); err != nil {
+					t.Fatal(err)
+				}
+			}
 			before, _, _ := h.ledgerRows()
 			logger := slog.New(slog.NewTextHandler(h.logs, nil))
 			svc := playlists.NewService(h.db, auth.NewDisabledService(), h.fetcher, playlists.WithLogger(logger))

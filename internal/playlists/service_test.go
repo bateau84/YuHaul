@@ -315,6 +315,48 @@ func TestSaved_NotConfiguredDeletesExistingCopy(t *testing.T) {
 	}
 }
 
+func TestRefresh_DisabledCleansMalformedSavedCopy(t *testing.T) {
+	for _, tc := range []struct {
+		name, column, value string
+	}{
+		{"timestamp", "fetched_at", "not-a-timestamp"},
+		{"payload", "playlists", `["not a playlist"]`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t, true)
+			f.load(t, pls(1))
+			if _, err := f.db.Exec("UPDATE saved_playlist_list SET "+tc.column+" = ?", tc.value); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.svc.Saved(context.Background()); !errors.Is(err, playlists.ErrLocal) {
+				t.Fatalf("connected Saved error = %v, want local failure", err)
+			}
+			if f.savedRows(t) != 1 {
+				t.Fatal("connected Saved removed malformed row")
+			}
+			before, err := f.tokens.Load(context.Background())
+			if err != nil || before == nil {
+				t.Fatalf("load token: %v", err)
+			}
+			svc := f.newService(auth.NewDisabledService())
+			if _, err := svc.Refresh(context.Background()); !errors.Is(err, playlists.ErrNotConnected) {
+				t.Fatalf("disabled Refresh error = %v, want not connected", err)
+			}
+			after, err := f.tokens.Load(context.Background())
+			if err != nil || after == nil || after.AuthorizationID != before.AuthorizationID || after.CredentialRevision != before.CredentialRevision {
+				t.Fatalf("token changed: before=%+v after=%+v err=%v", before, after, err)
+			}
+			var quota int
+			if err := f.db.QueryRow(`SELECT COUNT(*) FROM quota_ledger`).Scan(&quota); err != nil || quota != 0 {
+				t.Fatalf("quota rows = %d, err %v", quota, err)
+			}
+			if rows, calls := f.savedRows(t), f.fetcher.calls.Load(); rows != 0 || calls != 0 {
+				t.Fatalf("saved rows=%d provider calls=%d, want none", rows, calls)
+			}
+		})
+	}
+}
+
 type blockingLoadStore struct {
 	*auth.SQLiteTokenStore
 	entered chan struct{}
