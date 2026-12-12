@@ -143,6 +143,28 @@ const rowText = (table: HTMLElement, name: RegExp) =>
   within(table).getByRole('rowheader', { name }).closest('tr')!.textContent
 
 describe('Departures board', () => {
+  it.each([
+    [4, 0, 'rejected', 'Turned away'],
+    [0, 4, 'excluded', 'No entry'],
+    [4, 2, 'rejected', 'Turned away'],
+    [0, 0, 'rejected', 'Turned away'],
+  ])('links %i turned away and %i no entry to %s', async (rejected, excluded, outcome, destination) => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, videos_rejected: rejected, videos_excluded: excluded } })
+    renderBoard()
+    const table = await boardRows()
+    const row = within(table).getByRole('rowheader', { name: /Turned away/ }).closest('tr')!
+    const primary = within(row).getByRole('link', { name: /^Turned away \/ No entry/ })
+    expect(primary).toHaveAccessibleName(`Turned away / No entry, ${rejected} turned away, ${excluded} no entry, open ${destination}`)
+    expect(primary).toHaveAttribute('href', `/runs/42?outcome=${outcome}`)
+    const secondary = within(row).queryByRole('link', { name: 'No entry →' })
+    if (rejected > 0 && excluded > 0) {
+      expect(secondary).toHaveAttribute('href', '/runs/42?outcome=excluded')
+      expect(secondary).toHaveClass('board-narrow-none')
+    } else {
+      expect(secondary).not.toBeInTheDocument()
+    }
+  })
+
   it('shows route rows with delivered counts and statuses, then the queue rows', async () => {
     renderBoard()
     const table = await boardRows()
@@ -152,7 +174,7 @@ describe('Departures board', () => {
     expect(rowText(table, /Old stuff/)).toBe('– Old stuff0PARKED')
     expect(rowText(table, /Holding bay/)).toMatch(/^Holding bay \(deferred\)12◷ AFTER \S/)
     expect(rowText(table, /^Errors$/)).toBe('Errors0● CLEAR')
-    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry, see why30 / 7see why →')
+    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry30 / 7No entry →')
     expect(within(table).getByRole('link', { name: /Ambient/ })).toHaveAttribute('href', '/routes/r2')
     expect(within(table).getByRole('link', { name: 'Holding bay (deferred)' })).toHaveAttribute('href', '/errors?tab=deferred')
     expect(within(table).getByRole('link', { name: 'Errors' })).toHaveAttribute('href', '/errors')
@@ -224,13 +246,13 @@ describe('Phone fold layout (≤ 480 px)', () => {
     expect(tag.querySelector('.board-narrow-sr')).toHaveTextContent('STOP')
   })
 
-  it('Turned away / No entry drops the visible "see why →"; the row link keeps "see why" in its name', async () => {
+  it('Turned away / No entry hides the secondary link on phones; the row link names its destination', async () => {
     renderBoard()
     const table = await boardRows()
     const row = within(table).getByRole('rowheader', { name: /Turned away/ }).closest('tr')!
     const link = within(row).getByRole('link', { name: /^Turned away/ })
-    expect(link.querySelector('.board-narrow-only-sr')).toHaveTextContent('see why')
-    expect(within(row).getByText('see why →')).toHaveClass('board-narrow-none')
+    expect(link).toHaveAccessibleName('Turned away / No entry, 30 turned away, 7 no entry, open Turned away')
+    expect(within(row).getByText('No entry →')).toHaveClass('board-narrow-none')
   })
 
   it('the header drops its visible "Departures · " prefix; the caption still names the board', async () => {
@@ -317,9 +339,7 @@ describe('Phone fold layout (≤ 480 px)', () => {
   it('CSS at ≤ 480 px: compact words, one line per row, no seasonal height, tight spacing', () => {
     // Visually hidden but read; or not shown at all.
     expect(rule(narrow, '.board-narrow-sr')).toMatch(/clip-path:\s*inset\(50%\)/)
-    expect(rule(narrow, '.board-narrow-only-sr')).toMatch(/clip-path:\s*inset\(50%\)/)
     expect(rule(narrow, '.board-narrow-none')).toMatch(/display:\s*none/)
-    expect(rule(css, '.board-narrow-only-sr')).toMatch(/display:\s*none/)
     expect(rule(css, '.board-wide-none')).toMatch(/display:\s*none/)
     expect(rule(narrow, '.board-wide-none')).toMatch(/display:\s*inline/)
     // One line per row: route, count and status in one grid row; counts and statuses never wrap.
@@ -359,7 +379,7 @@ describe('Latest production haul', () => {
     listRuns.mockResolvedValue([drive, run])
     renderBoard()
     const table = await boardRows()
-    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry, see why30 / 7see why →')
+    expect(rowText(table, /Turned away/)).toBe('Turned away / No entry30 / 7No entry →')
     expect(getRunVideos).toHaveBeenCalledWith(42, expect.anything())
     expect(getRunVideos).not.toHaveBeenCalledWith(50, expect.anything())
     const panel = (await screen.findByRole('heading', { name: 'Just delivered' })).closest('section')!

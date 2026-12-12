@@ -31,7 +31,7 @@ describe('board reflow at 480 px and below (§11.10)', () => {
 
   it('never removes the Status header from the accessibility tree', () => {
     // Only .board-narrow-none hides anything: words whose meaning stays in
-    // the row (the "see why →" link, the long countdown), §9.1 "The phone fold".
+    // the row (the "No entry →" link, the long countdown), §9.1 "The phone fold".
     const hiding = [...narrow.matchAll(/([^{}]+)\{([^{}]*display:\s*none[^{}]*)\}/g)].map((m) => m[1].trim())
     expect(hiding).toEqual(['.board-narrow-none', '.postcards__info .postcards__counter'])
     expect(narrow).not.toMatch(/visibility:\s*hidden/)
