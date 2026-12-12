@@ -3,7 +3,7 @@ type: design-spec
 title: First-Run Setup Guide — Experience Design
 description: "Yu guides a new owner, wizard-style, from a fresh install to a working YuHaul: agree to the terms, create the Google project, give YuHaul Google's client file, connect YouTube, load playlists, then optionally a first route, the first scan's lookback and the schedule. Progress follows the real state; leaving and resuming are safe; every Google failure has its own words and fix; after setup, the guide is reachable from Settings and a broken required step asks for attention."
 tags: [design-spec, web-ui, setup, onboarding, wizard, yu, accessibility]
-status: proposed
+status: accepted
 timestamp: 2026-12-12T00:00:00Z
 authorities:
   - docs/requirements/requirements/br-049-guided-first-run-setup.md
@@ -19,9 +19,9 @@ relationships:
 
 # First-Run Setup Guide — Experience Design
 
-**Status.** Proposed, 2026-12-12. The owner reviews the mock-ups before anything is built. Not implemented.
+**Status.** Accepted design direction, 2026-12-12; not implemented. The owner approved the departures-board style, Yu’s voice and the approximate 15-minute overall and 5-minute Google estimates. Terms and privacy wording remains subject to owner approval before release, not a blocker to unrelated build preparation.
 - **Realizes:** [BR-049](/docs/requirements/requirements/br-049-guided-first-run-setup.md) and [BR-050](/docs/requirements/requirements/br-050-installation-guide-and-setup-script.md).
-- **Follows:** ADR-049 and ARS-027, accepted on branch `docs/first-run-setup-arch` (`12b8fd4`). The setup facts, step states, error codes and endpoints named here are ARS-027's.
+- **Follows:** ADR-049 and ARS-027, accepted on branch `docs/first-run-setup-arch` (`12af6c99a9f1848cbad59e8c8170f24151a37f3b`). The setup facts, step states, error codes and endpoints named here are ARS-027's.
 - **Presentation:** the Depot Board redesign's tokens, components and vocabulary (§4) apply.
 - **Story and scenario:** [US-028](../user-stories/us-028-set-up-yuhaul-with-yu.md), [SC-015](../scenarios/sc-015-a-friend-installs-yuhaul.md).
 - **Mock-ups:** [first-run-setup-mockups/](first-run-setup-mockups/wizard-welcome-1280.html), with every key screen at 1280 and 360 px. Where they differ from this text, this text wins.
@@ -33,7 +33,7 @@ Kari, a friend of the owner, starts YuHaul on her own server with Docker and ope
 1. **Step 1, Before you start.** There is no error about missing settings. She sees YuHaul's **setup guide**: a short header, a dark **setup board** on the left listing eight steps like departures, and Yu, the orange TV on its cart, holding a clipboard: *"Hi, I'm Yu! I'll guide you through setting up YuHaul, one step at a time. First, here's how I handle your data."* She reads the summary and presses **Agree and continue**.
 2. **Step 2, Create your Google project.** Yu has a blueprint and a hard hat. Personal mode is pre-chosen. She copies the setup command, runs it on her laptop, creates a Web client on the page it opens, pastes the redirect address YuHaul shows, downloads the file, and presses **I have the file**.
 3. **Step 3, Give YuHaul the client file.** She copies the file into the server's data folder and presses **Check the file**. *"⚠ The file doesn't list this installation's address."* Yu looks worried and shows the exact address to add. She adds it on Google's page, downloads the file again, replaces it and checks again: *"✓ YuHaul is using this client."* Her Wi-Fi drops and she gives up for the night.
-4. **Step 4, Connect YouTube.** The next morning, on her phone, the guide opens at step 4 with steps 1–3 marked done. Yu holds a plug. **Connect YouTube** takes her to Google and back: *"✓ Connected as kari@example.no."*
+4. **Step 4, Connect YouTube.** The next morning, on her phone, the guide opens at step 4 with steps 1–3 marked done. Yu holds a plug. **Connect YouTube** takes her to Google and back: *"✓ Connected as Kari’s Channel."*
 5. **Step 5, Load your playlists:** *"✓ Loaded 12 playlists from YouTube."*
 6. **The optional steps.** She makes one route (titles with "lofi" go to "Chill"), skips the lookback, turns on hauls at 06:00 and 18:00, and sees **YuHaul is ready**. **Go to the Board** opens the Board for the first time.
 
@@ -44,7 +44,7 @@ Kari, a friend of the owner, starts YuHaul on her own server with Docker and ope
 - a fix for every failure;
 - the knowledge that closing the page loses nothing.
 
-**Scope limit.** The guide never creates Google projects, never handles the client secret, and never starts a haul.
+**Scope limit.** The guide does not create Google projects or provide a web upload or paste field for credentials, and never starts a haul. YuHaul reads the client secret from the file on the server without displaying it; existing server-environment credentials continue to work.
 
 ## 2. Experience context
 
@@ -111,7 +111,7 @@ Every step ends with a button row: **‹ Back** on the left, then optionally **S
 
 - **Nothing to save:** progress is the server's state, so closing the tab, restarting YuHaul or opening another browser loses nothing. The guide reopens at `next_step` with done steps marked (BR-049 AC7).
 - **Unsaved input on an optional step** (a half-written route) is lost on leaving. It is a fresh start, and the board shows that step as not done.
-- **Returning from Google** (Connect) lands on `/setup?auth={code}`. The guide opens step 4 with that result (§5.4).
+- **Returning from Google** (Connect): before completion, `/setup?auth={code}` opens step 4 with the result (§5.4). After completion, the callback returns to `/settings?auth={code}`; Settings shows the same connection result and preserves access to the guide (ARS-027 §4.4).
 - **Haul Now before completion:** production hauls are refused (`409 setup_incomplete`). If another tab still shows an older page that asks for one, the refusal reads: *"Setup isn't finished, so no haul can start yet."* with **Finish setup ›** to `/setup`.
 
 ## 4. Yu, the guide
@@ -154,7 +154,7 @@ Copy is shown after the Depot Board §4 substitutions. {placeholders} come from 
 
 This is the agreement screen of the admin interface design (“Terms of Use, Privacy Policy and Agreement”), shown inside the guide frame. Its contents, version handling and agree interaction apply unchanged. Only the frame and the opening lines differ:
 - **`h1`:** **"Step 1 of 5: Before you start"**.
-- **Lead:** *"Setting up takes about 15 minutes. Most of it is one visit to Google, which I can't do for you, but I'll tell you exactly what to click. You can close this page at any time; I'll pick up where you left off."* The "15 minutes" is for the owner to confirm (§12).
+- **Lead:** *"Setting up takes about 15 minutes. Most of it is one visit to Google, which I can't do for you, but I'll tell you exactly what to click. You can close this page at any time; I'll pick up where you left off."* The estimate is approximate and owner-approved (§12).
 - **Then:** "In short", the two document links with the version label, the waiting note *"Until you agree, YuHaul does nothing for you, and no haul starts."*, the consent sentence, and **Agree and continue**.
 - **In a build without the agreement gate** (`terms.state = not_required`): the step shows *"✓ Not needed in this version of YuHaul."* and the guide opens at step 2. The setup board marks it done.
 - **Content the owner must supply or approve** (§12): the terms of use, the privacy policy, the "In short" summary, and the version label and date. The mock-up shows placeholders.
@@ -222,7 +222,7 @@ This is the agreement screen of the admin interface design (“Terms of Use, Pri
 
 - **Lead:** *"Sign in with the Google account that owns your YouTube channel{, the same one that created the Google project (Personal mode)}. On Google's screen, keep **both** YouTube boxes ticked."*
 - **Connect YouTube ↗** (primary): the existing connect action (`/api/auth/initiate`), with the muted line *"You'll go to Google and come back here."*
-- **On return** (`?auth=connected`): *"✓ Connected as {account}."*, Yu is Proud and Next is enabled.
+- **On return** (`?auth=connected`): with a known YouTube channel title, *"✓ Connected as {channel_title}."*; when the title is unknown, *"✓ Connected."*; when the account has no YouTube channel, show *"✓ Connected."* and *"This account has no YouTube channel."* Yu is Proud and Next is enabled in each case. The title identifies a YouTube channel, not a Google email address; do not invent an identity when it is unavailable (ARS-027 §4.6).
   - With Testing mode remembered in this browser, a `warn` note adds: *"In Testing mode, Google ends this access every 7 days. Yu will tell you when to reconnect."*
 - **Errors:** §6.2. A `reconnect_required` state (on re-entry) reads *"YouTube stopped accepting YuHaul's access. Connect again."* with the same button.
 
@@ -266,7 +266,7 @@ This is the agreement screen of the admin interface design (“Terms of Use, Pri
 - **A summary list:**
   - ✓ Terms agreed;
   - ✓ Google client {client_id, shortened in the middle};
-  - ✓ Connected as {account};
+  - ✓ Connected as {channel_title}, or ✓ Connected with the no-channel note where applicable (§5.4);
   - ✓ {n} playlists loaded;
   - Route: ✓ "Route 01 · {name}" or "– No route yet";
   - How far back: "✓ {value}" or "– Skipped ({default})";
@@ -308,7 +308,7 @@ Every message keeps the step's progress, never shows provider text, tokens or th
 
 | Code | Message and fix |
 |---|---|
-| `connected` | **"✓ Connected as {account}."** |
+| `connected` | **"✓ Connected as {channel_title}."**, or the unknown/no-channel alternatives in §5.4. |
 | `account_not_allowed` | **"Google didn't let this account connect."** **Personal mode:** "only the Google account that created the Google project can connect. Connect again and choose that account." "If your channel belongs to a **Brand Account**, it may not work in Personal mode (this isn't known yet). Then use Testing mode instead; there, you'll reconnect once a week." **Use Testing mode instead ›** (to step 2 with Testing mode chosen). Muted: "**Testing mode:** the account must be listed as a test user on Google's consent screen." With Testing mode remembered in this browser, the Testing paragraph comes first. |
 | `scope_declined` | **"YuHaul needs both YouTube permissions."** "One lets it read your subscriptions, the other lets it add videos to playlists. Connect again and leave both boxes ticked." |
 | `cancelled` | **"The sign-in was cancelled."** "Nothing changed. Connect again when you're ready." Yu stays Ready: cancelling isn't a fault. |
@@ -338,7 +338,7 @@ A new Settings section, **Setup** (`/settings#setup`), placed first, before YouT
 - **A list, one row per step,** with its live state in words:
   - "✓ Agreed, version {v}";
   - "✓ Client {client_id}" or "⚠ Needs attention: {short reason}";
-  - "✓ Connected as {account}" or "⚠ Needs attention: reconnect";
+  - "✓ Connected as {channel_title}", or the unknown/no-channel alternatives in §5.4, or "⚠ Needs attention: reconnect";
   - "✓ {n} playlists, {when}" or "Not loaded: the saved list expired";
   - "✓ {n} routes" / "No route";
   - "✓ {value}" / "Not set ({default})";
@@ -361,11 +361,11 @@ When `attention` names a required step (ARS-027 §4.1), the interface says so, b
 | `credentials` | **Yu's mood is Needs you** on every page, with a new reason (Depot Board §6.3), and the Settings → Setup row | Bubble: "Setup needs you: {reason}." **Open step 3** (`/setup/credentials`). Reasons: "YuHaul can't find its Google client file any more." (`no_file`, `file_missing`), "YuHaul's Google client file isn't usable any more." (`invalid`), "The Google client file changed. Restart YuHaul to use it." (`restart_required`) |
 | `connection` | The existing account Needs-you bubble ("YouTube isn't accepting my access. Can you reconnect me?" [Reconnect]) and the Settings → Setup row | unchanged |
 | `terms` | The agreement gate (policy changed) | unchanged |
-| `playlists` (the saved list expired after 30 days, ADR-039) | **Quietly:** the Settings → Setup row and the pickers' existing "Not loaded" line. No Needs you | "Not loaded: the saved list expired" |
+| `playlists` (the saved list expired after 30 days, ADR-039) | **Quietly:** the Settings → Setup row and the pickers' existing "Not loaded" line. No Needs you | "Not loaded: the saved list expired"; Settings links to step 5 to reload, and each picker retains its load/refresh action |
 
 **Order among Needs-you reasons:** account, then setup, then schedule, then errors. Only the first leads, as today.
 
-The expired playlist list is normal upkeep, not a fault, so it never makes Yu worried. The design reads BR-049 AC8's "says which step needs attention" as satisfied by the Settings row and the picker line (§12).
+The expired playlist list is normal upkeep, not a fault, so it never makes Yu worried or forces a redirect. Hauls continue; Settings → Setup links to step 5 and each playlist picker offers its load/refresh action. BR-049 AC8 explicitly settles this quiet treatment (19efaf5).
 
 ### 7.3 Haul Now with no route (BR-049 AC3)
 
@@ -433,22 +433,15 @@ On the Board, while `route.state = none`, Haul Now's confirmation becomes:
 
 ## 12. Owner content, decisions and open points
 
-**Content the owner must supply or approve** (the mock-ups show placeholders):
-1. **The terms of use and privacy policy texts,** the "In short" summary, and the version label and date. This is the existing admin design OQ-7; it blocks step 1's release, not its build.
-2. **The time estimates** "about 15 minutes" and "about 5 minutes". Drop them if unsure.
-3. **The install guide (BR-050):** where it is published (the header link), how the friend gets `scripts/setup-google.sh`, and how a Docker deployment names the data folder (step 3's hint). Owner: docs.
+**Owner-approved direction (2026-12-12):** retain the departures-board setup style rather than a plain wizard list, Yu's proposed voice, and the approximate 15-minute overall and 5-minute Google estimates. The board connects the familiar step-by-step wizard to the Depot Board; the plain list was the quieter alternative. The estimates are guidance, not a promise.
 
-**Decisions for the owner** (subjective, shown in the mock-ups):
-1. **The setup board as a departures board** (recommended), or a plain classic wizard step list.
-2. **Yu's voice** in the bubbles above.
+**Remaining owner approval before release:** the terms of use and privacy policy, the "In short" summary, and version label and date (existing admin design OQ-7). Mock-up text is placeholder, not approved policy. This does not block unrelated build preparation.
 
-**Open points for others:**
-1. **Brand-Account channels** (ARS-027 S14): when the test settles it, the step 2 note and the `account_not_allowed` text change. Owner: architect's test, then the designer.
-2. **For the specifier:** the expired saved playlist list makes `attention = playlists` every 30 days (ARS-027 §4.1). The design shows it quietly (§7.2). Please confirm this satisfies BR-049 AC8, or say if AC8 should exclude routine expiry.
-3. **For the architect:**
-   - the account shown in "Connected as {account}" comes from the existing account status;
-   - the route step creates a route with one "title contains" condition through the existing route API;
-   - the guide needs `/setup/{step}` served as an app route.
+**Remaining work for documentation:** identify where the install guide is published, how to obtain `scripts/setup-google.sh`, and how the Docker data folder is named.
+
+**Unverified compatibility:** whether Personal mode works with a channel owned by a Brand Account remains untested (ARS-027 S14). Keep the honest uncertainty and the External/Testing fallback with its seven-day reconnection warning; update the words only after evidence resolves it.
+
+**Integration note for the architect and General:** ARS-027 §4.6 supplies an optional YouTube channel title, not an email; §4.4 returns OAuth callbacks to Settings after completion. Its general `attention` notice wording predates BR-049 AC8's quiet playlist-expiry amendment: reconcile the architecture wording with the accepted requirement without changing this quiet design. ARS-027 and ADR-049 live on `docs/first-run-setup-arch` at `12af6c9`, not this design branch. The route form and `/setup/{step}` require the corresponding accepted capabilities; implementation has not been validated here.
 
 ## 13. Checks for the implemented experience
 
@@ -460,5 +453,5 @@ On the Board, while `route.state = none`, Haul Now's confirmation becomes:
 6. **Screen reader:** the board reads "02 Google project, current step, now"; results are announced once.
 7. **Layout:** at 360 and 320 px, no horizontal scroll and the redirect address wraps; at 1280 px, the two columns.
 8. **Both looks** (TV cart, Classic) with every prop, at every motion level; under Still nothing moves.
-9. **After completion:** removing the client file makes Yu Needs you with "Setup needs you: …" and **Open step 3**; disconnecting shows the existing Reconnect bubble; an expired playlist list shows only in Settings → Setup and the pickers.
+9. **After completion:** removing the client file makes Yu Needs you with "Setup needs you: …" and **Open step 3**; disconnecting shows the existing Reconnect bubble; an expired playlist list shows only in Settings → Setup and the pickers, with reload available in both; no page redirects and hauls continue. Check connected, unknown-title and no-channel variants without showing an email.
 10. **Haul Now with no route** shows the §7.3 dialog with focus on **Add a route**.
