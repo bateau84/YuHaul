@@ -278,6 +278,13 @@
      ring is drawn inside the row (index.css, focus-on-dark). */
   .board-wrap .ui-board__row th,
   .board-wrap .ui-board__row td { padding: 5px 6px; line-height: 18px; background: transparent; border-top: 0; }
+  .board-outcomes-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    margin-block: -3px;
+    vertical-align: top;
+  }
   .board-wrap .ui-board__row--separator { border-top: 2px dashed var(--board-muted); margin-top: 6px; }
   /* The header is one line: the haul, and the compact countdown at its right end. */
   .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }

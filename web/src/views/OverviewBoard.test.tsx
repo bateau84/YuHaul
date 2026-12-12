@@ -157,6 +157,7 @@ describe('Departures board', () => {
     expect(primary).toHaveAccessibleName(`Turned away / No entry, ${rejected} turned away, ${excluded} no entry, open ${destination}`)
     expect(primary).toHaveAttribute('href', `/runs/42?outcome=${outcome}`)
     const secondary = within(row).queryByRole('link', { name: 'No entry →' })
+    expect(within(row).getAllByRole('link')).toHaveLength(rejected > 0 && excluded > 0 ? 2 : 1)
     if (rejected > 0 && excluded > 0) {
       expect(secondary).toHaveAttribute('href', '/runs/42?outcome=excluded')
       expect(secondary).toHaveClass('board-narrow-none')
@@ -337,6 +338,7 @@ describe('Phone fold layout (≤ 480 px)', () => {
   })
 
   it('CSS at ≤ 480 px: compact words, one line per row, no seasonal height, tight spacing', () => {
+    expect(rule(narrow, '.board-outcomes-link')).toMatch(/min-height:\s*24px/)
     // Visually hidden but read; or not shown at all.
     expect(rule(narrow, '.board-narrow-sr')).toMatch(/clip-path:\s*inset\(50%\)/)
     expect(rule(narrow, '.board-narrow-none')).toMatch(/display:\s*none/)
