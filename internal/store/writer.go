@@ -147,8 +147,14 @@ func (a *writerAcquisition) run(db *sql.DB) (*sql.Conn, time.Duration, error) {
 	if a.w.Bound > 0 {
 		a.bound = a.start.Add(a.w.Bound)
 	}
+	// txCtx's deadline is a bound only when it is not also waitCtx's deadline
+	// (as in WithAdmissionTx, whose txCtx is detached from the request). When
+	// both share it (BeginWriterTx(ctx, ctx)), it is the caller's deadline and
+	// must be reported as DeadlineExceeded, not raced against the clock.
 	if a.txCtx != nil {
-		if d, ok := a.txCtx.Deadline(); ok && (a.bound.IsZero() || d.Before(a.bound)) {
+		d, ok := a.txCtx.Deadline()
+		wd, wok := a.waitCtx.Deadline()
+		if ok && !(wok && wd.Equal(d)) && (a.bound.IsZero() || d.Before(a.bound)) {
 			a.bound = d
 		}
 	}

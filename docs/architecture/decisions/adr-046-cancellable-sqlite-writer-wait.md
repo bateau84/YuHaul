@@ -116,7 +116,7 @@ func BeginImmediate(ctx context.Context, db *sql.DB, w WriterWait) (conn *sql.Co
 ### Acquisition rules
 
 1. **Start and deadlines.** Record `start`. Two clock deadlines apply:
-   - the **bound deadline**: the earlier of `start + Bound` (when `Bound > 0`) and `txCtx`'s deadline (when `txCtx` has one; `BeginWriterTx` only). It does not exist when neither does;
+   - the **bound deadline**: the earlier of `start + Bound` (when `Bound > 0`) and `txCtx`'s deadline (when `txCtx` has one; `BeginWriterTx` only). It does not exist when neither does. A `txCtx` deadline that equals `waitCtx`'s deadline (for example `BeginWriterTx(ctx, ctx)`) is the caller's own deadline, not a bound: it is not folded in, and reaching it is reported as `waitCtx`'s `DeadlineExceeded` (row 1) every time, never `ErrWriterWaitBound`;
    - the **busy deadline**: `start + store.BusyTimeout`.
    Borrow the dedicated connection with `db.Conn` under a context that ends with `waitCtx` or at the earlier deadline.
 2. **Disable the busy handler on this connection only.** Execute `PRAGMA busy_timeout = 0` under `context.WithoutCancel(waitCtx)`.

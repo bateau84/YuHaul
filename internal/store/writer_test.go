@@ -504,3 +504,24 @@ func TestWriterWaitLogging(t *testing.T) {
 		assert.Equal(t, "sqlite writer acquired after waiting", recs[0].msg)
 	})
 }
+
+// A deadline on a context passed as both waitCtx and txCtx is the caller's
+// deadline, not a bound: the outcome must be DeadlineExceeded every time,
+// never a race with the clock that sometimes reports ErrWriterWaitBound.
+func TestWriterWaitSharedContextDeadlineIsNotABound(t *testing.T) {
+	f := newWriterFixture(t)
+	f.hold(t)
+	for i := range 20 {
+		h := &recordingHandler{}
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+		_, _, err := store.BeginWriterTx(ctx, ctx, f.db, store.WriterWait{Op: "test", Logger: slog.New(h)})
+		cancel()
+		require.ErrorIs(t, err, context.DeadlineExceeded, "run %d", i)
+		require.NotErrorIs(t, err, store.ErrWriterWaitBound, "run %d", i)
+		recs := h.all()
+		require.Len(t, recs, 1, "run %d", i)
+		assert.Equal(t, slog.LevelInfo, recs[0].level, "run %d", i)
+		assert.Equal(t, "sqlite writer wait ended by cancellation", recs[0].msg, "run %d", i)
+		assert.Equal(t, "deadline", recs[0].attrs["cause"].String(), "run %d", i)
+	}
+}
