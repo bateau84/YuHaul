@@ -13,6 +13,7 @@ timestamp: 2026-12-11T00:00:00Z
 - **Board section loading:** [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 distinguishes pending route and delivery reads from failures, without blocking the overview or queue rows.
 - **Ready speech during an uncertain delivery read:** [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §6.3 omits an unearned "All quiet" while retaining independently known schedule information and higher-priority messages.
 
+- **Santa Board visual approval:** recorded the owner's approval of one 360 px TV-cart candidate image in [Depot Board §6.4](/docs/design/design-spec/depot-board-redesign.md). It does not establish untested functional or accessibility behavior or approve release.
 - **Board outcome links** ([Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 and §10.2): the row opens a populated category when exactly one count is positive; when both are positive the row opens Turned away and the desktop secondary link opens No entry. Both zero defaults to Turned away. The accessible row name states both counts and the destination; the phone retains one row link.
 
 - **Released-state cleanup:** Updated the admin design and Depot Board status wording; retained the future keeper work, visual constraints and historical evidence.
