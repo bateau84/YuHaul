@@ -58,14 +58,14 @@ The full tour is in the [user guide](docs/user-docs/user-guide.md).
 
 ## Quick start
 
-YuHaul is one container: the web interface and API on one port, and a SQLite database on a persistent volume. Kubernetes is the supported target.
+YuHaul is one container: the web interface and API on one port, and a SQLite database on a persistent volume. Kubernetes is the supported target. **For remote use, you must provide login protection and trusted HTTPS:** YuHaul has no inbound login of its own. Traefik BasicAuth is one example, not a requirement. Follow the [deployment guide](docs/user-docs/deployment.md) before provisioning credentials or exposing the service.
 
-1. Use a public release image, `ghcr.io/bateau84/yuhaul:<version>` (for example `ghcr.io/bateau84/yuhaul:v1.8.2`; no registry login needed), or build your own with `docker build -t yuhaul:latest .`.
+1. Use a public release image, `ghcr.io/bateau84/yuhaul:<version>` (for example `ghcr.io/bateau84/yuhaul:v1.16.3`; no registry login needed), or build your own with `docker build -t yuhaul:latest .`. Published images target `linux/amd64`.
 2. Create a Google OAuth client for the YouTube Data API with the redirect URL `https://<your-host>/api/auth/callback`, and a 32-byte encryption key.
-3. Fill in `k8s/secret.example.yaml` as `k8s/secret.yaml`, create the BasicAuth secret, replace the example host with yours, and apply the manifests in the order given in the [deployment guide](docs/user-docs/deployment.md). Keep your own image and namespace in your copies.
-4. Open YuHaul, connect your YouTube account in **Settings**, press **Load playlists from YouTube** once, and create your first route.
+3. Follow the [deployment guide](docs/user-docs/deployment.md) to provision the OAuth Secret from a private copy outside the repository, configure and verify your login gateway and HTTPS, and apply your own manifest copies.
+4. Sign in through your gateway, open YuHaul, connect your YouTube account in **Settings**, press **Load playlists from YouTube** once, and create your first route. YouTube authorization is separate from login to YuHaul.
 
-YuHaul has no login of its own. Put it behind the included Traefik BasicAuth and TLS setup, or reach it only through `kubectl port-forward`. The [deployment guide](docs/user-docs/deployment.md) has every step, the environment variables, the health probes and the checks to run before exposing it.
+For operator-only troubleshooting, a loopback `kubectl port-forward` bypasses the gateway and TLS; do not use it as remote access. The deployment guide covers the checks to run before exposure.
 
 **Upgrading?** Some releases change the database and cannot be rolled back without a backup. Read the [upgrade notes](docs/user-docs/upgrade-notes.md) first.
 

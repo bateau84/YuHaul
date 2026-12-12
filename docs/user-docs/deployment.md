@@ -39,8 +39,9 @@ You need:
   authorized redirect URI of `https://YOUR-HOST/api/auth/callback`. Keep the
   client secret and the encryption key private.
 - An image reachable by the cluster. A published release such as
-  `ghcr.io/bateau84/yuhaul:v1.8.2` is public. Choose a release appropriate
-  for your deployment and read the [upgrade notes](upgrade-notes.md).
+  `ghcr.io/bateau84/yuhaul:v1.16.3` is public. Published images target
+  `linux/amd64`. Choose a release appropriate for your deployment and read
+  the [upgrade notes](upgrade-notes.md).
 
 The steps below use the repository root and the `default` namespace. Work on
 private copies of the manifests: they contain the maintainer's hostname and
@@ -94,20 +95,49 @@ reset the image or create resources in `default`.
    controls. A gateway, VPN, or identity-aware proxy is an operator choice,
    not a bundled or tested integration.
 
-5. **Verify from the intended client network before relying on access.**
-   Confirm the certificate is trusted and matches the hostname. Without
-   credentials, requests to the UI, API reads and writes, callback and event
-   streams must all be denied before reaching YuHaul. Verify invalid
-   credentials are denied and valid credentials reach the application.
-   Confirm HTTP cannot reach the application or prompt for credentials, and
-   check that no alternate ingress, port, Service or network path bypasses
-   login. Test without sending credentials over HTTP. If any check fails,
-   restrict access and fix the boundary before use.
+5. **Verify before relying on access.** Complete the
+   [pre-exposure checklist](#pre-exposure-checklist) from the intended
+   client network. If any check fails, restrict access and fix the boundary
+   before use.
 
 6. **Connect YouTube.** Open the protected HTTPS URL, sign in through your
    gateway, then connect the YouTube account in YuHaul. Check that Google
    returns to the registered callback and that YuHaul shows the account as
    connected. A gateway login alone does not grant YouTube access.
+
+## Pre-exposure checklist
+
+Keep the application restricted during these checks. Use a controlled,
+non-production test route with the same gateway policy and an instrumented,
+harmless backend for write-method tests; do not send state-changing test
+requests to a live YuHaul. Compare gateway and backend evidence so a response
+is not mistaken for protection:
+
+- Verify HTTPS serves a client-trusted certificate for the intended hostname.
+  Never send credentials over HTTP. Check that HTTP cannot dispatch to YuHaul
+  or issue a credential challenge.
+- Without login, exercise representative UI and API reads (`/` and
+  `/api/routes`), a write method such as `POST /api/routes` on the controlled
+  test route, the OAuth callback (`/api/auth/callback`, without completing an
+  authorization), and an event stream (`/api/runs/<id>/stream`). Each must
+  receive **the gateway's** login challenge or login redirect before backend
+  dispatch. Verify this using the gateway's documented response and backend
+  logs or equivalent instrumentation. A callback's backend `400` or redirect,
+  an arbitrary `404`, or any other backend status is not proof of login.
+- Confirm invalid credentials cannot pass the gateway. With valid login,
+  confirm a read reaches YuHaul and the expected UI loads. For a login-redirect
+  gateway, also verify an unauthenticated session is redirected to its actual
+  identity provider, not merely to an arbitrary URL.
+- Inventory all Ingresses, Gateways, Services, ports, load balancers and
+  other routes to YuHaul. Check each non-local route enforces login and
+  HTTPS. From networks and workloads that must not bypass login, test that
+  direct Service and Pod addresses are unreachable; inspect applicable
+  network policy, firewall and RBAC as well. A ClusterIP alone does not
+  prevent in-cluster access.
+
+The write-method test must exercise the same gateway rules as the real route;
+if that cannot be established, the live write boundary remains unverified.
+These checks do not authorize opening access until all intended paths pass.
 
 ## Traefik example
 
@@ -160,6 +190,10 @@ and verification, see the [Traefik Kubernetes contract](../architecture/spec/ars
    kubernetes.io/service-name=yuhaul-http-sink` and ensure no sink endpoint
    points to a workload. Inspect both Ingresses: HTTP targets only the sink;
    HTTPS targets `yuhaul`, has TLS enabled and attaches `yuhaul-auth`.
+   With this BasicAuth example, unauthenticated and invalid-credential HTTPS
+   requests receive `401` and a Basic challenge before the backend; a valid
+   login reaches YuHaul. HTTP returns an HTTPS redirect without a Basic
+   challenge or backend hit. A `404` is not a successful challenge.
    The [contract's verification section](../architecture/spec/ars-003-traefik-basic-auth-kubernetes-contract.md#verification)
    covers representative reads, writes, callback, event streams, HTTP and
    failure cases. A 404 can be fail-closed but is not a working login.
@@ -208,8 +242,9 @@ For a proxy that rewrites `Host`, set `YUHAUL_TRUSTED_ORIGINS` to a
 comma-separated list of exact public origins whose cross-origin state-changing
 requests should be accepted. Use lowercase and omit default ports, for
 example `https://yuhaul.example.com`. Invalid entries stop startup. Other
-browser cross-origin mutations are refused; requests with no `Origin` header
-are not affected. See [ADR-050](../architecture/decisions/adr-050-same-origin-rule-for-state-changing-requests.md).
+browser cross-origin mutations are refused; requests with neither `Origin`
+nor `Sec-Fetch-Site` pass this check. This guard is not login and does not
+replace the gateway. See [ADR-050](../architecture/decisions/adr-050-same-origin-rule-for-state-changing-requests.md).
 
 ## Container-only use
 
