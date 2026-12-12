@@ -31,7 +31,7 @@ timestamp: 2026-12-12T00:00:00Z
    - opens Google's Personal-mode page for the project, or prints its link;
    - prints this installation's redirect URI, and reports every part already in place.
 
-   It handles no secret. Google removed the OAuth client commands from `gcloud` in March 2026 (BR-050, research relayed), so the client is created on the opened page.
+   It handles no secret. Google removed the OAuth client commands from `gcloud` in March 2026 (BR-050, research relayed), so the client is created on the opened page. The app ships the reviewed script as a download from step 2, behind existing access and agreement checks. It runs on the operator's computer with `gcloud`, not on the server.
 
 **Example (Personal mode, Docker on the owner's laptop).**
 
@@ -115,6 +115,18 @@ The server builds its OAuth configuration once at startup from three environment
 |---|---|
 | **Google side only (chosen):** project, API, Personal-mode page, redirect URI | No secrets, rerun-safe, and it does not duplicate the guide (BR-050 AC3–AC5). |
 | Also handle the JSON, env files or containers | Handles secrets, varies by platform, and duplicates the guide. Rejected. |
+
+### 5. Setup script delivery
+
+The owner requires a direct download from the setup site so container and Kubernetes operators do not need a source checkout. **Use one fixed attachment under the existing API agreement gate.** Copy the reviewed source file unchanged into the runtime image outside the SPA document root. ARS-027 §5.1 specifies the build and route; S21 checks the running image.
+
+| Alternative | Why it loses |
+|---|---|
+| Put the file under the SPA static root | The SPA static handler can serve real assets before agreement. Hiding a link in the UI would not gate a direct URL. |
+| Link to a repository release or fetch the file dynamically | Introduces an external dependency or the possibility of serving a different revision from the running image. |
+| Embed in the Go build | Could satisfy the gate, but requires staging this repository file into the Go embed scope or moving the canonical source. The runtime copy uses the existing image assembly and leaves local script and Go build inputs unchanged. |
+
+The cost is one narrow build-context inclusion, one shipped file and one protected read route. Reconsider packaging if a supported non-container distribution cannot ship this asset. No new service, secret flow, authentication exception, CSP change or runtime `gcloud` dependency is justified.
 
 ## Owner decision (2026-12-12): file only
 
