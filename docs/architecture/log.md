@@ -10,6 +10,16 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+**Saved playlist empty-BLOB correction.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md#authority-at-the-cleanup-effect) records SQLite-derived exact identity so a driver conversion of an empty BLOB cannot turn it into NULL during cleanup.
+
+**Saved playlist SQLite storage-class correction.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md#authority-at-the-cleanup-effect) records exact raw storage-class comparisons and a local error if a zero-row delete leaves the same copy, preventing an unbounded retry under the auth mutex.
+
+**Saved playlist cleanup review correction.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md#authority-at-the-cleanup-effect) clarifies that no-binding cleanup compares raw row fields even when contents cannot be decoded; with a binding, malformed data remains a local error.
+
+**Saved playlist cleanup correction implemented.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) and [ARS-001](spec/ars-001-route-and-playlist-api-contracts.md) distinguish the implemented protected cleanup and focused P15–P16 tests from the independent review and assembled-product acceptance that remain open.
+
+**Saved playlist cleanup effect clarified.** [ADR-039](decisions/adr-039-saved-playlist-list-with-explicit-refresh.md#authority-at-the-cleanup-effect) and [ARS-001](spec/ars-001-route-and-playlist-api-contracts.md#get-apiplaylists) preserve next-touch deletion, including disabled auth with retained credentials, without deleting a concurrent replacement's valid list. P15–P16 specify the new verification; implementation proof is open.
+
 **Re-queue writer acquisition correction.** Updated [ARS-017](spec/ars-017-requeue-stranded-videos.md) phase B and its timing description for ADR-046's context-aware acquisition retries; the write callback and error mapping are unchanged.
 
 **PR #47 review follow-up.** [ADR-046](decisions/adr-046-cancellable-sqlite-writer-wait.md) and the [index](index.md) no longer claim the implementation is unreleased; [ARS-020](spec/ars-020-video-search-api-and-queries.md) R4 states the current busy outcomes and §10.10 records R4c helper coverage.
