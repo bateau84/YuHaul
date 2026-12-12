@@ -11,6 +11,7 @@ timestamp: 2026-12-12T00:00:00Z
 ## 2026-12-12
 
 - **Santa stage:** [Using YuHaul](/docs/user-docs/user-guide.md) describes the December 24–25 stage, its phone layout and the unchanged Christmas postcard outfit.
+- **Gateway verification:** [Deploying YuHaul](/docs/user-docs/deployment.md) accepts a gateway's documented unauthenticated response, including a plain API `401`, while requiring evidence that the request did not reach YuHaul.
 - **Deployment verification:** [Deploying YuHaul](/docs/user-docs/deployment.md) adds gateway-neutral pre-exposure checks, clarifies the cross-origin guard and published image platform, and the README points to the protected deployment path before credentials are provisioned.
 - **Deployment guide:** [Deploying YuHaul](/docs/user-docs/deployment.md) now leads with operator-provided login and HTTPS, a Kubernetes walkthrough, and Traefik as an optional example. It distinguishes YouTube authorization and links to the ingress contract and upgrade instructions.
 - **Board outcome navigation and touch target:** [Using YuHaul](/docs/user-docs/user-guide.md) explains which Haul filter the row opens and the desktop No entry link, and its introduction no longer claims the guide is limited to `v1.12.0`. The desktop Board image shows the current link; the phone outcome link has at least a 24 px touch target without adding row height.
