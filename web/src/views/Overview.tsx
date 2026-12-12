@@ -116,18 +116,18 @@ function statusLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1)
 }
 
-// Board extras read beside GET /api/overview (design §12). Each is optional:
-// a failed or unavailable read leaves its part of the Board on a fallback.
+// Board extras read beside GET /api/overview (design §12).
 interface BoardExtras {
-  routes: Route[] | null
+  // undefined while loading; null when the read fails.
+  routes: Route[] | null | undefined
   // undefined: match rates could not be read.
   matchDays: Map<string, number> | undefined
-  // The latest haul's delivered videos; null when they could not be read.
-  delivered: VideoOutcome[] | null
+  // undefined while loading; null when the read fails.
+  delivered: VideoOutcome[] | null | undefined
   account: AccountNeed | null
 }
 
-const noExtras: BoardExtras = { routes: null, matchDays: undefined, delivered: null, account: null }
+const noExtras: BoardExtras = { routes: undefined, matchDays: undefined, delivered: undefined, account: null }
 
 // A call that may be missing or throw synchronously still becomes a rejection.
 function attempt<T>(f: () => Promise<T>): Promise<T> {
@@ -150,31 +150,44 @@ async function readDelivered(runId: number): Promise<VideoOutcome[]> {
 }
 
 function useBoardExtras(runId: number | undefined, ready: boolean, refreshKey: string): BoardExtras {
-  const [extras, setExtras] = useState<BoardExtras>(noExtras)
+  const [state, setState] = useState<{ runId: number | undefined; extras: BoardExtras } | null>(null)
+  const key = `${ready}:${refreshKey}`
   useEffect(() => {
     if (!ready) return
     let cancelled = false
     const now = new Date()
-    void Promise.allSettled([
-      attempt(() => api.listRoutes()),
-      attempt(() => api.getRouteMatchRates()),
-      runId === undefined ? Promise.reject(new Error('no haul')) : attempt(() => readDelivered(runId)),
-      attempt(() => api.getAccountStatus()),
-    ]).then(([routes, rates, delivered, account]) => {
+    const update = (change: Partial<BoardExtras>) => {
       if (cancelled) return
-      setExtras({
-        routes: routes.status === 'fulfilled' && Array.isArray(routes.value) ? routes.value : null,
-        matchDays: rates.status === 'fulfilled' && Array.isArray(rates.value?.routes) ? lastMatchDays(rates.value.routes, now) : undefined,
-        delivered: delivered.status === 'fulfilled' ? delivered.value : null,
-        account: account.status === 'fulfilled' ? accountNeed(account.value) : null,
-      })
-    })
+      setState((previous) => ({
+        runId: 'delivered' in change ? runId : previous?.runId,
+        extras: { ...(previous?.extras ?? noExtras), ...change },
+      }))
+    }
+    void attempt(() => api.listRoutes()).then(
+      (routes) => update({ routes: Array.isArray(routes) ? routes : null }),
+      () => update({ routes: null }),
+    )
+    void attempt(() => api.getRouteMatchRates()).then(
+      (rates) => update({ matchDays: Array.isArray(rates?.routes) ? lastMatchDays(rates.routes, now) : undefined }),
+      () => update({ matchDays: undefined }),
+    )
+    if (runId !== undefined) {
+      void attempt(() => readDelivered(runId)).then(
+        (delivered) => update({ delivered }),
+        () => update({ delivered: null }),
+      )
+    }
+    void attempt(() => api.getAccountStatus()).then(
+      (account) => update({ account: accountNeed(account) }),
+      () => update({ account: null }),
+    )
     return () => {
       cancelled = true
     }
     // refreshKey re-reads when the latest haul changes status.
-  }, [runId, ready, refreshKey])
-  return extras
+  }, [runId, ready, key])
+  if (!state || !ready) return noExtras
+  return state.runId === runId ? state.extras : { ...state.extras, delivered: undefined }
 }
 
 // The haul the Board reports deliveries for: the latest finished production
@@ -223,6 +236,7 @@ function BoardYuStage({ overview, boardRun, mood, resumeRunId, onRetry, quiet, a
       bubbles={boardBubbles(mood, {
         runId: mood === 'proud' ? boardRun?.id : mood === 'stuck' && resumeRunId !== undefined ? resumeRunId : overview?.last_run?.id,
         deliveredCount: mood === 'proud' ? boardRun?.videos_accepted : undefined,
+        proudInputUnknown: boardRun === undefined,
         phaseLabel: phaseLabel(overview?.last_run?.current_phase),
         deferredCount: overview?.deferred_count,
         quotaResetTime: clock(overview?.quota.reset_at),
@@ -266,8 +280,8 @@ export function Overview() {
   const overviewRefreshInFlightRef = useRef(false)
   const extras = useBoardExtras(
     boardRun?.id,
-    overview !== null && boardRun !== undefined,
-    `${boardRun?.id ?? ''}:${overview?.last_run?.id ?? ''}:${overview?.last_run?.status ?? ''}`,
+    overview !== null,
+    `${boardRun === undefined ? 'unknown' : boardRun === null ? 'none' : boardRun.id}:${overview?.last_run?.id ?? ''}:${overview?.last_run?.status ?? ''}`,
   )
   const motion = useEffectiveMotion()
   const prefs = useYuPrefs()
@@ -719,9 +733,6 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
         {haul.run === null && (
           <BoardRow cells={[overview.last_run ? 'No production hauls yet.' : 'No hauls yet.', '', '']} />
         )}
-        {haul.run === undefined && 'failed' in haul && haul.failed && (
-          <BoardRow cells={['The latest production haul could not be read.', '', '']} />
-        )}
         {routes.map((r) => {
           const num = r.is_enabled ? routeNumber(enabledIndex++) : '–'
           const count = run ? (delivered ? (delivered.get(r.id) ?? 0) : null) : null
@@ -735,8 +746,10 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
                   {num} {r.name}
                   {r.is_final && <span className="board-tag"> LAST<span className="board-narrow-sr"> STOP</span></span>}
                 </Link>,
-                <FlipNumber key="count" motion={motion} value={run ? (count === null ? 'Unknown' : count > 0 ? `+${count}` : '0') : '–'} />,
-                status ? <BoardStatus key="status" tone={status.tone}>{compactStatus(status)}</BoardStatus> : '',
+                <FlipNumber key="count" motion={motion} value={run ? (count === null ? (extras.delivered === undefined ? 'Loading' : 'Unknown') : count > 0 ? `+${count}` : '0') : haul.run === undefined ? (haul.failed ? 'Unknown' : 'Loading') : '–'} />,
+                r.is_enabled && (haul.run === undefined || (run && count === null))
+                  ? <span key="status">{haul.run === undefined ? (haul.failed ? 'Route status unavailable' : 'Loading route status…') : extras.delivered === undefined ? 'Loading route status…' : 'Route status unavailable'}</span>
+                  : status ? <BoardStatus key="status" tone={status.tone}>{compactStatus(status)}</BoardStatus> : '',
               ]}
             />
           )
@@ -773,7 +786,9 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
           />
         )}
       </Board>
-      {extras.routes === null && <p className="board-muted">Routes could not be read, so the board shows only the queue rows.</p>}
+      <p className="board-muted" role="status">{extras.routes === undefined ? 'Loading routes…' : extras.routes === null ? 'Routes could not be read, so the board shows only the queue rows.' : ''}</p>
+      <p className="board-muted" role="status">{haul.run === undefined ? (haul.failed ? 'The latest production haul could not be read.' : 'Loading latest production haul…') : run && extras.delivered === undefined ? 'Loading route deliveries…' : run && extras.delivered === null ? 'Route deliveries could not be read.' : ''}</p>
+      {extras.routes?.length === 0 && <p className="board-muted">No routes yet.</p>}
     </div>
   )
 }
@@ -860,7 +875,7 @@ function NarrowCountdown({ days }: { days: number }) {
 
 // Route id → its number on today's departures board (enabled routes in
 // evaluation order), as the postcards' route line and postmark use it.
-function boardRouteNumbers(routes: Route[] | null): Map<string, string> {
+function boardRouteNumbers(routes: Route[] | null | undefined): Map<string, string> {
   const numbers = new Map<string, string>()
   if (routes) boardRouteOrder(routes).filter((r) => r.is_enabled).forEach((r, i) => numbers.set(r.id, routeNumber(i)))
   return numbers

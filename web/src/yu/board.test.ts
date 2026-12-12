@@ -40,8 +40,8 @@ describe('routeRowStatus (§9.1)', () => {
     expect(routeRowStatus({ route: old, delivered: 0, daysSinceMatch: undefined, now })).toBeNull()
     expect(routeRowStatus({ route: old, delivered: null, daysSinceMatch: undefined, now })).toBeNull()
   })
-  it('does not claim ON TIME when the delivered count is unknown', () => {
-    expect(routeRowStatus({ route: old, delivered: null, daysSinceMatch: 2, now })?.text).toBe('○ QUIET')
+  it('does not claim a status requiring a known zero when the delivered count is unknown', () => {
+    expect(routeRowStatus({ route: old, delivered: null, daysSinceMatch: 2, now })).toBeNull()
   })
 })
 

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Overview } from './Overview'
 import { zonePlace } from '../lib/schedule'
@@ -143,6 +143,211 @@ const rowText = (table: HTMLElement, name: RegExp) =>
   within(table).getByRole('rowheader', { name }).closest('tr')!.textContent
 
 describe('Departures board', () => {
+  it.each(['pending', 'failed'] as const)('does not claim all quiet when the finished haul read is %s', async (state) => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, run_type: 'dry_run' }, quota: { ...overview.quota, remaining: 100 }, schedule_status: null })
+    if (state === 'pending') listRuns.mockReturnValue(new Promise(() => {}))
+    else listRuns.mockRejectedValue(new Error('down'))
+    setMotion('still')
+    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'still', chattiness: 'chatty' }))
+    renderBoard()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    if (state === 'failed') await screen.findByText('The latest production haul could not be read.')
+    const routeLink = await screen.findByRole('link', { name: /New Discoveries/ })
+    expect(routeLink).toHaveAttribute('href', '/routes/r1')
+    expect(routeLink.closest('tr')).toHaveTextContent(state === 'failed' ? 'Route status unavailable' : 'Loading route status…')
+    expect(routeLink.closest('tr')).not.toHaveTextContent('QUIET')
+    expect(within(stage).getByText('Yu · ready')).toBeInTheDocument()
+    expect(stage.querySelectorAll('.ui-bubble__text')).toHaveLength(0)
+  })
+
+  it.each(['pending', 'failed'] as const)('keeps known schedule information when the finished haul read is %s', async (state) => {
+    const schedule = { state: 'off', enabled: false, next_run_at: null, zone: { source: 'saved' as const, name: 'UTC', utc_offset_seconds: 0 } }
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, run_type: 'dry_run' }, quota: { ...overview.quota, remaining: 100 }, schedule_status: schedule })
+    if (state === 'pending') listRuns.mockReturnValue(new Promise(() => {}))
+    else listRuns.mockRejectedValue(new Error('down'))
+    setMotion('still')
+    renderBoard()
+    const stage = await screen.findByRole('region', { name: "Yu's summary" })
+    if (state === 'failed') await screen.findByText('The latest production haul could not be read.')
+    expect(within(stage).getByText('Scheduling is off.')).toBeInTheDocument()
+  })
+
+  it('restores ready or proud speech when the finished haul is known', async () => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, run_type: 'dry_run' }, quota: { ...overview.quota, remaining: 100 }, schedule_status: null })
+    listRuns.mockResolvedValue([])
+    setMotion('still')
+    const first = renderBoard()
+    expect(await screen.findByText('All quiet.')).toBeInTheDocument()
+    first.unmount()
+    listRuns.mockResolvedValue([run])
+    renderBoard()
+    expect(await screen.findByText('I delivered 3 videos in haul 42.')).toBeInTheDocument()
+  })
+
+  it('keeps higher-priority error speech when the finished haul read fails', async () => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, run_type: 'dry_run' }, error_count: 1, quota: { ...overview.quota, remaining: 100 } })
+    listRuns.mockRejectedValue(new Error('down'))
+    setMotion('still')
+    renderBoard()
+    expect(await screen.findByText('1 thing went wrong and is waiting in Errors.')).toBeInTheDocument()
+  })
+
+  it('uses the known haul count for Proud even if its video read is pending', async () => {
+    getOverview.mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 100 } })
+    getRunVideos.mockReturnValue(new Promise(() => {}))
+    setMotion('still')
+    renderBoard()
+    expect(await screen.findByText('I delivered 3 videos in haul 42.')).toBeInTheDocument()
+    expect(screen.getByText('Loading delivered videos…')).toBeInTheDocument()
+  })
+
+  it('releases routes and deliveries independently of optional reads', async () => {
+    getRouteMatchRates.mockReturnValue(new Promise(() => {}))
+    getAccountStatus.mockReturnValue(new Promise(() => {}))
+    renderBoard()
+    const table = await boardRows()
+    await waitFor(() => expect(rowText(table, /New Discoveries/)).toContain('+2'))
+    expect(await screen.findByText('Video a')).toBeInTheDocument()
+    expect(within(table).getByRole('link', { name: 'Holding bay (deferred)' })).toBeInTheDocument()
+  })
+
+  it('distinguishes pending, failed, and empty section reads while keeping the queue available', async () => {
+    let resolveRoutes!: (value: Route[]) => void
+    let rejectVideos!: (reason: Error) => void
+    listRoutes.mockReturnValue(new Promise<Route[]>((resolve) => { resolveRoutes = resolve }))
+    getRunVideos.mockReturnValue(new Promise((_, reject) => { rejectVideos = reject }))
+    renderBoard()
+    expect(await screen.findByText('Loading routes…')).toBeInTheDocument()
+    expect(screen.getByText('Loading delivered videos…')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Holding bay (deferred)' })).toBeInTheDocument()
+    await act(async () => { resolveRoutes([]); rejectVideos(new Error('down')) })
+    expect(await screen.findByText('No routes yet.')).toBeInTheDocument()
+    expect(screen.getByText('The delivered videos of haul 42 could not be read.')).toBeInTheDocument()
+    expect(screen.queryByText('Loading routes…')).not.toBeInTheDocument()
+  })
+
+  it('shows routes while the latest finished haul is still being identified', async () => {
+    getOverview.mockResolvedValue({ ...overview, last_run: { ...run, status: 'running' } })
+    listRuns.mockReturnValue(new Promise(() => {}))
+    renderBoard()
+    const link = await screen.findByRole('link', { name: /New Discoveries/ })
+    expect(link.closest('tr')).toHaveTextContent('Loading route status…')
+    expect(link.closest('tr')).not.toHaveTextContent('QUIET')
+    expect(screen.getByRole('link', { name: 'Holding bay (deferred)' })).toBeInTheDocument()
+  })
+
+  it('preserves focused routes and reconnect notice while a new haul refreshes independently', async () => {
+    let resolveRoutes!: (value: Route[]) => void
+    let resolveAccount!: (value: unknown) => void
+    let resolveVideos!: (value: unknown) => void
+    getOverview.mockResolvedValueOnce({ ...overview, quota: { ...overview.quota, remaining: 10 }, last_run: { ...run, status: 'running' } })
+      .mockResolvedValue({ ...overview, quota: { ...overview.quota, remaining: 10 }, last_run: { ...run, id: 43 } })
+    getAccountStatus.mockResolvedValue({ connected: false, authorization_state: 'reconnect_required' })
+    getRunVideos.mockResolvedValue({ videos: [video('old', 'r1')], totalPages: 1 })
+    renderBoard()
+    const table = await boardRows()
+    await waitFor(() => expect(rowText(table, /New Discoveries/)).toContain('+1'))
+    await screen.findByRole('link', { name: 'Reconnect' })
+    listRoutes.mockReturnValue(new Promise((resolve) => { resolveRoutes = resolve }))
+    getAccountStatus.mockReturnValue(new Promise((resolve) => { resolveAccount = resolve }))
+    getRunVideos.mockReturnValue(new Promise((resolve) => { resolveVideos = resolve }))
+    const link = screen.getByRole('link', { name: /New Discoveries/ })
+    link.focus()
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    const next = await screen.findByRole('table', { name: 'Departures for haul 43' })
+    expect(link).toHaveFocus()
+    expect(rowText(next, /New Discoveries/)).toContain('Loading route status…')
+    expect(rowText(next, /New Discoveries/)).not.toContain('+1')
+    expect(screen.getByRole('link', { name: 'Reconnect' })).toBeInTheDocument()
+    await act(async () => {
+      resolveRoutes(routes)
+      resolveAccount({ connected: true, authorization_state: 'authorized' })
+      resolveVideos({ videos: [], totalPages: 1 })
+    })
+    await waitFor(() => expect(rowText(next, /New Discoveries/)).toContain('○ QUIET'))
+    expect(link).toHaveFocus()
+  })
+
+  it('updates the same live regions when route and delivery reads fail', async () => {
+    let rejectRoutes!: (reason: Error) => void
+    let rejectVideos!: (reason: Error) => void
+    listRoutes.mockReturnValue(new Promise((_, reject) => { rejectRoutes = reject }))
+    getRunVideos.mockReturnValue(new Promise((_, reject) => { rejectVideos = reject }))
+    renderBoard()
+    const routeStatus = (await screen.findByText('Loading routes…'))
+    const deliveryStatus = screen.getByText('Loading route deliveries…')
+    expect(routeStatus).toHaveAttribute('role', 'status')
+    expect(deliveryStatus).toHaveAttribute('role', 'status')
+    await act(async () => { rejectRoutes(new Error('down')); rejectVideos(new Error('down')) })
+    expect(routeStatus).toHaveTextContent('Routes could not be read')
+    expect(deliveryStatus).toHaveTextContent('Route deliveries could not be read')
+  })
+
+  it('shows delivered videos while routes are still loading', async () => {
+    listRoutes.mockReturnValue(new Promise(() => {}))
+    renderBoard()
+    expect(await screen.findByText('Video a')).toBeInTheDocument()
+    expect(screen.getByText('Loading routes…')).toBeInTheDocument()
+    expect(screen.queryByText(/Routes could not be read/)).not.toBeInTheDocument()
+  })
+
+  it('shows a loading route status rather than quiet while deliveries are pending', async () => {
+    getRunVideos.mockReturnValue(new Promise(() => {}))
+    renderBoard()
+    const table = await boardRows()
+    expect(rowText(table, /New Discoveries/)).toContain('Loading route status…')
+    expect(rowText(table, /New Discoveries/)).not.toContain('QUIET')
+  })
+
+  it('keeps same-haul data visible during a refresh and replaces it when reads settle', async () => {
+    let resolveRefresh!: (value: unknown) => void
+    getOverview.mockResolvedValueOnce({ ...overview, last_run: { ...run, status: 'running' } })
+      .mockResolvedValue(overview)
+    getRunVideos.mockResolvedValueOnce({ videos: [video('old', 'r1')], totalPages: 1 })
+      .mockReturnValueOnce(new Promise((resolve) => { resolveRefresh = resolve }))
+    renderBoard()
+    const table = await boardRows()
+    await waitFor(() => expect(rowText(table, /New Discoveries/)).toContain('+1'))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(getRunVideos).toHaveBeenCalledTimes(2))
+    expect(screen.getByText('Video old')).toBeInTheDocument()
+    expect(screen.queryByText('Loading delivered videos…')).not.toBeInTheDocument()
+    await act(async () => { resolveRefresh({ videos: [video('new', 'r1')], totalPages: 1 }) })
+    expect(await screen.findByText('Video new')).toBeInTheDocument()
+  })
+
+  it('ignores late deliveries from the previous haul after a refresh', async () => {
+    let resolveOld!: (value: unknown) => void
+    getOverview.mockResolvedValueOnce({ ...overview, last_run: { ...run, status: 'running' } })
+      .mockResolvedValue({ ...overview, last_run: { ...run, id: 43 } })
+    getRunVideos.mockImplementation((id: number) => id === 42
+      ? new Promise((resolve) => { resolveOld = resolve })
+      : Promise.resolve({ videos: [video('new', 'r1')], totalPages: 1 }))
+    renderBoard()
+    await waitFor(() => expect(getRunVideos).toHaveBeenCalledWith(42, expect.anything()))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    expect(await screen.findByText('Video new')).toBeInTheDocument()
+    await act(async () => { resolveOld({ videos: [video('old', 'r1')], totalPages: 1 }) })
+    expect(screen.queryByText('Video old')).not.toBeInTheDocument()
+    expect(screen.getByText('Video new')).toBeInTheDocument()
+  })
+
+  it('ignores an older same-haul request that finishes after the refresh', async () => {
+    let resolveOld!: (value: unknown) => void
+    getOverview.mockResolvedValueOnce({ ...overview, last_run: { ...run, id: 44, status: 'running' } })
+      .mockResolvedValue({ ...overview, last_run: { ...run, id: 45, status: 'running' } })
+    getRunVideos.mockReturnValueOnce(new Promise((resolve) => { resolveOld = resolve }))
+      .mockResolvedValue({ videos: [video('new', 'r1')], totalPages: 1 })
+    renderBoard()
+    await waitFor(() => expect(getRunVideos).toHaveBeenCalledTimes(1))
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
+    await waitFor(() => expect(getRunVideos).toHaveBeenCalledTimes(2))
+    const table = await boardRows()
+    await waitFor(() => expect(rowText(table, /New Discoveries/)).toContain('+1'))
+    await act(async () => { resolveOld({ videos: [video('old', 'r1'), video('old2', 'r1')], totalPages: 1 }) })
+    expect(rowText(table, /New Discoveries/)).toContain('+1')
+  })
+
   it.each([
     [4, 0, 'rejected', 'Turned away'],
     [0, 4, 'excluded', 'No entry'],
@@ -211,7 +416,7 @@ describe('Departures board', () => {
     getRunVideos.mockRejectedValue(new Error('down'))
     renderBoard()
     const table = await boardRows()
-    expect(rowText(table, /New Discoveries/)).toBe('01 New Discoveries LAST STOPUnknown○ QUIET')
+    expect(rowText(table, /New Discoveries/)).toBe('01 New Discoveries LAST STOPUnknownRoute status unavailable')
     expect(screen.getByText('The delivered videos of haul 42 could not be read.')).toBeInTheDocument()
   })
 
@@ -356,6 +561,7 @@ describe('Phone fold layout (≤ 480 px)', () => {
     expect(xmas).toMatch(/padding-top:\s*8px/)
     // Spacing.
     expect(rule(narrow, '.board-wrap .ui-board')).toMatch(/margin-bottom:\s*8px/)
+    expect(rule(css, '.board-wrap > p[role="status"]:empty')).toMatch(/margin:\s*0/)
     expect(rule(narrow, '.board-delivered')).toMatch(/padding:\s*10px 12px 12px/)
     expect(rule(narrow, '.board-delivered .source-row')).toMatch(/row-gap:\s*0/)
     // Rule 1: 28 px rows, one 18 px text line with 5 px above and below.

@@ -244,28 +244,30 @@ export interface ReadyBubble {
 const FIX = { label: 'Fix the schedule', to: '/settings#schedule' }
 
 /** Yu's Ready bubble (§6.3). */
-export function readyText(s: ScheduleStatus | undefined | null, now: Date, o: ViewerOptions): ReadyBubble {
-  if (!s) return { text: 'All quiet.' }
+export function readyText(s: ScheduleStatus | undefined | null, now: Date, o: ViewerOptions, allQuiet = true): ReadyBubble {
+  const quiet = allQuiet ? 'All quiet.' : ''
+  const warning = allQuiet ? 'All quiet, but scheduled hauls are stopped' : 'Scheduled hauls are stopped'
+  if (!s) return { text: quiet }
   switch (stateOf(s)) {
     case 'off':
-      return { text: 'All quiet. Scheduling is off.' }
+      return { text: `${quiet ? `${quiet} ` : ''}Scheduling is off.` }
     case 'no_upcoming_time':
-      return { text: 'All quiet, but scheduled hauls are stopped: your schedule has no time in the coming year.', actions: [FIX] }
+      return { text: `${warning}: your schedule has no time in the coming year.`, actions: [FIX] }
     case 'expression_invalid':
-      return { text: "All quiet, but scheduled hauls are stopped: your saved schedule isn't one I understand.", actions: [FIX] }
+      return { text: `${warning}: your saved schedule isn't one I understand.`, actions: [FIX] }
     case 'zone_unavailable':
       // Needs you leads with its own bubble; a calm mood still says so.
-      return { text: "All quiet, but scheduled hauls are stopped: this server can't load their time zone.", actions: [FIX] }
+      return { text: `${warning}: this server can't load their time zone.`, actions: [FIX] }
     case 'on': {
       const next = nextInstant(s)
-      if (!next) return { text: 'All quiet.' }
+      if (!next) return { text: quiet }
       const p = dayParts(next.at, o.viewerZone, now, o.locale)
       const when = p.word === 'today' ? `at ${p.clock}` : p.word === 'tomorrow' ? `tomorrow at ${p.clock}` : `on ${p.date} at ${p.clock}`
       const zone = viewerClockDiffers(next.iso, next.at, o.viewerZone) ? `, ${o.viewerName ?? 'local'} time` : ''
-      return { text: `All quiet. Next haul ${when}${zone}.` }
+      return { text: `${quiet ? `${quiet} ` : ''}Next haul ${when}${zone}.` }
     }
     default:
-      return { text: "All quiet, but scheduled hauls are stopped, and I don't know why.", actions: [{ label: 'Open schedule', to: '/settings#schedule' }] }
+      return { text: `${warning}, and I don't know why.`, actions: [{ label: 'Open schedule', to: '/settings#schedule' }] }
   }
 }
 

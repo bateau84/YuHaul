@@ -31,6 +31,8 @@ export interface BoardSpeechData {
   now?: Date
   runId?: number
   deliveredCount?: number
+  // The finished production haul needed for the Proud decision is unknown.
+  proudInputUnknown?: boolean
   phaseLabel?: string
   deferredCount?: number
   quotaResetTime?: string
@@ -45,8 +47,8 @@ export interface BoardSpeechData {
 
 // Ready (§6.3): when the next haul is, in the viewer's zone, or why
 // scheduled hauls are stopped.
-function readyBubble(d: BoardSpeechData): BubbleData {
-  return readyText(d.schedule, d.now ?? new Date(), viewerOptions())
+function readyBubble(d: BoardSpeechData, allQuiet = true): BubbleData {
+  return readyText(d.schedule, d.now ?? new Date(), viewerOptions(), allQuiet)
 }
 
 // Needs you (schedule), §6.3: the saved schedule zone can't be loaded.
@@ -131,9 +133,11 @@ export function boardBubbles(mood: Mood, d: BoardSpeechData): BubbleData[] {
         out.push(readyBubble(d))
       }
       break
-    case 'ready':
-      out.push(readyBubble(d))
+    case 'ready': {
+      const bubble = readyBubble(d, !d.proudInputUnknown)
+      if (bubble.text) out.push(bubble)
       break
+    }
   }
   // Calm moods may add the quiet-route bubble.
   if (d.quietRoute && d.quietRoute.days > 14) {

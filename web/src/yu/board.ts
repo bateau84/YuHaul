@@ -70,6 +70,7 @@ export interface RouteStatusInput {
 export function routeRowStatus({ route, delivered, daysSinceMatch, now }: RouteStatusInput): RouteRowStatus | null {
   if (!route.is_enabled) return { text: 'PARKED', tone: 'muted' }
   if (delivered !== null && delivered > 0) return { text: '● ON TIME', tone: 'ok' }
+  if (delivered === null) return null
   // Without match rates the Board shows only the haul's count (§12).
   if (daysSinceMatch === undefined) return null
   if (daysSinceMatch === null) {

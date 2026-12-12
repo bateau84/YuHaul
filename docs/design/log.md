@@ -8,6 +8,11 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-12
 
+- **Board loading recheck:** [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 clarifies that QUIET requires a known zero, that loading and failures are announced in persistent status regions, and that route and account data survive a haul change until refreshed.
+
+- **Board section loading:** [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 distinguishes pending route and delivery reads from failures, without blocking the overview or queue rows.
+- **Ready speech during an uncertain delivery read:** [Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §6.3 omits an unearned "All quiet" while retaining independently known schedule information and higher-priority messages.
+
 - **Board outcome links** ([Depot Board redesign](/docs/design/design-spec/depot-board-redesign.md) §9.1 and §10.2): the row opens a populated category when exactly one count is positive; when both are positive the row opens Turned away and the desktop secondary link opens No entry. Both zero defaults to Turned away. The accessible row name states both counts and the destination; the phone retains one row link.
 
 - **Released-state cleanup:** Updated the admin design and Depot Board status wording; retained the future keeper work, visual constraints and historical evidence.

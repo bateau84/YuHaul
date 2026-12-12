@@ -13,6 +13,13 @@ describe('boardBubbles (design §6.3)', () => {
     expect(boardBubbles('ready', { schedule, now })[0].text).toMatch(new RegExp(`^All quiet\\. Next haul (at|tomorrow at) ${clock}\\.$`))
     expect(boardBubbles('ready', { schedule: { ...schedule, state: 'off', enabled: false, next_run_at: null }, now })[0].text).toBe('All quiet. Scheduling is off.')
     expect(boardBubbles('ready', {})[0].text).toBe('All quiet.')
+    expect(boardBubbles('ready', { schedule, now, proudInputUnknown: true })[0].text).toMatch(new RegExp(`^Next haul (at|tomorrow at) ${clock}\\.$`))
+    expect(boardBubbles('ready', { proudInputUnknown: true })).toEqual([])
+    const invalid = { ...schedule, state: 'expression_invalid', next_run_at: null }
+    expect(boardBubbles('ready', { schedule: invalid, proudInputUnknown: true })[0]).toEqual({
+      text: "Scheduled hauls are stopped: your saved schedule isn't one I understand.",
+      actions: [{ label: 'Fix the schedule', to: '/settings#schedule' }],
+    })
   })
 
   it('Needs you: account first, then the schedule zone, then errors', () => {

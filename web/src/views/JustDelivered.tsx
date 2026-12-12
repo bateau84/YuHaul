@@ -97,8 +97,8 @@ function postmark(v: VideoOutcome, numbers: Map<string, string>): string {
 
 export interface JustDeliveredProps {
   runId: number
-  // null: the delivered videos could not be read.
-  videos: VideoOutcome[] | null
+  // undefined while loading; null when the read fails.
+  videos: VideoOutcome[] | null | undefined
   // Route id → number on today's departures board.
   routeNumbers: Map<string, string>
   // When the haul finished, for the postmark's date.
@@ -211,7 +211,9 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
           ))}
         </div>
       )}
-      {videos === null ? (
+      {videos === undefined ? (
+        <p className="board-muted">Loading delivered videos…</p>
+      ) : videos === null ? (
         <p className="board-muted">The delivered videos of haul {runId} could not be read.</p>
       ) : n === 0 ? (
         <p className="board-muted">Nothing delivered in haul {runId}.</p>

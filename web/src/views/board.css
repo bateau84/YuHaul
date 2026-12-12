@@ -240,6 +240,7 @@
 }
 
 .board-muted { color: var(--ink-muted); font-size: 0.875rem; }
+.board-wrap > p[role="status"]:empty { margin: 0; }
 
 .board-quota__meter { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .board-quota__track { flex: 1; height: 12px; background: var(--paper); border-radius: 9999px; overflow: hidden; border: 1px solid var(--ink-faint); }
