@@ -74,17 +74,20 @@ change at least:
 
 3. Create the OAuth secret from `k8s/secret.example.yaml`:
 
-   For a new file, create an owner-only copy without overwriting an existing
-   file (run from the extracted release directory):
+   For a new file, create a copy without overwriting an existing file, then
+   restrict its permissions before entering credentials (run from the extracted
+   release directory):
 
    ```bash
-   (umask 077; set -C; cat k8s/secret.example.yaml > k8s/secret.yaml)
+   (umask 077; set -C; cat k8s/secret.example.yaml > k8s/secret.yaml) &&
+     chmod 600 k8s/secret.yaml
    ```
 
    If the destination already exists, the command fails without replacing it.
    Preserve its contents; ensure you own it and restrict it with
-   `chmod 600 k8s/secret.yaml` before editing. Check any inherited ACLs and
-   directory access too. Edit the protected file, replace every CHANGEME, and
+   `chmod 600 k8s/secret.yaml` before editing. For either a new or an existing
+   file, do not enter credentials unless permission restriction succeeded.
+   Check any inherited ACLs and directory access too. Edit the protected file, replace every CHANGEME, and
    set `metadata.namespace` to the Deployment's namespace before applying it:
 
    ```bash
@@ -590,12 +593,13 @@ Secret-backed environment variables do not change in an existing container.
 For the default namespace (replace `default` if you changed it):
 
 ```bash
-kubectl -n default apply -f k8s/secret.yaml
-kubectl -n default rollout restart deployment/yuhaul
-kubectl -n default rollout status deployment/yuhaul
+kubectl -n default apply -f k8s/secret.yaml &&
+  kubectl -n default rollout restart deployment/yuhaul &&
+  kubectl -n default rollout status deployment/yuhaul
 ```
 
-Wait for the rollout to succeed before retrying the connection in Settings.
+If any command fails, resolve that failure and repeat the sequence; retry the
+connection in Settings only after the entire sequence succeeds.
 The `Recreate` rollout causes brief downtime. Do not replace the encryption
 key when correcting the callback.
 
