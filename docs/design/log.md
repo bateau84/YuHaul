@@ -8,6 +8,9 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-12
 
+- **First-run script download and architecture alignment:** owner requested a direct setup-site script download for installers without a checkout. [Setup guide](/docs/design/design-spec/first-run-setup-guide.md), [SC-015](/docs/design/scenarios/sc-015-a-friend-installs-yuhaul.md) and both Google-step mock-ups show local `gcloud` execution and the manual Console fallback; no credentials upload, container execution or agreement exception. Download packaging, filename, command and access are architect-owned and unverified. ARS-027 `794f59a` settles step-2 resume and active/inactive credential notice placement; the guide, scenario and Depot Board now match. Terms/privacy approval remains a release gate and Brand Account compatibility is unverified.
+
+
 - **First-run integration clarifications:** [setup guide](/docs/design/design-spec/first-run-setup-guide.md), [SC-015](/docs/design/scenarios/sc-015-a-friend-installs-yuhaul.md), Depot Board and both sizes of file-error mock-ups keep step 3 reachable before step 2 is done; describe detection at startup/Check and retained active credentials, with `restart_required` Ready; and use neutral playlist-not-loaded copy without inferring expiry. BR-049 AC8 (`19efaf5`), ARS-027 (`2ba23ca`) and ADR-039 govern. Architect/specifier must reconcile ARS-027's inconsistent `next_step` example and effect-based prominence of missing/invalid files while the active client remains usable; no added monitoring or haul gate is assumed. Terms/privacy approval remains a release gate; Brand Account compatibility remains unverified.
 
 

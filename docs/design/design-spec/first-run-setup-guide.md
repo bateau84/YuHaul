@@ -21,7 +21,7 @@ relationships:
 
 **Status.** Accepted design direction, 2026-12-12; not implemented. The owner approved the departures-board style, Yu’s voice and the approximate 15-minute overall and 5-minute Google estimates. Terms and privacy wording remains subject to owner approval before release, not a blocker to unrelated build preparation.
 - **Realizes:** [BR-049](/docs/requirements/requirements/br-049-guided-first-run-setup.md) and [BR-050](/docs/requirements/requirements/br-050-installation-guide-and-setup-script.md).
-- **Follows:** ADR-049 and ARS-027, accepted on branch `docs/first-run-setup-arch` (`2ba23ca1dd9d3a19d3bbd5b903dffe3dfa53d8c1`). The setup facts, step states, error codes and endpoints named here are ARS-027's.
+- **Follows:** ADR-049 and ARS-027, accepted on branch `docs/first-run-setup-arch` (`794f59a31bea9672caf170a4ca3ec97678298ce1`). The setup facts, step states, error codes and endpoints named here are ARS-027's.
 - **Presentation:** the Depot Board redesign's tokens, components and vocabulary (§4) apply.
 - **Story and scenario:** [US-028](../user-stories/us-028-set-up-yuhaul-with-yu.md), [SC-015](../scenarios/sc-015-a-friend-installs-yuhaul.md).
 - **Mock-ups:** [first-run-setup-mockups/](first-run-setup-mockups/wizard-welcome-1280.html), with every key screen at 1280 and 360 px. Where they differ from this text, this text wins.
@@ -31,7 +31,7 @@ relationships:
 Kari, a friend of the owner, starts YuHaul on her own server with Docker and opens it in the browser.
 
 1. **Step 1, Before you start.** There is no error about missing settings. She sees YuHaul's **setup guide**: a short header, a dark **setup board** on the left listing eight steps like departures, and Yu, the orange TV on its cart, holding a clipboard: *"Hi, I'm Yu! I'll guide you through setting up YuHaul, one step at a time. First, here's how I handle your data."* She reads the summary and presses **Agree and continue**.
-2. **Step 2, Create your Google project.** Yu has a blueprint and a hard hat. Personal mode is pre-chosen. She copies the setup command, runs it on her laptop, creates a Web client on the page it opens, pastes the redirect address YuHaul shows, downloads the file, and presses **I have the file**.
+2. **Step 2, Create your Google project.** Yu has a blueprint and a hard hat. Personal mode is pre-chosen. She downloads the setup script from YuHaul, runs the copied command on her laptop with `gcloud` signed in, creates a Web client on the page it opens, pastes the redirect address YuHaul shows, downloads the file, and presses **I have the file**.
 3. **Step 3, Give YuHaul the client file.** She copies the file into the server's data folder and presses **Check the file**. *"⚠ The file doesn't list this installation's address."* Yu looks worried and shows the exact address to add. She adds it on Google's page, downloads the file again, replaces it and checks again: *"✓ YuHaul is using this client."* Her Wi-Fi drops and she gives up for the night.
 4. **Step 4, Connect YouTube.** The next morning, on her phone, the guide opens at step 4 with steps 1–3 marked done. Yu holds a plug. **Connect YouTube** takes her to Google and back: *"✓ Connected as Kari’s Channel."*
 5. **Step 5, Load your playlists:** *"✓ Loaded 12 playlists from YouTube."*
@@ -86,7 +86,7 @@ Kari, a friend of the owner, starts YuHaul on her own server with Docker and ope
 - Steps 2 and 3 become done together, when the client file is accepted. Step 2 is instructions; its fact is step 3's.
 - **Opening `/setup`:** before completion, it opens `next_step`. After completion, it opens the first step needing attention, or else step 1.
 - **Opening a later required step:** normally show `next_step` if an earlier required step is not done. Exception: once terms are satisfied, step 3 is reachable via **I have the file** and directly at `/setup/credentials`, even while step 2 is not done. Step 3’s Check makes both steps done. Later steps remain guarded. Entering step 3 or pressing **I have the file** does not assert that Google is configured or record completion.
-- **Resume before the file is accepted:** if the server returns step 2, reopen its instructions and let **I have the file** reach step 3 again; if it returns step 3, open step 3. No browser-only progress is needed; the server file and completed facts remain. ARS-027 §4.1 calls `next_step` the first incomplete required step, but its example reports `credentials` while `google_client` is incomplete. The architect must reconcile this API inconsistency; this design works with either entry and does not change the API.
+- **Resume before the file is accepted:** bare `/setup` and ordinary app navigation return to step 2 (`google_client`). **I have the file** and a direct step 3 address remain available once terms are satisfied. Neither visit records completion; the server file and completed facts remain. Step 3’s successful Check completes both steps (ARS-027 §4.1).
 
 ### 3.3 Moving between steps (the wizard buttons)
 
@@ -171,11 +171,13 @@ This is the agreement screen of the admin interface design (“Terms of Use, Pri
 
 **Personal mode:**
 1. `h2` **"1. Make the project"**.
-   - **"Quickest, with the setup script** (needs Google's `gcloud` tool, signed in). Run this on your computer:"
-   - **The command, with Copy:** `scripts/setup-google.sh --project {project-id} --url {base-url}`.
+   - **"Quickest, with the setup script"**: **Download setup script** is a clearly named download action on the setup site. It downloads the script to the person's computer; it does not run anything in the browser, container or Kubernetes deployment. The current agreement and access protections remain unchanged.
+   - Instructions: *"Download the script. On your own computer, install Google's `gcloud` tool and sign in. In a terminal, go to the folder where you saved the script and run the command below. Then return here to finish on Google's pages."*
+   - **Command, with Copy:** `bash ./setup-google.sh --project {project-id} --url {base-url}`. The downloaded filename and invocation are design examples pending the architect's packaging contract; the shown command must match the actual downloadable file before release.
      - {base-url} is `expected_redirect_uri` without `/api/auth/callback`.
      - {project-id} comes from a small field "Project ID", whose default is `yuhaul-` plus 4 random lowercase letters, generated once and kept in this browser. Its hint: "Any new, unused ID: lowercase letters, digits and hyphens."
-   - **Under it:** *"It creates the project, turns on the YouTube Data API v3, opens Google's Personal-mode page and prints the redirect address below. The script is in YuHaul's repository; the install guide shows how to get it."*
+   - *"The script creates the project, turns on the YouTube Data API v3, opens Google's Personal-mode page and prints the redirect address. It does not create the OAuth client; you do that on Google's page below."*
+   - A download uses the browser's normal save behavior and does not mark a setup step done. If it fails or the user cannot run it locally, they can retry the download, consult the install guide or use **Or do it by hand**; do not claim download success merely because it was requested. The manual Console route remains independently usable.
    - **Or do it by hand ›** (a disclosure) opens three links:
      1. "Create a new project ↗" (`console.cloud.google.com/projectcreate`);
      2. "Turn on the YouTube Data API v3 ↗" (`console.cloud.google.com/apis/library/youtube.googleapis.com`);
@@ -194,7 +196,7 @@ This is the agreement screen of the admin interface design (“Terms of Use, Pri
 4. **"What YuHaul asks Google for"** (a disclosure): *"Read your YouTube account (`youtube.readonly`) and manage your playlists (`youtube`)."*, listing `google_client.scopes`.
 
 **Testing mode:** the same frame, with these steps.
-1. **Make the project:** the same script, or by hand. An existing project is fine here.
+1. **Make the project:** download and run the same script locally, or use the manual Console path. An existing project is fine here.
 2. **The consent screen**, on Google's page "Google Auth Platform → Audience":
    - *"Choose **External**, and leave it in **Testing**."*
    - *"Add your Google account as a **test user**."*
@@ -359,7 +361,8 @@ Use live step status, not `attention` alone, for notices (ARS-027 §4.1). `atten
 
 | Situation | Where it shows | Words and meaning |
 |---|---|---|
-| Missing or invalid credentials detected at startup or Check | The setup notice and Settings → Setup as ARS-027 §4.1 describes | “Setup needs you: {reason}.” **Open step 3**. For a missing file: “YuHaul can't find its Google client file.” For invalid: “YuHaul's Google client file isn't usable.” If Check reports `active: true`, add “YuHaul is still using the client it started with.” Do not imply active credentials were disabled or a haul is blocked. Board-wide prominence while active remains an architect/specifier question (§12). |
+| Missing or invalid credentials with no active client, detected at startup or Check | After onboarding, Yu’s setup notice on the Board and Settings → Setup | “Setup needs you: {reason}.” **Open step 3**. For a missing file: “YuHaul can't find its Google client file.” For invalid: “YuHaul's Google client file isn't usable.” |
+| Failed explicit Check with an active client | Step 3 and Settings → Setup only; no Board-wide credential notice | Show the specific validation result and repair, plus “YuHaul is still using the client it started with.” No additional haul restriction. |
 | `restart_required` after Check | Step 3 and Settings → Setup; Yu stays Ready, no Board-wide Needs-you notice | “The client file changed. Restart YuHaul to use the new file. Until then YuHaul keeps using the client it started with.” |
 | Connection needs recovery | Existing account Needs-you bubble and Settings → Setup | Existing reconnect action. |
 | Terms | Existing agreement gate | Unchanged. |
@@ -437,21 +440,23 @@ On the Board, while `route.state = none`, Haul Now's confirmation becomes:
 
 **Remaining owner approval before release:** the terms of use and privacy policy, the "In short" summary, and version label and date (existing admin design OQ-7). Mock-up text is placeholder, not approved policy. This does not block unrelated build preparation.
 
-**Remaining work for documentation:** identify where the install guide is published, how to obtain `scripts/setup-google.sh`, and how the Docker data folder is named.
+**Remaining work for documentation:** identify where the install guide is published and how the Docker data folder is named. The owner requested a direct setup-site script download; architect owns packaging, serving, actual filename, command and agreement/access behavior. This capability is not evidenced as implemented; the download-dependent journey remains incomplete until its contract and real implementation are verified.
 
 **Unverified compatibility:** whether Personal mode works with a channel owned by a Brand Account remains untested (ARS-027 S14). Keep the honest uncertainty and the External/Testing fallback with its seven-day reconnection warning; update the words only after evidence resolves it.
 
-**Integration note for the architect and General:** ARS-027 §4.6 supplies an optional YouTube channel title, not an email; §4.4 returns OAuth callbacks to Settings after completion. ARS-027 §4.1 now adopts BR-049's quiet playlist treatment. Its `next_step` example conflicts with its definition (§3.2), and its Board-wide missing/invalid credential notice is described as haul-stopping even though §3.4 retains an active client after a failed Check. Architect/specifier should reconcile exact `next_step` and effect-based prominence; do not infer an API change, monitoring, or additional haul gate from this design. ARS-027 and ADR-049 live on `docs/first-run-setup-arch` at `2ba23ca`, not this design branch. The route form and `/setup/{step}` require the corresponding accepted capabilities; implementation has not been validated here.
+**Integration note for the architect and General:** ARS-027 §4.6 supplies an optional YouTube channel title, not an email; §4.4 returns OAuth callbacks to Settings after completion. Revision `794f59a` settles step 2 resume and active/inactive credential notice placement (§§3.2, 7.2); no watcher or new haul gate is implied. ADR-049 and ARS-027 remain on `docs/first-run-setup-arch`. The newly requested script download and exact local command need the architect's contract; the route form and setup routes also require their accepted capabilities. No implementation has been validated here.
 
 ## 13. Checks for the implemented experience
 
 1. **Fresh install:** every path opens `/setup/terms`; `/terms` and `/privacy` stay reachable; Haul Now is refused with the §3.4 copy.
-2. **Resume:** before checking the file, reload or open another browser: step 2 or 3 may be the reported entry (§3.2), and step 3 is reachable and can Check without falsely marking step 2 done. After a successful Check, restart YuHaul and open a phone browser: the guide opens at step 4, with steps 1–3 "● DONE".
+2. **Resume:** before checking the file, reload or open another browser: step 2 is the entry (§3.2), and step 3 is reachable and can Check without falsely marking step 2 done. After a successful Check, restart YuHaul and open a phone browser: the guide opens at step 4, with steps 1–3 "● DONE".
 3. **Each §6 code shows its own message and fix,** progress is kept, no secret or provider text appears, and focus stays on the pressed button.
 4. **Done out of band:** a file placed and checked from another tab, or env credentials, show step 3 done.
 5. **Keyboard:** each step change focuses the `h1`; the setup board links reach done steps; unavailable forward buttons are focusable and explain themselves.
 6. **Screen reader:** the board reads "02 Google project, current step, now"; results are announced once.
 7. **Layout:** at 360 and 320 px, no horizontal scroll and the redirect address wraps; at 1280 px, the two columns.
 8. **Both looks** (TV cart, Classic) with every prop, at every motion level; under Still nothing moves.
-9. **After completion:** remove the client file while active; before Check or restart no immediate detection is promised. Check reports the missing file with active credentials still in use and the §7.2 notice; a changed file produces `restart_required` with Yu Ready. Disconnecting shows Reconnect. An unavailable playlist list shows neutral not-loaded copy only in Settings → Setup and pickers, with reload in both; no page redirects and hauls continue. Check connected, unknown-title and no-channel variants without showing an email.
-10. **Haul Now with no route** shows the §7.3 dialog with focus on **Add a route**.
+9. **After completion:** remove the client file while active; before Check or restart no immediate detection is promised. Check reports the missing file with active credentials still in use, locally in step 3 and Settings only; a changed file produces `restart_required` with Yu Ready. An inactive credential problem after onboarding shows the Board notice. Disconnecting shows Reconnect. An unavailable playlist list shows neutral not-loaded copy only in Settings → Setup and pickers, with reload in both; no page redirects and hauls continue. Check connected, unknown-title and no-channel variants without showing an email.
+11. **Haul Now with no route** shows the §7.3 dialog with focus on **Add a route**.
+
+10. **Script download:** after agreement, download the script from the setup site without a source checkout; run the accurately named file locally with signed-in `gcloud`, then finish the OAuth client in Google Console. A download failure leaves the manual Console path usable. Verify keyboard access, visible focus and 320 px reflow (WCAG 2.2 AA SC 2.1.1, 2.4.7, 1.4.10). The browser download alone never marks progress complete.
