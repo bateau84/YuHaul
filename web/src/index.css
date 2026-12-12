@@ -1345,7 +1345,7 @@ button.bottom-nav-link:focus-visible {
    the row-header link (a row's own link) and a count-strip item's control hand
    the ring to their row or item instead, drawn inside its edge, so it takes no
    space and the phone fold does not move (§9.1 fold rule 1). A second link in
-   a row (see why →) keeps its own ring, so Tab visibly moves between the two.
+   a row (No entry →) keeps its own ring, so Tab visibly moves between the two.
    The underline stays. */
 .ui-board :focus-visible,
 .ui-count-strip :focus-visible {

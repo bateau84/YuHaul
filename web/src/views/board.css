@@ -32,7 +32,6 @@
 /* The phone fold (§9.1 "The phone fold (US-101)"): parts that read
    differently at 480 px and narrower. Wider, the narrow forms aren't shown. */
 .board-wide-none,
-.board-narrow-only-sr,
 .postcards__counter--phone { display: none; }
 
 .board-tag {
@@ -288,8 +287,7 @@
   /* Compact words: left-out words stay readable (visually hidden), others go. */
   .board-wide-none { display: inline; }
   .board-narrow-none { display: none; }
-  .board-narrow-sr,
-  .board-narrow-only-sr {
+  .board-narrow-sr {
     display: inline;
     position: absolute;
     width: 1px;

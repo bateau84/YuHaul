@@ -45,7 +45,7 @@ describe('focus-on-dark ring on the board surfaces (§10.2)', () => {
     expect(rule(base, control)).toBe('')
   })
 
-  it('a second link in a row (see why →) keeps its own outside ring, so Tab between the two links moves the ring', () => {
+  it('a second link in a row (No entry →) keeps its own outside ring, so Tab between the two links moves the ring', () => {
     const rules = (block: string) =>
       [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ selectors: m[1].split(',').map((x) => x.trim()), decl: m[2] }))
     // No rule, in either block, removes the ring of a link in a td.

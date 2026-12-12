@@ -692,6 +692,7 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
   const end = clock(run?.completed_at)
   const reset = clock(overview.quota.reset_at)
   const particles = motion === 'lively' && outfit !== null ? boardParticles(outfit) : null
+  const rejectedFirst = !!run && (run.videos_rejected > 0 || run.videos_excluded === 0)
   let enabledIndex = 0
 
   return (
@@ -760,9 +761,14 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
         {run && (
           <BoardRow
             cells={[
-              <Link key="name" to={`/runs/${run.id}?outcome=rejected`}>Turned away / No entry<span className="board-narrow-only-sr">, see why</span></Link>,
+              <Link key="name"
+                to={`/runs/${run.id}?outcome=${rejectedFirst ? 'rejected' : 'excluded'}`}
+                aria-label={`Turned away / No entry, ${run.videos_rejected} turned away, ${run.videos_excluded} no entry, open ${rejectedFirst ? 'Turned away' : 'No entry'}`}
+              >Turned away / No entry</Link>,
               <FlipNumber key="count" motion={motion} value={`${run.videos_rejected} / ${run.videos_excluded}`} />,
-              <Link key="why" to={`/runs/${run.id}?outcome=excluded`} className="board-why board-narrow-none">see why →</Link>,
+              run.videos_rejected > 0 && run.videos_excluded > 0
+                ? <Link key="why" to={`/runs/${run.id}?outcome=excluded`} className="board-why board-narrow-none">No entry →</Link>
+                : '',
             ]}
           />
         )}
