@@ -31,9 +31,16 @@ const (
 // acquireInitiation takes the initiation section, the one-slot semaphore that
 // serializes the decision sections of Run Now, Discard, Mark as ended and
 // Requeue. It gives up when ctx ends. Lock order: initiation, then the gate,
-// then runsMu, then runControl.mu.
+// then runsMu, then runControl.mu. A free section is taken at once, even with
+// an ended context, so the outcome never depends on select's random choice;
+// the context only bounds waiting for a busy section.
 func (p *Pipeline) acquireInitiation(ctx context.Context) error {
 	sem := p.initiationSem()
+	select {
+	case sem <- struct{}{}:
+		return nil
+	default:
+	}
 	select {
 	case sem <- struct{}{}:
 		return nil
