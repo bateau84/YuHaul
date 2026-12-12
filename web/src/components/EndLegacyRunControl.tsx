@@ -52,6 +52,10 @@ function failureFor(err: unknown, runId: number): Failure {
   if (code === 'production_run_active') {
     return { retryable: true, body: <>{prefix} A production haul is running, so haul {runId} was not marked as ended. Nothing was changed. Wait for it to finish or stop it, then try again. <Link to="/runs">View hauls</Link></> }
   }
+  if (code === 'production_ending_stalled') {
+    // The last haul ended but did not let go within 30 s (ADR-045).
+    return { retryable: true, body: <>{prefix} The last haul has ended, but it was still finishing up after 30 seconds, so haul {runId} was not marked as ended. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.</> }
+  }
   if (code === 'startup_recovery_active') {
     return { retryable: true, body: <>{prefix} YuHaul is starting up and recovering hauls, so haul {runId} was not marked as ended. Nothing was changed. Try again in a minute.</> }
   }

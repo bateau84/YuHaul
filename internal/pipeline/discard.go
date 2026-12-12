@@ -77,12 +77,14 @@ func (p *Pipeline) DiscardRun(ctx context.Context, runID int64) (*DiscardResult,
 	if err := p.refuseWhileRecovering(); err != nil {
 		return nil, err
 	}
-	p.initiationMu.Lock()
-	defer p.initiationMu.Unlock()
-	if !p.productionMu.TryLock() {
-		return nil, ErrProductionRunActive
+	if err := p.acquireInitiation(ctx); err != nil {
+		return nil, err
 	}
-	defer p.productionMu.Unlock()
+	defer p.releaseInitiation()
+	if err := p.acquireForAdmission(ctx, admissionDiscard); err != nil {
+		return nil, err
+	}
+	defer p.gate.Unlock()
 
 	qs, err := p.retryStore()
 	if err != nil {

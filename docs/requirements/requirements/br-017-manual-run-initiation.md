@@ -3,7 +3,7 @@ type: requirement
 title: BR-017 — Manual Run Initiation
 description: User can trigger a processing run on demand
 tags: [requirement, runs, manual, on-demand, recovery, discard, priority:MUST]
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-11T00:00:00Z
 ---
 
 # BR-017 — Manual Run Initiation
@@ -70,8 +70,16 @@ Without this, a run that AC11 refuses would block Run Now for good. For example,
     - A discard SHALL NOT start or resume a run itself, and SHALL NOT change or reset the schedule. On the next Run Now press, AC7–12 apply to the remaining runs: the next oldest time-limit-interrupted manual run is resumed, or refused under AC11 if it is also unusable, in which case it becomes the discardable run. A new run starts only when no time-limit-interrupted manual run remains.
     - A discard and any production run start, including a Run Now press, SHALL behave as if one of them happened completely before the other. A press made at the same time as a discard either is refused for the run under AC11 or proceeds after the discard as stated above. It never resumes the run being discarded. A run that starts first causes the discard to be refused. Of two discards of the same run made at the same time, at most one succeeds; the other is refused because the run has already ended.
 22. **Inspection shows whether a run can be discarded.** When the user inspects a run ([BR-028](br-028-historical-run-inspection.md)), the system SHALL say whether that run is the discardable run at the time of reading, so the interface can offer the discard control on that run's own view and not only after a refused Run Now press. Exactly one run, or none, is shown as discardable at a time. This indication is advisory: the recheck in AC13 still decides when the discard is carried out, and a stale indication never makes another run discardable.
+23. **An ended haul never blocks Haul Now or Discard (owner's rule, 2026-12-11).** A production run (manual or scheduled, including a resumed run or a queue-retry receiving run) *reads as ended* once its terminal status (completed, failed, stopped by user, or interrupted) has been saved, because every place the owner sees a run's status shows the saved status ([BR-033](br-033-honest-manual-run-progress.md), [BR-028](br-028-historical-run-inspection.md)). From that moment:
+    - A Run Now (Haul Now) press SHALL NOT be refused because of that run, and SHALL NOT be answered "a haul is already running" (or any equivalent concurrent-run refusal) on its account, even if the run's own bookkeeping after the save (notifications, cleanup) has not finished. The press is handled as if that run were not active: it resumes the oldest time-limit-interrupted manual run (AC7), which may be that very run, or starts a new run, or is refused only for a reason that still applies (AC11, startup recovery, shutdown, or another run that is still working).
+    - The same holds for a Discard (AC13–AC21).
+    - The answer may take a little longer while that bookkeeping finishes, but it is never a refusal because of the ended run, and the runs never overlap (AC6).
+    - A run that has not yet saved a terminal status is still working: a press made then is refused at once under AC6 and AC12, as before, and is not held until the run ends.
+    Falsified by: a press made after Run Detail or run history shows a run as completed, failed, stopped or interrupted, with no other production run working, that is answered "a haul is already running".
 
 ## Derived from
+
+- AC23: the owner's rule relayed on 2026-12-11 when approving the Haul Now race fix: "once a haul reads as ended (terminal) anywhere the owner can see it, Haul Now must not be refused because of that haul." Applying it to Discard, Mark as ended ([BR-036](br-036-mark-legacy-run-as-ended.md) AC9) and Re-queue ([BR-037](br-037-requeue-stranded-videos.md) AC2) is a specification choice: they refuse with the same concurrent-run reason and the owner would see the same contradiction. Realized by [ADR-045](../../architecture/decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md).
 
 - Anchor: youtube-discovery-routing.md (AC17)
 - AC7–12: the user's explicit decision of 2026-11-10, relayed in the specification assignment (Action `b820f6ca-88c9-4f0f-a28a-a58a88060612`): “a manual run interrupted by its time limit resumes when the user next presses Run Now”. The assignment also required version-0 and legacy runs to stay excluded and the replay guard to stay intact. The original human conversation was not independently inspected. This answers the open finding in [authorization ADR-036](../../architecture/decisions/adr-036-asynchronous-startup-resume-and-shutdown-interruption.md), which noted that such a run otherwise waited for the next process start.
@@ -90,6 +98,8 @@ Without this, a run that AC11 refuses would block Run Now for good. For example,
 - Manual Runs, merged into this requirement on 2026-12-09 and superseded by it (Anchor AC17). Each of its clauses is mapped in the requirements log, 2026-12-09 merge table.
 
 ## Verified by
+
+- Test (AC23): repeatedly, wait until a production run's saved status reads completed (and in other repetitions failed, stopped by user, interrupted at its time limit), then make one press at a time, Run Now in some repetitions and Discard in others, with no other run working: no press is refused because of the ended run; Run Now starts a new run or resumes the time-limit-interrupted run; never two runs at once. A refusal caused by another run that is still working, including a run the previous press just started, remains allowed, and a press while a run is still working is refused at once. *Reworded 2026-12-11 (architect's note):* the earlier line pressed Run Now and Discard at once and expected no concurrent-run refusal, which is stricter than AC23: if Run Now starts a new run first, a simultaneous Discard is correctly refused because of that working run (AC21).
 
 - Unit test: manual run triggers full pipeline.
 - Unit test: manual run recorded in history with manual indicator.

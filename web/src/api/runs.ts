@@ -25,7 +25,10 @@ export async function getRun(id: number): Promise<Run | undefined> {
 // Run Now either resumes the oldest run that stopped at its time limit
 // ("resumed") or starts a new one ("started"). Progress follows run_id in both
 // cases. A refusal is a 409 ApiError carrying code (production_run_active |
-// resume_unavailable) and, for resume_unavailable, runId and reason.
+// resume_unavailable) and, for resume_unavailable, runId and reason. A 503
+// with code production_ending_stalled means the previous haul has ended but
+// is still finishing past its bound (ADR-045); it is not a concurrent-run
+// refusal.
 export interface StartRunResult {
   run_id: number
   status: string
@@ -55,6 +58,7 @@ export type DiscardRefusalCode =
   | 'shutting_down'
   | 'startup_recovery_active'
   | 'production_run_active'
+  | 'production_ending_stalled'
   | 'run_not_found'
   | 'run_ended'
   | 'run_not_discardable'
@@ -63,8 +67,8 @@ export type DiscardRefusalCode =
 
 const STOP_REFUSAL_CODES: readonly string[] = ['invalid_run_id', 'shutting_down', 'run_not_found', 'run_ended', 'run_not_active', 'stop_failed']
 const DISCARD_REFUSAL_CODES: readonly string[] = [
-  'invalid_run_id', 'shutting_down', 'startup_recovery_active', 'production_run_active', 'run_not_found',
-  'run_ended', 'run_not_discardable', 'discard_failed', 'discard_outcome_unknown',
+  'invalid_run_id', 'shutting_down', 'startup_recovery_active', 'production_run_active', 'production_ending_stalled',
+  'run_not_found', 'run_ended', 'run_not_discardable', 'discard_failed', 'discard_outcome_unknown',
 ]
 
 // Narrow an error from stopRun/discardRun to its closed refusal code. Returns
@@ -108,6 +112,7 @@ export type EndRefusalCode =
   | 'shutting_down'
   | 'startup_recovery_active'
   | 'production_run_active'
+  | 'production_ending_stalled'
   | 'run_not_found'
   | 'run_ended'
   | 'run_not_endable'
@@ -115,8 +120,8 @@ export type EndRefusalCode =
   | 'end_outcome_unknown'
 
 const END_REFUSAL_CODES: readonly string[] = [
-  'invalid_run_id', 'shutting_down', 'startup_recovery_active', 'production_run_active', 'run_not_found',
-  'run_ended', 'run_not_endable', 'end_failed', 'end_outcome_unknown',
+  'invalid_run_id', 'shutting_down', 'startup_recovery_active', 'production_run_active', 'production_ending_stalled',
+  'run_not_found', 'run_ended', 'run_not_endable', 'end_failed', 'end_outcome_unknown',
 ]
 
 export function endRefusalCode(err: unknown): EndRefusalCode | undefined {

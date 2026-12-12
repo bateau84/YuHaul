@@ -556,6 +556,11 @@ describe('Confirmation', () => {
       "Re-queue did nothing. YuHaul can't re-queue videos right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.",
     ],
     [
+      503,
+      'production_ending_stalled',
+      'Re-queue did nothing. The last haul has ended, but it was still finishing up after 30 seconds, so no videos were re-queued. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.',
+    ],
+    [
       500,
       'requeue_failed',
       'Re-queue did nothing. The videos could not be saved to the deferred queue, so none was re-queued. Nothing was changed. You can try again.',
@@ -616,7 +621,7 @@ describe('Confirmation', () => {
   it('every closed refusal code of the API contract is handled by a message of its own or the check-the-queue message', () => {
     // Guards the table above against a code being added to the contract unhandled.
     expect([...requeueRefusalCodes].sort()).toEqual(
-      ['invalid_body', 'production_run_active', 'requeue_failed', 'requeue_outcome_unknown', 'shutting_down', 'startup_recovery_active'].sort(),
+      ['invalid_body', 'production_ending_stalled', 'production_run_active', 'requeue_failed', 'requeue_outcome_unknown', 'shutting_down', 'startup_recovery_active'].sort(),
     )
   })
 })

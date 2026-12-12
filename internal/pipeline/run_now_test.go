@@ -513,8 +513,8 @@ func TestA5_UnusableCandidateRefuses(t *testing.T) {
 			require.Equal(t, before, e.dumpRuns(t, oldID, youngID), "a refusal changes nothing, and the younger run is not chosen")
 			require.Equal(t, runs, e.count(t, `SELECT COUNT(*) FROM run`))
 			require.Equal(t, requestsBefore, e.server.Requests(), "no provider call")
-			require.True(t, e.pipeline.productionMu.TryLock(), "the lock was released")
-			e.pipeline.productionMu.Unlock()
+			require.True(t, e.pipeline.gate.TryLock(0), "the lock was released")
+			e.pipeline.gate.Unlock()
 		})
 	}
 }
@@ -561,8 +561,8 @@ func TestA7_StartupGateRefuses(t *testing.T) {
 	require.Nil(t, adm)
 	require.ErrorIs(t, err, ErrStartupRecoveryActive)
 	require.Equal(t, before, e.dumpRuns(t, waiting))
-	require.True(t, e.pipeline.productionMu.TryLock(), "no lock was taken")
-	e.pipeline.productionMu.Unlock()
+	require.True(t, e.pipeline.gate.TryLock(0), "no lock was taken")
+	e.pipeline.gate.Unlock()
 }
 
 // A8: two simultaneous presses with one eligible run: exactly one is
@@ -677,8 +677,8 @@ func TestAdmissionIsSingleUse(t *testing.T) {
 	require.NoError(t, err)
 	adm.Release()
 	adm.Release()
-	require.True(t, e.pipeline.productionMu.TryLock(), "released once")
-	e.pipeline.productionMu.Unlock()
+	require.True(t, e.pipeline.gate.TryLock(0), "released once")
+	e.pipeline.gate.Unlock()
 
 	adm.Execute(e.ctx) // must not touch the unlocked mutex or run anything
 	require.Equal(t, state.RunStatusRunning, e.run(t, adm.RunID()).Status)

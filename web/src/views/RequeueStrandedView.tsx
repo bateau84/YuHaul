@@ -26,6 +26,8 @@ const refusalSentence = {
   startup_recovery_active: 'YuHaul is starting up and recovering hauls, so no videos were re-queued. Nothing was changed. Try again in a minute.',
   shutting_down: 'YuHaul is shutting down, so no videos were re-queued. Nothing was changed. Try again after it has started again.',
   unspecified: "YuHaul can't re-queue videos right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.",
+  // The last haul ended but did not let go within 30 s (ADR-045).
+  ending_stalled: 'The last haul has ended, but it was still finishing up after 30 seconds, so no videos were re-queued. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.',
   not_saved: 'The videos could not be saved to the deferred queue, so none was re-queued. Nothing was changed. You can try again.',
 } as const
 
@@ -63,6 +65,7 @@ function refusalFor(err: unknown): Refusal {
   if (err instanceof ApiError) {
     if (err.status === 409 && err.code === 'production_run_active') return { stay: true, body: refusalBody('production_run_active') }
     if (err.status === 503) {
+      if (err.code === 'production_ending_stalled') return { stay: true, body: refusalBody('ending_stalled') }
       if (err.code === 'startup_recovery_active') return { stay: true, body: refusalBody('startup_recovery_active') }
       if (err.code === 'shutting_down') return { stay: true, body: refusalBody('shutting_down') }
       return { stay: true, body: refusalBody('unspecified') }

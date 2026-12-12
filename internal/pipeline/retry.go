@@ -39,6 +39,9 @@ func (p *Pipeline) RetryQueueEntry(ctx context.Context, entryID int64, errorQueu
 	if err := p.refuseWhileRecovering(); err != nil {
 		return err
 	}
+	// Every terminal write of this retry marks its run ended at the commit
+	// (ADR-045).
+	ctx = p.withEndedMark(ctx)
 	if p.queueStore == nil || p.versioner == nil || p.configStore == nil {
 		return fmt.Errorf("pipeline: retry requires queue and configuration stores")
 	}
@@ -48,8 +51,8 @@ func (p *Pipeline) RetryQueueEntry(ctx context.Context, entryID int64, errorQueu
 	}
 	initiator := state.InitiatedByQueueRetry
 	run.InitiatedBy = &initiator
-	p.productionMu.Lock()
-	defer p.productionMu.Unlock()
+	p.gate.Lock(0)
+	defer p.gate.Unlock()
 	if p.auth == nil {
 		return fmt.Errorf("pipeline: manual retry requires authorization binding")
 	}
@@ -100,6 +103,7 @@ func (p *Pipeline) RetryQueueEntry(ctx context.Context, entryID int64, errorQueu
 	if alreadyFinal != nil {
 		return alreadyFinal
 	}
+	p.gate.SetHolderRun(run.ID)
 	ctl := p.registerRun(run.ID)
 	defer p.finishRun(ctx, run.ID)
 	p.broadcastEvent(run.ID, EventRunStarted, nil)

@@ -245,6 +245,18 @@ describe('Overview Haul Now acknowledgement and refusals', () => {
   })
 
   describe('503 and unconfirmed outcomes', () => {
+    it('503 production_ending_stalled shows the designer copy, a View hauls link, and re-enables Haul Now', async () => {
+      mockStartRun.mockRejectedValue(refusal(503, { error: 'SERVER TEXT', code: 'production_ending_stalled' }))
+      renderApp()
+      await pressRunNow()
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Haul Now did nothing. The last haul has ended, but it was still finishing up after 30 seconds. Nothing was started or resumed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.')
+      expect(alert).not.toHaveTextContent('SERVER TEXT')
+      expect(within(alert).getByRole('link', { name: 'View hauls' })).toHaveAttribute('href', '/runs')
+      await waitFor(() => expect(screen.getByRole('button', { name: /Haul Now/ })).toBeEnabled())
+      expect(mockStartRun).toHaveBeenCalledTimes(1)
+    })
+
     it('503 says nothing was started or resumed and links to Hauls', async () => {
       mockStartRun.mockRejectedValue(refusal(503, { error: 'startup recovery in progress' }))
       renderApp()

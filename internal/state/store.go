@@ -249,6 +249,7 @@ func (s *Store) CompleteRun(ctx context.Context, id int64, durationSeconds float
 	if err != nil {
 		return fmt.Errorf("completing run %d: %w", id, err)
 	}
+	notifyTerminalCommit(ctx, res, id, RunStatusCompleted)
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("run %d: %w", id, ErrNotFound)
 	}
@@ -277,6 +278,7 @@ func (s *Store) FailRunWithScanOutcome(ctx context.Context, id int64, reason str
 	if err != nil {
 		return fmt.Errorf("failing run %d: %w", id, err)
 	}
+	notifyTerminalCommit(ctx, res, id, RunStatusFailed)
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("run %d: %w", id, ErrNotFound)
 	}
@@ -292,6 +294,7 @@ func (s *Store) InterruptRun(ctx context.Context, id int64, reason string) error
 	if err != nil {
 		return fmt.Errorf("interrupting run %d: %w", id, err)
 	}
+	notifyTerminalCommit(ctx, res, id, RunStatusInterrupted)
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("run %d: %w", id, ErrNotFound)
 	}
@@ -310,6 +313,7 @@ func (s *Store) InterruptRunWithCause(ctx context.Context, id int64, reason, cau
 	if err != nil {
 		return fmt.Errorf("interrupting run %d with cause: %w", id, err)
 	}
+	notifyTerminalCommit(ctx, res, id, RunStatusInterrupted)
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("run %d: %w", id, ErrNotFound)
 	}

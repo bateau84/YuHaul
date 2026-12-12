@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -64,4 +65,34 @@ func TestHandleOverviewRealErrorStaysError(t *testing.T) {
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	assert.Contains(t, buf.String(), "level=ERROR")
+}
+
+// A client that disconnects while its admission waits for an ended haul is a
+// client abort on every request-bound admission: no body, no ERROR, never 409
+// or 500, and the run slot is released (ARS-013 §2.2.1, A16).
+func TestAdmissionClientAbortIsNotARefusal(t *testing.T) {
+	for _, tc := range []struct {
+		name, path string
+		f          *fakePipeline
+	}{
+		{"run now", "/api/runs", &fakePipeline{admitErr: context.Canceled}},
+		{"discard", "/api/runs/30/discard", &fakePipeline{discardErr: context.Canceled}},
+		{"mark as ended", "/api/runs/30/end", &fakePipeline{endErr: context.Canceled}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			srv := NewServer(tc.f, pipeline.NewBroadcaster(), WithServerLogger(logger))
+			ctx, cancel := context.WithCancel(context.Background())
+			cancel()
+			rec := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodPost, tc.path, nil).WithContext(ctx))
+			assert.Empty(t, rec.Body.String(), "nothing is written to a gone client")
+			assert.NotContains(t, buf.String(), "level=ERROR")
+			assert.Contains(t, buf.String(), "client aborted request")
+			waitCtx, done := context.WithTimeout(context.Background(), time.Second)
+			defer done()
+			require.NoError(t, srv.WaitRuns(waitCtx), "the run slot is released")
+		})
+	}
 }

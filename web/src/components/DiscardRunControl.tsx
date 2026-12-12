@@ -72,6 +72,16 @@ function failureFor(err: unknown, runId: number, onRunPage: boolean): Failure {
         ),
       }
     }
+    case 'production_ending_stalled':
+      // The last haul ended but did not let go within 30 s (ADR-045).
+      return {
+        retryable: true,
+        body: (
+          <>
+            Discard did nothing. The last haul has ended, but it was still finishing up after 30 seconds, so haul {runId} was not discarded. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.
+          </>
+        ),
+      }
     case 'shutting_down':
     case 'startup_recovery_active':
       return {

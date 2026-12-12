@@ -132,50 +132,55 @@ func (a *RunNowAdmission) Execute(ctx context.Context) {
 	if !a.used.CompareAndSwap(false, true) {
 		return
 	}
-	defer a.p.productionMu.Unlock()
+	defer a.p.gate.Unlock()
 	a.p.executeHeld(ctx, a.runID, a.resumed)
 }
 
 // Release gives the lock back without executing. It is a no-op after Execute
-// or Release.
+// or Release. The control is unregistered before the gate is released.
 func (a *RunNowAdmission) Release() {
 	if a.used.CompareAndSwap(false, true) {
 		a.p.unregisterRun(a.runID)
-		a.p.productionMu.Unlock()
+		a.p.gate.Unlock()
 	}
 }
 
 // AdmitRunNow handles one Run Now press atomically under the production
 // execution lock. It either resumes the oldest Run Now run that stopped at its
 // time limit, or starts a new run; it never does both. It refuses instead of
-// waiting when another production run is active (ErrProductionRunActive), and
-// with a *ResumeUnavailableError, changing nothing, when the oldest candidate
-// cannot be resumed safely. On success the caller owns the held lock and must
-// call Execute or Release on the result (run-initiation ADR-022, ARS-013 §2.2).
+// waiting when another production run is genuinely working
+// (ErrProductionRunActive), but waits for a run whose terminal state is
+// already committed (ADR-045; ErrProductionEndingStalled at the bound). It
+// refuses with a *ResumeUnavailableError, changing nothing, when the oldest
+// candidate cannot be resumed safely. On success the caller owns the held lock
+// and must call Execute or Release on the result (ADR-022, ARS-013 §2.2).
 func (p *Pipeline) AdmitRunNow(ctx context.Context) (*RunNowAdmission, error) {
 	if err := p.refuseWhileRecovering(); err != nil {
 		return nil, err
 	}
-	p.initiationMu.Lock()
-	defer p.initiationMu.Unlock()
-	if !p.productionMu.TryLock() {
-		return nil, ErrProductionRunActive
+	if err := p.acquireInitiation(ctx); err != nil {
+		return nil, err
+	}
+	defer p.releaseInitiation()
+	if err := p.acquireForAdmission(ctx, admissionRunNow); err != nil {
+		return nil, err
 	}
 	admitted := false
 	defer func() {
 		if !admitted {
-			p.productionMu.Unlock()
+			p.gate.Unlock()
 		}
 	}()
 	adm, err := p.admitLocked(ctx)
 	if err != nil {
 		return nil, err
 	}
+	p.gate.SetHolderRun(adm.runID)
 	admitted = true
 	return adm, nil
 }
 
-// admitLocked runs with productionMu held.
+// admitLocked runs with the production gate held.
 func (p *Pipeline) admitLocked(ctx context.Context) (*RunNowAdmission, error) {
 	qs, err := p.retryStore()
 	if err != nil {

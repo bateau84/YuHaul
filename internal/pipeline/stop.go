@@ -63,7 +63,30 @@ type runControl struct {
 	finalizing    bool
 	freshRetries  []queue.RetryGroupReceipt
 	refusedRetry  *retryAdmissionRefusal
+	// ended is closed, once, when the run's terminal state is committed
+	// (ADR-045). It is made by registerRun and needs no lock to read.
+	ended   chan struct{}
+	endOnce sync.Once
 }
+
+func newRunControl() *runControl { return &runControl{ended: make(chan struct{})} }
+
+// markEnded closes ended; later calls are no-ops.
+func (c *runControl) markEnded() { c.endOnce.Do(func() { close(c.ended) }) }
+
+// hasEnded is a non-blocking read of ended.
+func (c *runControl) hasEnded() bool {
+	select {
+	case <-c.ended:
+		return true
+	default:
+		return false
+	}
+}
+
+// strictControls makes registerRun panic instead of replacing an ended
+// control. The pipeline test suites set it; it is false in production.
+var strictControls bool
 
 func (c *runControl) takeFreshRetries() []queue.RetryGroupReceipt {
 	c.mu.Lock()
@@ -73,17 +96,29 @@ func (c *runControl) takeFreshRetries() []queue.RetryGroupReceipt {
 	return receipts
 }
 
-// registerRun returns the run's control, creating it on first use.
+// registerRun returns the run's control, creating it on first use. A control
+// that has already ended should have been unregistered before the gate was
+// released; finding one is a defect, so it is replaced with a fresh control
+// and logged (a panic under strictControls).
 func (p *Pipeline) registerRun(id int64) *runControl {
 	p.runsMu.Lock()
-	defer p.runsMu.Unlock()
+	ctl, ok := p.runs[id]
+	if ok && !ctl.hasEnded() {
+		p.runsMu.Unlock()
+		return ctl
+	}
 	if p.runs == nil {
 		p.runs = map[int64]*runControl{}
 	}
-	ctl, ok := p.runs[id]
-	if !ok {
-		ctl = &runControl{}
-		p.runs[id] = ctl
+	if ok && strictControls {
+		p.runsMu.Unlock()
+		panic(fmt.Sprintf("pipeline: run %d registered over an ended control", id))
+	}
+	ctl = newRunControl()
+	p.runs[id] = ctl
+	p.runsMu.Unlock()
+	if ok {
+		p.logger.Warn("run control replaced after end", "run_id", id)
 	}
 	return ctl
 }
@@ -140,7 +175,7 @@ func stopOwnsEnding(ctx context.Context) bool {
 
 // StopRun records the user's stop of one executing run and cancels it. The
 // marker commits before the cancel, so a crash after the acknowledgement is
-// settled at startup. It never takes initiationMu or productionMu and is not
+// settled at startup. It never takes the initiation section or the gate and is not
 // gated by startup recovery (ARS-015 §3.4).
 func (p *Pipeline) StopRun(ctx context.Context, runID int64) (*StopResult, error) {
 	status, marker, err := p.readStopState(ctx, runID)
@@ -216,7 +251,7 @@ func stopRefusalFor(runID int64, status string) *StopRefusedError {
 
 // finishRun is deferred by every execution entry point. When a stop was
 // accepted it settles the run (before the entry point returns, so production
-// runs still hold productionMu), then it releases the run's control.
+// runs still hold the production gate), then it releases the run's control.
 func (p *Pipeline) finishRun(ctx context.Context, runID int64) {
 	ctl := p.control(runID)
 	if ctl == nil {
@@ -280,6 +315,8 @@ func (p *Pipeline) settleStopProtecting(ctx context.Context, runID, protectVideo
 		}
 		cancel()
 		if qerr == nil {
+			// The stopped row is committed: mark before logging or broadcasting.
+			p.markRunEnded(runID)
 			p.logger.InfoContext(ctx, "run stop settled", "run_id", runID,
 				"requeued", result.Requeued, "created", result.Created, "resolved", result.Resolved, "removed", result.Removed)
 			p.broadcastEvent(runID, EventRunStopped, payload(completedPayload{RunID: runID, Status: string(state.RunStatusStopped), QuotaCost: quotaCost}))

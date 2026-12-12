@@ -10,6 +10,8 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+**ADR-045 review follow-ups (PR #49).** The web shows the designer's copy for `503 production_ending_stalled` (`aec209e`); [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md)'s designer follow-up is resolved. The window figure in [ADR-022](decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) and the index is corrected from 10–25 µs to about 0.23–0.48 ms. [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §10.1 cites the reviewer's runs on `21ef4d9` and marks `bae1f51` as an intermediate rebase. [Upgrade notes](../user-docs/upgrade-notes.md) describe the new 503 and the earlier `executing: false`.
+
 **ADR-051 review fixes (PR #51).** Test 2 now fails on any case-insensitive mention of either header name outside the wrapper (catching `Set`, `Del`, map writes and constants), and the Existing CSP bullet says a later CSP goes in the wrapper. The decision now says "every response a handler produces" and that the server's own pre-handler errors (400, 431) lack the headers. Consequences note that Vite dev pages are not protected. The index row now follows ADR-050.
 
 **Frame protection implemented (branch `fix/frame-protection`).** [ADR-051](decisions/adr-051-deny-framing-of-yuhaul.md) status and the [index](index.md) now say implemented, naming where the wrapper and tests live; the root mux is built by `newRootHandler`, so the tests run the real routes. ADR-050's PR is recorded as released in `v1.16.3`. No rule changed.
@@ -80,6 +82,8 @@ The harness was throwaway and is not committed.
 
 **ARS-026 §8.2:** the note that the design's "Recent days failed, today loaded" state cannot occur is removed, because the design removed that state (Depot Board redesign §9.7, PR #44).
 
+**ADR-045 implemented (branch `fix/run-now-after-ending-impl`).** The production gate, the terminal-commit observer (`state.WithTerminalCommit`), the bounded ending wait with `503 production_ending_stalled`, the context-aware initiation semaphore and the ended-run filter of the registry readers are in the code. [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), [ADR-022](decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md), [ARS-014](spec/ars-014-discard-unusable-time-limit-run.md), [ARS-016](spec/ars-016-mark-legacy-run-as-ended.md), [ARS-017](spec/ars-017-requeue-stranded-videos.md) and the index now say implemented. [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §10.1 records the deviations (deviations 7–14) and the end-to-end evidence under load: the Requeue journey went from 43 of 50 runs refused with `409` to 50 of 50 passing. The designer's copy for the 503 is still open; the web app shows the server's message.
+
 - **Quota wire contract (2026-12-11):** [ARD-001](design/ard-001-yuhaul-system-architecture.md) and the index. Recorded the field names of `GET /api/analytics/quota` (and of `quota` in `GET /api/analytics/summary`): `budget` is `daily_limit`, `consumed_today`, `remaining`, `reset_at` (RFC 3339 UTC, omitted when unknown), shared with `GET /api/overview`; `breakdown[]` is `date`, `operation_type`, `units_consumed`, `call_count`. This documents the fix for `v1.12.0`, where the endpoint sent Go field names and the Insights · Quota page showed no numbers. No ARS owned this endpoint, so the contract lives in ARD-001's API section.
 **Quota insights implemented (branch `feat/quota-insights-impl`).** [ADR-047](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) status and the [index](index.md) summary now say implemented, written as current truth per #18. [ARS-026](spec/ars-026-quota-insights-api.md) gains §8 *Implementation notes* (where Q1–Q15 live, what the read transaction covers, haul-end refresh, the unreachable "Recent days failed" state). Verification, recorded here rather than in the spec: the plan check passes; the timing measured on a heavily loaded host (median 3.7–4.1 s, about 0.94 s CPU per request; the 300 ms target is not shown met and the covering index was not added). `budget` wire names depend on `fix/quota-api-shape` (#38, open at the time). No contract changed.
 
@@ -90,6 +94,56 @@ The harness was throwaway and is not committed.
 **ADR-044 parked (not adopted).** Owner decision: no YouTube thumbnails. The Board's postcard stack and the Journey header use generated Yu cover art (Depot Board design §9.1 “Yu cover art”; PR #39 and PR #40). [ADR-044](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) gains a *Parked* section with the reason and a revisit condition: real thumbnails would first need the BR-047 privacy disclosure and YouTube attribution (§III.F.2.a). [ARS-007](spec/ars-007-current-local-run-video-metadata.md)'s dated note now says the contract stays at eight keys; the [index](index.md) entry and ID row say "not adopted (parked)". Store A's `thumbnail_url` column and its 30-day lifecycle are unchanged.
 
 **Run-video thumbnails decided ([ADR-044](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md); proposed, not implemented).** Answers the Depot Board design's §13 "Thumbnails for run videos" (owner: architect). The thumbnail URL Store A already keeps is released in ARS-007's `current_local_metadata` as `thumbnail_url` and `thumbnail_url_availability`, under the title's eligibility rules plus an `https` `*.ytimg.com` validity test. It costs no quota and adds no storage. The rejected options are a URL built from the video ID (bypasses the 30-day lifecycle; undocumented path) and a server image proxy. [ARS-007](spec/ars-007-current-local-run-video-metadata.md) gains a dated note, and the [index](index.md) gains an entry and an ID row. Open conditions: the BR-047 privacy text must mention image loading from YouTube; YouTube attribution (§III.F.2.a) is missing on pages that show YouTube content and is routed to design and requirements; the haul-row display is the designer's and owner's call.
+
+**ADR-045 finding closed.** The routed AC23 test-line finding is resolved by the specifier's `68b61ff` (presses made one at a time). [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) Findings is updated.
+
+**ADR-045 critic recheck: SOUND; the bounded wait was accepted by General.** [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1, §3.1 and §8.3:
+
+- **Bounded wait.** The wait for an ended holder is bounded at 30 s, about 2–3 times the legitimate worst case of roughly 10–15 s. At the bound, the admission returns `ErrProductionEndingStalled`, mapped to `503 production_ending_stalled` (“The previous haul is still finishing. Try again in a moment.”), with an ERROR log and never a `409`. The WARN at 2 s stays. Requeue keeps its 2-minute detached context with the bound inside.
+- **AC23.** The 503 satisfies BR-017 AC23: it is a server-fault answer, not a concurrent-run refusal.
+- **Initiation section.** `initiationMu` becomes a context-aware semaphore, so queued admissions honour client disconnects.
+- **Mark.** An error from `RowsAffected()` means no mark. Closing `ended` is idempotent through a `sync.Once`.
+- **Tests.** New A15b (stalled holder: 503, ERROR, no second holder) and A16b (queued admission cancels). A17 (c)–(e) cover the observer firing twice and the `RowsAffected` error.
+- **Other documents.** The 503 row is added to the HTTP tables of ARS-013 §3.1, ARS-014, ARS-016 and ARS-017. The ADR-022 pointer and the index are updated.
+- **Design follow-up (designer):** copy for `503 production_ending_stalled` on Haul Now, Discard, Mark as ended and Requeue (Re-queue stranded videos) in the web app. Until then the server message is shown.
+
+**ADR-045 aligned with BR-017 AC23.** The specifier recorded the owner's rule as [BR-017](../requirements/requirements/br-017-manual-run-initiation.md) AC23 (`fbed265`, `fe1ebf9`): the answer may take longer, but it is never a refusal because of the ended run.
+
+- [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1 no longer end the wait with `409` at 2 s. The wait ends only on the gate's release or the admission's context. At 2 s it logs WARN `production admission still waiting for an ended run` once.
+- Requeue maps its 2-minute deadline to its existing not-applied response.
+- Test A15 now asserts a long wait that is admitted.
+- The pointers in ADR-022, ARS-014, ARS-016 and ARS-017, and the index, drop “up to 2 s”.
+- The “not yet in BR-017” notes are resolved.
+- Routed to the specifier: AC23's test line (“press Run Now and Discard at once … no answer is a concurrent-run refusal”) is stricter than the criterion. When no discardable run exists and Run Now starts a new run first, the Discard is refused because of that new working run, which AC23 and AC21 allow.
+
+**ADR-045 revised after critic review (SOUND WITH CHANGES).** The gate stands. The ended mark was too late. The terminal row is visible about 270 µs (median, 214–451 µs, `completed`; critic probe) before `machine.CompleteRun` or `FailRunWithScanOutcome` returns, because they read the row back and a failed run also recomputes its counters. Marking after they return would have closed only about 6 % of the window.
+
+Changes in [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md) and [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §2.2.1 and §8.3:
+
+- **Mark point.** The mark fires at the terminal `UPDATE` through a `state.WithTerminalCommit` observer on the execution context. It is called by the four autocommit `Store` terminal writers, and stop settlement still marks after its commit. A store hook and splitting the `Machine` methods were rejected.
+- **Corrections.** The window figures are corrected, and so is the false premise that post-commit work is in-memory only. The residual limit (a recompute that waits on SQLite's writer lock for longer than 2 s still gets a 409 with a WARN line) is recorded.
+- **Registry readers.** `executing` in run reads becomes false once ended, and `EndableRuns` ignores ended runs.
+- **Control lifecycle.** The invariant "unregister before the gate is released" is stated, and `registerRun` replaces an ended control (panics under `strictControls`).
+- **Tests.** A12 and A21 assert from the commit-point seam; A17 gains a post-commit failure case; A19 covers `executing` and `EndableRuns`; A20 covers the observer and control replacement; A15's upper bound is loosened.
+- **Coder list.** It now includes migrating the 21 test references to `productionMu`.
+- **Follow-up, recorded separately.** A committed `failed` row can be overwritten as `interrupted` through `retainThenFail` → `interruptAuthorityRun` (unguarded `Store.InterruptRun`).
+
+**Renumbered: ADR-044 → ADR-045 (admission waits briefly for an ended haul).** `origin/feat/video-thumbnails` (`c89ee9b`) already uses ADR-044 for `adr-044-run-video-thumbnails-from-stored-metadata.md`. The admission decision is now [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md). The next free number was checked on `origin/main` and every remote branch: no other file or text used ADR-045. The file name, title, the ARS-013 §2.2.1 heading and its anchor, and the dated pointers in ADR-022, ARS-014, ARS-016 and ARS-017 are updated, and so are the index and the entry below. The content is unchanged. Any reference to “ADR-044” for this decision in commit `39c992e` means ADR-045.
+
+**Haul Now no longer refused right after a haul ends ([ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md); branch `fix/run-now-after-ending`).** Not implemented.
+
+*Why.* The debugger confirmed that a press made 10–25 µs after a haul's terminal commit (longer under load) got `409 production_run_active`. The lock is released only after the broadcast, `finishRun` and the deferred unlock, and `AdmitRunNow` uses `TryLock`. The owner's rule, relayed in the assignment: once a haul reads terminal, Haul Now must not be refused because of it.
+
+*Decision.* Admissions refuse only while a haul genuinely works. When the holder is a production run whose terminal state is committed, they wait up to 2 s, or until their context ends, for the gate's release. The mechanisms:
+
+- `productionGate` replaces `productionMu` and records the holder run, its ended mark and a release channel under one mutex.
+- `markRunEnded` is called after the terminal commit in each of the five funnels: `completeRun`, `retainThenFail`, `finalizeFailedRun`, `interruptRunWithCause` and `settleStopProtecting`.
+- Discard, Mark as ended and Requeue use the same helper.
+- `ProductionRunActive` and the registered-run checks ignore ended runs.
+
+The lock still covers the terminal commit and stop settlement (ADR-025 AC14, ADR-027). Logs distinguish *waited*, *timed out*, *refused* and *abandoned*. Rejected alternatives: the polling prototype, unlocking before the broadcast, waiting on every press, retrying on 409, and a channel semaphore with a separate holder record.
+
+*Documents.* New ADR-045. [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) gets §2.2 step 2 amended, the new §2.2.1 (gate, ended mark, helper, logs, coder work list), an invariant 2 note, tests A12–A21 and end-to-end load runs (§8.3), and a §9 finding. ADR-022, ARS-014, ARS-016 and ARS-017 get dated pointers. Open and non-blocking: the specifier should record the owner's rule in BR-017.
 
 - **Status lines updated to the released versions (2026-12-11):** ADR-043, ARS-025, ARD-001 and the index (schedule time zone: PR #35, `v1.12.0`); ADR-039, ADR-005, ARS-001, ARD-001 and the index (saved playlist list: PR #17, `v1.5.2`). They had said "implemented on branch …, not merged". No decision or contract changed. ARS-025 §9.1 keeps its branch name, because it records evidence gathered on that branch.
 

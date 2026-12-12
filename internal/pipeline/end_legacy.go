@@ -108,20 +108,24 @@ func (p *Pipeline) PrecheckEndLegacyRun(ctx context.Context, runID int64) error 
 	return nil
 }
 
-// registeredRunIDs copies the IDs that have an in-process run control.
+// registeredRunIDs copies the IDs that have an in-process run control whose
+// terminal state is not yet committed. A run that has ended is no longer
+// genuinely working, even while its goroutine finishes up (ADR-045).
 func (p *Pipeline) registeredRunIDs() []int64 {
 	p.runsMu.Lock()
 	defer p.runsMu.Unlock()
 	ids := make([]int64, 0, len(p.runs))
-	for id := range p.runs {
-		ids = append(ids, id)
+	for id, ctl := range p.runs {
+		if !ctl.hasEnded() {
+			ids = append(ids, id)
+		}
 	}
 	return ids
 }
 
-// ExecutingRuns returns the IDs of runs that have an in-process run control,
-// meaning this process is executing them. A saved status of running does not
-// imply it.
+// ExecutingRuns returns the IDs of runs that have an in-process run control
+// and have not ended, meaning this process is still doing work on them. A
+// saved status of running does not imply it.
 func (p *Pipeline) ExecutingRuns() map[int64]bool {
 	ids := p.registeredRunIDs()
 	out := make(map[int64]bool, len(ids))
@@ -158,12 +162,14 @@ func (p *Pipeline) EndLegacyRun(ctx context.Context, runID int64) (*EndResult, e
 	if err := p.refuseWhileRecovering(); err != nil {
 		return nil, err
 	}
-	p.initiationMu.Lock()
-	defer p.initiationMu.Unlock()
-	if !p.productionMu.TryLock() {
-		return nil, ErrProductionRunActive
+	if err := p.acquireInitiation(ctx); err != nil {
+		return nil, err
 	}
-	defer p.productionMu.Unlock()
+	defer p.releaseInitiation()
+	if err := p.acquireForAdmission(ctx, admissionEndLegacy); err != nil {
+		return nil, err
+	}
+	defer p.gate.Unlock()
 
 	qs, err := p.retryStore()
 	if err != nil {

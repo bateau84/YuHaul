@@ -213,6 +213,8 @@ func TestRequeueStrandedRefusals(t *testing.T) {
 			fmt.Sprintf(`{"error":%q,"code":"startup_recovery_active"}`, pipeline.ErrStartupRecoveryActive.Error())},
 		{"production run active", pipeline.ErrProductionRunActive, 409,
 			`{"error":"a production run is already active","code":"production_run_active"}`},
+		{"ended haul still finishing", pipeline.ErrProductionEndingStalled, 503,
+			`{"error":"The previous haul is still finishing. Try again in a moment.","code":"production_ending_stalled"}`},
 		{"not applied", pipeline.ErrRequeueNotApplied, 500,
 			`{"error":"the re-queue did not take effect; nothing changed","code":"requeue_failed"}`},
 		{"outcome unknown", pipeline.ErrRequeueOutcomeUnknown, 500,

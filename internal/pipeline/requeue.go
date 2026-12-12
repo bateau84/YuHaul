@@ -103,18 +103,20 @@ func (p *Pipeline) previewFailed(ctx context.Context, err error) error {
 //
 // It is refused, with nothing changed, while startup recovery runs
 // (ErrStartupRecoveryActive) or a production run is active
-// (ErrProductionRunActive). Lock order: initiationMu, then productionMu, then
+// (ErrProductionRunActive). Lock order: the initiation section, then the gate, then
 // runsMu, as for Run Now, Discard and Mark as ended.
 func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*RequeueResult, error) {
 	if err := p.refuseWhileRecovering(); err != nil {
 		return nil, err
 	}
-	p.initiationMu.Lock()
-	defer p.initiationMu.Unlock()
-	if !p.productionMu.TryLock() {
-		return nil, ErrProductionRunActive
+	if err := p.acquireInitiation(ctx); err != nil {
+		return nil, p.requeueAdmissionError(ctx, err)
 	}
-	defer p.productionMu.Unlock()
+	defer p.releaseInitiation()
+	if err := p.acquireForAdmission(ctx, admissionRequeue); err != nil {
+		return nil, p.requeueAdmissionError(ctx, err)
+	}
+	defer p.gate.Unlock()
 
 	qs, err := p.retryStore()
 	if err != nil {
@@ -193,6 +195,17 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 }
 
 // requeueNotApplied logs the failure with whatever timings were reached.
+// requeueAdmissionError maps an admission failure. Requeue's context is the
+// handler's detached deadline, so its end means the wait in the initiation
+// section outlasted it: that is the existing not-applied answer, never
+// production_run_active (ARS-013 §2.2.1).
+func (p *Pipeline) requeueAdmissionError(ctx context.Context, err error) error {
+	if ctxErr := ctx.Err(); ctxErr != nil && errors.Is(err, ctxErr) {
+		return p.requeueNotApplied(ctx, err)
+	}
+	return err
+}
+
 func (p *Pipeline) requeueNotApplied(ctx context.Context, err error, timings ...any) error {
 	p.logger.ErrorContext(ctx, "stranded videos requeue not applied",
 		append([]any{"diagnostic", diag.Encode(err, "unknown", "requeue_stranded")}, timings...)...)

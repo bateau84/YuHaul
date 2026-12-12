@@ -313,13 +313,12 @@ func TestEndLegacyRunRefusedWhileRecovering(t *testing.T) {
 	e := newRunNowEnv(t)
 	id := e.seedRun(t, e.legacySpec(t, "manual", "running"))
 	e.pipeline.producerGate.Store(producersGated)
-	e.pipeline.productionMu.Lock() // a lock attempt would report ErrProductionRunActive instead
+	e.pipeline.gate.Lock(0) // a lock attempt would report ErrProductionRunActive instead
 	snap := e.tableDump(t, endSnapshot...)
 	_, err := e.pipeline.EndLegacyRun(e.ctx, id)
 	require.ErrorIs(t, err, ErrStartupRecoveryActive)
-	e.pipeline.productionMu.Unlock()
-	require.True(t, e.pipeline.initiationMu.TryLock(), "initiationMu stays free")
-	e.pipeline.initiationMu.Unlock()
+	e.pipeline.gate.Unlock()
+	require.Zero(t, len(e.pipeline.initiationSem()), "the initiation section stays free")
 	require.Equal(t, snap, e.tableDump(t, endSnapshot...))
 	endable, err := e.pipeline.EndableRuns(e.ctx)
 	require.NoError(t, err)
@@ -404,9 +403,9 @@ func TestEndLegacyRunIsIdempotent(t *testing.T) {
 	require.Equal(t, "failed", r.Status)
 	require.Equal(t, after, e.tableDump(t, endSnapshot...))
 
-	e.pipeline.productionMu.Lock()
+	e.pipeline.gate.Lock(0)
 	_, err = e.endHandlerOrder(id)
-	e.pipeline.productionMu.Unlock()
+	e.pipeline.gate.Unlock()
 	require.Equal(t, EndRunEnded, e.endRefusal(t, id, err).Code, "not production_run_active")
 
 	e.pipeline.producerGate.Store(producersGated)
