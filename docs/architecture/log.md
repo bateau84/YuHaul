@@ -8,6 +8,10 @@ timestamp: 2026-12-11T00:00:00Z
 
 # Architecture Update Log
 
+## 2026-12-12
+
+**Frame protection ([ADR-051](decisions/adr-051-deny-framing-of-yuhaul.md); accepted, not implemented).** From the PR #48 review: YuHaul sent no `X-Frame-Options` and no CSP, so a hostile page could frame it and steer a same-origin click (Haul Now, Stop, Discard) past ADR-050. One outermost wrapper sets `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every response. There are no exemptions; nothing frames YuHaul, including the Vite dev server and the OAuth flow. No other CSP directive is added; a later CSP is added with `Header().Add`, which a source-scan test enforces. A Traefik-only header was rejected because Docker and local access would stay open.
+
 ## 2026-12-11
 
 **ARS-020 §10.10 scope narrowed; corpus importer recorded as an exception (PR #43 review, CHANGES REQUIRED).** The yield rule covered "every multi-transaction writer", but the corpus importer commits chunks of up to 1,000 rows back to back inside the server (`internal/migration/migration.go` `RunChunked` → `commitChunk`). [ARS-020](spec/ars-020-video-search-api-and-queries.md) §10.10 now governs only writers of `transient_metadata` and the search index, and states that a network request between commits satisfies the rule. It names the importer as a known exception. The follow-up is in [ARS-002](spec/ars-002-web-corpus-import-api.md) Open questions, item 3. Writers that other specs own were not audited. R7 now names `Store.expire`, the body of `Expire`, which the census keys since the SQL moved there. The two entries below and the index are corrected to match.

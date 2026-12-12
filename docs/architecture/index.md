@@ -22,6 +22,7 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
 - [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles): current/local run-video metadata and causal exclusion capture.
 - [Discovery, queued processing, and coordination](#discovery-queued-processing-and-coordination): proposed separate discovery and processing jobs.
 - [Discovery source isolation](#discovery-source-isolation): one channel's failed uploads list no longer fails the run, and a transient read fault no longer discards the scan (ADR-042, ARS-024).
+- [Frame protection](#frame-protection): no other site can frame YuHaul (ADR-051).
 - [Duplicate continuation](#duplicate-continuation): duplicates continue through routes; runs act only on their own decisions.
 - [Live status](#live-status): live and upcoming videos wait until they have ended.
 - [Playlist capacity](#playlist-capacity): full playlists and bounded waiting work.
@@ -142,6 +143,12 @@ The overall design is **accepted for the amended scope** (2026-11-10), and the c
 - [ADR-020 — Interim Channel-Granular Isolation of Unavailable Uploads Sources](decisions/adr-020-interim-channel-granular-uploads-isolation.md) — No-migration interim: skip a channel on exact `404 playlistNotFound`, keep completed channels and floors, ledger-derived incomplete note, explicit AC8 failure. G2 and G3 accepted, G1 closed by ARS-010; D6 withdrawn.
 
 **Release note (migration `030`):** after `030` is applied, a pre-`030` image fails at startup until a pre-`030` database backup is restored. Take the backup before the first `030` deploy. See [ARS-010 Release notes](spec/ars-010-durable-source-failure-record.md#release-notes). Operators: [Upgrade notes](../user-docs/upgrade-notes.md).
+
+## Frame protection
+
+**Summary (accepted 2026-12-12; not implemented).** Every response carries `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`, so a hostile page cannot frame YuHaul and steer the owner's click, which the same-origin rule (ADR-050) cannot catch. Nothing frames YuHaul legitimately. No other CSP directive is added.
+
+- [ADR-051 — Deny Framing of YuHaul](decisions/adr-051-deny-framing-of-yuhaul.md) — the headers, scope, interaction with a later CSP, and tests.
 
 ## Duplicate continuation
 
@@ -438,6 +445,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-041 | [Terms and Privacy Agreement Gate](decisions/adr-041-terms-and-privacy-agreement-gate.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-042 | [Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-042-discovery-survives-transient-read-faults.md) | Decision | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ADR-043 | [Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) | Decision | accepted | [Schedule time zone](#schedule-time-zone) |
+| ADR-051 | [Deny Framing of YuHaul](decisions/adr-051-deny-framing-of-yuhaul.md) | Decision | accepted | [Frame protection](#frame-protection) |
 | ADR-044 | [Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) | Decision | not adopted (parked) | [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles) |
 | ADR-047 | [Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) | Decision | accepted | [Quota insights](#quota-insights) |
 | ARS-001 | [Route, Playlist, and Run-Outcome API Contracts](spec/ars-001-route-and-playlist-api-contracts.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
