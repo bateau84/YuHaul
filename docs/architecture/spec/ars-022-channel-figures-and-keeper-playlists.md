@@ -499,13 +499,13 @@ Rules:
 
 ## 9. Conformance verification
 
-The coder owns these tests. Use real migrated SQLite and, for YouTube, the counting fake provider through the ADR-001 seam. None of them has been run.
+These are the conformance cases for the work packages. The WP1 implementation record in §10 identifies the cases run; WP2–WP4 remain unimplemented, so their cases are not claimed as passed. Use real migrated SQLite and, for YouTube, the counting fake provider through the ADR-001 seam.
 
 **Migrations**
 
 - M1. A database with advisory rows, `advisory_*` settings, retention signals and `total_retained` values → after §2.1, the tables, keys and column are gone and other channel columns are unchanged.
 - M2. Active and inactive `retention_playlist` rows with titles → after §2.2 only the active IDs are in `keeper_playlist`, and no table holds a title from them. One carried active row is also the target of a live (disabled) route's action: after the migration, `GET /api/keepers` reports it `counting: false` with that route, and a check makes no request for it.
-- M3. The advisory-notes export command of §2.1, run on a disposable pre-migration copy with one noted and one un-noted advisory, writes a header and exactly one data row; on a migrated database it exits 1 with `no such table: advisory` and the output file is empty. Repeat on a copy of the production database before writing the upgrade note.
+- M3. The advisory-notes export command of §2.1, run on a disposable pre-migration copy with one noted and one un-noted advisory, writes a header and exactly one data row; on a migrated database it exits 1 with `no such table: advisory` and the output file is empty. The disposable-database rehearsal is recorded in §2.1 and the published upgrade note; an export rehearsal on a copy of the production database was not established. Operators should follow the backup and export instructions in that note.
 
 **Figures (§5.1, §6, §7)**
 

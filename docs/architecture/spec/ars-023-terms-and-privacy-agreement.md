@@ -92,8 +92,8 @@ The row is committed before the gate opens. A crash between the two leaves the r
 
 1. The agreement check runs **after** the scheduler has found a due slot and marked it handled, and **before** any catch-up, active-run or quota check and before `StartRun`. If the agreement is not current, the tick returns. The slot counts as handled and is **dropped**, like a catch-up dropped under BR-016 AC4(d). It is not saved for later. One INFO line is written, "scheduler: scheduled run skipped, agreement required", with `cause` (`slot` or `catch_up`) and `slot`.
 2. **Agreeing later in the same process** starts nothing at once. The next slot after agreement runs as usual.
-3. **A slot missed across a restart while agreement is pending.** The first tick after start finds the missed slot as a catch-up (BR-016 AC4(a)) and drops it under rule 1. `handledSlot` is in memory, so if the process restarts again, BR-016 AC4 decides again from the run history: while agreement is still pending, the catch-up is dropped again. If the owner has agreed before that restart, at most one catch-up starts, as AC4 allows for any missed time.
-4. **Integration.** Place the agreement check at the point rule 1 names and test it against the scheduler.
+3. **Current scheduler behavior, not an implemented agreement gate.** The scheduler commits the claimed `handled_slot` before catch-up checks. It uses that durable value as a lower bound for later slot selection, including after restart; an already handled slot is not revived merely by restarting. A missed slot selected as catch-up while agreement is pending would be dropped by rule 1.
+4. **Unresolved interaction.** Whether agreement should create an exception to durable slot handling across restart has not been decided. No exception is authorized here. Integration must preserve rule 1's drop-before-start obligation; resolve any intended exception with the owner before specifying it, and test the agreement check against the scheduler.
 
 ## 4. Coverage and failure behavior
 

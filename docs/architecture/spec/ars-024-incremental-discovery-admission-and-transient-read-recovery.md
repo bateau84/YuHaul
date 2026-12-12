@@ -440,7 +440,7 @@ Logs never include a URL, page token, playlist ID, channel title or `err.Error()
 
 ## 13. Conformance verification
 
-None of these has run. The coder writes them. The assembled cases use a **fault-injecting fake YouTube**: an `httptest` server reached through the guarded client and the real auth, quota and ledger path, as in `newBoundHarness`, plus one case through the binary via `YUHAUL_YOUTUBE_BASE_URL`. The fake can, per request:
+The implementation status above records which cases ran and their limits; T6 and T18 are not claimed as passed, and T10 did not exercise a process kill. The conformance cases below describe required observations, not additional test results. The assembled cases use a **fault-injecting fake YouTube**: an `httptest` server reached through the guarded client and the real auth, quota and ledger path, as in `newBoundHarness`, plus one case through the binary via `YUHAUL_YOUTUBE_BASE_URL`. The fake can, per request:
 
 - answer normally;
 - reset the connection after the headers (hijack and close mid-body);

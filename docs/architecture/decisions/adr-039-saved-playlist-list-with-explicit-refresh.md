@@ -88,7 +88,7 @@ These rules are normative. Exact wire shapes are in [ARS-001](../spec/ars-001-ro
 - **Negative.** One press is needed before first use, after this deploy, after reconnecting (even to the same Google account, because the authorization ID changes) and after 30 days. A playlist created or renamed on YouTube appears only after a refresh. One migration, one store and one endpoint are added.
 - **Neutral.** ADR-005's page aggregation, "complete or nothing" and per-page accounting now apply to the refresh instead of to every GET. ADR-005's endpoint table and its "fetched live on editor open" consequence are superseded by this decision.
 - **Compatibility.** The GET response gains `status` and `fetched_at`, and "not connected" changes from `502 not authenticated` to `200 not_connected`. ARS-001 records that this bundled, same-origin API has no external-client compatibility guarantee; the web client and `web/src/api/mock.ts` change in the same release.
-- **Migration number.** Implemented as `033_saved_playlist_list`: `origin/main` ends at `032_run_dispatch_stop`, and `feat/playlist-capacity` had no `033` when checked on 2026-12-10. Whichever of the two merges second must renumber its migration.
+- **Migration number.** Shipped as `033_saved_playlist_list` in v1.5.2. At the 2026-12-10 branch check, main ended at `032_run_dispatch_stop` and the playlist-capacity branch had no `033`; the former second-merge renumbering instruction is historical, not a current action.
 
 ## Designer questions
 

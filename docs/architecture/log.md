@@ -12,6 +12,8 @@ timestamp: 2026-12-12T00:00:00Z
 
 **PR #47 review follow-up.** [ADR-046](decisions/adr-046-cancellable-sqlite-writer-wait.md) and the [index](index.md) no longer claim the implementation is unreleased; [ARS-020](spec/ars-020-video-search-api-and-queries.md) R4 states the current busy outcomes and §10.10 records R4c helper coverage.
 
+**Focused review corrections.** Corrected ARS-023 durable slot behavior and the unresolved agreement interaction, integrated ADR-045 admission order into ARS-017, and retired stale instructions in ADR-039, ARS-022, ARS-024 and ARD-012 while retaining evidence limits.
+
 **Released-state cleanup.** Updated ADR-039, ADR-041, ADR-042, ARD-001, ARD-012 and ARS-022–024 to retire branch and landing instructions while retaining decisions, release measurements, planned work and migration limits. The agreement proposal’s restart semantics remain unresolved.
 
 **Re-queue admission wording.** Corrected the implementation record in [ARS-017](spec/ars-017-requeue-stranded-videos.md) to match the initiation semaphore and production admission gate, including ADR-045’s ended-run wait.

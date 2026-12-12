@@ -381,10 +381,10 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 **`RequeueStranded`.** `ctx` = `context.WithTimeout(context.WithoutCancel(r.Context()), 2*time.Minute)`, supplied by the handler.
 
 1. `refuseWhileRecovering()` → `ErrStartupRecoveryActive`.
-2. `initiationMu.Lock()`; deferred unlock.
-3. `productionMu.TryLock()`, or `ErrProductionRunActive`; deferred unlock. *(Amended 2026-12-11 by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), implemented 2026-12-11: `p.acquireForAdmission(ctx, "requeue")`, which waits for a holder that has already ended, never refusing on its account (BR-017 AC23). After 30 s (inside the 2-minute context) it answers `503 production_ending_stalled`. A context end maps to the existing not-applied response. `initiationMu` becomes the context-aware initiation semaphore. `productionRegistered` here and in `PreviewStranded` skips registered runs whose terminal state is committed. See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045).)*
-4. `productionRegistered(…)` → `ErrProductionRunActive`.
-5. **Phase A:** a `ReadOnly` transaction runs `scanStrandedTx` and returns `report` and `plan`. A read error → `ErrRequeueNotApplied`.
+2. `p.acquireInitiation(ctx)`; deferred `p.releaseInitiation()`.
+3. `p.acquireForAdmission(ctx, "requeue")`; deferred production-gate unlock. A genuinely active holder or a holder without a run gives `ErrProductionRunActive`; a holder whose terminal state is committed is awaited. After 30 s the handler answers `503 production_ending_stalled`; a context end maps to the existing not-applied response.
+4. **Phase A:** in a `ReadOnly` transaction, `productionRegistered(…)` checks registered runs and returns `ErrProductionRunActive` for an active one; otherwise `scanStrandedTx` returns `report` and `plan`. The check here and in `PreviewStranded` skips runs whose terminal state is committed. A read error → `ErrRequeueNotApplied`.
+5. The ordering incorporates the 2026-12-11 amendment by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), implemented that day, which superseded the earlier initiation mutex and immediate production try-lock. See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045) for the decision and limits.
 6. If `plan` is empty, return `Requeued: 0` with nothing written.
 7. **Phase B:** `qs.WithRetryTx(ctx, func(tx) error { n, err = qs.InsertRequeuedTx(ctx, tx, plan, now) })`. `WithRetryTx` begins a deferred transaction (`BeginTx(ctx, nil)`). Its first statement is the no-op write `UPDATE run SET id = id WHERE id = -1`, which takes SQLite's writer lock before `fn` runs. The wait for that lock is bounded by `busy_timeout`, and nothing retries the transaction. An error → `ErrRequeueNotApplied`. `queue.ErrCommit` → `ErrRequeueOutcomeUnknown`.
 8. Log `stranded videos requeued` with `requeued`, `planned` and the counts (no video IDs).
@@ -405,7 +405,7 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 
    No other field changes, and the line never carries video IDs. The log line itself is not part of the HTTP contract.
 
-Lock order: `initiationMu` → `productionMu` → `runsMu`.
+Lock order: initiation semaphore (`acquireInitiation`) → production gate (`acquireForAdmission`) → `runsMu` for the registered-run check.
 
 **`queue.Store.InsertRequeuedTx(ctx, tx, plan, now) (int, error)`.** For each chunk of at most 2,000 pairs, marshalled as a JSON array of `[video_id, origin_run_id]`:
 
