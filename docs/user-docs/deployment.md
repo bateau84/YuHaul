@@ -545,11 +545,11 @@ and must not be reported as an ingress-auth failure.
 | `YUHAUL_OAUTH_CLIENT_SECRET` | yes | — | Google OAuth2 client secret |
 | `YUHAUL_OAUTH_REDIRECT_URL` | yes | — | Absolute OAuth callback URL |
 | `YUHAUL_ENCRYPTION_KEY` | yes | — | 32-byte AES-256-GCM key (raw or base64) |
-| `YUHAUL_TRUSTED_ORIGINS` | no | — | Comma-separated exact origins (`scheme://host[:port]`) whose state-changing requests are accepted even though the browser marks them cross-origin. Set it to the public origin, for example `https://yuhaul.example.com`, when a proxy rewrites the `Host` header. An invalid entry stops startup. See [Cross-origin requests](#cross-origin-requests). |
+| `YUHAUL_TRUSTED_ORIGINS` | no | — | Comma-separated exact origins (`scheme://host[:port]`) whose state-changing requests are accepted even though the browser marks them cross-origin. Set it to the public origin, for example `https://yuhaul.example.com`, when a proxy rewrites the `Host` header. Write each entry as the browser sends it: lowercase, and without a default port (`https://yuhaul.example.com`, not `https://YuHaul.example.com:443`); otherwise it never matches. An invalid entry stops startup. See [Cross-origin requests](#cross-origin-requests). |
 
 ### Cross-origin requests
 
-YuHaul refuses a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) that a browser sends from another site, so a web page you visit cannot start, stop or discard a haul or disconnect your account. Such a request gets `403` with `{"error":"cross_origin_request"}`, and the log shows `cross-origin request refused` (at most one line a minute; `suppressed` counts the rest). YuHaul's own pages, `curl` and scripts that send no `Origin` header are not affected. There are no exempt paths ([ADR-050](../architecture/decisions/adr-050-same-origin-rule-for-state-changing-requests.md)).
+YuHaul refuses a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) that a browser sends from another site, so a web page you visit cannot start, stop or discard a haul or change your settings. Such a request gets `403` with `{"error":"cross_origin_request"}`, and the log shows `cross-origin request refused` (at most one line a minute; `suppressed` counts the rest). YuHaul's own pages, `curl` and scripts that send no `Origin` header are not affected. There are no exempt paths ([ADR-050](../architecture/decisions/adr-050-same-origin-rule-for-state-changing-requests.md)).
 
 ## OAuth callback hostname and client-secret provisioning
 

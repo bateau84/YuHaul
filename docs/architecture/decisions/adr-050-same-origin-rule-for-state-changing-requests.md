@@ -27,13 +27,13 @@ timestamp: 2026-12-12T12:00:00Z
 
 ## Problem
 
-No endpoint checks `Origin` or `Sec-Fetch-Site` (search of `internal/` and `cmd/server` on `origin/main` at `1dbb6e7`). A web page the owner visits can make the browser send "simple" cross-site requests: form `POST`s, including body-less ones and `multipart/form-data`, which need no CORS preflight. Such requests can trigger state-changing endpoints such as Run Now, Stop and Discard.
+No endpoint checks `Origin` or `Sec-Fetch-Site` (search of `internal/` and `cmd/server` on `origin/main` at `1dbb6e7`). A web page the owner visits can make the browser send "simple" cross-site requests: form `POST`s, including body-less ones and `multipart/form-data`, which need no CORS preflight. Such requests reached every state-changing `POST` route: starting, stopping, discarding and ending runs; re-queueing stranded videos; refreshing the saved playlist list; retrying, dismissing and discarding queue items; restoring a configuration version; starting OAuth; changing retention playlists; and corpus import. A cross-site `DELETE` (account disconnect) or `PUT`/`PATCH` was already stopped by the CORS preflight, which YuHaul never answers with permission, so disconnect was not reachable this way; the guard still refuses it, as defense in depth.
 
 Ingress BasicAuth ([ADR-010](adr-010-traefik-basic-auth-ingress-boundary.md)) does not prevent this: browsers resend cached BasicAuth credentials on cross-site requests. Local access (port-forward, Docker, the coming Personal mode) has no authentication at all. The attacker cannot read the responses, but can cause actions.
 
 ## Satisfies
 
-[BR-001](../../requirements/requirements/br-001-secure-youtube-account-connection.md), the account connection: disconnecting is a state-changing request that a cross-site page must not be able to trigger. More generally, only the owner, through YuHaul's own interface, starts or ends hauls; a third-party page must not. No requirement changes.
+[BR-001](../../requirements/requirements/br-001-secure-youtube-account-connection.md), the account connection: a cross-site page must not be able to start the OAuth flow, and the guard keeps disconnect refused even if a future change made it preflight-free. More generally, only the owner, through YuHaul's own interface, starts or ends hauls; a third-party page must not. No requirement changes.
 
 ## Decision drivers
 
@@ -63,7 +63,7 @@ Ingress BasicAuth ([ADR-010](adr-010-traefik-basic-auth-ingress-boundary.md)) do
 
 - **Positive.** The defect is closed for every current and future state-changing route. No SPA change is needed: it is same-origin.
 - **Negative.** A non-browser tool that sends a foreign `Origin` header is refused; it must drop the header or be listed as trusted.
-- **Rule for handlers.** No `GET`, `HEAD` or `OPTIONS` handler may change state. The OAuth callback is the one intended exception, and it is protected by `state`. The coder checks the current `GET` routes against this rule.
+- **Rule for handlers.** No `GET`, `HEAD` or `OPTIONS` handler may change state. Two exceptions are accepted. The OAuth callback stores the token and consumes its single-use `state`, which protects it. `GET /api/playlists` (`playlists.Service.Saved`) deletes a saved playlist list that has expired or belongs to another account; this is cache housekeeping that removes only data YuHaul would never serve, so a cross-site trigger causes no harm. The coder checks the current `GET` routes against this rule.
 - **Limit.** A very old browser without `Sec-Fetch-Site` that sends a matching `Origin` over plain HTTP while the site uses HTTPS would pass the host comparison. TLS and HSTS on the ingress cover this (ADR-010); local HTTP has no cross-scheme case.
 
 ## Confirmation

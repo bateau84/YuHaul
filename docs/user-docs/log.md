@@ -11,6 +11,7 @@ timestamp: 2026-12-12T00:00:00Z
 ## 2026-12-12
 
 - **Cross-origin requests refused (branch `fix/csrf-same-origin`, ADR-050):** [Deploying YuHaul](/docs/user-docs/deployment.md) lists `YUHAUL_TRUSTED_ORIGINS` and explains the refusal; [Upgrade notes](/docs/user-docs/upgrade-notes.md) has a no-migration section and table row saying to set it behind a proxy that rewrites `Host`.
+- **PR #48 review:** [Deploying YuHaul](/docs/user-docs/deployment.md) says trusted origins must be lowercase without default ports, and no longer says disconnect was exposed.
 
 ## 2026-12-11
 
