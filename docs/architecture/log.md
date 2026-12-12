@@ -10,6 +10,8 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+**Re-queue writer acquisition correction.** Updated [ARS-017](spec/ars-017-requeue-stranded-videos.md) phase B and its timing description for ADR-046's context-aware acquisition retries; the write callback and error mapping are unchanged.
+
 **PR #47 review follow-up.** [ADR-046](decisions/adr-046-cancellable-sqlite-writer-wait.md) and the [index](index.md) no longer claim the implementation is unreleased; [ARS-020](spec/ars-020-video-search-api-and-queries.md) R4 states the current busy outcomes and §10.10 records R4c helper coverage.
 
 **Focused review corrections.** Corrected ARS-023 durable slot behavior and the unresolved agreement interaction, integrated ADR-045 admission order into ARS-017, and retired stale instructions in ADR-039, ARS-022, ARS-024 and ARD-012 while retaining evidence limits.

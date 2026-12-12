@@ -386,7 +386,7 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
 4. **Phase A:** in a `ReadOnly` transaction, `productionRegistered(…)` checks registered runs and returns `ErrProductionRunActive` for an active one; otherwise `scanStrandedTx` returns `report` and `plan`. The check here and in `PreviewStranded` skips runs whose terminal state is committed. A read error → `ErrRequeueNotApplied`.
 5. The ordering incorporates the 2026-12-11 amendment by [ADR-045](../decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md), implemented that day, which superseded the earlier initiation mutex and immediate production try-lock. See [ARS-013 §2.2.1](ars-013-run-initiation-schema-and-api.md#221-production-gate-and-the-ending-wait-added-2026-12-11-adr-045) for the decision and limits.
 6. If `plan` is empty, return `Requeued: 0` with nothing written.
-7. **Phase B:** `qs.WithRetryTx(ctx, func(tx) error { n, err = qs.InsertRequeuedTx(ctx, tx, plan, now) })`. `WithRetryTx` begins a deferred transaction (`BeginTx(ctx, nil)`). Its first statement is the no-op write `UPDATE run SET id = id WHERE id = -1`, which takes SQLite's writer lock before `fn` runs. The wait for that lock is bounded by `busy_timeout`, and nothing retries the transaction. An error → `ErrRequeueNotApplied`. `queue.ErrCommit` → `ErrRequeueOutcomeUnknown`.
+7. **Phase B:** `qs.WithRetryTx(ctx, func(tx) error { n, err = qs.InsertRequeuedTx(ctx, tx, plan, now) })`. Under [ADR-046](../decisions/adr-046-cancellable-sqlite-writer-wait.md), `WithRetryTx` uses `BeginWriterTx` to acquire SQLite's writer before running `fn`. It disables the connection's busy handler during acquisition and attempts a deferred transaction with the no-op write `UPDATE run SET id = id WHERE 0`. On `SQLITE_BUSY`, it rolls back the attempt and retries acquisition with context-aware pauses, within the five-second `BusyTimeout` wall-clock budget and the caller's context. It restores the busy timeout before returning the acquired transaction. Once acquired, `fn` runs once; the write callback is not retried. An error → `ErrRequeueNotApplied`. `queue.ErrCommit` → `ErrRequeueOutcomeUnknown`.
 8. Log `stranded videos requeued` with `requeued`, `planned` and the counts (no video IDs).
 
    *Amended 2026-12-11 (ADR-027 Decision 11).* The line also carries three timings, each as an integer number of milliseconds (`Duration.Milliseconds()`, the repository's `_ms` convention):
@@ -394,7 +394,7 @@ func (p *Pipeline) RequeueStranded(ctx context.Context, expected *int) (*Requeue
    | Field | Measured from | To |
    |---|---|---|
    | `phase_a_ms` | just before the read-only `BeginTx` | after its `Rollback` |
-   | `lock_wait_ms` | the call to `runTx` | the first statement of the phase B body. `WithRetryTx` runs the no-op write before the body, so this is the time spent waiting for the writer lock. |
+   | `lock_wait_ms` | the call to `runTx` | the first statement of the phase B body. This includes connection acquisition, writer-lock attempts and pauses, and busy-timeout restoration before the body. |
    | `writer_lock_held_ms` | the first statement of the phase B body | `runTx` returning, so the commit is included. This is the same interval P1's seam measures. |
 
    With an empty plan there is no phase B. The line then carries `phase_a_ms` only and omits the other two.
