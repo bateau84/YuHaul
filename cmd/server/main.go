@@ -61,6 +61,7 @@ type appConfig struct {
 	EncryptionKey     string
 
 	YouTubeBaseURL string
+	TrustedOrigins string
 }
 
 func main() {
@@ -68,6 +69,13 @@ func main() {
 	cfg := loadConfig()
 	logger := newLogger(cfg.LogLevel)
 	startup := newStartupTimer(began, logger)
+	// ADR-050: refuse cross-origin state-changing requests. An invalid
+	// trusted origin is a configuration error and stops startup.
+	crossOriginGuard, err := newCrossOriginGuard(cfg.TrustedOrigins, logger, time.Now)
+	if err != nil {
+		logger.Error("invalid configuration", "error", err)
+		os.Exit(1)
+	}
 	logger.Info("yuhaul starting", "version", buildinfo.Version, "commit", buildinfo.Commit, "built_at", buildinfo.BuiltAt)
 
 	// Signal handling comes first (ADR-036 §1): SIGINT or SIGTERM cancels ctx,
@@ -303,7 +311,7 @@ func main() {
 
 	httpServer := &http.Server{
 		Addr:    cfg.HTTPAddr,
-		Handler: root,
+		Handler: crossOriginGuard(root),
 	}
 
 	// Listen synchronously so a bind failure is fatal and the listener is up
@@ -448,6 +456,7 @@ func loadConfig() appConfig {
 	cfg.OAuthRedirectURL = envDefault("YUHAUL_OAUTH_REDIRECT_URL", "")
 	cfg.EncryptionKey = envDefault("YUHAUL_ENCRYPTION_KEY", "")
 	cfg.YouTubeBaseURL = envDefault("YUHAUL_YOUTUBE_BASE_URL", "")
+	cfg.TrustedOrigins = envDefault("YUHAUL_TRUSTED_ORIGINS", "")
 
 	return cfg
 }

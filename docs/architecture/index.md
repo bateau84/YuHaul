@@ -22,6 +22,7 @@ Start with the [system architecture (ARD-001)](design/ard-001-yuhaul-system-arch
 - [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles): current/local run-video metadata and causal exclusion capture.
 - [Discovery, queued processing, and coordination](#discovery-queued-processing-and-coordination): proposed separate discovery and processing jobs.
 - [Discovery source isolation](#discovery-source-isolation): one channel's failed uploads list no longer fails the run, and a transient read fault no longer discards the scan (ADR-042, ARS-024).
+- [Cross-origin protection](#cross-origin-protection): state-changing requests from other sites are refused (ADR-050).
 - [Duplicate continuation](#duplicate-continuation): duplicates continue through routes; runs act only on their own decisions.
 - [Live status](#live-status): live and upcoming videos wait until they have ended.
 - [Playlist capacity](#playlist-capacity): full playlists and bounded waiting work.
@@ -142,6 +143,12 @@ The overall design is **accepted for the amended scope** (2026-11-10), and the c
 - [ADR-020 — Interim Channel-Granular Isolation of Unavailable Uploads Sources](decisions/adr-020-interim-channel-granular-uploads-isolation.md) — No-migration interim: skip a channel on exact `404 playlistNotFound`, keep completed channels and floors, ledger-derived incomplete note, explicit AC8 failure. G2 and G3 accepted, G1 closed by ARS-010; D6 withdrawn.
 
 **Release note (migration `030`):** after `030` is applied, a pre-`030` image fails at startup until a pre-`030` database backup is restored. Take the backup before the first `030` deploy. See [ARS-010 Release notes](spec/ars-010-durable-source-failure-record.md#release-notes). Operators: [Upgrade notes](../user-docs/upgrade-notes.md).
+
+## Cross-origin protection
+
+**Summary (implemented 2026-12-12).** Fixes an existing CSRF defect: any web page the owner visited could make the browser start or stop hauls, and BasicAuth does not prevent it. The root handler is wrapped in Go's `net/http.CrossOriginProtection`. State-changing requests that a browser marks as cross-site (`Sec-Fetch-Site`, or `Origin` not matching `Host`) are refused with `403 cross_origin_request`; non-browser clients without those headers are unaffected. There are no exempt paths, `YUHAUL_TRUSTED_ORIGINS` is optional, and refusals are logged at WARN, rate-limited.
+
+- [ADR-050 — Same-Origin Rule for State-Changing Requests](decisions/adr-050-same-origin-rule-for-state-changing-requests.md) — the rule, proxies and non-browser clients, the alternatives rejected, and the tests.
 
 ## Duplicate continuation
 
@@ -442,6 +449,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-044 | [Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) | Decision | not adopted (parked) | [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles) |
 | ADR-047 | [Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) | Decision | accepted | [Quota insights](#quota-insights) |
 | ADR-048 | [Paced Write Loops with a Bounded Hold and Fixed Gaps](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) | Decision | accepted | [Video search](#video-search) |
+| ADR-050 | [Same-Origin Rule for State-Changing Requests](decisions/adr-050-same-origin-rule-for-state-changing-requests.md) | Decision | implemented | [Cross-origin protection](#cross-origin-protection) |
 | ARS-001 | [Route, Playlist, and Run-Outcome API Contracts](spec/ars-001-route-and-playlist-api-contracts.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-002 | [Web Corpus Import API Contract](spec/ars-002-web-corpus-import-api.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |
 | ARS-003 | [Traefik BasicAuth and TLS Kubernetes Contract](spec/ars-003-traefik-basic-auth-kubernetes-contract.md) | Specification | accepted | [Core decisions and specifications](#core-decisions-and-specifications) |

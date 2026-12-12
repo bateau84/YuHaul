@@ -3,7 +3,7 @@ type: guide
 title: Upgrade Notes
 description: Operator steps for releases that change the YuHaul database, including backups and rollback.
 tags: [operations, upgrade, rollback, migration, release-notes]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 YuHaul upgrades its SQLite database automatically when a new image starts. Some upgrades cannot be undone by starting the older image again. This page lists those upgrades and what to do.
@@ -26,6 +26,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.8.1` (`7e49e1e`, discovery survives temporary YouTube faults, PR #26) and `v1.8.2` (`e094b89`, no migration) | 35 | [Database version 35](#database-version-35-discovery-keeps-what-it-found-v181) |
 | `v1.9.0` (`4e5c07a`), `v1.9.1` (`81bdf27`), `v1.10.0` (`64793c4`) and `v1.11.0` (`6e93207`) | 35 (no migration) | none: these releases add no migration |
 | `v1.12.0` (`c86de9e`, schedule time zone, PR #35) | 35 (no migration) | [Schedule time zone](#schedule-time-zone-no-database-change-v1120) |
+| Unreleased (branch `fix/csrf-same-origin`) | 35 (no migration) | [Cross-origin requests refused](#cross-origin-requests-refused-no-database-change-unreleased) |
 
 Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
@@ -311,6 +312,18 @@ Written on 2026-12-11 for the branch `feat/schedule-browser-timezone-impl`, befo
 **Rollback.** Start the older image. It ignores the two new rows, so the schedule goes back to the server's zone. Starting this build again restores the saved zone.
 
 **Checked (2026-12-11, before release).** The real server binary was run against disposable databases with `TZ=UTC` and a test clock: the 06:30 Oslo switch, a restart, the Oslo clock-change nights of 28 March and 31 October 2027, and the stopped states. Settings and the Board were checked in headless Chrome at 1280 and 360 px. Not run: a production upgrade, a screen reader, or 200 % zoom.
+
+## Cross-origin requests refused: no database change (unreleased)
+
+Written on 2026-12-12 for the branch `fix/csrf-same-origin` ([ADR-050](../architecture/decisions/adr-050-same-origin-rule-for-state-changing-requests.md)). It adds no migration: the database stays at version 35.
+
+**What changes.** YuHaul now refuses state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`) that a browser sends from another site, with `403 {"error":"cross_origin_request"}`. Before, any web page you visited could make your browser start, stop or discard a haul, because browsers resend saved BasicAuth credentials. YuHaul's own pages, `curl` and scripts that send no `Origin` header keep working.
+
+**What to check.** Behind Traefik with the published manifests, nothing: Traefik passes the original `Host`, and current browsers send `Sec-Fetch-Site`. **If a proxy in front of YuHaul rewrites the `Host` header,** set `YUHAUL_TRUSTED_ORIGINS` to the public origin, for example `https://yuhaul.example.com`; otherwise an older browser's Haul Now or Stop can be refused. A script that sends a foreign `Origin` header must drop it or be listed there. An invalid `YUHAUL_TRUSTED_ORIGINS` entry stops startup with `invalid configuration` naming the variable.
+
+**If something is refused.** Look for `cross-origin request refused` in the log: it names the method, the path, `sec_fetch_site` and `origin_host`.
+
+**Rollback.** Start the older image; the variable is ignored.
 
 ## Database version 35: discovery keeps what it found (`v1.8.1`)
 
