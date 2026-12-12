@@ -301,17 +301,9 @@ func main() {
 		}
 	}
 
-	root := http.NewServeMux()
-	root.Handle("GET /api/version", buildinfo.Handler())
-	root.Handle("/api/", apiServer.Handler())
-	root.Handle("/api/auth/", stripPrefix("/api/auth", authSvc.Handler()))
-	root.Handle("/api/account", stripPrefix("/api/account", authSvc.AccountHandler()))
-	root.Handle("/api/account/", stripPrefix("/api/account", authSvc.AccountHandler()))
-	root.Handle("/", spaHandler(cfg.WebRoot))
-
 	httpServer := &http.Server{
 		Addr:    cfg.HTTPAddr,
-		Handler: crossOriginGuard(root),
+		Handler: newRootHandler(apiServer, authSvc, cfg.WebRoot, crossOriginGuard),
 	}
 
 	// Listen synchronously so a bind failure is fatal and the listener is up
@@ -416,6 +408,20 @@ func newCorpusImport(dest *sql.DB, logger *slog.Logger) (*corpusimport.Manager, 
 		return nil, nil, err
 	}
 	return manager, corpusimport.NewHandler(manager, logger), nil
+}
+
+// newRootHandler is the server's whole HTTP surface: the API, auth and the
+// SPA, behind the ADR-050 cross-origin guard, with the ADR-051 frame
+// protection outermost so the guard's refusals carry it too.
+func newRootHandler(apiServer *server.Server, authSvc *auth.Service, webRoot string, crossOriginGuard func(http.Handler) http.Handler) http.Handler {
+	root := http.NewServeMux()
+	root.Handle("GET /api/version", buildinfo.Handler())
+	root.Handle("/api/", apiServer.Handler())
+	root.Handle("/api/auth/", stripPrefix("/api/auth", authSvc.Handler()))
+	root.Handle("/api/account", stripPrefix("/api/account", authSvc.AccountHandler()))
+	root.Handle("/api/account/", stripPrefix("/api/account", authSvc.AccountHandler()))
+	root.Handle("/", spaHandler(webRoot))
+	return withFrameProtection(crossOriginGuard(root))
 }
 
 // stripPrefix is like http.StripPrefix but guarantees a leading slash on the

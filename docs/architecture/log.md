@@ -10,6 +10,12 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+**ADR-051 review fixes (PR #51).** Test 2 now fails on any case-insensitive mention of either header name outside the wrapper (catching `Set`, `Del`, map writes and constants), and the Existing CSP bullet says a later CSP goes in the wrapper. The decision now says "every response a handler produces" and that the server's own pre-handler errors (400, 431) lack the headers. Consequences note that Vite dev pages are not protected. The index row now follows ADR-050.
+
+**Frame protection implemented (branch `fix/frame-protection`).** [ADR-051](decisions/adr-051-deny-framing-of-yuhaul.md) status and the [index](index.md) now say implemented, naming where the wrapper and tests live; the root mux is built by `newRootHandler`, so the tests run the real routes. ADR-050's PR is recorded as released in `v1.16.3`. No rule changed.
+
+**Frame protection ([ADR-051](decisions/adr-051-deny-framing-of-yuhaul.md); accepted, not implemented).** From the PR #48 review: YuHaul sent no `X-Frame-Options` and no CSP, so a hostile page could frame it and steer a same-origin click (Haul Now, Stop, Discard) past ADR-050. One outermost wrapper sets `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'` on every response. There are no exemptions; nothing frames YuHaul, including the Vite dev server and the OAuth flow. No other CSP directive is added; a later CSP is added with `Header().Add`, which a source-scan test enforces. A Traefik-only header was rejected because Docker and local access would stay open.
+
 **Cross-origin protection implemented (branch `fix/csrf-same-origin`).** [ADR-050](decisions/adr-050-same-origin-rule-for-state-changing-requests.md) status and the [index](index.md) now say implemented, with where the guard and its tests live. The Confirmation's disconnect test is corrected to `DELETE /api/account/`, the real disconnect route; `/api/auth/` has no `DELETE`. No rule changed.
 
 **ADR-050 review fixes (PR #48).** The Problem names the exposed cross-site `POST` routes and says `DELETE`/`PUT`/`PATCH` were already stopped by the CORS preflight; Satisfies follows. The rule for handlers records `GET /api/playlists` deleting an unservable saved list as accepted housekeeping, next to the callback. The index row moves after ADR-047.
