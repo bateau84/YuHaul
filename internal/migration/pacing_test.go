@@ -221,9 +221,11 @@ func TestRunChunkedReportsOutsideThePacingTurn(t *testing.T) {
 // import finishes well inside one gap even on a loaded host; the two-chunk
 // control waits one gap.
 func TestRunChunkedNoGapAfterTheLastChunk(t *testing.T) {
-	old := store.MinWriteGap
-	store.MinWriteGap = 2 * time.Second
-	t.Cleanup(func() { store.MinWriteGap = old })
+	// Both gap lengths: a first hold over OverLimitHold (a slow fsync) picks
+	// the long gap, which must not be shorter than the control expects.
+	oldMin, oldLong := store.MinWriteGap, store.LongWriteGap
+	store.MinWriteGap, store.LongWriteGap = 2*time.Second, 2*time.Second
+	t.Cleanup(func() { store.MinWriteGap, store.LongWriteGap = oldMin, oldLong })
 
 	run := func(rows, chunk int) time.Duration {
 		src, schema := seedRows(t, rows)
