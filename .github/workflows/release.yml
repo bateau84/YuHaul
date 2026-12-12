@@ -37,8 +37,8 @@ jobs:
       # scheduler checks once a minute).
       # The ADR-050 cross-origin guard's composition tests run the real server
       # too; they take a few seconds.
-      - name: Re-queue J1, G2, final-outcomes K18 and cross-origin guard (real server process)
-        run: go test -tags=integration -count=1 -timeout 10m -run '^Test(J1|G2|K18)_|^TestCrossOrigin|^TestInvalidTrustedOrigin' ./cmd/server
+      - name: Re-queue J1, G2, final-outcomes K18, cross-origin guard and frame protection (real server process)
+        run: go test -tags=integration -count=1 -timeout 10m -run '^Test(J1|G2|K18)_|^TestCrossOrigin|^TestInvalidTrustedOrigin|^TestFrameProtection' ./cmd/server
 
   verify-web:
     runs-on: ubuntu-latest
