@@ -15,6 +15,8 @@ export const outfits = [
   'lucia',
 ] as const
 export type Outfit = (typeof outfits)[number]
+// Santa is a stage-only costume; postcards keep the ordinary Christmas look.
+export type StageOutfit = Outfit | 'santa'
 
 export const outfitLabels: Record<Outfit, string> = {
   'new-year': 'New Year',
@@ -77,6 +79,14 @@ export function outfitForDate(date: Date): Outfit {
   if (m <= 5) return 'spring'
   if (m <= 8) return 'summer'
   return 'autumn'
+}
+
+// A wardrobe preview overrides the seasonal switch, just as on the stage.
+export function stageOutfitForDate(date: Date, seasonal: boolean, preview?: Outfit | null): StageOutfit | null {
+  if (preview !== undefined) return preview
+  if (!seasonal) return null
+  if (date.getMonth() === 11 && (date.getDate() === 24 || date.getDate() === 25)) return 'santa'
+  return outfitForDate(date)
 }
 
 // Lucia day keeps the Christmas scene: snow, the tree, the board's lights and
