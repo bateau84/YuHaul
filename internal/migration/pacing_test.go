@@ -266,3 +266,51 @@ func TestRunChunkedReportsPacerStats(t *testing.T) {
 	assert.Positive(t, p.Pacing.Longest)
 	assert.Equal(t, 3, last.Pacing.Transactions, "snapshots carry the counters too")
 }
+
+// ADR-048: the importer holds store.PacingTurn across a chunk and the gap
+// after it. With a 500 ms gap, the turn is still held once the first chunk is
+// visible to another connection.
+func TestRunChunkedHoldsTheTurnAcrossTheGap(t *testing.T) {
+	src, schema := seedRows(t, 4)
+	dest, conn := pacedDest(t)
+	// Both gap lengths: a first hold over OverLimitHold picks the long gap.
+	oldMin, oldLong := store.MinWriteGap, store.LongWriteGap
+	store.MinWriteGap, store.LongWriteGap = 500*time.Millisecond, 500*time.Millisecond
+	t.Cleanup(func() { store.MinWriteGap, store.LongWriteGap = oldMin, oldLong })
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := migration.NewImporterWithChunkSize(src, dest, "batch-turn", 2).RunChunked(context.Background(), schema, nil)
+		done <- err
+	}()
+	// The first chunk's commit is visible here before its gap ends.
+	require.Eventually(t, func() bool {
+		var n int
+		return conn.QueryRowContext(context.Background(), "SELECT COUNT(*) FROM title_fingerprint").Scan(&n) == nil && n >= 2
+	}, 5*time.Second, time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	lockErr := store.PacingTurn.Lock(ctx)
+	if lockErr == nil {
+		store.PacingTurn.Unlock()
+	}
+	require.NoError(t, <-done)
+	require.ErrorIs(t, lockErr, context.DeadlineExceeded, "the turn is held during the gap after the first chunk")
+}
+
+// The inverse: while the test holds the turn, the importer waits for it, so
+// under a short context it is cancelled with nothing committed.
+func TestRunChunkedWaitsForThePacingTurn(t *testing.T) {
+	src, schema := seedRows(t, 4)
+	dest := openDestDB(t)
+	require.NoError(t, store.PacingTurn.Lock(context.Background()))
+	defer store.PacingTurn.Unlock()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	p, err := migration.NewImporterWithChunkSize(src, dest, "batch-wait", 2).RunChunked(ctx, schema, nil)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	assert.True(t, p.Cancelled)
+	assert.Zero(t, p.Processed)
+	assert.Zero(t, destCount(t, dest), "no chunk ran without the turn")
+}

@@ -24,11 +24,31 @@ var idxNow = time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 
 func openIndexDB(t *testing.T) (*metadata.Store, string) {
 	t.Helper()
+	// Paced loops learn their size per process (ADR-048); each test starts at
+	// the loops' start sizes.
+	store.ResetWritePacerSizes()
+	t.Cleanup(store.ResetWritePacerSizes)
 	path := filepath.Join(t.TempDir(), "idx.db")
 	db, err := store.Open(context.Background(), path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	return metadata.NewStore(db), path
+}
+
+// pinPacer makes the paced loop named key use size for every transaction:
+// it primes the learned size and sets an hour-long target, so the pacer only
+// wants to grow and is held at its maximum. Tests that count transactions of
+// a fixed size use it; pacing itself is tested in R4f and internal/store.
+func pinPacer(t *testing.T, key string, size int) {
+	t.Helper()
+	old := store.TargetWriteHold
+	store.TargetWriteHold = time.Hour
+	store.ResetWritePacerSizes()
+	store.NewWritePacer(key, size, 1, size).Committed(0, 0)
+	t.Cleanup(func() {
+		store.TargetWriteHold = old
+		store.ResetWritePacerSizes()
+	})
 }
 
 func setBatch(t *testing.T, n int) {
@@ -590,14 +610,16 @@ func TestReconcileCostIsLinear(t *testing.T) {
 			seedRows(t, db, n)
 			ctx := context.Background()
 
+			// The algorithm's cost at a fixed batch size, unpaced: the pacer
+			// sizes batches by time (ADR-048), which these bounds do not model.
 			start := time.Now()
-			backfill, err := metadata.ReconcileSearchIndex(ctx, db, idxNow)
+			backfill, err := metadata.ReconcileAtFixedSize(ctx, db, idxNow, metadata.IndexWriteBatch)
 			require.NoError(t, err)
 			backfillTime := time.Since(start)
 			assert.Equal(t, n, backfill.Added)
 
 			start = time.Now()
-			steady, err := metadata.ReconcileSearchIndex(ctx, db, idxNow)
+			steady, err := metadata.ReconcileAtFixedSize(ctx, db, idxNow, metadata.IndexWriteBatch)
 			require.NoError(t, err)
 			steadyTime := time.Since(start)
 			assert.Zero(t, steady.OrphansRemoved+steady.Purged+steady.Added)
@@ -638,7 +660,7 @@ func TestReconcileBatchWalksAtMostOnePageOfExpiredRows(t *testing.T) {
 
 	var calls int
 	metadata.SetTestHooks(t, metadata.TestHooks{BeforeCommit: func(metadata.ReconcileStats) error { calls++; return nil }})
-	stats, err := metadata.ReconcileSearchIndex(context.Background(), db, idxNow)
+	stats, err := metadata.ReconcileAtFixedSize(context.Background(), db, idxNow, metadata.IndexWriteBatch)
 	require.NoError(t, err)
 	assert.Equal(t, 10, stats.Added)
 	// 5,010 walked rows over 2,000-row pages: 3 batches (the last also finishes).
@@ -678,15 +700,13 @@ func TestReconcileLongestBatchWithExpiredTail(t *testing.T) {
 	}
 }
 
-// writerWaits runs small writers on their own connection (short busy_timeout)
-// until stop closes. It returns the longest wait and the first error.
+// writerWaits runs small writers on their own connection (the store's 5 s
+// busy_timeout) until stop closes. It returns the longest wait and the first error.
 func writerWaits(t *testing.T, path string, stop <-chan struct{}) (maxWait <-chan time.Duration, firstErr <-chan error) {
 	t.Helper()
 	other, err := store.Open(context.Background(), path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = other.Close() })
-	_, err = other.Exec(`PRAGMA busy_timeout = 2000`)
-	require.NoError(t, err)
 	wait, errc := make(chan time.Duration, 1), make(chan error, 1)
 	go func() {
 		var longest time.Duration
@@ -715,23 +735,70 @@ func writerWaits(t *testing.T, path string, stop <-chan struct{}) (maxWait <-cha
 	return wait, errc
 }
 
-// Another writer is not starved by a clean multi-batch reconcile: it sees no
-// SQLITE_BUSY and a bounded wait, and the reconcile reports its longest hold.
+// R4f (ARS-020 §10.10, ADR-048): the reconcile is a paced write loop. Two
+// consecutive slow batches are each followed by a long gap,
+// and the batch after the second is smaller (the median of the last 3 sizing
+// estimates is then over target). Every gap is at least MinWriteGap, and a
+// concurrent writer never gets SQLITE_BUSY at the 5 s busy_timeout. There is
+// no wall-clock bound on the writer's wait.
+//
+// The target is raised to 500 ms and the slow batches' work to 800 ms (over
+// 1.25 × target): on a loaded host, ordinary 5-row batches can exceed
+// 1.25 × the 60 ms default and pin the size at its minimum before the slow
+// batches, so "smaller after the second" could not be observed. The long-gap
+// rule does not depend on the target (a hold over OverLimitHold).
 func TestReconcileDoesNotStarveWriters(t *testing.T) {
 	setBatch(t, 5)
+	store.ResetWritePacerSizes()
+	t.Cleanup(store.ResetWritePacerSizes)
+	oldTarget := store.TargetWriteHold
+	store.TargetWriteHold = 500 * time.Millisecond
+	t.Cleanup(func() { store.TargetWriteHold = oldTarget })
 	ms, path := openIndexDB(t)
-	// Enough rows that the reconcile needs many batches.
 	for i := 0; i < 600; i++ {
 		put(t, ms, fmt.Sprintf("v%04d", i), fmt.Sprintf("Video number %d with some words", i), nil)
 	}
 
+	const slow1, slow2 = 3, 4 // 0-based batches whose work takes 800 ms
+	var begins, commitEnds []time.Time
+	var sizes []int
+	metadata.SetTestHooks(t, metadata.TestHooks{
+		Begin: func(ctx context.Context, c *sql.Conn) error {
+			begins = append(begins, time.Now())
+			_, err := c.ExecContext(ctx, "BEGIN IMMEDIATE")
+			return err
+		},
+		BeforeCommit: func(b metadata.ReconcileStats) error {
+			sizes = append(sizes, b.Added+b.Purged+b.OrphansRemoved)
+			if n := len(sizes) - 1; n == slow1 || n == slow2 {
+				time.Sleep(800 * time.Millisecond)
+			}
+			return nil
+		},
+		Commit: func(ctx context.Context, c *sql.Conn) error {
+			_, err := c.ExecContext(ctx, "COMMIT")
+			commitEnds = append(commitEnds, time.Now())
+			return err
+		},
+	})
+
 	stop := make(chan struct{})
-	wait, errc := writerWaits(t, path, stop)
+	_, errc := writerWaits(t, path, stop)
 	stats, err := metadata.ReconcileSearchIndex(context.Background(), ms.DB(), idxNow)
 	close(stop)
 	require.NoError(t, err)
-	require.Greater(t, stats.Batches, 20, "the test needs many back-to-back batches")
+	require.NoError(t, <-errc, "a concurrent writer must not see SQLITE_BUSY at the 5 s busy_timeout")
+	require.Greater(t, stats.Batches, slow2+2, "the test needs batches after the slow ones")
+	require.Len(t, begins, stats.Batches)
+
+	for i := 1; i < len(begins); i++ {
+		gap := begins[i].Sub(commitEnds[i-1])
+		assert.GreaterOrEqual(t, gap, store.MinWriteGap, "gap before batch %d", i)
+		if i-1 == slow1 || i-1 == slow2 {
+			assert.GreaterOrEqual(t, gap, store.LongWriteGap, "long gap after slow batch %d", i-1)
+		}
+	}
+	assert.Less(t, sizes[slow2+1], sizes[slow2], "the batch after the second slow one is smaller: sizes %v", sizes)
+	assert.GreaterOrEqual(t, stats.Pacing.LongGaps, 2)
 	assert.Positive(t, stats.LongestHold)
-	assert.NoError(t, <-errc, "a concurrent writer must not see SQLITE_BUSY")
-	assert.Less(t, <-wait, time.Second, "a concurrent writer must not wait long")
 }

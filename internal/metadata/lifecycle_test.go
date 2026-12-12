@@ -72,19 +72,21 @@ func countCommits(t *testing.T) *atomic.Int64 {
 	return &n
 }
 
-// R5: expiry runs in chunks of IndexWriteBatch, one write transaction each.
+// R5: expiry runs in chunks of at most IndexWriteBatch, one write transaction
+// each (pinned at the maximum here; the pacer chooses the size in production).
 func TestExpireStaleRunsInChunksOfIndexWriteBatch(t *testing.T) {
 	ms, _ := openIndexDB(t)
 	later := seedHeld(t, ms, 450, "chunk")
 	require.Equal(t, 450, count(t, ms.DB(), "title_search_doc"))
 	var logs logRecords
 	mgr := lifecycleManager(t, ms, later, &logs)
+	pinPacer(t, "expire", metadata.IndexWriteBatch)
 
 	commits := countCommits(t)
 	expired, err := mgr.ExpireStale(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, 450, expired)
-	assert.EqualValues(t, 3, commits.Load(), "450 rows at a batch of 200 are three Expire transactions")
+	assert.EqualValues(t, 3, commits.Load(), "450 rows at the maximum chunk of 200 are three Expire transactions")
 	assert.Zero(t, count(t, ms.DB(), "title_search_doc"), "the update trigger purged every entry")
 	assert.Zero(t, count(t, ms.DB(), "title_search"))
 }
@@ -94,6 +96,7 @@ func TestExpireStaleRunsInChunksOfIndexWriteBatch(t *testing.T) {
 func TestExpireStaleChunkFailureKeepsEarlierChunks(t *testing.T) {
 	ms, _ := openIndexDB(t)
 	later := seedHeld(t, ms, 450, "part")
+	pinPacer(t, "expire", metadata.IndexWriteBatch)
 	// The last row to expire fails inside the final chunk.
 	_, err := ms.DB().Exec(`CREATE TRIGGER inject_expire_failure BEFORE UPDATE OF is_active ON transient_metadata
 		WHEN NEW.video_id = 'part0449' BEGIN SELECT RAISE(ABORT, 'injected expire failure'); END`)
@@ -124,6 +127,17 @@ func TestRunLifecycleExpiresReconcilesAndOptimizes(t *testing.T) {
 	require.Len(t, logs.find(t, "metadata lifecycle reconciled search index"), 1)
 	ref := logs.find(t, "metadata lifecycle refreshed routed records")
 	require.Len(t, ref, 1, "refresh runs after a successful expiry")
+	// ADR-048: each paced loop logs its pacer counters, with no identifiers.
+	for _, msg := range []string{"metadata lifecycle expired stale records",
+		"metadata lifecycle reconciled search index", "metadata lifecycle optimized search index"} {
+		rec := logs.find(t, msg)
+		require.Len(t, rec, 1, msg)
+		assert.Positive(t, rec[0]["pacer_transactions"], msg)
+		for _, k := range []string{"pacer_longest_hold_ms", "pacer_over_limit", "pacer_long_gaps", "pacer_at_min_over_target"} {
+			assert.Contains(t, rec[0], k, msg)
+		}
+	}
+	assert.NotContains(t, logs.buf.String(), "sweep0", "no video ID reaches the lifecycle logs")
 	// Order of the four steps.
 	order := []string{
 		"metadata lifecycle expired stale records", "metadata lifecycle reconciled search index",
