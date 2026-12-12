@@ -142,7 +142,7 @@ At startup, the gate loads the latest agreement before the listener starts. Unti
 *Re-examined 2026-12-11 after the critic's measurement.* On a synthetic database of production size, the table took about 1.27 s and one channel's detail 1.05 s. SQLite materialized the cohort of every counted video and applied the channel filter afterwards. Three changes follow:
 
 - the detail query filters by channel inside the cohort (ARS-022 §6.2);
-- a timing on a copy of the production database is a release gate for WP1, with a fixed order of index remedies (ARS-022 §6.4);
+- the WP1 release gate timing and the ordered index remedies are recorded in ARS-022 §6.4;
 - both endpoints log one WARN at 2 s or more, as ADR-037's slow overview does.
 
 The approach and the 2-second revisit threshold stay. The measured time is below the threshold. Materializing aggregates would bring back the second truth this design removes, and the measurement did not show that indexes cannot fix it. If the production timing is 2 s or more after the index remedies, the choice returns to the architect.

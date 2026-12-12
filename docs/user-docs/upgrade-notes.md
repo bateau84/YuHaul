@@ -261,7 +261,7 @@ The saved playlist list ([ADR-039](../architecture/decisions/adr-039-saved-playl
 
 ## Database version 34: channel advisories retired (`v1.8.0`)
 
-Written on 2026-12-11 for branch `feat/insights-figures-wp1` (PR #25; ARS-022 work package 1, [§2.1](../architecture/spec/ars-022-channel-figures-and-keeper-playlists.md#21-migration-retire-channel-advisories-wp1)). It ships as release `v1.8.0`. The release gate below passed on 2026-12-11 on the production database. Start from a version 33 database.
+Released in `v1.8.0` (ARS-022 work package 1, [§2.1](../architecture/spec/ars-022-channel-figures-and-keeper-playlists.md#21-migration-retire-channel-advisories-wp1)). Start from a version 33 database.
 
 **What changes.** Insights no longer flags channels. Migration `034` deletes the channel advisories ("Low usefulness", "Declining yield", "High duplicate rate"), **including any "action taken" note you wrote on one**, the never-written retention signals, the three advisory threshold settings and the channel's "retained" count (which was a copy of the routed count). Insights · Channels now shows, per channel, the videos picked up, delivered and kept, both keep rates, duplicates and a trend, computed from YuHaul's own records. Kept and the keep rates read *not measured* until keeper checks exist. Your retention playlists are not touched; a later release turns them into keeper playlists.
 
@@ -291,13 +291,7 @@ Written on 2026-12-11 for branch `feat/insights-figures-wp1` (PR #25; ARS-022 wo
 
 **Checked (2026-12-11).** The export command was run with the `sqlite3` 3.46.1 CLI on a disposable pre-migration database holding three advisories (one noted, with a comma and quotes in the channel name; one without a note; one whose note is only spaces): it exited 0 and wrote the header and exactly one row, correctly quoted. After `DROP TABLE advisory` it exited 1 with `Error: in prepare, no such table: advisory` and left an empty file. Migration test `TestMigration034RetiresChannelAdvisories` checks that the tables, settings and column are gone and every other channel value is unchanged. This rehearsal did not establish the export and upgrade on a copy of the production database.
 
-**Release gate: time the channel figures on a copy of the production database.** ARS-022 §6.4 requires this before the release ships. On a machine with Go and this branch checked out, run on a **copy** of the production database (never the live file; the command opens it read-only and applies no migration, so the version 33 backup works):
-
-```sh
-go run ./cmd/figurestiming --db=/path/to/copy/yuhaul.db --runs=10
-```
-
-It prints the median and the slowest of 10 requests for the channels table (all time, saved trend periods) and for the detail of the channel with the most videos, for example `table (all time): 10 requests, median 1.28s, slowest 1.333s`, and ends with a verdict line: `release gate (ARS-022 §6.4): PASS: the slowest table request, 1.333s, is under 2s`, or `FAIL: … is not under 2s; do not release`. The slowest table request must be under 2 s. The exit status says the same: **0** for PASS, **3** for FAIL, **1** if the timing could not run (for example a wrong path). **Status: met.** The owner ran it on 2026-12-11 on the production database (106,555 videos from 87 channels): table median 482 ms, slowest 861 ms; detail median 84 ms, slowest 92 ms; `PASS`. A request of 2 s or more also logs `channel figures slow` to stderr. Add `--immutable` for a copy whose `-wal` file was checkpointed into the main file; without it SQLite may create empty `-wal`/`-shm` files beside the copy.
+**Timing evidence (2026-12-11).** The owner measured the production database (106,555 videos from 87 channels): table median 482 ms, slowest 861 ms; detail median 84 ms, slowest 92 ms. A request taking 2 s or more logs `channel figures slow` to stderr.
 
 ## Schedule time zone: no database change (`v1.12.0`)
 

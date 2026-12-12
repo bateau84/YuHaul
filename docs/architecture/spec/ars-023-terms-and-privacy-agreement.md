@@ -90,12 +90,10 @@ The row is committed before the gate opens. A crash between the two leaves the r
 
 ### 3.4 Scheduled slots while agreement is pending (critic finding 3)
 
-The rule is the same for both scheduler versions. On `origin/main` (`686d426`), the scheduler remembers its last firing in `lastFiring`. PR #22 (`fix/scheduler-restart-catch-up`, in review) instead derives due slots from the run history and remembers the newest acted-on slot in the in-memory `handledSlot`, under [BR-016](../../requirements/requirements/br-016-configurable-scheduled-runs.md) AC4 as amended on that branch.
-
-1. The agreement check runs **after** the scheduler has found a due slot and marked it handled (setting `handledSlot` on PR #22, or `lastFiring = now` on `686d426`), and **before** any catch-up, active-run or quota check and before `StartRun`. If the agreement is not current, the tick returns. The slot counts as handled and is **dropped**, like a catch-up dropped under BR-016 AC4(d). It is not saved for later. One INFO line is written, "scheduler: scheduled run skipped, agreement required", with `cause` (`slot` or `catch_up`) and `slot`. This replaces the earlier sentence in this specification and ADR-041 (`a28adab`), "the firing is not saved for later", which neither scheduler version guarantees on its own. On `686d426`, for example, returning before `lastFiring` is set would make the same slot fire on the first tick after agreement. Marking the slot handled first is what makes the drop true.
+1. The agreement check runs **after** the scheduler has found a due slot and marked it handled, and **before** any catch-up, active-run or quota check and before `StartRun`. If the agreement is not current, the tick returns. The slot counts as handled and is **dropped**, like a catch-up dropped under BR-016 AC4(d). It is not saved for later. One INFO line is written, "scheduler: scheduled run skipped, agreement required", with `cause` (`slot` or `catch_up`) and `slot`.
 2. **Agreeing later in the same process** starts nothing at once. The next slot after agreement runs as usual.
-3. **A slot missed across a restart while agreement is pending.** On PR #22, the first tick after start finds the missed slot as a catch-up (BR-016 AC4(a)) and drops it under rule 1. `handledSlot` is in memory, so if the process restarts again, BR-016 AC4 decides again from the run history: while agreement is still pending, the catch-up is dropped again. If the owner has agreed before that restart, at most one catch-up starts, as AC4 allows for any missed time. On `686d426` there is no catch-up logic, and the first tick's behavior is unchanged by this specification.
-4. **Integration.** Whichever of `fix/channel-advisories` (WP3) and `fix/scheduler-restart-catch-up` merges second places the agreement check at the point rule 1 names, in the scheduler as it then stands. Test A11 is written against the merged scheduler.
+3. **A slot missed across a restart while agreement is pending.** The first tick after start finds the missed slot as a catch-up (BR-016 AC4(a)) and drops it under rule 1. `handledSlot` is in memory, so if the process restarts again, BR-016 AC4 decides again from the run history: while agreement is still pending, the catch-up is dropped again. If the owner has agreed before that restart, at most one catch-up starts, as AC4 allows for any missed time.
+4. **Integration.** Place the agreement check at the point rule 1 names and test it against the scheduler.
 
 ## 4. Coverage and failure behavior
 
@@ -129,7 +127,7 @@ The coder owns these tests. None has been run.
 - A8. Before agreement, an assembled binary with fake YouTube receives zero requests while a schedule is enabled and an interrupted run exists.
 - A9. `GET /api/legal` reports `scheduled_runs_waiting` correctly for an enabled and a disabled schedule.
 - A10. Web (Vitest): any `403 agreement_required` response routes to the agreement screen; the agreement screen sends the version it displayed.
-- A11. Scheduler, controlled clock: with the schedule enabled and no agreement, a due slot is consumed and logged as skipped, and no run starts. Agreeing one minute later starts nothing until the next slot, which then runs. On the merged PR #22 scheduler, additionally: a slot missed while down is dropped as a catch-up on the first tick while agreement is pending.
+- A11. Scheduler, controlled clock: with the schedule enabled and no agreement, a due slot is consumed and logged as skipped, and no run starts. Agreeing one minute later starts nothing until the next slot, which then runs. Additionally: a slot missed while down is dropped as a catch-up on the first tick while agreement is pending.
 - A12. Coverage: a `policy.json` without `keeper_playlists`, agreed → `Covers("keeper_playlists")` is false, the keeper loop makes no request and the manual check answers `409 not_covered_by_policy`. An unknown identifier in `covers` fails startup.
 
 ## Satisfies

@@ -104,7 +104,7 @@ These change what the person sees. The architecture does not depend on their ans
 
 ## Confirmation
 
-These are the implementation's obligations; as of 2026-12-10 all of them have passed on the branch (see Status). The coder owns them. Product acceptance on the assembled binary is owned by the reviewer.
+These are the implementation's obligations. See Status for the recorded verification and the follow-up below for the open refresh issue.
 
 **Go, server and store** (fake provider that counts requests; real migrated SQLite):
 

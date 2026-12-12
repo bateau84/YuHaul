@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-12
 
+**Released-state cleanup:** Updated BR-044’s WP1 release wording; keeper measurement remains future work.
+
 **Schedule status:** Corrected the [index](index.md) to record the v1.12.0 release of BR-016 AC7 rather than call it unimplemented.
 
 ## 2026-12-11
