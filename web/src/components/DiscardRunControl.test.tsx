@@ -188,7 +188,8 @@ describe('DiscardRunControl', () => {
       [503, { error: 'SERVER TEXT', code: 'production_ending_stalled', run_id: 30 }, 'Discard did nothing. The last haul has ended, but it was still finishing up after 30 seconds, so haul 30 was not discarded. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.', []],
       [500, { error: 'x', code: 'discard_failed', run_id: 30 }, 'Discard did nothing. Haul 30 could not be saved as discarded, so it is still interrupted and nothing was changed. You can try again.', []],
     ])('%i %j', async (status, body, text, links) => {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(body, status))
+      // Every row carries server text, which the copy must never show.
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ ...body, error: 'SERVER TEXT' }, status))
       mount()
       const { user } = await openDialog()
       await user.click(confirmButton())
@@ -196,6 +197,7 @@ describe('DiscardRunControl', () => {
       const dialog = screen.getByRole('dialog')
       const alert = await within(dialog).findByRole('alert')
       expect(alert).toHaveTextContent(text)
+      expect(alert).not.toHaveTextContent('SERVER TEXT')
       expect(within(alert).queryAllByRole('link').map((a) => a.textContent)).toEqual(links)
       expect(confirmButton()).toBeEnabled()
       expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Keep haul 30' })).toBeEnabled()
