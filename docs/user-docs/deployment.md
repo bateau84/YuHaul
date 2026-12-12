@@ -272,9 +272,9 @@ https://${YUHAUL_HOST}/api/auth/callback
 ```
 
 Provision the client secret by editing the protected `k8s/secret.yaml` copy
-and applying it with `kubectl apply`. The secret is provided
-into the container as environment variables, never logged, and used only to
-exchange the authorization code for an access token during the OAuth flow.
+and applying it with `kubectl apply`. The client secret is provided to the
+container as an environment variable and used for both the authorization code
+exchange and ongoing token refresh. Keep it available and private.
 
 If you correct a callback mismatch after deployment, update the authorized URI
 in Google and `redirect-url` in your protected Secret file. Confirm its
@@ -296,12 +296,18 @@ key when correcting the callback.
 
 ## Docker run (without Kubernetes)
 
-The following uses the public v1.17.0 release image; no source checkout or
-build is needed. Set the environment variables from your protected values
-first, including `YUHAUL_HOST`. This local-only example has no authentication
-or TLS. It binds to loopback; only use it on a trusted host. For remote access,
-provide authentication and trusted HTTPS through a separately configured
-proxy before exposure. Do not publish the container directly to the network.
+The following uses the public v1.17.0 release image and requires Docker Engine
+28.0.0 or later; no source checkout or build is needed. Older Engine releases
+can expose localhost-published ports to hosts on the same network segment.
+Use a trusted host and prevent other routes, including direct container
+network access. Set the environment variables from your protected values first,
+including `YUHAUL_HOST`.
+
+This local-only example has no authentication or TLS. The loopback port alone
+cannot serve the registered HTTPS OAuth callback. For the callback and remote
+access, configure a trusted HTTPS gateway that also requires login; loopback
+publishing does not replace that protection. Do not publish the container
+directly to the network.
 
 ```bash
 docker run -d \

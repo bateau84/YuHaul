@@ -10,6 +10,7 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+- **Docker and OAuth safety:** [Deploying YuHaul](/docs/user-docs/deployment.md) requires Docker Engine 28.0.0 or later for its loopback example, explains its callback and login limits, and clarifies that the client secret is also used for token refresh.
 - **Installation and deployment integration:** Preserved private no-overwrite Secret creation, callback recovery and the Docker example while updating installation links for the optional gateway deployment guide.
 
 - **Installation and Google setup:** Clarified private Secret creation, callback correction and the local-only release-image Docker example. Added the [installation guide](/docs/user-docs/installation.md) for the released v1.17.0 deployment, and linked it from the deployment guide and README.
