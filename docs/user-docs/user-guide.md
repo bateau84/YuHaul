@@ -104,6 +104,7 @@ In **Settings → Yu & looks**. These are saved in this browser only and apply a
 - **Yu's look**: **TV cart** (default), Yu as an orange old-school TV on a rolling cart, or **Classic**, the small orange van Yu started as. The Settings scene shows the choice at once; every Yu, including the small one while a page loads, uses it.
 
 - **Seasonal outfits**: on by default. Off removes outfits and seasonal scene extras. Seasonal set pieces (the Christmas tree, the solstice lantern, the Midsummer bonfire, the Halloween pumpkin) stand in their own corner of Yu's scene, clear of Yu and the page prop, and show at every motion level.
+  On December 24 and 25, Yu wears a Santa suit on the stage and is joined by one reindeer. On a phone the stage can grow to show the full scene; scroll to reach the content below it. Postcards keep their ordinary Christmas outfit.
 - **Time-of-day sky**: on by default. Off always shows the day sky.
 - **Motion**:
   - **Still**: Yu holds a still pose and nothing moves. Seasonal set pieces are shown at rest.
