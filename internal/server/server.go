@@ -1869,7 +1869,7 @@ func (s *Server) clientAborted(ctx context.Context, msg string, err error, attrs
 }
 
 // endingStalledMessage is the server's message for production_ending_stalled
-// (ADR-045). The SPA shows it until the designer supplies copy.
+// (ADR-045). It is a fallback: the SPA branches on the code and shows its own copy.
 const endingStalledMessage = "The previous haul is still finishing. Try again in a moment."
 
 // writeEndingStalled answers an admission whose wait for an already-ended haul
