@@ -1,7 +1,7 @@
 // The Yu stage at the top of every main page (Depot Board design §7).
 // The page h1 is a sibling of the stage, never inside it. The stage's only
 // focusable elements are bubble reply buttons and Pause animation.
-import { isWinterSolstice, outfitForDate, type Outfit } from '../../yu/calendar'
+import { isWinterSolstice, stageOutfitForDate, type Outfit } from '../../yu/calendar'
 import { useDepot, useDepotAccountNeed } from '../../yu/depot'
 import { moodInputFromOverview, moodLabels, selectMood, type Mood } from '../../yu/mood'
 import {
@@ -17,6 +17,7 @@ import { accountBubble, boardBubbles, clockTime, greeting, offlineBubble, schedu
 import { scheduleNeedsYou } from '../../lib/schedule'
 import { Yu, type YuProp } from '../../yu/Yu'
 import { YuScene } from '../../yu/YuScene'
+import { Reindeer } from '../../yu/Reindeer'
 import { useFlourish } from '../../yu/flourish'
 import { setPiecesFor, stageZoneVars } from '../../yu/stageLayout'
 import { Link } from 'react-router-dom'
@@ -99,7 +100,8 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
     resolvedMood === 'needs-you' || resolvedMood === 'stuck' || resolvedMood === 'offline'
       ? allBubbles.length > 0 && (offline || lead.length > 0) ? allBubbles[0].actions?.[0] : undefined
       : undefined
-  const outfit = previewOutfit !== undefined ? previewOutfit : prefs.seasonalOutfits ? outfitForDate(now) : null
+  const stageOutfit = stageOutfitForDate(now, prefs.seasonalOutfits, previewOutfit)
+  const outfit = stageOutfit === 'santa' ? 'christmas' : stageOutfit
   const sky: SkyState = previewSky ?? (prefs.timeOfDaySky ? skyForTime(now) : { sky: 'day', lightNight: false })
   const solstice = outfit !== null && isWinterSolstice(now)
   const night = sky.sky === 'night'
@@ -130,17 +132,24 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
       }}
     >
       <YuScene sky={sky} outfit={outfit} motion={motion} solstice={solstice} month={now.getMonth()} />
-      <div className="yu-stage__yu">
-        <Yu
-          mood={drawnMood}
-          flourish={flourish}
-          outfit={outfit}
-          prop={prop}
-          motion={motion}
-          sky={sky}
-          roofLights={outfit === 'christmas' && dark && motion !== 'still'}
-          size={120}
-        />
+      <div className="yu-stage__pair">
+        <div className="yu-stage__yu">
+          <Yu
+            mood={drawnMood}
+            flourish={flourish}
+            outfit={stageOutfit}
+            prop={prop}
+            motion={motion}
+            sky={sky}
+            roofLights={outfit === 'christmas' && dark && motion !== 'still'}
+            size={120}
+          />
+        </div>
+        {stageOutfit === 'santa' && (
+          <div className="yu-stage__reindeer" data-santa-reindeer aria-hidden="true">
+            <Reindeer pose={drawnMood === 'hauling' ? 'hauling' : 'parked'} />
+          </div>
+        )}
       </div>
       <div className="yu-stage__talk">
         <div className="yu-stage__top">

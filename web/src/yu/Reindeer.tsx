@@ -5,7 +5,7 @@ type ReindeerProps = {
 // The viewBox includes the left end of the reins, for joining to Yu.
 export function Reindeer({ pose }: ReindeerProps) {
   return (
-    <svg viewBox="110 40 92 60" aria-hidden="true" focusable="false">
+    <svg viewBox="110 40 92 60" data-pose={pose} aria-hidden="true" focusable="false">
       {pose === 'hauling' ? (
         <path d="M113 78L156 79M113 82L156 83" stroke="#8b2725" strokeWidth="1.7" />
       ) : (

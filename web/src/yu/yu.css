@@ -214,7 +214,10 @@
   --yu-slot-gap: var(--yu-slot-gap-desktop);
   --yu-talk-margin: var(--yu-talk-margin-desktop);
 }
+.yu-stage__pair { display: flex; align-items: flex-end; flex-shrink: 0; }
 .yu-stage__yu { position: relative; flex-shrink: 0; line-height: 0; }
+.yu-stage__reindeer { width: 80px; flex-shrink: 0; line-height: 0; }
+.yu-stage__reindeer svg { display: block; width: 100%; height: auto; }
 .yu-stage__talk {
   position: relative;
   display: flex;
@@ -297,6 +300,7 @@
   /* Lively on phones: about 8 particles of a kind. */
   .yu-particle--extra, .yu-ambient--extra { display: none; }
   .yu-stage__yu svg { width: 72px; height: auto; }
+  .yu-stage__reindeer { width: 48px; }
   /* About 96 px high (§7): compact label and bubble on phones. */
   .yu-stage__talk { gap: 4px; }
   .yu-stage__label { font-size: 0.75rem; padding: 3px 8px; }

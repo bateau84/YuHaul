@@ -88,6 +88,22 @@ describe('outfit and sky layers (design §6.4, §6.5)', () => {
     setYuPrefs({ seasonalOutfits })
     renderStage(<YuStage mood="ready" />)
     expect(stage().querySelector('[data-santa-reindeer]') !== null).toBe(expected)
+    if (expected) {
+      expect(stage().querySelector('svg.yu')).toHaveAttribute('data-outfit', 'santa')
+      expect(stage().querySelector('[data-extra="tree"]')).not.toBeNull()
+      expect(stage().querySelector('[data-santa-reindeer] svg')).toHaveAttribute('data-pose', 'parked')
+    }
+  })
+
+  it('uses the hauling reindeer pose and honors wardrobe previews on Christmas', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 24, 12))
+    const { rerender } = renderStage(<YuStage mood="hauling" />)
+    expect(stage().querySelectorAll('[data-santa-reindeer]')).toHaveLength(1)
+    expect(stage().querySelector('[data-santa-reindeer] svg')).toHaveAttribute('data-pose', 'hauling')
+    rerender(<MemoryRouter><YuStage mood="hauling" previewOutfit="christmas" /></MemoryRouter>)
+    expect(stage().querySelector('svg.yu')).toHaveAttribute('data-outfit', 'christmas')
+    expect(stage().querySelector('[data-santa-reindeer]')).toBeNull()
   })
 
   it('dresses for the date and paints the sky from the clock', () => {
