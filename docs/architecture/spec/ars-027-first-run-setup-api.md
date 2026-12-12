@@ -10,7 +10,7 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 1. What the two sides agree on
 
-The server owns every setup fact and error code. The web shows them, asks for a re-check, and starts the existing actions (agree, connect, load playlists, save a route, lookback or schedule). Secrets never appear in a response. The completion mark records that setup finished once; live status tells the owner what needs attention now. For example, an expired playlist list still needs a reload, but the owner sees that only in Settings → Setup and the playlist pickers. The Board and hauls carry on normally.
+The server owns every setup fact and error code. The web shows them, asks for a re-check, and starts the existing actions (agree, connect, load playlists, save a route, lookback or schedule). Secrets never appear in a response. The completion mark says the first-run guard no longer applies: a fresh install finished its required steps, or an existing deployment was recognized during upgrade. Live status still tells the owner what needs attention now. For example, an existing deployment with no production run history and no saved playlist list opens the Board after any required agreement, and offers reload only in Settings → Setup and the pickers.
 
 ## Satisfies
 
@@ -21,13 +21,13 @@ The server owns every setup fact and error code. The web shows them, asks for a 
 
 ## Example: checking the client file
 
-**Example.** A fresh Personal-mode install. The owner has agreed to the terms and saved the downloaded file, but not yet pressed Check. `GET /api/setup`:
+**Example.** A fresh Personal-mode install. The owner has agreed to the terms. At startup the file had two callback URIs and no redirect override, so activation is waiting for Check from this installation. `GET /api/setup`:
 
 ```json
 {
   "completed_at": null,
   "required_complete": false,
-  "next_step": "credentials",
+  "next_step": "google_client",
   "attention": null,
   "steps": [
     {"id": "terms", "required": true, "state": "ok"},
@@ -37,7 +37,7 @@ The server owns every setup fact and error code. The web shows them, asks for a 
     {"id": "credentials", "required": true, "state": "not_loaded", "source": "file", "active": false,
      "file": {"name": "client_secret_123-abc.apps.googleusercontent.com.json", "expected_dir": "/data", "ignored": false},
      "client_id": "123-abc.apps.googleusercontent.com",
-     "redirect_uris": ["http://localhost:8080/api/auth/callback"], "error": null},
+     "redirect_uris": ["http://localhost:8080/api/auth/callback", "https://yuhaul.example/api/auth/callback"], "error": null},
     {"id": "connection", "required": true, "state": "not_configured", "last_attempt": null, "attempt_pending": false},
     {"id": "playlists", "required": true, "state": "not_loaded", "count": 0, "error": null},
     {"id": "route", "required": false, "state": "none", "count": 0},
@@ -47,7 +47,7 @@ The server owns every setup fact and error code. The web shows them, asks for a 
 }
 ```
 
-`POST /api/setup/client/check` → `200` with the same shape. `google_client` and `credentials` are now `ok`, `credentials.active` is `true`, and `next_step` is `connection`. The examples are illustrative; the rules below are normative.
+**I have the file** opens `/setup/credentials` without changing either fact. `POST /api/setup/client/check` → `200` with the same shape. `google_client` and `credentials` are now `ok`, `credentials.active` is `true`, and `next_step` is `connection`. The example is illustrative; the rules below are normative.
 
 ## 2. Constraints
 
@@ -96,6 +96,35 @@ The server owns every setup fact and error code. The web shows them, asks for a 
   - **`source = "env"`:** nothing is re-read for credentials.
 - **Encryption key:** `YUHAUL_ENCRYPTION_KEY` must decode (`decodeKey`). Missing or invalid gives `credentials.error = encryption_key_missing` or `encryption_key_invalid`, and no activation.
 - **Concurrency:** Checks are serialized by one mutex. `Activate` is idempotent for the same values.
+- **Observation boundary:** `GET /api/setup` uses the latest startup or explicit Check result together with whether the running client is active. GET, navigation and notice rendering do not re-read the file. No watcher or polling is part of this contract. A passive view need not detect a file change until the next Check or startup. Check reports its validation result without disabling an already active client.
+
+### 3.5 Classify the retained database before startup
+
+At the first wizard-aware writable open of the application database, the shared database opener classifies the **pre-migration application state**. Read and commit a known classification before advancing schema migrations, preparing title search, creating any new production history or serving requests. Other wizard-aware openers that initialize the database (including the offline importer) must also record a fresh origin before initializing a blank database. The release's established migration compatibility rules still apply.
+
+| Authoritative input at the open boundary | Action |
+|---|---|
+| `settings.setup_origin` already recorded | Reuse it. Never reclassify based on current credentials, current facts, or new run or index state. |
+| No origin and no initialized application database (a missing or blank database, not merely a file with no runs) | Record `setup_origin = fresh`. Do not write a completion mark. |
+| No origin; recognized, clean YuHaul database on a supported upgrade path with positive evidence of prior server use | Record `setup_origin = legacy_verified` and atomically insert `setup_completed_at`. Positive evidence is a persisted scheduled/manual production run, or a valid non-null `title_search_state.built_at` from pre-wizard server preparation. Use the earliest production `started_at` if present, otherwise the UTC classification time. |
+| No origin; recognized, clean, initialized YuHaul database on a supported upgrade path without positive evidence | Do not infer either origin. Normal server startup stops before migrations, HTTP or work starters with `setup_origin_ambiguous`. Explain that prior use is not established and point to the offline declaration below **only** for a retained database of an actual previously running YuHaul server. An offline importer may continue to import into such a database without assigning origin, but must not generate prior-server evidence or open the setup gate. An old offline-only destination is not eligible for the legacy declaration. |
+
+Store `setup_origin` in the existing `settings` shape, using the same table definition as migration 006 if a blank database needs it before migration. The first classification, any table bootstrap and any legacy completion mark are committed together in one SQLite write transaction under the normal single-owner deployment boundary. An unreadable database, invalid origin value, legacy origin without a valid completion mark, or completion mark without origin is a startup inconsistency, not permission to admit runs. A restart after bootstrap uses the recorded origin even if migration or server startup did not finish. These two keys belong to setup: no browser request, generic Settings write, environment value or config-file entry can set them. No setup or policy facts are marked done by classifying a legacy database.
+
+#### One-time declaration for an ambiguous, real legacy upgrade
+
+Run the server binary in offline maintenance mode: `yuhaul --declare-legacy-setup-upgrade --db-path /data/yuhaul.db`. Stop the old server and back up the database first, following the existing upgrade procedure. `--db-path` must be explicit and name the existing database by absolute filesystem path; there is no fallback to `YUHAUL_DB_PATH`, no implicit creation, and no SQLite URI or in-memory target. The presence of `--declare-legacy-setup-upgrade` is the operator's affirmative statement that this database belongs to a previously running YuHaul server. Help and the ambiguous-startup diagnostic must say not to use it for a blank database or an offline-only import. The command requires local access as a trusted operator who can write the stopped database; it does not accept HTTP credentials, a browser input, an environment switch or a persistent deployment option.
+
+Recheck schema compatibility, origin, completion mark and automatic evidence on the same opened database in one SQLite write transaction. Only a clean, initialized, supported database that is still ambiguous can receive `setup_origin = legacy_declared` and `setup_completed_at = now` (RFC 3339 UTC), atomically. The command does not migrate the schema, start a listener, start workers, activate OAuth or record agreement. Normal startup subsequently uses the committed mark from that database; the declaration is not passed to normal serving.
+
+| Command result | Exit and effect |
+|---|---|
+| Ambiguous eligible database, declaration committed | `0`; stdout confirms that the legacy upgrade was recorded and normal startup may be retried. |
+| `legacy_declared` already recorded with a valid mark, or evidence already qualifies the database automatically (including `legacy_verified`) | `0`; stdout says already recorded or automatic eligibility, respectively; no rewrite. This makes retry after an uncertain commit safe. |
+| Missing or invalid command arguments, including missing explicit `--db-path` | `2`; stderr names the issue and shows command usage. |
+| Missing or blank database, known fresh origin, unsupported/dirty schema, inconsistent state, or read/write failure | `1`; stderr names the reason and appropriate next action; no successful declaration is reported. A write failure leaves either both rows committed or neither; retry checks persisted state. |
+
+Do not claim that the command verifies what the operator asserts. Without positive evidence, a disconnected copy of an old import-only database and one from a prior server can look the same. The operator is the authority for that historical fact in the ambiguous cohort; supplying the declaration for an offline-only database would violate that precondition. Neither the CLI nor any caller can override an already recorded fresh origin, even with a valid database path.
 
 ## 4. Endpoints and gates
 
@@ -117,17 +146,18 @@ The server owns every setup fact and error code. The web shows them, asks for a 
 Top-level fields:
 
 - `required_complete`: all five required steps are in their done state (`ok`, `ok`, `ok`, `connected`, `loaded`).
-- `completed_at`: the `settings` value `setup_completed_at`, or `null`. **Write rule:** whenever the server evaluates setup state (this endpoint or run admission, §4.3) with `required_complete` true and no mark, it inserts the mark (`now`, RFC 3339 UTC) idempotently (`INSERT … ON CONFLICT DO NOTHING`). The server also writes it at startup, before serving, when no mark exists and some `run` has `run_type IN ('scheduled','manual')`; the value is the earliest such `started_at`.
-- `next_step`: while `completed_at` is null, the first required step not done. After all five are done, the first optional step whose state is `none`, `not_set` or `off` (or `null` if none). The guide may offer it; it is not forced.
+- `completed_at`: the `settings` value `setup_completed_at`, or `null`. Legacy bootstrap writes it as specified in §3.5. On a fresh database, whenever the server evaluates setup state (including this endpoint, the post-Check response or run admission) with `required_complete` true and no mark, it inserts the mark (`now`, RFC 3339 UTC) idempotently (`INSERT … ON CONFLICT DO NOTHING`). Return or admit using the persisted mark, not an uncommitted calculation.
+- `next_step`: while `completed_at` is null, the first required step not done. After terms and before the client is accepted, that is `google_client`, even if a file is ready to Check. With all five done, it is the first optional step whose state is `none`, `not_set` or `off` (or `null` if none); the guide may offer it, but does not force it. With a non-null mark and incomplete required facts, `next_step` is `null`; deliberate re-entry uses `attention`.
 - `attention`: `null` before `completed_at` is set or when no required step needs attention. Otherwise identify the first required step not done, treating `google_client` (instructions) and its underlying `credentials` fact as one item pointing to `credentials` (step 3). This field identifies where to go **when deliberately opening the guide**; it is not a redirect, a Board-notice flag or a run-admission decision. Where agreement is pending, the server returns `403 agreement_required` instead of this object; the web uses ARS-023's agreement gate, not an `attention: terms` payload.
 
 **Web rules.**
 
-- **While `completed_at` is null** (a fresh install), every page leads to the guide at `next_step` (AC7). The terms and privacy pages stay reachable.
-- **When `required_complete` first becomes true,** the guide offers the optional steps in the same session, then closes to the Board. After a reload with `completed_at` set, the Board opens (AC8).
+- **While `completed_at` is null,** ordinary app navigation and bare `/setup` lead to the guide at `next_step` (AC7). The terms and privacy pages stay reachable. On an explicit setup-step route, allow an earlier step or the next step; do not admit a later step whose predecessors aren't done. **Exception:** once terms are satisfied, `/setup/credentials` is reachable directly and by **I have the file**, even while `google_client` is not done. Visiting step 3 or using Back or Forward does not save progress or declare success. A resume before Check succeeds returns to step 2; the exception keeps Check reachable again. Reaching step 3 does not open step 4; the two client steps become done together when the client is accepted.
+- **When a fresh setup first earns its completion mark,** the guide offers the optional steps in the same session, then closes to the Board. A legacy bootstrap never offers those steps automatically. After a reload with `completed_at` set, the Board opens, subject to ARS-023 (AC8).
 - **Re-entry after completion:** Settings → Setup shows live step status and links to the relevant step. Opening the guide does not redo a step. Neither `required_complete = false` nor a non-null `attention` forces ordinary navigation into the first-run wizard or reinstates `setup_incomplete`.
-- **A lapse that stops hauls** appears on the Board as well as in Settings → Setup, following the First-Run Setup Guide §7.2: for missing or invalid client credentials, use Yu's setup notice with a link to step 3; for a disconnected account or one needing reconnection, use the existing account notice and reconnect action for step 4. Use live step status for these notices, not `attention` as a generic notice flag; keep the design's existing priority for Yu's leading notice. The existing agreement gate surfaces a new unagreed policy version and keeps its own restrictions; the completion mark does not bypass it.
-- **Expired playlist list:** `steps.playlists.state = not_loaded` after completion. An expiry on its own yields `attention = playlists`, and only Settings → Setup (link to step 5 to reload) and every playlist picker's existing load/refresh line show the need to reload. Do not use this state for a Board-wide notice, a Needs-you mood, a Board or haul block, or a forced wizard redirect. Existing routes and their selected playlist targets keep working. A picker needs a usable list only to choose a playlist; use the existing explicit refresh action (§4.5) in both places. A simultaneous blocker still surfaces through its own rule.
+- **Credential problems follow their actual effect.** After onboarding, missing or invalid credentials with no active client show Yu's setup notice on the Board with a link to step 3 and in Settings → Setup. A failed explicit Check with `credentials.active = true` reports the error and repair in step 3 and Settings → Setup only; say the existing client is still in use. The same placement applies to `restart_required`, which is an advisory, not an error. These outcomes neither raise a Board-wide credential notice nor add a haul restriction. Use `active` and the reported status together; neither the error code alone nor `attention` proves a haul is blocked.
+- **Other blockers use their existing surfaces.** For a disconnected account or one needing reconnection, keep the existing account notice and reconnect action even if the credential diagnostic is local. Use live step status and the guide's notice priority. The existing agreement gate surfaces a new unagreed policy version and keeps its own restrictions; the completion mark does not bypass it.
+- **Unavailable playlist list:** `steps.playlists.state = not_loaded` after completion. When it is the only incomplete required fact, `attention = playlists`. Only Settings → Setup (link to step 5) and every playlist picker's existing load/refresh line show the need to reload. Use neutral not-loaded copy: the state does not establish why the list is unavailable. Do not use it for a Board-wide notice, a Needs-you mood, a Board or haul block, or a forced wizard redirect. Existing routes and their selected playlist targets keep working. A picker needs a usable list only to choose a playlist; use the existing explicit refresh action (§4.5) in both places. A simultaneous blocker still surfaces through its own rule.
 - **Before Haul Now,** while `route.state = none`, the guide and the Board warn that a haul without routes would finally reject every video it finds (AC3).
 
 ### 4.2 `POST /api/setup/client/check`
@@ -138,7 +168,7 @@ Top-level fields:
 
 ### 4.3 Production run gate (BR-049 AC3)
 
-While `completed_at` is null after evaluation, every production run admission refuses before it writes anything:
+The API and production admission consume the same server-owned completion mark. ARS-023's agreement checks still apply before use; neither bootstrap nor completion grants consent. While `completed_at` is null after evaluation, every production run admission refuses before creating or changing run or queue state:
 
 - Haul Now: `POST /api/runs`, including Run Now resume;
 - queue retries;
@@ -216,7 +246,7 @@ The existing playlist refresh endpoint (`POST /api/playlists/refresh`, ADR-039) 
 | S5 | **Encryption key:** missing or invalid gives its code and no activation. |
 | S6 | **No secret leaks:** for every fixture, no response or log contains the secret or any 8-character substring of it. |
 | S7 | **Steps:** each step's state follows its fact, including a step done outside the guide (lookback saved in Settings; route saved in the editor; env credentials). `next_step` and `attention` follow §4.1. |
-| S8 | **Completion mark:** written once when the required steps first complete (by GET or by run admission); backfilled at startup for a database with a production run (the owner's case: `completed_at` set, nothing forced, Haul Now allowed when otherwise eligible); never removed. After the mark, with valid credentials, disconnecting gives `attention = connection`; no forced guide and no `setup_incomplete` refusal. The account's own rules still apply. |
+| S8 | **Completion mark:** written once when the required steps first complete on a fresh install (by status evaluation or admission); never removed. Confirm the positive run-history backfill preserves the earliest production start and is not needed for the no-run upgrade in S17. After the mark, with valid credentials, disconnecting gives `attention = connection`; no forced guide and no `setup_incomplete` refusal. The account's own rules still apply. |
 | S9 | **Run gate:** on a fresh database, Haul Now, a queue retry and a due scheduled slot are refused (`409 setup_incomplete`; a scheduler WARN once per slot) before any row is written. A dry run is not refused by this gate. After the mark, no path refuses `setup_incomplete`; other admission rules are unchanged. A fresh database's `schedule_enabled` is absent, so off. |
 | S10 | **Callback codes:** fake OAuth callbacks with `error=access_denied`, `error=client_user_mismatch`, a granted-scope set missing `youtube`, and success → `cancelled`, `account_not_allowed`, `scope_declined` (no token stored), `connected`. Each redirects to `/setup?auth=…` before the mark and to `/settings?auth=…` after it. `last_attempt` is set. |
 | S11 | **Playlist codes:** a fake YouTube returning `accessNotConfigured`, `SERVICE_DISABLED`, a quota refusal and a transport failure → `api_not_enabled`, `api_not_enabled`, `quota_exhausted`, `youtube_unreachable`. Success clears the code. |
@@ -225,8 +255,12 @@ The existing playlist refresh endpoint (`POST /api/playlists/refresh`, ADR-039) 
 | S14 | **Manual Personal-mode run (recorded):** from an empty data folder: script, terms, file Check, connect, playlist load, then skip the optional steps. Record whether Personal mode's downloaded file is a `web` client. **Brand-Account check:** consent while choosing a channel owned by a Brand Account; record whether Google answers `client_user_mismatch` (and whether it redirects back with it), and whether `channels.list?mine=true` returns that channel. |
 | S15 | **Account name:** after a fake successful callback, the fake YouTube serves one `channels.list?mine=true` (one ledger row, no run). Then `connection.account.channel_title` and `GET /api/account` `account` hold the title. A failing `channels.list` still yields `connected`, with `account: null`. Zero items give `has_channel: false`. A different authorization does not show the old title; a row older than 30 days is deleted and not shown; disconnect deletes the row. The title appears in no log line. |
 | S16 | **Post-setup lapses (BR-049 AC8, First-Run Setup Guide §7):** in the assembled app with a current agreement, valid active credentials, a connected account and a route with a saved target, cross ADR-039's 30-day boundary before opening any picker. Verify `completed_at` is unchanged, `required_complete = false`, `steps.playlists.state = not_loaded` and `attention = playlists`; normal pages open without a wizard redirect or Board-wide notice or block, and otherwise eligible manual and scheduled hauls still deliver to the saved target. Verify Settings → Setup links to step 5 and every picker offers reload. Passive views spend no playlist quota; a successful explicit reload restores the loaded status. Contrast with missing/invalid credentials and account disconnect/reconnect-required: verify the corresponding Board and Settings affordances even when the list is also unavailable. With a new unagreed policy, verify `403 agreement_required` and the existing agreement UI and admission rules rather than a forced first-run flow. |
+| S17 | **Upgrade versus fresh:** start the supported pre-wizard server with valid env credentials; leave no scheduled/manual production rows and no usable saved list. Upgrade its retained database. Before consent, protected APIs (including setup) return `403 agreement_required`, no due scheduled run starts and startup resume remains held. After consent, the Board opens without a wizard redirect, `credentials.state = ok`, `required_complete = false`, and otherwise eligible production starts are not refused by setup. Compare a blank database with identical env configuration: after consent, while required facts are incomplete it has `completed_at = null`, ordinary paths resume setup, and all §4.3 entrants refuse without run or queue changes. Restart it after migrations and title-index preparation (including a stop after bootstrap); it still cannot classify as legacy. Open another blank database through the wizard-aware offline importer before starting the server and confirm the same fresh guard. |
+| S18 | **First-incomplete entry and Check reachability:** with terms satisfied and both client steps incomplete, verify `next_step = google_client` on ordinary entry and cross-browser resume. **I have the file** and `/setup/credentials` reach Check without marking either step done; Connect remains guarded. Submit a failing Check, then a valid one: failure leaves both incomplete, success makes both done and the next entry `connection`. |
+| S19 | **Credential impact:** with an established database, agreement current, active client and otherwise eligible account, remove or invalidate its file. No immediate detection is expected. Explicit Check reports the validation failure with `active: true`; step 3 and Settings explain the repair and retained client. No credential notice appears on the Board and no setup gate refuses an otherwise eligible run. Check a changed valid file and verify the same placement with `restart_required`. Restart with the missing or invalid file: status is inactive, the Board and Settings show the credential problem, no first-run redirect returns and no `setup_incomplete` is added; the existing OAuth/connection rules still govern. |
+| S20 | **Ambiguous upgrade declaration:** use a retained no-run database from the old server with the search stamp cleared. Without the declaration, startup reports `setup_origin_ambiguous`, does not migrate, does not write either key and starts no listener or work. The separate command records both rows on that database only; retry preserves them, and after a normal restart the same pre-/post-agreement expectations as S17 apply. Inject a failure between writes and check that neither row survives rollback. Compare an old offline-only import destination kept without declaration: schema, import data and env do not auto-grandfather it. Verify the command refuses missing/blank and already-known fresh databases, rejects implicit paths, and never prepares the database or starts serving. HTTP Settings cannot write the keys. |
 
-**Readiness and evidence.** The AC8 routing and visibility contract above is ready for downstream planning; it does not change which actions or admission rules exist. Implemented conformance still requires the assembled API and web checks in S16 alongside the acceptance checks in the First-Run Setup Guide §13. The recorded Personal-mode run (S14) is still pending, including the Brand-Account check; retain the External/Testing fallback. Approval of the terms and privacy wording is required before release, not for unrelated build preparation.
+**Readiness and evidence.** Check navigation, credential notice placement and startup classification (including the restricted declaration) are specified for downstream work. Upgrade instructions must document the offline invocation and its limitations before release. Implemented conformance requires the assembled S16–S20 checks and the First-Run Setup Guide §13 checks; the design owner aligns the affected guide and scenario passages. Script and private file/activation work are independent. The recorded Personal-mode run (S14) is still pending, including the Brand-Account check; retain the External/Testing fallback. Approval of the terms and privacy wording is required before release, not for unrelated build preparation.
 
 ## Derived from
 
