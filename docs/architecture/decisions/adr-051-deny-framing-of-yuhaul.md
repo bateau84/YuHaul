@@ -6,7 +6,7 @@ tags: [architecture, decision, security, clickjacking, http, headers]
 timestamp: 2026-12-12T00:00:00Z
 ---
 
-**Status:** accepted technical decision, 2026-12-12. Not implemented. It completes ADR-050, the same-origin rule (PR #48, reviewed and approved), which cannot stop a click made inside a framed YuHaul. Found in the PR #48 review.
+**Status:** implemented, 2026-12-12 (accepted the same day). `withFrameProtection` in `cmd/server/frame_protection.go` wraps `newRootHandler`'s result in `cmd/server/main.go`, outside the ADR-050 guard. Tests 1 and 2 are in `cmd/server/frame_protection_test.go`, and test 3 is in `frame_protection_composition_integration_test.go` (tag `integration`, run in CI). It completes ADR-050, the same-origin rule (PR #48, released in `v1.16.3`), which cannot stop a click made inside a framed YuHaul. Found in the PR #48 review.
 
 ## Decision
 

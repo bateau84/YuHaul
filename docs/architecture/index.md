@@ -170,7 +170,7 @@ ARS-006's migration-015 run-local production capture/projection: recorded outcom
 
 ## Frame protection
 
-**Summary (accepted 2026-12-12; not implemented).** Every response carries `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`, so a hostile page cannot frame YuHaul and steer the owner's click, which the same-origin rule (ADR-050) cannot catch. Nothing frames YuHaul legitimately. No other CSP directive is added.
+**Summary (implemented 2026-12-12).** Every response carries `X-Frame-Options: DENY` and `Content-Security-Policy: frame-ancestors 'none'`, so a hostile page cannot frame YuHaul and steer the owner's click, which the same-origin rule (ADR-050) cannot catch. Nothing frames YuHaul legitimately. No other CSP directive is added.
 
 - [ADR-051 — Deny Framing of YuHaul](decisions/adr-051-deny-framing-of-yuhaul.md) — the headers, scope, interaction with a later CSP, and tests.
 
@@ -453,7 +453,7 @@ Every architecture document, in ID order, with its type, the first word of its s
 | ADR-041 | [Terms and Privacy Agreement Gate](decisions/adr-041-terms-and-privacy-agreement-gate.md) | Decision | proposed | [Channel figures, keeper playlists and agreement](#channel-figures-keeper-playlists-and-agreement) |
 | ADR-042 | [Discovery Survives Transient Read Faults and Saves Its Progress Page by Page](decisions/adr-042-discovery-survives-transient-read-faults.md) | Decision | accepted | [Discovery source isolation](#discovery-source-isolation) |
 | ADR-043 | [Schedule Zone in Scheduler Settings, Wall-Clock Slot Resolution and a Durable Save Mark](decisions/adr-043-schedule-zone-storage-and-wall-clock-slots.md) | Decision | accepted | [Schedule time zone](#schedule-time-zone) |
-| ADR-051 | [Deny Framing of YuHaul](decisions/adr-051-deny-framing-of-yuhaul.md) | Decision | accepted | [Frame protection](#frame-protection) |
+| ADR-051 | [Deny Framing of YuHaul](decisions/adr-051-deny-framing-of-yuhaul.md) | Decision | implemented | [Frame protection](#frame-protection) |
 | ADR-044 | [Run-Video Thumbnails From the Stored Thumbnail URL, Released Under the Title's Eligibility](decisions/adr-044-run-video-thumbnails-from-stored-metadata.md) | Decision | not adopted (parked) | [Decision evidence and metadata lifecycles](#decision-evidence-and-metadata-lifecycles) |
 | ADR-047 | [Quota Insights: Day Selection, Ledger Aggregation and the Next-Haul Fit Estimate](decisions/adr-047-quota-insights-day-history-and-fit-estimate.md) | Decision | accepted | [Quota insights](#quota-insights) |
 | ADR-048 | [Paced Write Loops with a Bounded Hold and Fixed Gaps](decisions/adr-048-paced-write-loops-bounded-hold-fixed-gap.md) | Decision | accepted | [Video search](#video-search) |
