@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bateau84/YuHaul/internal/auth"
 	"github.com/bateau84/YuHaul/internal/pipeline"
 	"github.com/bateau84/YuHaul/internal/playlists"
 	"github.com/bateau84/YuHaul/internal/server"
@@ -143,6 +144,45 @@ func (h *savedPlaylistsHarness) loadTwoPages() {
 	}
 	h.forbidYouTube()
 	h.requests.Store(0)
+}
+
+func TestSavedPlaylists_DisabledWithRetainedCredentials(t *testing.T) {
+	for _, tc := range []struct {
+		name, method, path, status string
+		code                       int
+		malformedTime              bool
+	}{
+		{"get", http.MethodGet, "/api/playlists", "not_connected", http.StatusOK, false},
+		{"refresh", http.MethodPost, "/api/playlists/refresh", "not_connected", http.StatusConflict, false},
+		{"refresh malformed timestamp", http.MethodPost, "/api/playlists/refresh", "not_connected", http.StatusConflict, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newSavedPlaylistsHarness(t)
+			h.loadTwoPages()
+			if tc.malformedTime {
+				if _, err := h.db.Exec(`UPDATE saved_playlist_list SET fetched_at = 'not-a-timestamp'`); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before, _, _ := h.ledgerRows()
+			logger := slog.New(slog.NewTextHandler(h.logs, nil))
+			svc := playlists.NewService(h.db, auth.NewDisabledService(), h.fetcher, playlists.WithLogger(logger))
+			h.handler = server.NewServer(&fakePipeline{}, pipeline.NewBroadcaster(),
+				server.WithServerLogger(logger), server.WithPlaylistList(svc)).Handler()
+			code, body := h.do(tc.method, tc.path)
+			if code != tc.code || !strings.Contains(body, tc.status) {
+				t.Fatalf("response = %d %s, want %d %s", code, body, tc.code, tc.status)
+			}
+			var lists, tokens int
+			if err := h.db.QueryRow(`SELECT (SELECT COUNT(*) FROM saved_playlist_list), (SELECT COUNT(*) FROM auth_tokens)`).Scan(&lists, &tokens); err != nil {
+				t.Fatal(err)
+			}
+			after, _, _ := h.ledgerRows()
+			if lists != 0 || tokens != 1 || after != before || h.requests.Load() != 0 {
+				t.Fatalf("lists=%d tokens=%d ledger before=%d after=%d provider=%d", lists, tokens, before, after, h.requests.Load())
+			}
+		})
+	}
 }
 
 func TestSavedPlaylists_RefreshAllPagesThenGetIsFree(t *testing.T) { // P7, P1
@@ -367,3 +407,73 @@ func TestSavedPlaylists_SaveFailureAfterFetch(t *testing.T) { // P13
 		t.Fatalf("copy changed: %d", len(got.Playlists))
 	}
 }
+
+func TestSavedPlaylists_BlobCleanup(t *testing.T) {
+	for _, touch := range []string{"refresh", "startup"} {
+		for _, tc := range []struct {
+			column string
+			value  []byte
+			zero   bool
+		}{
+			{"authorization_id", []byte("other"), false}, {"fetched_at", []byte("bad-time"), false}, {"playlists", []byte(`["bad playlist"]`), false},
+			{"authorization_id", nil, true}, {"fetched_at", nil, true},
+		} {
+			name := touch + "/" + tc.column
+			if tc.zero {
+				name += "/empty"
+			}
+			t.Run(name, func(t *testing.T) {
+				h := newSavedPlaylistsHarness(t)
+				h.loadTwoPages()
+				var err error
+				if tc.zero {
+					_, err = h.db.Exec("UPDATE saved_playlist_list SET " + tc.column + " = zeroblob(0)")
+				} else {
+					_, err = h.db.Exec("UPDATE saved_playlist_list SET "+tc.column+" = ?", tc.value)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				var beforeToken, afterToken string
+				tokenQuery := tokenSnapshotQuery
+				if err := h.db.QueryRow(tokenQuery).Scan(&beforeToken); err != nil {
+					t.Fatal(err)
+				}
+				before, units, quota := h.ledgerRows()
+				logger := slog.New(slog.NewTextHandler(h.logs, nil))
+				svc := playlists.NewService(h.db, auth.NewDisabledService(), h.fetcher, playlists.WithLogger(logger))
+				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+				defer cancel()
+				if touch == "startup" {
+					if err := svc.DeleteUnservable(ctx); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					handler := server.NewServer(&fakePipeline{}, pipeline.NewBroadcaster(), server.WithServerLogger(logger), server.WithPlaylistList(svc)).Handler()
+					rec := httptest.NewRecorder()
+					handler.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/playlists/refresh", nil).WithContext(ctx))
+					if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "not_connected") {
+						t.Fatalf("response %d %s", rec.Code, rec.Body.String())
+					}
+				}
+				var rows int
+				if err := h.db.QueryRow(`SELECT count(*) FROM saved_playlist_list`).Scan(&rows); err != nil {
+					t.Fatal(err)
+				}
+				if err := h.db.QueryRow(tokenQuery).Scan(&afterToken); err != nil {
+					t.Fatal(err)
+				}
+				a, u, q := h.ledgerRows()
+				if rows != 0 || beforeToken != afterToken || a != before || u != units || q != quota || h.requests.Load() != 0 {
+					t.Fatalf("rows=%d tokenChanged=%v ledger=%d/%d/%d provider=%d", rows, beforeToken != afterToken, a, u, q, h.requests.Load())
+				}
+			})
+		}
+	}
+}
+
+// Capture every persisted token column, preserving NULL and blob representations.
+const tokenSnapshotQuery = `SELECT json_array(quote(id), quote(provider), quote(encrypted_access_token),
+ quote(encrypted_refresh_token), quote(token_type), quote(expiry), quote(scopes),
+ quote(connected_at), quote(updated_at), quote(authorization_id), quote(credential_revision),
+ quote(access_rejected), quote(renewal_failure)) FROM auth_tokens`

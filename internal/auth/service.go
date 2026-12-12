@@ -479,22 +479,33 @@ func (s *Service) dispatchScoped(ctx context.Context, b AuthorizationBinding, re
 
 // Bind captures the currently stored authorization identity without renewing it.
 func (s *Service) Bind(ctx context.Context) (AuthorizationBinding, error) {
-	if !s.configured {
-		return AuthorizationBinding{}, ErrNotConfigured
-	}
+	var binding AuthorizationBinding
+	err := s.WithBinding(ctx, func(b AuthorizationBinding, err error) error {
+		binding = b
+		return err
+	})
+	return binding, err
+}
+
+// WithBinding holds the authorization authority stable while fn examines local
+// state. The callback must not call auth methods or perform provider I/O.
+func (s *Service) WithBinding(ctx context.Context, fn func(AuthorizationBinding, error) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.configured {
+		return fn(AuthorizationBinding{}, ErrNotConfigured)
+	}
 	if s.disconnected {
-		return AuthorizationBinding{}, ErrNoConnectedAccount
+		return fn(AuthorizationBinding{}, ErrNoConnectedAccount)
 	}
 	record, err := s.store.Load(ctx)
 	if err != nil {
-		return AuthorizationBinding{}, fmt.Errorf("auth: failed to bind authorization: %w", err)
+		return fn(AuthorizationBinding{}, fmt.Errorf("auth: failed to bind authorization: %w", err))
 	}
 	if record == nil {
-		return AuthorizationBinding{}, ErrNoConnectedAccount
+		return fn(AuthorizationBinding{}, ErrNoConnectedAccount)
 	}
-	return AuthorizationBinding{authorizationID: record.AuthorizationID}, nil
+	return fn(AuthorizationBinding{authorizationID: record.AuthorizationID}, nil)
 }
 
 // Resolve returns current credentials for b's identity, renewing them if needed.
