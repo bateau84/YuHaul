@@ -18,7 +18,7 @@ relationships:
 
 **Task sequence:**
 1. The guide opens at **Step 1 of 5: Before you start**. Yu, holding a clipboard, greets her. She reads the summary and presses **Agree and continue**. Focus moves to **Step 2 of 5: Create your Google project**.
-2. Personal mode is pre-chosen. She copies `scripts/setup-google.sh --project yuhaul-kqzd --url https://yuhaul.kari.example` and runs it. It opens Google's Personal-mode page. There she creates a Web application client, pastes the redirect address she copied from the step, downloads the file and presses **I have the file**.
+2. Personal mode is pre-chosen. She copies `scripts/setup-google.sh --project yuhaul-kqzd --url https://yuhaul.kari.example` and runs it. It opens Google's Personal-mode page. There she creates a Web application client, pastes the redirect address she copied from the step, downloads the file and presses **I have the file**. Step 3 opens even though step 2 is not yet done; she has not asserted that the client works. If she leaves here, on return she can reach step 3 again from step 2 or directly if that is the reported next step.
 3. She copies the file into `/data` and presses **Check the file**. *"⚠ The file doesn't list this installation's address."* It shows `https://yuhaul.kari.example/api/auth/callback` with **Copy**, and "The file lists: http://localhost:8080/api/auth/callback". She adds the address on Google's page, downloads the file again, replaces it and checks again: *"✓ YuHaul is using this client."* She closes the laptop.
 4. The next morning she opens YuHaul on her phone. The guide opens at **Step 4 of 5: Connect YouTube**; under **All steps**, steps 1–3 read "● DONE". She presses **Connect YouTube**, signs in at Google, keeps both boxes ticked and returns: *"✓ Connected as Kari’s Channel."*
 5. **Step 5:** **Load playlists from YouTube**, then *"✓ Loaded 12 playlists from YouTube."* and the note that the required steps are done.
@@ -34,7 +34,7 @@ relationships:
 - **Wrong account / Brand Account:** her channel belongs to a Brand Account and Google refuses. *"⚠ Google didn't let this account connect."* The Personal-mode paragraph names the creating-account rule and the Brand-Account possibility. **Use Testing mode instead** takes her to step 2 with Testing mode chosen, including its weekly reconnection warning.
 - **Google shows an error and never returns:** she comes back to the tab herself. The guide, still at step 4 with an attempt pending, says *"Google didn't send you back to YuHaul."* and lists the two common causes, with the exact address to add.
 - **YouTube's quota is used up at step 5:** Yu is out of fuel. *"YouTube's quota for today is used up, so the list can't be loaded now. Try again after the reset at 09:00. Nothing is lost."*
-- **Later, the client file is deleted:** Yu looks worried on every page: *"Setup needs you: YuHaul can't find its Google client file any more."* **Open step 3** opens the guide at the client file.
+- **Later, the client file is deleted while the client is active:** there is no promised immediate detection. On **Check the file**, the missing-file result appears and the current client remains in use; the setup notice offers **Open step 3**. If a different valid client is checked instead, `restart_required` explains that restarting uses it, while Yu stays Ready. Startup also revalidates. Effect-based prominence remains a question in guide §12; no new haul gate is assumed.
 - **She presses Haul Now with no route:** *"Haul with no routes?"* opens, with focus on **Add a route**.
 
 ## Derived from

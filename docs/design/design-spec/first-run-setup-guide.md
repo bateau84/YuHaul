@@ -21,7 +21,7 @@ relationships:
 
 **Status.** Accepted design direction, 2026-12-12; not implemented. The owner approved the departures-board style, Yu’s voice and the approximate 15-minute overall and 5-minute Google estimates. Terms and privacy wording remains subject to owner approval before release, not a blocker to unrelated build preparation.
 - **Realizes:** [BR-049](/docs/requirements/requirements/br-049-guided-first-run-setup.md) and [BR-050](/docs/requirements/requirements/br-050-installation-guide-and-setup-script.md).
-- **Follows:** ADR-049 and ARS-027, accepted on branch `docs/first-run-setup-arch` (`12af6c99a9f1848cbad59e8c8170f24151a37f3b`). The setup facts, step states, error codes and endpoints named here are ARS-027's.
+- **Follows:** ADR-049 and ARS-027, accepted on branch `docs/first-run-setup-arch` (`2ba23ca1dd9d3a19d3bbd5b903dffe3dfa53d8c1`). The setup facts, step states, error codes and endpoints named here are ARS-027's.
 - **Presentation:** the Depot Board redesign's tokens, components and vocabulary (§4) apply.
 - **Story and scenario:** [US-028](../user-stories/us-028-set-up-yuhaul-with-yu.md), [SC-015](../scenarios/sc-015-a-friend-installs-yuhaul.md).
 - **Mock-ups:** [first-run-setup-mockups/](first-run-setup-mockups/wizard-welcome-1280.html), with every key screen at 1280 and 360 px. Where they differ from this text, this text wins.
@@ -64,7 +64,7 @@ Kari, a friend of the owner, starts YuHaul on her own server with Docker and ope
 - **Address:** `/setup/{step}`. The steps are `terms`, `google_client`, `credentials`, `connection`, `playlists`, `route`, `lookback` and `schedule`, plus `/setup/done`. `/setup` opens the right step (below).
 - **The page title** follows the step: "Step 3 of 5: Client file — YuHaul setup", "Optional: Schedule — YuHaul setup" and "Setup is done — YuHaul".
 - **Before setup is complete** (`completed_at` null):
-  - every path except `/terms` and `/privacy` goes to `/setup/{next_step}`, with history replaced;
+  - ordinary app paths except `/terms` and `/privacy` go to `/setup/{next_step}`, with history replaced; an allowed setup-step address stays open under the guard in §3.2;
   - the app's navigation (top bar, bottom bar) isn't shown;
   - a minimal header shows the logo, "Setup", and **Install guide ↗** (BR-050's guide, new tab);
   - a footer shows: *"You can close this page at any time. Yu picks up where you left off."* and the **Terms** and **Privacy** links.
@@ -85,7 +85,8 @@ Kari, a friend of the owner, starts YuHaul on her own server with Docker and ope
 
 - Steps 2 and 3 become done together, when the client file is accepted. Step 2 is instructions; its fact is step 3's.
 - **Opening `/setup`:** before completion, it opens `next_step`. After completion, it opens the first step needing attention, or else step 1.
-- **Opening a later required step** whose earlier steps aren't done: the guide shows `next_step` instead, with no message, because the setup board says why.
+- **Opening a later required step:** normally show `next_step` if an earlier required step is not done. Exception: once terms are satisfied, step 3 is reachable via **I have the file** and directly at `/setup/credentials`, even while step 2 is not done. Step 3’s Check makes both steps done. Later steps remain guarded. Entering step 3 or pressing **I have the file** does not assert that Google is configured or record completion.
+- **Resume before the file is accepted:** if the server returns step 2, reopen its instructions and let **I have the file** reach step 3 again; if it returns step 3, open step 3. No browser-only progress is needed; the server file and completed facts remain. ARS-027 §4.1 calls `next_step` the first incomplete required step, but its example reports `credentials` while `google_client` is incomplete. The architect must reconcile this API inconsistency; this design works with either entry and does not change the API.
 
 ### 3.3 Moving between steps (the wizard buttons)
 
@@ -104,12 +105,12 @@ Every step ends with a button row: **‹ Back** on the left, then optionally **S
 
 - **Back** goes to the previous step. It never undoes anything. Step 1 has no Back.
 - **Forward button not yet available:** it stays focusable with `aria-disabled="true"`, described by "Available once {condition}." (for example "Available once the file check succeeds."). Pressing it puts that sentence under the button as plain text; nothing is announced as an error.
-- **The setup board's links:** done steps and the current step are links (jump back to look or redo). Later steps are text with "○ LATER", or "○ OPTIONAL" for the optional steps. Optional steps become links once step 5 is done.
+- **The setup board's links:** done steps and the current step are links. On step 3 before Check succeeds, step 2 remains a link marked "○ NOT DONE", not "DONE"; Back returns to its instructions. Other later steps are text with "○ LATER", or "○ OPTIONAL" for optional steps. Optional steps become links once step 5 is done.
 - **Optional steps:** they are offered once, right after step 5, in the same session (ARS-027 §4.1). Leaving then, or later, opens the Board, never the optional steps again. They stay reachable from Settings → Setup.
 
 ### 3.4 Leaving and resuming
 
-- **Nothing to save:** progress is the server's state, so closing the tab, restarting YuHaul or opening another browser loses nothing. The guide reopens at `next_step` with done steps marked (BR-049 AC7).
+- **Saved progress:** completed facts follow server state, so closing the tab, restarting YuHaul or opening another browser keeps them. The guide reopens at `next_step` with only actually completed steps marked done (BR-049 AC7); for an unaccepted file, see §3.2. Work on Google and an already placed server file are not represented as completed steps until the client is in use. Unsaved optional input is the exception below.
 - **Unsaved input on an optional step** (a half-written route) is lost on leaving. It is a fresh start, and the board shows that step as not done.
 - **Returning from Google** (Connect): before completion, `/setup?auth={code}` opens step 4 with the result (§5.4). After completion, the callback returns to `/settings?auth={code}`; Settings shows the same connection result and preserves access to the guide (ARS-027 §4.4).
 - **Haul Now before completion:** production hauls are refused (`409 setup_incomplete`). If another tab still shows an older page that asks for one, the refusal reads: *"Setup isn't finished, so no haul can start yet."* with **Finish setup ›** to `/setup`.
@@ -280,7 +281,7 @@ This is the agreement screen of the admin interface design (“Terms of Use, Pri
 Every message keeps the step's progress, never shows provider text, tokens or the secret, and offers the next action.
 - **Results that need action** use `role="alert"`, with focus staying on the pressed button.
 - **Success** uses `role="status"`.
-- **Yu** is Needs you while an error is shown. YouTube's quota used up is the exception: Yu is Out of fuel.
+- **Yu** is Needs you while an error is shown. YouTube's quota used up is the exception: Yu is Out of fuel. `restart_required` is a non-error notice: Yu stays Ready, with the active client and restart instruction shown (§6.1).
 
 ### 6.1 Step 3, the client file (`credentials.state` / `credentials.error`)
 
@@ -339,7 +340,7 @@ A new Settings section, **Setup** (`/settings#setup`), placed first, before YouT
   - "✓ Agreed, version {v}";
   - "✓ Client {client_id}" or "⚠ Needs attention: {short reason}";
   - "✓ Connected as {channel_title}", or the unknown/no-channel alternatives in §5.4, or "⚠ Needs attention: reconnect";
-  - "✓ {n} playlists, {when}" or "Not loaded: the saved list expired";
+  - "✓ {n} playlists, {when}" or "Playlist list not loaded. Load playlists from YouTube.";
   - "✓ {n} routes" / "No route";
   - "✓ {value}" / "Not set ({default})";
   - "✓ On: {times}" / "Off".
@@ -354,18 +355,17 @@ In the guide opened from Settings:
 
 ### 7.2 The attention notice
 
-When `attention` names a required step (ARS-027 §4.1), the interface says so, by step:
+Use live step status, not `attention` alone, for notices (ARS-027 §4.1). `attention` identifies a guide destination, not a redirect or run-admission decision. The agreement gate is separate and can return `403` instead of setup status.
 
-| `attention` | Where it shows | Words |
+| Situation | Where it shows | Words and meaning |
 |---|---|---|
-| `credentials` | **Yu's mood is Needs you** on every page, with a new reason (Depot Board §6.3), and the Settings → Setup row | Bubble: "Setup needs you: {reason}." **Open step 3** (`/setup/credentials`). Reasons: "YuHaul can't find its Google client file any more." (`no_file`, `file_missing`), "YuHaul's Google client file isn't usable any more." (`invalid`), "The Google client file changed. Restart YuHaul to use it." (`restart_required`) |
-| `connection` | The existing account Needs-you bubble ("YouTube isn't accepting my access. Can you reconnect me?" [Reconnect]) and the Settings → Setup row | unchanged |
-| `terms` | The agreement gate (policy changed) | unchanged |
-| `playlists` (the saved list expired after 30 days, ADR-039) | **Quietly:** the Settings → Setup row and the pickers' existing "Not loaded" line. No Needs you | "Not loaded: the saved list expired"; Settings links to step 5 to reload, and each picker retains its load/refresh action |
+| Missing or invalid credentials detected at startup or Check | The setup notice and Settings → Setup as ARS-027 §4.1 describes | “Setup needs you: {reason}.” **Open step 3**. For a missing file: “YuHaul can't find its Google client file.” For invalid: “YuHaul's Google client file isn't usable.” If Check reports `active: true`, add “YuHaul is still using the client it started with.” Do not imply active credentials were disabled or a haul is blocked. Board-wide prominence while active remains an architect/specifier question (§12). |
+| `restart_required` after Check | Step 3 and Settings → Setup; Yu stays Ready, no Board-wide Needs-you notice | “The client file changed. Restart YuHaul to use the new file. Until then YuHaul keeps using the client it started with.” |
+| Connection needs recovery | Existing account Needs-you bubble and Settings → Setup | Existing reconnect action. |
+| Terms | Existing agreement gate | Unchanged. |
+| Playlist list `not_loaded` | Quietly in Settings → Setup and each picker | “Playlist list not loaded. Load playlists from YouTube.” Settings links to step 5; each picker retains its load/refresh action. The state does not distinguish expiry from never loaded or another unavailable list; do not claim a cause. |
 
-**Order among Needs-you reasons:** account, then setup, then schedule, then errors. Only the first leads, as today.
-
-The expired playlist list is normal upkeep, not a fault, so it never makes Yu worried or forces a redirect. Hauls continue; Settings → Setup links to step 5 and each playlist picker offers its load/refresh action. BR-049 AC8 explicitly settles this quiet treatment (19efaf5).
+A file change or deletion is not observed continuously: the contract revalidates at startup or Check. Until then the displayed state can remain the last checked state; do not promise immediate notice. An unavailable playlist list is quiet, never causes a redirect or Board-wide Needs-you mood, and does not stop hauls or existing targets. A simultaneous real blocker still follows its own rules. Among Needs-you reasons the order remains account, setup, schedule, errors.
 
 ### 7.3 Haul Now with no route (BR-049 AC3)
 
@@ -441,17 +441,17 @@ On the Board, while `route.state = none`, Haul Now's confirmation becomes:
 
 **Unverified compatibility:** whether Personal mode works with a channel owned by a Brand Account remains untested (ARS-027 S14). Keep the honest uncertainty and the External/Testing fallback with its seven-day reconnection warning; update the words only after evidence resolves it.
 
-**Integration note for the architect and General:** ARS-027 §4.6 supplies an optional YouTube channel title, not an email; §4.4 returns OAuth callbacks to Settings after completion. Its general `attention` notice wording predates BR-049 AC8's quiet playlist-expiry amendment: reconcile the architecture wording with the accepted requirement without changing this quiet design. ARS-027 and ADR-049 live on `docs/first-run-setup-arch` at `12af6c9`, not this design branch. The route form and `/setup/{step}` require the corresponding accepted capabilities; implementation has not been validated here.
+**Integration note for the architect and General:** ARS-027 §4.6 supplies an optional YouTube channel title, not an email; §4.4 returns OAuth callbacks to Settings after completion. ARS-027 §4.1 now adopts BR-049's quiet playlist treatment. Its `next_step` example conflicts with its definition (§3.2), and its Board-wide missing/invalid credential notice is described as haul-stopping even though §3.4 retains an active client after a failed Check. Architect/specifier should reconcile exact `next_step` and effect-based prominence; do not infer an API change, monitoring, or additional haul gate from this design. ARS-027 and ADR-049 live on `docs/first-run-setup-arch` at `2ba23ca`, not this design branch. The route form and `/setup/{step}` require the corresponding accepted capabilities; implementation has not been validated here.
 
 ## 13. Checks for the implemented experience
 
 1. **Fresh install:** every path opens `/setup/terms`; `/terms` and `/privacy` stay reachable; Haul Now is refused with the §3.4 copy.
-2. **Resume:** after step 3, restart YuHaul and open a phone browser. The guide opens at step 4, with steps 1–3 "● DONE".
+2. **Resume:** before checking the file, reload or open another browser: step 2 or 3 may be the reported entry (§3.2), and step 3 is reachable and can Check without falsely marking step 2 done. After a successful Check, restart YuHaul and open a phone browser: the guide opens at step 4, with steps 1–3 "● DONE".
 3. **Each §6 code shows its own message and fix,** progress is kept, no secret or provider text appears, and focus stays on the pressed button.
 4. **Done out of band:** a file placed and checked from another tab, or env credentials, show step 3 done.
 5. **Keyboard:** each step change focuses the `h1`; the setup board links reach done steps; unavailable forward buttons are focusable and explain themselves.
 6. **Screen reader:** the board reads "02 Google project, current step, now"; results are announced once.
 7. **Layout:** at 360 and 320 px, no horizontal scroll and the redirect address wraps; at 1280 px, the two columns.
 8. **Both looks** (TV cart, Classic) with every prop, at every motion level; under Still nothing moves.
-9. **After completion:** removing the client file makes Yu Needs you with "Setup needs you: …" and **Open step 3**; disconnecting shows the existing Reconnect bubble; an expired playlist list shows only in Settings → Setup and the pickers, with reload available in both; no page redirects and hauls continue. Check connected, unknown-title and no-channel variants without showing an email.
+9. **After completion:** remove the client file while active; before Check or restart no immediate detection is promised. Check reports the missing file with active credentials still in use and the §7.2 notice; a changed file produces `restart_required` with Yu Ready. Disconnecting shows Reconnect. An unavailable playlist list shows neutral not-loaded copy only in Settings → Setup and pickers, with reload in both; no page redirects and hauls continue. Check connected, unknown-title and no-channel variants without showing an email.
 10. **Haul Now with no route** shows the §7.3 dialog with focus on **Add a route**.
