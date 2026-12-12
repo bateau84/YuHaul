@@ -23,7 +23,7 @@ timestamp: 2026-12-12T00:00:00Z
    Each step is complete exactly when its fact holds.
 5. **One completion mark: fresh install or established install.** The server writes `settings.setup_completed_at` the first time it observes all five required steps complete. At startup it also writes the mark for an existing install that has any production run, so the owner's install is never treated as fresh.
    - **No mark (fresh install):** the guide is forced (every page leads to it, AC7), and production runs are refused (`409 setup_incomplete`, AC3).
-   - **Mark present (established install):** the guide is reachable from Settings with live status (AC8). A required step that later fails is reported as the `attention` step and linked to; nothing is forced or blocked by setup.
+   - **Mark present (established install):** the guide is reachable from Settings with live status (AC8). The `attention` step is a destination for deliberate re-entry, not a general notice or gate. Haul-stopping lapses surface on the Board and in Settings under ARS-027 §4.1, including the existing agreement gate for a new unagreed policy. Saved playlist list expiry surfaces only in Settings → Setup and in pickers, with reload; it does not affect hauls. No lapse re-enables the first-run redirect or `setup_incomplete`; the affected feature's own restrictions still apply.
 6. **Scheduled hauls stay off on a fresh install.** Today `schedule_enabled` is off when absent, so nothing changes. The guide's optional schedule step, or Settings, turns it on.
 7. **Errors have codes.** Each failure in a step carries an enumerated code that the web turns into BR-049 AC9's messages. Google's own error pages cannot all be seen from YuHaul; ARS-027 §4.5 says which cases are told apart directly and which are explained when a sign-in does not come back.
 8. **The setup script** (BR-050) does three things:
@@ -69,7 +69,7 @@ The server builds its OAuth configuration once at startup from three environment
 | BR-049 AC3 | Run admission refuses `setup_incomplete` before the completion mark. The schedule defaults to off. The route count drives the warning before Haul Now. |
 | BR-049 AC4 | Satisfied elsewhere: the guide's content (designer). The architecture supplies the redirect URI, the scopes and the `client_user_mismatch` code. |
 | BR-049 AC5 | File as downloaded; strict validation; client ID and listed redirect URIs shown; secret never shown or logged; env installs complete. |
-| BR-049 AC6–AC8 | Derived steps, `next_step`, the completion mark, the `attention` step, and re-entry from Settings. |
+| BR-049 AC6–AC8 | Derived steps, `next_step`, the completion mark and deliberate re-entry from Settings. ARS-027 §4.1 separates Board-visible blockers from quiet playlist expiry; S16 checks both. |
 | BR-049 AC9 | Error codes (ARS-027 §4.5). |
 | [BR-050](../../requirements/requirements/br-050-installation-guide-and-setup-script.md) AC3–AC5 | Script contract (ARS-027 §5). AC1–AC2 (the guide's text) are satisfied elsewhere. |
 | [BR-001](../../requirements/requirements/br-001-secure-youtube-account-connection.md) AC4, AC11 | The secret is never displayed or logged. |

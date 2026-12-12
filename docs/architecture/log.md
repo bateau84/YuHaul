@@ -10,6 +10,8 @@ timestamp: 2026-12-11T00:00:00Z
 
 ## 2026-12-12
 
+**Post-setup attention aligned with BR-049 AC8 (`19efaf5`) and the owner-approved First-Run Setup Guide and SC-015 (`956b38d`).** [ARS-027 §4.1](spec/ars-027-first-run-setup-api.md#41-get-apisetup) keeps `attention` for deliberate guide re-entry and separates it from Board notices and admission. Playlist status follows ADR-039's existing freshness rule; expiry is shown only in Settings → Setup and the pickers, with explicit reload and no effect on hauls or navigation. Credential, connection and agreement blockers retain their established surfaces and rules. [ADR-049](decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md) reflects the distinction, and S16 describes the assembled conformance check.
+
 **ARS-027 checked against the first-run design (`94d61b8`).**
 
 - **Connected account name.** "Connected as {account}" needs a new field, because `GET /api/account` has no account identity and YuHaul's scopes include no e-mail. ARS-027 §4.6 adds the YouTube channel title: one `channels.list?mine=true` after connect and after each playlist load, kept in `settings` for at most 30 days, bound to the authorization and deleted on disconnect. It is served as `connection.account` and in `GET /api/account`. Test S15.

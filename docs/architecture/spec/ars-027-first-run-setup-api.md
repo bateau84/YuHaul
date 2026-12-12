@@ -10,7 +10,16 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 1. What the two sides agree on
 
-The server owns every setup fact and error code. The web shows them, asks for a re-check, and starts the existing actions (agree, connect, load playlists, save a route, lookback or schedule). Secrets never appear in a response.
+The server owns every setup fact and error code. The web shows them, asks for a re-check, and starts the existing actions (agree, connect, load playlists, save a route, lookback or schedule). Secrets never appear in a response. The completion mark records that setup finished once; live status tells the owner what needs attention now. For example, an expired playlist list still needs a reload, but the owner sees that only in Settings → Setup and the playlist pickers. The Board and hauls carry on normally.
+
+## Satisfies
+
+| Requirement | Realization and evidence |
+|---|---|
+| [BR-049 — Guided First-Run Setup](../../requirements/requirements/br-049-guided-first-run-setup.md) | §3 and §4 define the setup facts, file Check, admission, callback, re-entry and error contracts (AC1–AC3, AC5–AC9; S1–S12, S15–S16). The accepted First-Run Setup Guide owns the wizard presentation, Google routes (AC4) and repair copy. The BR-047 agreement gate stays with ARS-023. |
+| [BR-050 — Installation Guide and Setup Script](../../requirements/requirements/br-050-installation-guide-and-setup-script.md) AC3–AC5 | §5 defines script behavior (S13; S14 exercises the install path). The installation guide owns AC1–AC2. |
+
+## Example: checking the client file
 
 **Example.** A fresh Personal-mode install. The owner has agreed to the terms and saved the downloaded file, but not yet pressed Check. `GET /api/setup`:
 
@@ -100,7 +109,7 @@ The server owns every setup fact and error code. The web shows them, asks for a 
 | `google_client` | yes | `ok` when `credentials.state = ok`, else `not_done`. Carries `expected_redirect_uri` and `scopes` (from `auth.DefaultScopes()`) for BR-049 AC2's instructions. |
 | `credentials` | yes | `ok` (active and valid); `not_loaded` (a valid file, not yet active); `no_file`; `file_missing`; `ambiguous_files`; `invalid` (with `error` from §3.2/§3.3/§3.4); `restart_required`. Fields: `source` (`env`, `file`, `none`), `active`, `file` (`null` or `{name, expected_dir, ignored}`; base name only), `client_id`, `redirect_uris` (every URI the file or env lists), `error` (`null` or code). |
 | `connection` | yes | From `auth.Service.Status`: `not_configured`, `not_connected`, `connected`, or `reconnect_required` (any existing authorization state that needs the owner to reconnect, such as renewal refused with `invalid_grant`). Fields: `last_attempt` (`null` or `{code, at}`, §4.5), `attempt_pending` (an issued OAuth state not yet consumed and not expired), `account` (§4.6). |
-| `playlists` | yes | `loaded` when the `saved_playlist_list` row exists (ADR-039), else `not_loaded`. Fields: `count` (length of `playlists`), `error` (`null` or the last failed load's code, §4.5, cleared by a successful load). |
+| `playlists` | yes | `loaded` only when the saved playlist list is usable under ADR-039: it belongs to the current authorization and `now < fetched_at + 30 × 24 h` (UTC). Otherwise `not_loaded`, even if an expired row has not yet been deleted. A usable list with zero entries is still `loaded`. Fields: `count` (length of the usable list, or zero), `error` (`null` or the last failed load's code, §4.5, cleared by a successful load). Setup evaluation does not fetch from YouTube. |
 | `route` | no | `some` (`count` > 0 routes with `deleted_at IS NULL`) or `none`. |
 | `lookback` | no | `set` when the `settings` key `initial_upload_lookback` exists, else `not_set`. |
 | `schedule` | no | `on` when `schedule_enabled` is true and `schedule_status.state = on`; `off` when disabled; `problem` for any other `schedule_status.state` (ARS-025). |
@@ -110,13 +119,15 @@ Top-level fields:
 - `required_complete`: all five required steps are in their done state (`ok`, `ok`, `ok`, `connected`, `loaded`).
 - `completed_at`: the `settings` value `setup_completed_at`, or `null`. **Write rule:** whenever the server evaluates setup state (this endpoint or run admission, §4.3) with `required_complete` true and no mark, it inserts the mark (`now`, RFC 3339 UTC) idempotently (`INSERT … ON CONFLICT DO NOTHING`). The server also writes it at startup, before serving, when no mark exists and some `run` has `run_type IN ('scheduled','manual')`; the value is the earliest such `started_at`.
 - `next_step`: while `completed_at` is null, the first required step not done. After all five are done, the first optional step whose state is `none`, `not_set` or `off` (or `null` if none). The guide may offer it; it is not forced.
-- `attention`: when `completed_at` is set, the first required step not done, else `null` (BR-049 AC8).
+- `attention`: `null` before `completed_at` is set or when no required step needs attention. Otherwise identify the first required step not done, treating `google_client` (instructions) and its underlying `credentials` fact as one item pointing to `credentials` (step 3). This field identifies where to go **when deliberately opening the guide**; it is not a redirect, a Board-notice flag or a run-admission decision. Where agreement is pending, the server returns `403 agreement_required` instead of this object; the web uses ARS-023's agreement gate, not an `attention: terms` payload.
 
 **Web rules.**
 
 - **While `completed_at` is null** (a fresh install), every page leads to the guide at `next_step` (AC7). The terms and privacy pages stay reachable.
 - **When `required_complete` first becomes true,** the guide offers the optional steps in the same session, then closes to the Board. After a reload with `completed_at` set, the Board opens (AC8).
-- **Re-entry:** Settings opens the guide with live status at any time. `attention` drives a notice that links to that step.
+- **Re-entry after completion:** Settings → Setup shows live step status and links to the relevant step. Opening the guide does not redo a step. Neither `required_complete = false` nor a non-null `attention` forces ordinary navigation into the first-run wizard or reinstates `setup_incomplete`.
+- **A lapse that stops hauls** appears on the Board as well as in Settings → Setup, following the First-Run Setup Guide §7.2: for missing or invalid client credentials, use Yu's setup notice with a link to step 3; for a disconnected account or one needing reconnection, use the existing account notice and reconnect action for step 4. Use live step status for these notices, not `attention` as a generic notice flag; keep the design's existing priority for Yu's leading notice. The existing agreement gate surfaces a new unagreed policy version and keeps its own restrictions; the completion mark does not bypass it.
+- **Expired playlist list:** `steps.playlists.state = not_loaded` after completion. An expiry on its own yields `attention = playlists`, and only Settings → Setup (link to step 5 to reload) and every playlist picker's existing load/refresh line show the need to reload. Do not use this state for a Board-wide notice, a Needs-you mood, a Board or haul block, or a forced wizard redirect. Existing routes and their selected playlist targets keep working. A picker needs a usable list only to choose a playlist; use the existing explicit refresh action (§4.5) in both places. A simultaneous blocker still surfaces through its own rule.
 - **Before Haul Now,** while `route.state = none`, the guide and the Board warn that a haul without routes would finally reject every video it finds (AC3).
 
 ### 4.2 `POST /api/setup/client/check`
@@ -205,17 +216,25 @@ The existing playlist refresh endpoint (`POST /api/playlists/refresh`, ADR-039) 
 | S5 | **Encryption key:** missing or invalid gives its code and no activation. |
 | S6 | **No secret leaks:** for every fixture, no response or log contains the secret or any 8-character substring of it. |
 | S7 | **Steps:** each step's state follows its fact, including a step done outside the guide (lookback saved in Settings; route saved in the editor; env credentials). `next_step` and `attention` follow §4.1. |
-| S8 | **Completion mark:** written once when the required steps first complete (by GET or by run admission); backfilled at startup for a database with a production run (the owner's case: `completed_at` set, nothing forced, Haul Now allowed); never removed. After the mark, disconnecting gives `attention = connection`, with no forced guide and no run refusal. |
-| S9 | **Run gate:** on a fresh database, Haul Now, a queue retry and a due scheduled slot are refused (`409 setup_incomplete`; a scheduler WARN once per slot) before any row is written. A dry run is not refused. After the mark, all start normally. A fresh database's `schedule_enabled` is absent, so off. |
+| S8 | **Completion mark:** written once when the required steps first complete (by GET or by run admission); backfilled at startup for a database with a production run (the owner's case: `completed_at` set, nothing forced, Haul Now allowed when otherwise eligible); never removed. After the mark, with valid credentials, disconnecting gives `attention = connection`; no forced guide and no `setup_incomplete` refusal. The account's own rules still apply. |
+| S9 | **Run gate:** on a fresh database, Haul Now, a queue retry and a due scheduled slot are refused (`409 setup_incomplete`; a scheduler WARN once per slot) before any row is written. A dry run is not refused by this gate. After the mark, no path refuses `setup_incomplete`; other admission rules are unchanged. A fresh database's `schedule_enabled` is absent, so off. |
 | S10 | **Callback codes:** fake OAuth callbacks with `error=access_denied`, `error=client_user_mismatch`, a granted-scope set missing `youtube`, and success → `cancelled`, `account_not_allowed`, `scope_declined` (no token stored), `connected`. Each redirects to `/setup?auth=…` before the mark and to `/settings?auth=…` after it. `last_attempt` is set. |
 | S11 | **Playlist codes:** a fake YouTube returning `accessNotConfigured`, `SERVICE_DISABLED`, a quota refusal and a transport failure → `api_not_enabled`, `api_not_enabled`, `quota_exhausted`, `youtube_unreachable`. Success clears the code. |
 | S12 | **Concurrency:** 10 concurrent Checks on a valid file activate once (`-race`). |
 | S13 | **Script:** `shellcheck`-clean, against a stub `gcloud` on `PATH`: a new project; a rerun reporting everything already in place; project creation refused (exit 1, step named); API enable refused (exit 1); no `gcloud` or no login (exit 2); `--no-open` prints the Personal-mode link. No file is written and no secret is printed. |
 | S14 | **Manual Personal-mode run (recorded):** from an empty data folder: script, terms, file Check, connect, playlist load, then skip the optional steps. Record whether Personal mode's downloaded file is a `web` client. **Brand-Account check:** consent while choosing a channel owned by a Brand Account; record whether Google answers `client_user_mismatch` (and whether it redirects back with it), and whether `channels.list?mine=true` returns that channel. |
 | S15 | **Account name:** after a fake successful callback, the fake YouTube serves one `channels.list?mine=true` (one ledger row, no run). Then `connection.account.channel_title` and `GET /api/account` `account` hold the title. A failing `channels.list` still yields `connected`, with `account: null`. Zero items give `has_channel: false`. A different authorization does not show the old title; a row older than 30 days is deleted and not shown; disconnect deletes the row. The title appears in no log line. |
+| S16 | **Post-setup lapses (BR-049 AC8, First-Run Setup Guide §7):** in the assembled app with a current agreement, valid active credentials, a connected account and a route with a saved target, cross ADR-039's 30-day boundary before opening any picker. Verify `completed_at` is unchanged, `required_complete = false`, `steps.playlists.state = not_loaded` and `attention = playlists`; normal pages open without a wizard redirect or Board-wide notice or block, and otherwise eligible manual and scheduled hauls still deliver to the saved target. Verify Settings → Setup links to step 5 and every picker offers reload. Passive views spend no playlist quota; a successful explicit reload restores the loaded status. Contrast with missing/invalid credentials and account disconnect/reconnect-required: verify the corresponding Board and Settings affordances even when the list is also unavailable. With a new unagreed policy, verify `403 agreement_required` and the existing agreement UI and admission rules rather than a forced first-run flow. |
+
+**Readiness and evidence.** The AC8 routing and visibility contract above is ready for downstream planning; it does not change which actions or admission rules exist. Implemented conformance still requires the assembled API and web checks in S16 alongside the acceptance checks in the First-Run Setup Guide §13. The recorded Personal-mode run (S14) is still pending, including the Brand-Account check; retain the External/Testing fallback. Approval of the terms and privacy wording is required before release, not for unrelated build preparation.
 
 ## Derived from
 
 - [ADR-049 — First-Run Setup: Google Client File, In-Process Activation and Derived Wizard State](../decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md)
 - [BR-049 — Guided First-Run Setup](../../requirements/requirements/br-049-guided-first-run-setup.md)
 - [BR-050 — Installation Guide and Setup Script](../../requirements/requirements/br-050-installation-guide-and-setup-script.md)
+- [First-Run Setup Guide — Experience Design](../../design/design-spec/first-run-setup-guide.md) (§7, post-setup notice placement)
+
+## Depends on
+
+- [ADR-039 — Saved Playlist List With Explicit Refresh](../decisions/adr-039-saved-playlist-list-with-explicit-refresh.md) (authorization, freshness and explicit reload)

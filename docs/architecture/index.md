@@ -155,7 +155,7 @@ The overall design is **accepted for the amended scope** (2026-11-10), and the c
 - **Depends on:** the agreement gate (ARS-023) and ADR-050's same-origin rule.
 
 - [ADR-049 — First-Run Setup: Google Client File, In-Process Activation and Derived Wizard State](decisions/adr-049-first-run-setup-client-file-and-derived-wizard-state.md) — options, security exposure of each, precedence and migration, the owner's decision, findings.
-- [ARS-027 — First-Run Setup API, Google Client File Rules and Setup Script Scope](spec/ars-027-first-run-setup-api.md) — `GET /api/setup` steps and completion mark, Check, the production run gate, callback and playlist error codes, file discovery and validation, redirect selection, script scope, tests S1–S14.
+- [ARS-027 — First-Run Setup API, Google Client File Rules and Setup Script Scope](spec/ars-027-first-run-setup-api.md) — setup status and completion mark, post-setup notices and quiet playlist reload, client Check, the production run gate, callback and playlist error codes, file discovery and validation, redirect selection, script scope, and conformance checks.
 
 ## Duplicate continuation
 
