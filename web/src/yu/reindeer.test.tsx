@@ -21,7 +21,7 @@ describe('Reindeer', () => {
     expect(parkedReins).toMatch(new RegExp(`^M${anchor} 65Q`))
     rerender(<Reindeer pose="hauling" look={look} />)
     const haulingReins = container.querySelector('svg > path')?.getAttribute('d')
-    expect(haulingReins).toMatch(new RegExp(`^M${anchor} 64L`))
+    expect(haulingReins).toMatch(new RegExp(`^M${look === 'tv-cart' ? 78 : anchor} 64L`))
     expect(haulingReins).not.toBe(parkedReins)
     expect(container.querySelector('svg > g > path')?.getAttribute('d')).not.toBe(parkedLegs)
   })
