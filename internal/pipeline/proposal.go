@@ -22,6 +22,7 @@ import (
 	"github.com/bateau84/YuHaul/internal/config"
 	"github.com/bateau84/YuHaul/internal/router"
 	"github.com/bateau84/YuHaul/internal/state"
+	"github.com/bateau84/YuHaul/internal/store"
 )
 
 // ErrInvalidProposal marks a proposal rejected by input validation before any
@@ -111,21 +112,15 @@ func (p *Pipeline) tryIngestProposalRun(ctx context.Context, description string,
 		}
 	}
 
-	tx, err := p.db.BeginTx(ctx, nil)
-	if err != nil {
-		return fmt.Errorf("pipeline: begin proposal ingest: %w", err)
-	}
-	defer tx.Rollback()
-
 	// Reserve SQLite's single writer before taking any read snapshot. A
 	// deferred read-then-write transaction can otherwise fail its upgrade with
 	// SQLITE_BUSY_SNAPSHOT if finalization or another proposal commits between
-	// the identity lookup and our writes. This zero-row write changes no data
-	// but acquires the reservation using the connection's bounded busy timeout,
-	// while retaining *sql.Tx for all atomic anchors/mappings/snapshot/run work.
-	if _, err := tx.ExecContext(ctx, `UPDATE run SET id = id WHERE 0`); err != nil {
+	// the identity lookup and our writes. The wait honours ctx (ADR-046).
+	tx, _, err := store.BeginWriterTx(ctx, ctx, p.db, store.WriterWait{Op: "proposal_ingest", Logger: p.logger})
+	if err != nil {
 		return fmt.Errorf("pipeline: reserve proposal writer: %w", err)
 	}
+	defer tx.Rollback()
 
 	snapshot := config.Snapshot{
 		Routes:             make([]config.SnapshotRoute, 0, len(proposal.Routes)),

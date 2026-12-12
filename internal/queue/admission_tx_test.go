@@ -5,9 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/bateau84/YuHaul/internal/diag"
 	"github.com/bateau84/YuHaul/internal/store"
 )
 
@@ -53,11 +55,9 @@ func TestWithAdmissionTxHoldsTheWriterOnlyForTheScope(t *testing.T) {
 	entered, finish := make(chan struct{}), make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		// The bound must outlast store.BusyTimeout: the competing writer below
-		// currently waits out the busy timeout before honouring its 150 ms
-		// context (the admission-wait cancellation defect), and the scope's
-		// transaction must still be live when it is released.
-		done <- s.WithAdmissionTx(ctx, 30*time.Second, func(_ context.Context, tx *sql.Tx) error {
+		// The bound only has to outlast the competing writer's 150 ms wait,
+		// which now ends on its context (ADR-046), not at store.BusyTimeout.
+		done <- s.WithAdmissionTx(ctx, 2*time.Second, func(_ context.Context, tx *sql.Tx) error {
 			close(entered)
 			<-finish
 			return nil
@@ -66,10 +66,15 @@ func TestWithAdmissionTxHoldsTheWriterOnlyForTheScope(t *testing.T) {
 	<-entered
 	// Another writer cannot proceed while the scope holds the writer.
 	other, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
+	start := time.Now()
 	err := s.WithRetryTx(other, func(*sql.Tx) error { return nil })
+	waited := time.Since(start)
 	cancel()
 	if err == nil {
 		t.Fatal("a second writer ran inside the admission scope")
+	}
+	if waited > time.Second {
+		t.Fatalf("the competing writer waited %v; its 150 ms context was not honoured", waited)
 	}
 	close(finish)
 	if err := <-done; err != nil {
@@ -85,21 +90,34 @@ func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 	ctx := context.Background()
 	s := newSharedStore(t)
 
+	// ADR-046 Confirmation 1: holdWriter returns only once the writer is held,
+	// so the waiter is contended from its first attempt; the cancel fires
+	// 300 ms into that wait. A return before the cancel, or the old 5 s
+	// busy_timeout, fails.
 	t.Run("cancel while waiting for the writer", func(t *testing.T) {
 		release, holder := holdWriter(t, s)
-		reqCtx, cancel := context.WithCancel(ctx)
-		ran := false
-		errc := make(chan error, 1)
-		go func() {
-			errc <- s.WithAdmissionTx(reqCtx, 30*time.Second, func(context.Context, *sql.Tx) error { ran = true; return nil })
+		defer func() {
+			close(release)
+			if err := <-holder; err != nil {
+				t.Fatal(err)
+			}
 		}()
-		cancel()
-		if err := <-errc; !errors.Is(err, context.Canceled) || ran {
-			t.Fatalf("err=%v ran=%v, want a cancelled wait that never ran", err, ran)
+		reqCtx, cancel := context.WithCancel(ctx)
+		var cancelledAt atomic.Int64
+		timer := time.AfterFunc(300*time.Millisecond, func() { cancelledAt.Store(time.Now().UnixNano()); cancel() })
+		defer timer.Stop()
+		ran := false
+		start := time.Now()
+		err := s.WithAdmissionTx(reqCtx, 30*time.Second, func(context.Context, *sql.Tx) error { ran = true; return nil })
+		returned := time.Now()
+		if !errors.Is(err, context.Canceled) || errors.Is(err, ErrAdmissionWriterUnavailable) || ran {
+			t.Fatalf("err=%v ran=%v, want the request's cancellation and no admission", err, ran)
 		}
-		close(release)
-		if err := <-holder; err != nil {
-			t.Fatal(err)
+		if at := cancelledAt.Load(); at == 0 || returned.UnixNano() < at {
+			t.Fatalf("returned before the cancel (after %v)", returned.Sub(start))
+		}
+		if d := returned.Sub(start); d > 1500*time.Millisecond {
+			t.Fatalf("returned after %v, want within 1.5s", d)
 		}
 	})
 
@@ -118,13 +136,30 @@ func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 		}
 	})
 
+	// ADR-046 Confirmation 2: the 100 ms bound, not busy_timeout, ends the wait.
 	t.Run("a bounded wait runs out", func(t *testing.T) {
 		release, holder := holdWriter(t, s)
-		err := s.WithAdmissionTx(ctx, 100*time.Millisecond, func(context.Context, *sql.Tx) error { return nil })
+		start := time.Now()
+		err := s.WithAdmissionTx(ctx, 100*time.Millisecond, func(context.Context, *sql.Tx) error {
+			t.Error("fn ran without the writer")
+			return nil
+		})
+		elapsed := time.Since(start)
 		close(release)
-		<-holder
-		if err == nil {
-			t.Fatal("the wait for the writer was unbounded")
+		if herr := <-holder; herr != nil {
+			t.Fatal(herr)
+		}
+		if !errors.Is(err, ErrAdmissionWriterUnavailable) || !errors.Is(err, store.ErrWriterWaitBound) {
+			t.Fatalf("err=%v, want ErrAdmissionWriterUnavailable wrapping ErrWriterWaitBound", err)
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("a bound must stay distinguishable from a request deadline: %v", err)
+		}
+		if got := diag.Classify(err, "unknown", "unknown").SQLite; got != "SQLITE_BUSY" {
+			t.Fatalf("diag SQLite=%q, want SQLITE_BUSY (err=%v)", got, err)
+		}
+		if elapsed < 100*time.Millisecond || elapsed > 1500*time.Millisecond {
+			t.Fatalf("returned after %v, want between the bound (100ms) and 1.5s", elapsed)
 		}
 	})
 
@@ -137,4 +172,27 @@ func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// WithRetryTx passes one context as both the wait and the transaction context
+// (run_now, stop and finalization callers, often under a deadline). Reaching
+// that deadline while the writer is held is the caller's deadline, never a
+// writer-wait bound (ADR-046 bound-deadline rule).
+func TestWithRetryTxDeadlineWhileContendedIsDeadlineExceeded(t *testing.T) {
+	s := newSharedStore(t)
+	release, holder := holdWriter(t, s)
+	defer func() {
+		close(release)
+		if err := <-holder; err != nil {
+			t.Fatal(err)
+		}
+	}()
+	for i := range 20 {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+		err := s.WithRetryTx(ctx, func(*sql.Tx) error { t.Error("fn ran without the writer"); return nil })
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, store.ErrWriterWaitBound) {
+			t.Fatalf("run %d: err=%v, want DeadlineExceeded and not ErrWriterWaitBound", i, err)
+		}
+	}
 }

@@ -10,16 +10,17 @@ import (
 // TestHooks exposes the transaction-boundary hooks to external tests.
 type TestHooks struct {
 	BeforeCommit func(ReconcileStats) error
-	Begin        func(ctx context.Context, c *sql.Conn) error
-	Rollback     func(ctx context.Context, c *sql.Conn) error
-	Commit       func(ctx context.Context, c *sql.Conn) error
+	// BeforeBegin runs just before store.BeginImmediate starts the wait.
+	BeforeBegin func()
+	Rollback    func(ctx context.Context, c *sql.Conn) error
+	Commit      func(ctx context.Context, c *sql.Conn) error
 }
 
 // SetTestHooks installs hooks until the test ends. Tests that use it must not
 // run in parallel.
 func SetTestHooks(t testing.TB, h TestHooks) {
 	t.Helper()
-	hooks = testHooks{beforeCommit: h.BeforeCommit, begin: h.Begin, rollback: h.Rollback, commit: h.Commit}
+	hooks = testHooks{beforeCommit: h.BeforeCommit, beforeBegin: h.BeforeBegin, rollback: h.Rollback, commit: h.Commit}
 	t.Cleanup(func() { hooks = testHooks{} })
 }
 

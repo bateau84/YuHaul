@@ -1,18 +1,21 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"database/sql/driver"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"path"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	migrationsqlite "github.com/golang-migrate/migrate/v4/database/sqlite"
@@ -340,12 +343,15 @@ func TestSearchRecreateFailureRollsBack(t *testing.T) {
 // faultConnector wraps the real SQLite driver only at transaction control
 // statements; all schema and transaction work is performed by SQLite.
 type faultConnector struct {
-	dsn          string
-	cancel       context.CancelFunc
-	failRollback bool
-	failCommit   bool
-	closed       atomic.Int32
-	rollbacks    atomic.Int32
+	dsn               string
+	cancel            context.CancelFunc
+	failRollback      bool
+	failCommit        bool
+	failBeginAck      bool
+	failFirstRollback bool
+	rollbackDelay     time.Duration
+	closed            atomic.Int32
+	rollbacks         atomic.Int32
 }
 
 func (c *faultConnector) Connect(context.Context) (driver.Conn, error) {
@@ -370,12 +376,16 @@ func (c *faultConn) Close() error {
 
 func (c *faultConn) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
 	if query == "ROLLBACK" {
-		c.owner.rollbacks.Add(1)
-		if c.owner.failRollback {
+		n := c.owner.rollbacks.Add(1)
+		if c.owner.failRollback || (c.owner.failFirstRollback && n == 1) {
+			time.Sleep(c.owner.rollbackDelay)
 			return nil, errors.New("injected rollback failure")
 		}
 	}
 	result, err := c.Conn.(driver.ExecerContext).ExecContext(ctx, query, args)
+	if err == nil && query == "BEGIN IMMEDIATE" && c.owner.failBeginAck {
+		return nil, errors.New("injected lost begin acknowledgement")
+	}
 	if err == nil && query == "BEGIN IMMEDIATE" && c.owner.cancel != nil {
 		c.owner.cancel()
 	}
@@ -383,6 +393,66 @@ func (c *faultConn) ExecContext(ctx context.Context, query string, args []driver
 		return nil, errors.New("injected lost commit acknowledgement")
 	}
 	return result, err
+}
+
+func TestBeginImmediateBusyCleanupFailurePreservesBoundCause(t *testing.T) {
+	dsn := sqliteDSN(path.Join(t.TempDir(), "writer.db"))
+	holder, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Close()
+	searchExec(t, holder, "BEGIN IMMEDIATE")
+	defer searchExec(t, holder, "ROLLBACK")
+
+	fault := &faultConnector{dsn: dsn, failFirstRollback: true, rollbackDelay: 150 * time.Millisecond}
+	db := sql.OpenDB(fault)
+	db.SetMaxOpenConns(1)
+	defer db.Close()
+	var logs bytes.Buffer
+	_, _, err = BeginImmediate(context.Background(), db, WriterWait{
+		Op: "busy_cleanup", Bound: 50 * time.Millisecond,
+		Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+	})
+	var sqliteErr *modernsqlite.Error
+	if !errors.Is(err, ErrWriterWaitBound) || !errors.As(err, &sqliteErr) || sqliteErr.Code()&0xff != 5 {
+		t.Fatalf("expected bound wrapping SQLITE_BUSY, got %v", err)
+	}
+	if strings.Contains(err.Error(), "injected rollback failure") {
+		t.Fatalf("cleanup error leaked into outcome: %v", err)
+	}
+	if fault.rollbacks.Load() != 1 || fault.closed.Load() != 1 {
+		t.Fatalf("rollbacks=%d closes=%d; want one attempt and discard", fault.rollbacks.Load(), fault.closed.Load())
+	}
+	if s := logs.String(); !strings.Contains(s, "level=WARN") || !strings.Contains(s, "op=busy_cleanup") || !strings.Contains(s, "injected rollback failure") {
+		t.Fatalf("missing cleanup warning: %s", s)
+	}
+}
+
+func TestBeginImmediateFailedAttemptCleanup(t *testing.T) {
+	for _, failRollback := range []bool{false, true} {
+		t.Run(fmt.Sprintf("rollback_failure=%t", failRollback), func(t *testing.T) {
+			dsn := sqliteDSN(path.Join(t.TempDir(), "writer.db"))
+			fault := &faultConnector{dsn: dsn, failBeginAck: true, failFirstRollback: failRollback}
+			db := sql.OpenDB(fault)
+			db.SetMaxOpenConns(1)
+			defer db.Close()
+			var logs bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&logs, nil))
+			_, _, err := BeginImmediate(context.Background(), db, WriterWait{Op: "test_begin", Logger: logger})
+			if err == nil || !strings.Contains(err.Error(), "injected lost begin acknowledgement") || strings.Contains(err.Error(), "injected rollback failure") {
+				t.Fatalf("incorrect primary outcome: %v", err)
+			}
+			if got := fault.closed.Load(); (got > 0) != failRollback {
+				t.Errorf("physical connection closes=%d, want discard=%t", got, failRollback)
+			}
+			if got := logs.String(); strings.Contains(got, "injected rollback failure") != failRollback || (failRollback && (!strings.Contains(got, "level=WARN") || !strings.Contains(got, "op=test_begin"))) {
+				t.Errorf("unexpected cleanup log: %s", got)
+			}
+			// The next borrower must have no open transaction and can write.
+			searchExec(t, db, `BEGIN IMMEDIATE; CREATE TABLE probe (x); COMMIT;`)
+		})
+	}
 }
 
 func TestSearchRecreateTransactionCleanup(t *testing.T) {
@@ -426,8 +496,12 @@ func TestSearchRecreateTransactionCleanup(t *testing.T) {
 			if tc.cancel && !errors.Is(err, context.Canceled) {
 				t.Fatalf("expected cancellation, got %v", err)
 			}
-			if tc.failRollback && !strings.Contains(err.Error(), "injected rollback failure") {
-				t.Fatalf("rollback failure lost: %v", err)
+			// The cancel fires inside BEGIN IMMEDIATE, i.e. during
+			// store.BeginImmediate's acquisition. That cleanup is the
+			// helper's: its failure is logged, never joined, so the outcome
+			// stays a cancellation (ADR-046); the discard below still applies.
+			if tc.failRollback && strings.Contains(err.Error(), "injected rollback failure") {
+				t.Fatalf("acquisition cleanup failure relabelled the outcome: %v", err)
 			}
 			if errors.Is(err, sql.ErrConnDone) {
 				t.Fatalf("expected discard must not add a closed-connection error: %v", err)

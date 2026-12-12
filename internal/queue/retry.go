@@ -9,6 +9,7 @@ import (
 
 	"github.com/bateau84/YuHaul/internal/diag"
 	"github.com/bateau84/YuHaul/internal/state"
+	"github.com/bateau84/YuHaul/internal/store"
 )
 
 // ErrRetryOwnership signals conflicting or invalid durable owner evidence.
@@ -158,16 +159,13 @@ func (s *Store) ValidateRetryReceiptTx(ctx context.Context, tx *sql.Tx, receipt 
 // must not perform network work or call store methods that use a second DB
 // connection. An error (including a losing claim reported by fn) rolls back.
 func (s *Store) WithRetryTx(ctx context.Context, fn func(*sql.Tx) error) error {
-	tx, err := s.db.BeginTx(ctx, nil)
+	// The writer is taken before any arbitration reads (a deferred read
+	// transaction is insufficient); the wait honours ctx (ADR-046).
+	tx, _, err := store.BeginWriterTx(ctx, ctx, s.db, store.WriterWait{Op: "queue_retry"})
 	if err != nil {
-		return fmt.Errorf("begin retry transaction: %w", err)
-	}
-	defer tx.Rollback()
-	// A write, even with no matching rows, obtains SQLite's reserved writer lock
-	// before any arbitration reads (a deferred read transaction is insufficient).
-	if _, err := tx.ExecContext(ctx, `UPDATE run SET id = id WHERE id = -1`); err != nil {
 		return fmt.Errorf("lock retry writer: %w", err)
 	}
+	defer tx.Rollback()
 	if err := fn(tx); err != nil {
 		return err
 	}
@@ -204,26 +202,15 @@ func (s *Store) WithAdmissionTx(ctx context.Context, bound time.Duration, fn fun
 	}
 	txCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bound)
 	defer cancel()
-	stop := context.AfterFunc(ctx, cancel)
-	defer stop()
-	tx, err := s.db.BeginTx(txCtx, nil)
+	// ctx ends only the wait (ADR-046); txCtx owns the scope once held.
+	tx, _, err := store.BeginWriterTx(ctx, txCtx, s.db, store.WriterWait{Op: "queue_admission", Bound: bound})
 	if err != nil {
-		if cerr := ctx.Err(); cerr != nil {
-			return cerr
-		}
-		return fmt.Errorf("%w: begin admission transaction: %w", ErrAdmissionWriterUnavailable, diag.SQLiteBusy(err))
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(txCtx, `UPDATE run SET id = id WHERE id = -1`); err != nil {
 		if cerr := ctx.Err(); cerr != nil {
 			return cerr
 		}
 		return fmt.Errorf("%w: lock admission writer: %w", ErrAdmissionWriterUnavailable, diag.SQLiteBusy(err))
 	}
-	if !stop() {
-		// The request ended while waiting; the wait, not the writer scope, ends.
-		return ctx.Err()
-	}
+	defer tx.Rollback()
 	if err := fn(txCtx, tx); err != nil {
 		return err
 	}

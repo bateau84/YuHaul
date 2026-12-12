@@ -87,7 +87,10 @@ func TestProductionAuthority_RetentionDeadlineInterruptsThenResumes(t *testing.T
 	locked := make(chan struct{})
 	go func() {
 		defer close(locked)
-		time.Sleep(11 * time.Second)
+		// Outlast the detached retention retry (store.BusyTimeout, 5 s; the
+		// attempt under the expired context ends at once, ADR-046) but not
+		// the interruption write's own 5 s wait that starts after it.
+		time.Sleep(8 * time.Second)
 		_, _ = lockConn.ExecContext(context.Background(), `ROLLBACK`)
 		_ = lockConn.Close()
 	}()

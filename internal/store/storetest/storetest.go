@@ -21,6 +21,11 @@ func Open(t testing.TB) *sql.DB {
 		t.Fatalf("storetest: open database: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
+	// Every :memory: connection is a separate, empty database, so the pool
+	// must never open a second one. store.BeginWriterTx returns its connection
+	// asynchronously when the transaction ends (ADR-046); without this limit a
+	// statement right after Commit could open a new, schema-less connection.
+	db.SetMaxOpenConns(1)
 
 	if err := store.ApplyMigrations(db); err != nil {
 		t.Fatalf("storetest: apply migrations: %v", err)
