@@ -736,21 +736,30 @@ func writerWaits(t *testing.T, path string, stop <-chan struct{}) (maxWait <-cha
 }
 
 // R4f (ARS-020 §10.10, ADR-048): the reconcile is a paced write loop. Two
-// consecutive batches whose work takes 200 ms are each followed by a long gap,
+// consecutive slow batches are each followed by a long gap,
 // and the batch after the second is smaller (the median of the last 3 sizing
 // estimates is then over target). Every gap is at least MinWriteGap, and a
 // concurrent writer never gets SQLITE_BUSY at the 5 s busy_timeout. There is
 // no wall-clock bound on the writer's wait.
+//
+// The target is raised to 500 ms and the slow batches' work to 800 ms (over
+// 1.25 × target): on a loaded host, ordinary 5-row batches can exceed
+// 1.25 × the 60 ms default and pin the size at its minimum before the slow
+// batches, so "smaller after the second" could not be observed. The long-gap
+// rule does not depend on the target (a hold over OverLimitHold).
 func TestReconcileDoesNotStarveWriters(t *testing.T) {
 	setBatch(t, 5)
 	store.ResetWritePacerSizes()
 	t.Cleanup(store.ResetWritePacerSizes)
+	oldTarget := store.TargetWriteHold
+	store.TargetWriteHold = 500 * time.Millisecond
+	t.Cleanup(func() { store.TargetWriteHold = oldTarget })
 	ms, path := openIndexDB(t)
 	for i := 0; i < 600; i++ {
 		put(t, ms, fmt.Sprintf("v%04d", i), fmt.Sprintf("Video number %d with some words", i), nil)
 	}
 
-	const slow1, slow2 = 3, 4 // 0-based batches whose work takes 200 ms
+	const slow1, slow2 = 3, 4 // 0-based batches whose work takes 800 ms
 	var begins, commitEnds []time.Time
 	var sizes []int
 	metadata.SetTestHooks(t, metadata.TestHooks{
@@ -762,7 +771,7 @@ func TestReconcileDoesNotStarveWriters(t *testing.T) {
 		BeforeCommit: func(b metadata.ReconcileStats) error {
 			sizes = append(sizes, b.Added+b.Purged+b.OrphansRemoved)
 			if n := len(sizes) - 1; n == slow1 || n == slow2 {
-				time.Sleep(200 * time.Millisecond)
+				time.Sleep(800 * time.Millisecond)
 			}
 			return nil
 		},
