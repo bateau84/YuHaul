@@ -88,6 +88,7 @@ describe('outfit and sky layers (design §6.4, §6.5)', () => {
     setYuPrefs({ seasonalOutfits })
     renderStage(<YuStage mood="ready" />)
     expect(stage().querySelector('[data-santa-reindeer]') !== null).toBe(expected)
+    expect(stage().classList.contains('yu-stage--santa')).toBe(expected)
     if (expected) {
       expect(stage().querySelector('svg.yu')).toHaveAttribute('data-outfit', 'santa')
       expect(stage().querySelector('[data-extra="tree"]')).not.toBeNull()

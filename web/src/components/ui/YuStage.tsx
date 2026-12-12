@@ -122,7 +122,7 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
 
   return (
     <section
-      className={`yu-stage${hasSetPiece ? ' yu-stage--slot' : ''}`}
+      className={`yu-stage${hasSetPiece ? ' yu-stage--slot' : ''}${stageOutfit === 'santa' ? ' yu-stage--santa' : ''}`}
       style={stageZoneVars}
       aria-label={label}
       data-motion={motion}

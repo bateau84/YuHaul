@@ -214,9 +214,9 @@
   --yu-slot-gap: var(--yu-slot-gap-desktop);
   --yu-talk-margin: var(--yu-talk-margin-desktop);
 }
-.yu-stage__pair { display: flex; align-items: flex-end; flex-shrink: 0; }
+.yu-stage__pair { position: relative; display: flex; align-items: flex-end; flex-shrink: 0; }
 .yu-stage__yu { position: relative; flex-shrink: 0; line-height: 0; }
-.yu-stage__reindeer { width: 80px; flex-shrink: 0; line-height: 0; }
+.yu-stage__reindeer { width: calc(80px * 116 / 92); margin-left: calc(-80px * 24 / 92); flex-shrink: 0; line-height: 0; }
 .yu-stage__reindeer svg { display: block; width: 100%; height: auto; }
 .yu-stage__talk {
   position: relative;
@@ -300,7 +300,7 @@
   /* Lively on phones: about 8 particles of a kind. */
   .yu-particle--extra, .yu-ambient--extra { display: none; }
   .yu-stage__yu svg { width: 72px; height: auto; }
-  .yu-stage__reindeer { width: 48px; }
+  .yu-stage__reindeer { width: calc(48px * 116 / 92); margin-left: calc(-48px * 24 / 92); }
   /* About 96 px high (§7): compact label and bubble on phones. */
   .yu-stage__talk { gap: 4px; }
   .yu-stage__label { font-size: 0.75rem; padding: 3px 8px; }
@@ -321,6 +321,17 @@
   /* While a set piece stands in the slot, the bubbles keep clear of it,
      however long they wrap; the label row (at the top) keeps only Pause's room. */
   .yu-stage--slot .yu-stage__bubbles { padding-right: var(--yu-talk-margin); }
+}
+
+/* On phone Santa stages the message gets the full row, and the illustration
+   has its own ground-level row instead of squeezing the message beside it. */
+@media (max-width: 1023px) {
+  .yu-stage--santa { flex-direction: column-reverse; align-items: stretch; }
+  .yu-stage--santa .yu-stage__talk { flex: none; }
+  .yu-stage--santa .yu-stage__pair { align-self: flex-start; }
+  .yu-stage--santa.yu-stage--slot .yu-stage__bubbles { padding-right: 0; }
+  .yu-stage--santa .yu-stage__top:has(.yu-stage__pause) { padding-right: 64px; }
+  .yu-stage--santa .yu-celestial { top: 6px; right: 44px; left: auto; }
 }
 
 @media (min-width: 1024px) {
