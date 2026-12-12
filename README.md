@@ -61,7 +61,7 @@ The full tour is in the [user guide](docs/user-docs/user-guide.md).
 YuHaul is one container: the web interface and API on one port, and a SQLite database on a persistent volume. Kubernetes is the supported target.
 
 1. Use a public release image, `ghcr.io/bateau84/yuhaul:<version>` (for example `ghcr.io/bateau84/yuhaul:v1.8.2`; no registry login needed), or build your own with `docker build -t yuhaul:latest .`.
-2. Create a Google OAuth client for the YouTube Data API with the redirect URL `https://<your-host>/api/auth/callback`, and a 32-byte encryption key.
+2. Follow the [installation and Google setup guide](docs/user-docs/installation.md) to create a Google OAuth client and a 32-byte encryption key.
 3. Fill in `k8s/secret.example.yaml` as `k8s/secret.yaml`, create the BasicAuth secret, replace the example host with yours, and apply the manifests in the order given in the [deployment guide](docs/user-docs/deployment.md). Keep your own image and namespace in your copies.
 4. Open YuHaul, connect your YouTube account in **Settings**, press **Load playlists from YouTube** once, and create your first route.
 
@@ -74,6 +74,7 @@ YuHaul has no login of its own. Put it behind the included Traefik BasicAuth and
 | Question | Where |
 |---|---|
 | How do I use the Board, routes, hauls and Insights? What do Yu's moods mean? | [User guide](docs/user-docs/user-guide.md) |
+| How do I set up Google access and install without a source checkout? | [Installation and Google setup](docs/user-docs/installation.md) |
 | How do I deploy, expose and secure YuHaul? | [Deploying YuHaul](docs/user-docs/deployment.md) |
 | What must I do before upgrading to a release? | [Upgrade notes](docs/user-docs/upgrade-notes.md) |
 | What is YuHaul meant to do, and why? | [Product anchor](docs/anchors/youtube-discovery-routing.md), [requirements](docs/requirements/index.md) |

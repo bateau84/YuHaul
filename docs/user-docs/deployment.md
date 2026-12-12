@@ -74,9 +74,23 @@ change at least:
 
 3. Create the OAuth secret from `k8s/secret.example.yaml`:
 
+   For a new file, create a copy without overwriting an existing file, then
+   restrict its permissions before entering credentials (run from the extracted
+   release directory):
+
    ```bash
-   cp k8s/secret.example.yaml k8s/secret.yaml
-   # Edit k8s/secret.yaml and replace every CHANGEME value.
+   (umask 077; set -C; cat k8s/secret.example.yaml > k8s/secret.yaml) &&
+     chmod 600 k8s/secret.yaml
+   ```
+
+   If the destination already exists, the command fails without replacing it.
+   Preserve its contents; ensure you own it and restrict it with
+   `chmod 600 k8s/secret.yaml` before editing. For either a new or an existing
+   file, do not enter credentials unless permission restriction succeeded.
+   Check any inherited ACLs and directory access too. Edit the protected file, replace every CHANGEME, and
+   set `metadata.namespace` to the Deployment's namespace before applying it:
+
+   ```bash
    kubectl apply -f k8s/secret.yaml
    ```
 
@@ -553,6 +567,8 @@ YuHaul refuses a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) that 
 
 ## OAuth callback hostname and client-secret provisioning
 
+For project creation, Google consent and client setup without a source checkout, see [Installation and Google setup](installation.md).
+
 The YouTube OAuth2 flow requires a registered redirect URI. The value of
 `YUHAUL_OAUTH_REDIRECT_URL` must match one of the **Authorized redirect URIs**
 configured in the Google Cloud Console exactly, including scheme, hostname, and
@@ -564,23 +580,48 @@ For the Kubernetes ingress hostname `<your-host>`, set:
 https://${YUHAUL_HOST}/api/auth/callback
 ```
 
-Provision the client secret by editing `k8s/secret.example.yaml` (copied to
-`k8s/secret.yaml`) and applying it with `kubectl apply`. The secret is mounted
+Provision the client secret by editing the protected `k8s/secret.yaml` copy
+and applying it with `kubectl apply`. The secret is provided
 into the container as environment variables, never logged, and used only to
 exchange the authorization code for an access token during the OAuth flow.
 
+If you correct a callback mismatch after deployment, update the authorized URI
+in Google and `redirect-url` in your protected Secret file. Confirm its
+`metadata.namespace` is the namespace containing Deployment `yuhaul`; the
+released manifests use `default`. Apply the file, then restart the Deployment:
+Secret-backed environment variables do not change in an existing container.
+For the default namespace (replace `default` if you changed it):
+
+```bash
+kubectl -n default apply -f k8s/secret.yaml &&
+  kubectl -n default rollout restart deployment/yuhaul &&
+  kubectl -n default rollout status deployment/yuhaul
+```
+
+If any command fails, resolve that failure and repeat the sequence; retry the
+connection in Settings only after the entire sequence succeeds.
+The `Recreate` rollout causes brief downtime. Do not replace the encryption
+key when correcting the callback.
+
 ## Docker run (without Kubernetes)
+
+The following uses the public v1.17.0 release image; no source checkout or
+build is needed. Set the environment variables from your protected values
+first, including `YUHAUL_HOST`. This local-only example has no authentication
+or TLS. It binds to loopback; only use it on a trusted host. For remote access,
+provide authentication and trusted HTTPS through a separately configured
+proxy before exposure. Do not publish the container directly to the network.
 
 ```bash
 docker run -d \
   --name yuhaul \
-  -p 8080:8080 \
+  -p 127.0.0.1:8080:8080 \
   -v yuhaul-data:/data \
   -e YUHAUL_OAUTH_CLIENT_ID \
   -e YUHAUL_OAUTH_CLIENT_SECRET \
   -e YUHAUL_OAUTH_REDIRECT_URL=https://${YUHAUL_HOST}/api/auth/callback \
   -e YUHAUL_ENCRYPTION_KEY \
-  yuhaul:latest
+  ghcr.io/bateau84/yuhaul:v1.17.0
 ```
 
 The SPA is built into the container image during `docker build`; no external
@@ -595,7 +636,7 @@ does not change mounted-data ownership. Kubernetes uses the existing
 driver must support that volume permission contract. Image ownership does not
 override a mounted PVC's permissions.
 
-Repeat the release image smoke check locally after building:
+If you have a source checkout and build your own image, repeat the release image smoke check locally after building:
 
 ```sh
 docker build -t yuhaul-smoke:verify .
