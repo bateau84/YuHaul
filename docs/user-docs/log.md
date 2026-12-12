@@ -10,6 +10,8 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+- **Installation and deployment integration:** Preserved private no-overwrite Secret creation, callback recovery and the Docker example while updating installation links for the optional gateway deployment guide.
+
 - **Installation and Google setup:** Clarified private Secret creation, callback correction and the local-only release-image Docker example. Added the [installation guide](/docs/user-docs/installation.md) for the released v1.17.0 deployment, and linked it from the deployment guide and README.
 
 - **Santa stage:** [Using YuHaul](/docs/user-docs/user-guide.md) describes the December 24–25 stage, its phone layout and the unchanged Christmas postcard outfit.

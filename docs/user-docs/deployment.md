@@ -59,17 +59,25 @@ reset the image or create resources in `default`.
    Build arguments `VERSION`, `COMMIT`, and `BUILT_AT` supply the identity
    returned by `/api/version`.
 
-2. **Create the YouTube credentials Secret.** Copy
-   `k8s/secret.example.yaml` to a private location outside the repository,
-   restrict its file permissions, and replace all values, including the
-   redirect URL. Generate the 32-byte encryption key with
-   `openssl rand -base64 32`. Register exactly the same redirect URL in
-   Google Cloud. Apply the private file with `kubectl apply -f YOUR-SECRET-FILE`
-   and remove your temporary copy securely according to your environment's
-   secret-handling policy. Do not commit or print it. Kubernetes Secret
-   base64 encoding is not encryption; restrict Secret access and configure
-   encryption at rest as appropriate. Preserve the encryption key safely for
-   recovery: changing or losing it can make stored credentials unreadable.
+2. **Create the YouTube credentials Secret.** For Google setup and the
+   credential values, follow [Installation and Google setup](installation.md).
+   From the extracted release directory, create a private copy without
+   overwriting an existing file:
+
+   ```bash
+   (umask 077; set -C; cat k8s/secret.example.yaml > k8s/secret.yaml) &&
+     chmod 600 k8s/secret.yaml
+   ```
+
+   If it already exists, preserve its contents, ensure you own it and run
+   `chmod 600 k8s/secret.yaml`. Do not enter credentials unless permission
+   restriction succeeded; check inherited ACLs and directory access too.
+   Replace all values and set `metadata.namespace` to the Deployment's
+   namespace, then apply it with `kubectl apply -f k8s/secret.yaml`. Register
+   the exact same redirect URL in Google. Do not commit or print the file.
+   Kubernetes Secret base64 encoding is not encryption; restrict Secret
+   access and configure encryption at rest as appropriate. Preserve the
+   encryption key safely: losing or changing it can make credentials unreadable.
 
 3. **Start the application without a public route.** Apply your edited copies
    of `k8s/pvc.yaml`, `k8s/deployment.yaml`, and `k8s/service.yaml`, in that
@@ -248,16 +256,88 @@ browser cross-origin mutations are refused; requests with neither `Origin`
 nor `Sec-Fetch-Site` pass this check. This guard is not login and does not
 replace the gateway. See [ADR-050](../architecture/decisions/adr-050-same-origin-rule-for-state-changing-requests.md).
 
-## Container-only use
+## OAuth callback hostname and client-secret provisioning
 
-The image includes the built web interface. A container can be run without
-Kubernetes, but a direct published port has no login or TLS. Bind it only to
-loopback for operator troubleshooting, or put an independently configured
-login and trusted HTTPS gateway in front of it before any non-local access.
-Persist `/data`, provide the four OAuth/encryption environment variables
-above, and observe the single-writer and backup rules. For a local image
-smoke check, `sh scripts/smoke-image.sh IMAGE` exercises fresh volumes and
-restart; it does not verify Kubernetes storage or a protected ingress.
+For project creation, Google consent and client setup without a source checkout, see [Installation and Google setup](installation.md).
+
+The YouTube OAuth2 flow requires a registered redirect URI. The value of
+`YUHAUL_OAUTH_REDIRECT_URL` must match one of the **Authorized redirect URIs**
+configured in the Google Cloud Console exactly, including scheme, hostname, and
+path. The application exposes the callback handler at `/api/auth/callback`.
+
+For the Kubernetes ingress hostname `<your-host>`, set:
+
+```text
+https://${YUHAUL_HOST}/api/auth/callback
+```
+
+Provision the client secret by editing the protected `k8s/secret.yaml` copy
+and applying it with `kubectl apply`. The secret is provided
+into the container as environment variables, never logged, and used only to
+exchange the authorization code for an access token during the OAuth flow.
+
+If you correct a callback mismatch after deployment, update the authorized URI
+in Google and `redirect-url` in your protected Secret file. Confirm its
+`metadata.namespace` is the namespace containing Deployment `yuhaul`; the
+released manifests use `default`. Apply the file, then restart the Deployment:
+Secret-backed environment variables do not change in an existing container.
+For the default namespace (replace `default` if you changed it):
+
+```bash
+kubectl -n default apply -f k8s/secret.yaml &&
+  kubectl -n default rollout restart deployment/yuhaul &&
+  kubectl -n default rollout status deployment/yuhaul
+```
+
+If any command fails, resolve that failure and repeat the sequence; retry the
+connection in Settings only after the entire sequence succeeds.
+The `Recreate` rollout causes brief downtime. Do not replace the encryption
+key when correcting the callback.
+
+## Docker run (without Kubernetes)
+
+The following uses the public v1.17.0 release image; no source checkout or
+build is needed. Set the environment variables from your protected values
+first, including `YUHAUL_HOST`. This local-only example has no authentication
+or TLS. It binds to loopback; only use it on a trusted host. For remote access,
+provide authentication and trusted HTTPS through a separately configured
+proxy before exposure. Do not publish the container directly to the network.
+
+```bash
+docker run -d \
+  --name yuhaul \
+  -p 127.0.0.1:8080:8080 \
+  -v yuhaul-data:/data \
+  -e YUHAUL_OAUTH_CLIENT_ID \
+  -e YUHAUL_OAUTH_CLIENT_SECRET \
+  -e YUHAUL_OAUTH_REDIRECT_URL=https://${YUHAUL_HOST}/api/auth/callback \
+  -e YUHAUL_ENCRYPTION_KEY \
+  ghcr.io/bateau84/yuhaul:v1.17.0
+```
+
+The SPA is built into the container image during `docker build`; no external
+volume for static assets is required.
+
+The image runs as UID 1000 and owns its `/data` directory, so new Docker named
+or anonymous volumes can initialize the default `/data/yuhaul.db` without root.
+Existing volumes and bind mounts must already permit UID 1000 to write the
+database directory and files (including SQLite WAL/shm files); the entrypoint
+does not change mounted-data ownership. Kubernetes uses the existing
+`runAsUser`, `runAsGroup`, and `fsGroup: 1000` deployment settings; the storage
+driver must support that volume permission contract. Image ownership does not
+override a mounted PVC's permissions.
+
+If you have a source checkout and build your own image, repeat the release image smoke check locally after building:
+
+```sh
+docker build -t yuhaul-smoke:verify .
+sh scripts/smoke-image.sh yuhaul-smoke:verify
+# For Podman: CONTAINER_RUNTIME=podman sh scripts/smoke-image.sh IMAGE
+```
+
+The check runs the unchanged default entrypoint/CMD, verifies UID 1000, database
+creation, API/SPA readiness, fresh anonymous/named volumes and database restart,
+then removes its containers and volumes. It does not verify a Kubernetes PVC.
 
 ## Releases and published images
 
