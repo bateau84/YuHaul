@@ -173,3 +173,26 @@ func TestWithAdmissionTxCancelEndsOnlyTheWait(t *testing.T) {
 		}
 	})
 }
+
+// WithRetryTx passes one context as both the wait and the transaction context
+// (run_now, stop and finalization callers, often under a deadline). Reaching
+// that deadline while the writer is held is the caller's deadline, never a
+// writer-wait bound (ADR-046 bound-deadline rule).
+func TestWithRetryTxDeadlineWhileContendedIsDeadlineExceeded(t *testing.T) {
+	s := newSharedStore(t)
+	release, holder := holdWriter(t, s)
+	defer func() {
+		close(release)
+		if err := <-holder; err != nil {
+			t.Fatal(err)
+		}
+	}()
+	for i := range 20 {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+		err := s.WithRetryTx(ctx, func(*sql.Tx) error { t.Error("fn ran without the writer"); return nil })
+		cancel()
+		if !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, store.ErrWriterWaitBound) {
+			t.Fatalf("run %d: err=%v, want DeadlineExceeded and not ErrWriterWaitBound", i, err)
+		}
+	}
+}

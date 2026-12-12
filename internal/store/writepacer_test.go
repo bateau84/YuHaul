@@ -10,9 +10,9 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// busyDelays is SQLite's busy-handler back-off as modernc v1.58.0 builds it,
-// which ADR-046's helper copies: these pauses, then 100 ms each. When
-// ADR-046's table is merged, derive the offsets from it instead.
+// busyDelays is SQLite's busy-handler back-off as modernc v1.58.0 builds it:
+// these pauses, then 100 ms each. ADR-046's helper uses the same schedule;
+// TestWritePacerBusyDelaysEqualWriterPauses asserts that the two are equal.
 var busyDelays = []time.Duration{1, 2, 5, 10, 15, 20, 25, 25, 25, 50, 50}
 
 // tryOffsets returns a waiter's try times relative to its first try, up to

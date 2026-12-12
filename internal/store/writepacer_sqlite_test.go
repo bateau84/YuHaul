@@ -126,9 +126,41 @@ func waitOnce(ctx context.Context, db *sql.DB, started time.Time, arrive time.Du
 	return waited, err
 }
 
+// waitFunc measures one waiter arriving at started+arrive.
+type waitFunc func(ctx context.Context, db *sql.DB, started time.Time, arrive time.Duration) (time.Duration, error)
+
+// helperWaiters are ADR-046's helper as the waiter (ADR-048: the overshoot
+// margin is thin, so R4c also runs with the helper's own back-off).
+var helperWaiters = map[string]waitFunc{
+	"BeginImmediate": func(ctx context.Context, db *sql.DB, started time.Time, arrive time.Duration) (time.Duration, error) {
+		time.Sleep(time.Until(started.Add(arrive)))
+		conn, waited, err := store.BeginImmediate(ctx, db, store.WriterWait{Op: "r4c"})
+		if err != nil {
+			return waited, err
+		}
+		defer conn.Close()
+		_, err = conn.ExecContext(ctx, "COMMIT")
+		return waited, err
+	},
+	"BeginWriterTx": func(ctx context.Context, db *sql.DB, started time.Time, arrive time.Duration) (time.Duration, error) {
+		time.Sleep(time.Until(started.Add(arrive)))
+		tx, waited, err := store.BeginWriterTx(ctx, ctx, db, store.WriterWait{Op: "r4c"})
+		if err != nil {
+			return waited, err
+		}
+		return waited, tx.Commit()
+	},
+}
+
 // phaseRun runs holders and one waiter that arrives arrive after the first
 // holder's first BEGIN; holders stop once the waiter has finished.
 func phaseRun(t *testing.T, rig lockRig, arrive time.Duration, holders ...*holder) (time.Duration, error) {
+	t.Helper()
+	return phaseRunWith(t, rig, waitOnce, arrive, holders...)
+}
+
+// phaseRunWith is phaseRun with the given waiter.
+func phaseRunWith(t *testing.T, rig lockRig, wait waitFunc, arrive time.Duration, holders ...*holder) (time.Duration, error) {
 	t.Helper()
 	store.ResetWritePacerSizes()
 	ctx := context.Background()
@@ -143,7 +175,7 @@ func phaseRun(t *testing.T, rig lockRig, arrive time.Duration, holders ...*holde
 		}
 		go func() { defer wg.Done(); h.run(ctx, rig.holders, s, stop) }()
 	}
-	waited, err := waitOnce(ctx, rig.waiter, <-started, arrive)
+	waited, err := wait(ctx, rig.waiter, <-started, arrive)
 	close(stop)
 	wg.Wait()
 	for _, h := range holders {
@@ -166,7 +198,8 @@ func phases(n int, cycle time.Duration) []time.Duration {
 // phase; one caused by a descheduled goroutine on a loaded host does not.
 const attempts = 3
 
-// R4c: paced holders serve a waiter at every arrival phase.
+// R4c: paced holders serve a waiter at every arrival phase, whether it waits
+// in SQLite's busy handler or in ADR-046's helper.
 func TestR4cPacedHolderServesEveryPhase(t *testing.T) {
 	ms := time.Millisecond
 	cases := []struct {
@@ -185,22 +218,32 @@ func TestR4cPacedHolderServesEveryPhase(t *testing.T) {
 		}, []time.Duration{20 * ms}, time.Second},
 		{"steady 170 ms holds", func(int) time.Duration { return 170 * ms }, phases(20, 280*ms), time.Second},
 	}
+	waiters := []struct {
+		name string
+		wait waitFunc
+	}{
+		{"SQLite busy handler", waitOnce},
+		{"ADR-046 BeginImmediate", helperWaiters["BeginImmediate"]},
+		{"ADR-046 BeginWriterTx", helperWaiters["BeginWriterTx"]},
+	}
 	rig := newLockRig(t)
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			for i, at := range tc.arrive {
-				var waited time.Duration
-				var err error
-				for range attempts {
-					waited, err = phaseRun(t, rig, at, &holder{holds: tc.holds, paced: true, key: "r4c"})
-					if err == nil && waited <= tc.bound {
-						break
+	for _, w := range waiters {
+		for _, tc := range cases {
+			t.Run(w.name+"/"+tc.name, func(t *testing.T) {
+				for i, at := range tc.arrive {
+					var waited time.Duration
+					var err error
+					for range attempts {
+						waited, err = phaseRunWith(t, rig, w.wait, at, &holder{holds: tc.holds, paced: true, key: "r4c"})
+						if err == nil && waited <= tc.bound {
+							break
+						}
 					}
+					require.NoError(t, err, "phase %d (%v)", i, at)
+					assert.LessOrEqual(t, waited, tc.bound, "phase %d (%v): waiter served in time", i, at)
 				}
-				require.NoError(t, err, "phase %d (%v)", i, at)
-				assert.LessOrEqual(t, waited, tc.bound, "phase %d (%v): waiter served in time", i, at)
-			}
-		})
+			})
+		}
 	}
 }
 
