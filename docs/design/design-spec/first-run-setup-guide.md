@@ -172,13 +172,13 @@ This is the agreement screen of the admin interface design (“Terms of Use, Pri
 **Personal mode:**
 1. `h2` **"1. Make the project"**.
    - **"Quickest, with the setup script"**: **Download setup script** is a clearly named download action on the setup site. It downloads the script to the person's computer; it does not run anything in the browser, container or Kubernetes deployment. The current agreement and access protections remain unchanged.
-   - Instructions: *"Download the script. On your own computer, install Google's `gcloud` tool and sign in. In a terminal, go to the folder where you saved the script and run the command below. Then return here to finish on Google's pages."*
+   - Before the command, visibly state: *"To run the script on your computer, you need the Google Cloud CLI (`gcloud`) installed and signed in."* Link **Install the Google Cloud CLI ↗** to `https://cloud.google.com/sdk/docs/install` (opens in a new tab). Then: *"In a terminal on your computer, go to the folder where you saved the script and run the command below. Return here to finish on Google's pages."*
    - **Command, with Copy:** `bash ./setup-google.sh --project {project-id} --url {base-url}`. The downloaded filename and invocation are design examples pending the architect's packaging contract; the shown command must match the actual downloadable file before release.
      - {base-url} is `expected_redirect_uri` without `/api/auth/callback`.
      - {project-id} comes from a small field "Project ID", whose default is `yuhaul-` plus 4 random lowercase letters, generated once and kept in this browser. Its hint: "Any new, unused ID: lowercase letters, digits and hyphens."
    - *"The script creates the project, turns on the YouTube Data API v3, opens Google's Personal-mode page and prints the redirect address. It does not create the OAuth client; you do that on Google's page below."*
-   - A download uses the browser's normal save behavior and does not mark a setup step done. If it fails or the user cannot run it locally, they can retry the download, consult the install guide or use **Or do it by hand**; do not claim download success merely because it was requested. The manual Console route remains independently usable.
-   - **Or do it by hand ›** (a disclosure) opens three links:
+   - A download uses the browser's normal save behavior and does not mark a setup step done. If it fails or the user cannot run it locally, they can retry the download, consult the install guide or use **Or do it by hand**; do not claim download success merely because it was requested. The manual Console route remains independently usable and does not require `gcloud`.
+   - **Or do it by hand ›** (a disclosure), with the visible hint *"The manual Google Console path does not require gcloud."*, opens three links:
      1. "Create a new project ↗" (`console.cloud.google.com/projectcreate`);
      2. "Turn on the YouTube Data API v3 ↗" (`console.cloud.google.com/apis/library/youtube.googleapis.com`);
      3. "Open the Personal-mode page ↗" (`console.cloud.google.com/auth/overview/personal`).
@@ -196,7 +196,7 @@ This is the agreement screen of the admin interface design (“Terms of Use, Pri
 4. **"What YuHaul asks Google for"** (a disclosure): *"Read your YouTube account (`youtube.readonly`) and manage your playlists (`youtube`)."*, listing `google_client.scopes`.
 
 **Testing mode:** the same frame, with these steps.
-1. **Make the project:** download and run the same script locally, or use the manual Console path. An existing project is fine here.
+1. **Make the project:** download and run the same script locally with the Google Cloud CLI prerequisite and official install link, or use the manual Console path without `gcloud`. An existing project is fine here.
 2. **The consent screen**, on Google's page "Google Auth Platform → Audience":
    - *"Choose **External**, and leave it in **Testing**."*
    - *"Add your Google account as a **test user**."*
@@ -457,6 +457,5 @@ On the Board, while `route.state = none`, Haul Now's confirmation becomes:
 7. **Layout:** at 360 and 320 px, no horizontal scroll and the redirect address wraps; at 1280 px, the two columns.
 8. **Both looks** (TV cart, Classic) with every prop, at every motion level; under Still nothing moves.
 9. **After completion:** remove the client file while active; before Check or restart no immediate detection is promised. Check reports the missing file with active credentials still in use, locally in step 3 and Settings only; a changed file produces `restart_required` with Yu Ready. An inactive credential problem after onboarding shows the Board notice. Disconnecting shows Reconnect. An unavailable playlist list shows neutral not-loaded copy only in Settings → Setup and pickers, with reload in both; no page redirects and hauls continue. Check connected, unknown-title and no-channel variants without showing an email.
+10. **Script download:** after agreement, download the script from the setup site without a source checkout; run the accurately named file locally with signed-in `gcloud`, then finish the OAuth client in Google Console. The official Google Cloud CLI installation link and signed-in prerequisite appear before the command; the manual Console path says it does not need `gcloud`. A download failure leaves that manual path usable. Verify keyboard access, visible focus and 320 px reflow (WCAG 2.2 AA SC 2.1.1, 2.4.7, 1.4.10). The browser download alone never marks progress complete.
 11. **Haul Now with no route** shows the §7.3 dialog with focus on **Add a route**.
-
-10. **Script download:** after agreement, download the script from the setup site without a source checkout; run the accurately named file locally with signed-in `gcloud`, then finish the OAuth client in Google Console. A download failure leaves the manual Console path usable. Verify keyboard access, visible focus and 320 px reflow (WCAG 2.2 AA SC 2.1.1, 2.4.7, 1.4.10). The browser download alone never marks progress complete.
