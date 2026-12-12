@@ -534,18 +534,6 @@ describe('Confirmation', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
   })
 
-  // Until the designer supplies copy, the server's message is shown.
-  it('production_ending_stalled keeps the dialog open with the server message', async () => {
-    onPost = () => ({ status: 503, body: { error: 'The previous haul is still finishing. Try again in a moment.', code: 'production_ending_stalled' } })
-    renderAt()
-    await ready()
-    const dialog = openDialog()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Re-queue 69,000 videos' }))
-    const alert = await within(dialog).findByRole('alert')
-    expect(alert).toHaveTextContent('Re-queue did nothing. The previous haul is still finishing. Try again in a moment.')
-    expect(within(dialog).getByRole('button', { name: 'Re-queue 69,000 videos' })).toBeEnabled()
-  })
-
   it.each([
     [
       409,
@@ -566,6 +554,11 @@ describe('Confirmation', () => {
       503,
       undefined,
       "Re-queue did nothing. YuHaul can't re-queue videos right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.",
+    ],
+    [
+      503,
+      'production_ending_stalled',
+      'Re-queue did nothing. The last haul has ended, but it was still finishing up after 30 seconds, so no videos were re-queued. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.',
     ],
     [
       500,

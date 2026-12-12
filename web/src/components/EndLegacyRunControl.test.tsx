@@ -114,8 +114,8 @@ describe('EndLegacyRunControl', () => {
     [409, { code: 'production_run_active', run_id: 14 }, 'A production haul is running, so haul 14 was not marked as ended. Nothing was changed. Wait for it to finish or stop it, then try again.'],
     [503, { code: 'startup_recovery_active', run_id: 14 }, 'YuHaul is starting up and recovering hauls, so haul 14 was not marked as ended. Nothing was changed. Try again in a minute.'],
     [503, { code: 'shutting_down', run_id: 14 }, 'YuHaul is shutting down, so haul 14 was not marked as ended. Nothing was changed. Try again after it has started again.'],
-    // Until the designer supplies copy, the server's message is shown.
-    [503, { error: 'The previous haul is still finishing. Try again in a moment.', code: 'production_ending_stalled', run_id: 14 }, 'Mark as ended did nothing. The previous haul is still finishing. Try again in a moment.'],
+    // The designer's copy, never the server's message (the table's raw error text is asserted absent).
+    [503, { code: 'production_ending_stalled', run_id: 14 }, 'Mark as ended did nothing. The last haul has ended, but it was still finishing up after 30 seconds, so haul 14 was not marked as ended. Nothing was changed. Try again in a minute. If this keeps happening, restart YuHaul; its log shows what got stuck.'],
     [503, {}, 'YuHaul can\'t mark a haul as ended right now. It may be starting up or shutting down. Nothing was changed. Try again in a minute.'],
     [500, { code: 'end_failed', run_id: 14, status: 'interrupted' }, 'Haul 14 could not be marked as ended, so it keeps its earlier status (interrupted). Nothing was changed. You can try again.'],
   ])('keeps the dialog open with an alert for %i %j', async (status, body, text) => {
