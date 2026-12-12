@@ -4,7 +4,7 @@ import { Reindeer } from './Reindeer'
 
 describe('Reindeer', () => {
   it.each(['parked', 'hauling'] as const)('renders one decorative animal when %s', (pose) => {
-    const { container } = render(<Reindeer pose={pose} />)
+    const { container } = render(<Reindeer pose={pose} look="tv-cart" />)
     const svg = container.querySelector('svg')!
     expect(container.querySelectorAll('svg')).toHaveLength(1)
     expect(svg).toHaveAttribute('aria-hidden', 'true')
@@ -14,13 +14,15 @@ describe('Reindeer', () => {
     expect(svg.querySelectorAll('rect[x="31"]')).toHaveLength(1)
   })
 
-  it('changes the reins and legs for hauling', () => {
-    const { container, rerender } = render(<Reindeer pose="parked" />)
+  it.each([['tv-cart', 86], ['classic', 83]] as const)('anchors %s reins to Yu and changes their shape with pose', (look, anchor) => {
+    const { container, rerender } = render(<Reindeer pose="parked" look={look} />)
     const parkedReins = container.querySelector('svg > path')?.getAttribute('d')
     const parkedLegs = container.querySelector('svg > g > path')?.getAttribute('d')
-    rerender(<Reindeer pose="hauling" />)
-    expect(container.querySelector('svg > path')).toHaveAttribute('d', 'M113 78L156 79M113 82L156 83')
-    expect(container.querySelector('svg > path')?.getAttribute('d')).not.toBe(parkedReins)
+    expect(parkedReins).toMatch(new RegExp(`^M${anchor} 65Q`))
+    rerender(<Reindeer pose="hauling" look={look} />)
+    const haulingReins = container.querySelector('svg > path')?.getAttribute('d')
+    expect(haulingReins).toMatch(new RegExp(`^M${anchor} 64L`))
+    expect(haulingReins).not.toBe(parkedReins)
     expect(container.querySelector('svg > g > path')?.getAttribute('d')).not.toBe(parkedLegs)
   })
 })

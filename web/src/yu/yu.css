@@ -216,7 +216,9 @@
 }
 .yu-stage__pair { position: relative; display: flex; align-items: flex-end; flex-shrink: 0; }
 .yu-stage__yu { position: relative; flex-shrink: 0; line-height: 0; }
-.yu-stage__reindeer { width: calc(80px * 116 / 92); margin-left: calc(-80px * 24 / 92); flex-shrink: 0; line-height: 0; }
+.yu-stage--santa .yu-stage__yu { padding-top: 6px; }
+.yu-stage--santa .yu-stage__yu svg.yu { overflow: visible; }
+.yu-stage__reindeer { width: calc(80px * 120 / 92); margin-left: calc(-80px * 28 / 92); flex-shrink: 0; line-height: 0; }
 .yu-stage__reindeer svg { display: block; width: 100%; height: auto; }
 .yu-stage__talk {
   position: relative;
@@ -300,7 +302,7 @@
   /* Lively on phones: about 8 particles of a kind. */
   .yu-particle--extra, .yu-ambient--extra { display: none; }
   .yu-stage__yu svg { width: 72px; height: auto; }
-  .yu-stage__reindeer { width: calc(48px * 116 / 92); margin-left: calc(-48px * 24 / 92); }
+  .yu-stage__reindeer { width: calc(48px * 120 / 92); margin-left: calc(-48px * 28 / 92); }
   /* About 96 px high (§7): compact label and bubble on phones. */
   .yu-stage__talk { gap: 4px; }
   .yu-stage__label { font-size: 0.75rem; padding: 3px 8px; }

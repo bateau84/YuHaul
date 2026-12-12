@@ -147,7 +147,7 @@ export function YuStage({ mood, face, bubbles = [], moodLead, prop = null, greet
         </div>
         {stageOutfit === 'santa' && (
           <div className="yu-stage__reindeer" data-santa-reindeer aria-hidden="true">
-            <Reindeer pose={drawnMood === 'hauling' ? 'hauling' : 'parked'} />
+            <Reindeer pose={drawnMood === 'hauling' ? 'hauling' : 'parked'} look={prefs.look} />
           </div>
         )}
       </div>

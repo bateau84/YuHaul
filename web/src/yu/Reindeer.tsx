@@ -1,15 +1,19 @@
+import type { YuLook } from './prefs'
+
 type ReindeerProps = {
   pose: 'parked' | 'hauling'
+  look: YuLook
 }
 
 // The viewBox includes the left end of the reins, for joining to Yu.
-export function Reindeer({ pose }: ReindeerProps) {
+export function Reindeer({ pose, look }: ReindeerProps) {
+  const anchor = look === 'classic' ? 83 : 86
   return (
-    <svg viewBox="86 40 116 60" data-pose={pose} aria-hidden="true" focusable="false">
+    <svg viewBox="82 40 120 60" data-pose={pose} aria-hidden="true" focusable="false">
       {pose === 'hauling' ? (
-        <path d="M86 64L156 79M86 67L156 83" stroke="#8b2725" strokeWidth="1.7" />
+        <path d={`M${anchor} 64L156 79M${anchor} 67L156 83`} stroke="#8b2725" strokeWidth="1.7" />
       ) : (
-        <path d="M86 65Q123 103 156 79" stroke="#8b2725" strokeWidth="1.7" fill="none" />
+        <path d={`M${anchor} 65Q123 103 156 79`} stroke="#8b2725" strokeWidth="1.7" fill="none" />
       )}
       <g transform="translate(125 42) scale(.72)">
         <path
