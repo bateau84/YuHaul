@@ -120,14 +120,16 @@ is not mistaken for protection:
   `/api/routes`), a write method such as `POST /api/routes` on the controlled
   test route, the OAuth callback (`/api/auth/callback`, without completing an
   authorization), and an event stream (`/api/runs/<id>/stream`). Each must
-  receive **the gateway's** login challenge or login redirect before backend
-  dispatch. Verify this using the gateway's documented response and backend
-  logs or equivalent instrumentation. A callback's backend `400` or redirect,
-  an arbitrary `404`, or any other backend status is not proof of login.
-- Confirm invalid credentials cannot pass the gateway. With valid login,
-  confirm a read reaches YuHaul and the expected UI loads. For a login-redirect
-  gateway, also verify an unauthenticated session is redirected to its actual
-  identity provider, not merely to an arbitrary URL.
+  receive the gateway's documented unauthenticated response, which can
+  differ by path (for example, a JSON `401` for an API). Use backend logs or
+  equivalent instrumentation to verify none reaches YuHaul. A callback's
+  backend `400` or redirect, an arbitrary `404`, or any other backend status
+  is not proof of login.
+- Check interactive sign-in separately: confirm invalid credentials cannot
+  pass the gateway, and that valid login lets a read reach YuHaul and loads
+  the expected UI. For a login-redirect gateway, also verify an unauthenticated
+  session is redirected to its actual identity provider, not merely to an
+  arbitrary URL.
 - Inventory all Ingresses, Gateways, Services, ports, load balancers and
   other routes to YuHaul. Check each non-local route enforces login and
   HTTPS. From networks and workloads that must not bypass login, test that
