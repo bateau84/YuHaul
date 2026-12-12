@@ -589,7 +589,7 @@ Test realization:
 
 ### 10.1 ADR-045 realization (2026-12-11, branch `fix/run-now-after-ending-impl`)
 
-The production gate, the terminal-commit observer and the ending wait of §2.2.1 are implemented in `internal/pipeline/gate.go`, `internal/pipeline/admission.go` and `internal/state/terminal_commit.go`. The server maps `ErrProductionEndingStalled` to `503 production_ending_stalled` and a context error from the four admissions to a client abort. The web app shows "<action> did nothing." followed by the server's message for the new 503, until the designer supplies copy.
+The production gate, the terminal-commit observer and the ending wait of §2.2.1 are implemented in `internal/pipeline/gate.go`, `internal/pipeline/admission.go` and `internal/state/terminal_commit.go`. The server maps `ErrProductionEndingStalled` to `503 production_ending_stalled` and a context error from the four admissions to a client abort. The web app shows the designer's copy for the new 503 on all four actions (admin interface design, `c8eae61`): Haul Now is enabled again with a "View hauls" link, the three dialogs stay open for a retry, nothing retries automatically and Yu's mood is unchanged. It branches on the code, never on the server's message.
 
 | # | Deviation | Effect |
 |---|---|---|
@@ -608,9 +608,14 @@ End-to-end under load (§8.3): host with 8 CPUs, `go test -tags integration -rac
 |---|---|---|
 | `TestRequeueStrandedJourneyOverHTTP` (`./cmd/server`) | before (`680527b`, design-only branch) | 43 of 50 runs failed with `409 production_run_active` at the Requeue press right after the run ended (`requeue_stranded_composition_integration_test.go:150`). 4 more failed with `disk I/O error` from the full `/tmp`. |
 | same | after, pre-rebase | `ok`, 50 of 50 passed, no 409. |
-| same | after, rebased on `main` (`bae1f51`) | `ok`, 50 of 50 passed, no 409 (1092 s). |
+| same | after, an intermediate rebase (`bae1f51`, superseded by later rebases) | `ok`, 50 of 50 passed, no 409 (1092 s). |
+| same | after, reviewer's run on `21ef4d9` (`-race`, CPU load) | 20 of 20 passed, no 409. |
 | `TestE2E_CompletedProductionImmediatelyAcceptsProposal` (`./e2e`) | before | Timed out at the 60-minute limit with no completed iteration reported. Not rerun. |
 | same | after, pre-rebase, `-timeout 4h` | 44 of 50 runs completed and passed (each: 4 subtests × 25 presses right after `completed`), no 409. The 45th run was cut off by the 4-hour timeout. |
+| same | after, reviewer's run on `21ef4d9`, `-count=3` | passed: 300 presses right after `completed`, no 409. |
+
+
+The reviewer also ran A12–A21 at `-count=10` on `21ef4d9` (A18: 210 iterations), all passing, and caught all 8 mutations it tried.
 
 On `main`, PR #42 also saw `TestRequeueStrandedJourneyOverHTTP` fail 1 of 20 with `409 production_run_active`; that is this race.
 

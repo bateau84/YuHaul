@@ -28,6 +28,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.12.0` (`c86de9e`, schedule time zone, PR #35) | 35 (no migration) | [Schedule time zone](#schedule-time-zone-no-database-change-v1120) |
 | `v1.16.3` (`7b3063b`, cross-origin requests refused, PR #48) | 35 (no migration) | [Cross-origin requests refused](#cross-origin-requests-refused-no-database-change-v1163) |
 | Unreleased (branch `fix/frame-protection`) | 35 (no migration) | [Frame protection](#frame-protection-no-database-change-unreleased) |
+| Unreleased (branch `fix/run-now-after-ending-impl`, PR #49) | 35 (no migration) | [Haul Now right after a haul ends](#haul-now-right-after-a-haul-ends-no-database-change-unreleased) |
 
 Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
@@ -313,6 +314,18 @@ Written on 2026-12-11 for the branch `feat/schedule-browser-timezone-impl`, befo
 **Rollback.** Start the older image. It ignores the two new rows, so the schedule goes back to the server's zone. Starting this build again restores the saved zone.
 
 **Checked (2026-12-11, before release).** The real server binary was run against disposable databases with `TZ=UTC` and a test clock: the 06:30 Oslo switch, a restart, the Oslo clock-change nights of 28 March and 31 October 2027, and the stopped states. Settings and the Board were checked in headless Chrome at 1280 and 360 px. Not run: a production upgrade, a screen reader, or 200 % zoom.
+
+## Haul Now right after a haul ends: no database change (unreleased)
+
+Written on 2026-12-12 for the branch `fix/run-now-after-ending-impl` (PR #49, [ADR-045](../architecture/decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md)). No migration and nothing to configure.
+
+**What changes.**
+
+- Haul Now, Discard, Mark as ended and Re-queue are no longer refused with `409 production_run_active` because of a haul that has already ended. They wait for it to let go, usually a fraction of a millisecond, and then proceed. A haul that is still working is refused as before.
+- New answer on those four endpoints: `503 {"code":"production_ending_stalled"}`. It means the last haul ended but had not let go after 30 seconds. Nothing was changed. If it keeps happening, restart YuHaul; the log has an ERROR `production admission ended-run wait exceeded its bound` naming the haul.
+- The `executing` field of `GET /api/runs`, `GET /api/runs/{id}` and `last_run` in `GET /api/overview` turns `false` as soon as the run's ending is saved, not when its goroutine finishes. A script that waits for `executing: false` before acting may now act a few hundred microseconds earlier; that is safe.
+
+**Rollback.** Start the older image.
 
 ## Frame protection: no database change (unreleased)
 

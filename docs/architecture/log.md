@@ -10,6 +10,8 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+**ADR-045 review follow-ups (PR #49).** The web shows the designer's copy for `503 production_ending_stalled` (`c8eae61`); [ADR-045](decisions/adr-045-admission-waits-briefly-for-an-ended-haul.md)'s designer follow-up is resolved. The window figure in [ADR-022](decisions/adr-022-run-now-resumes-time-limit-interrupted-manual-run.md) and the index is corrected from 10–25 µs to about 0.23–0.48 ms. [ARS-013](spec/ars-013-run-initiation-schema-and-api.md) §10.1 cites the reviewer's runs on `21ef4d9` and marks `bae1f51` as an intermediate rebase. [Upgrade notes](../user-docs/upgrade-notes.md) describe the new 503 and the earlier `executing: false`.
+
 **ADR-051 review fixes (PR #51).** Test 2 now fails on any case-insensitive mention of either header name outside the wrapper (catching `Set`, `Del`, map writes and constants), and the Existing CSP bullet says a later CSP goes in the wrapper. The decision now says "every response a handler produces" and that the server's own pre-handler errors (400, 431) lack the headers. Consequences note that Vite dev pages are not protected. The index row now follows ADR-050.
 
 **Frame protection implemented (branch `fix/frame-protection`).** [ADR-051](decisions/adr-051-deny-framing-of-yuhaul.md) status and the [index](index.md) now say implemented, naming where the wrapper and tests live; the root mux is built by `newRootHandler`, so the tests run the real routes. ADR-050's PR is recorded as released in `v1.16.3`. No rule changed.

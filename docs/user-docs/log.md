@@ -10,6 +10,7 @@ timestamp: 2026-12-12T00:00:00Z
 
 ## 2026-12-12
 
+- **Haul Now right after a haul ends (PR #49, ADR-045):** [Upgrade notes](/docs/user-docs/upgrade-notes.md) has a section: no migration; no `409` because of a haul that has already ended; the new `503 production_ending_stalled`; `executing` turns false when the run's ending is saved.
 - **Frame protection (branch `fix/frame-protection`, ADR-051):** [Upgrade notes](/docs/user-docs/upgrade-notes.md) has a no-migration section and table row; the cross-origin section and row now name `v1.16.3`, where they shipped.
 - **Cross-origin requests refused (branch `fix/csrf-same-origin`, ADR-050):** [Deploying YuHaul](/docs/user-docs/deployment.md) lists `YUHAUL_TRUSTED_ORIGINS` and explains the refusal; [Upgrade notes](/docs/user-docs/upgrade-notes.md) has a no-migration section and table row saying to set it behind a proxy that rewrites `Host`.
 - **PR #48 review:** [Deploying YuHaul](/docs/user-docs/deployment.md) says trusted origins must be lowercase without default ports, and no longer says disconnect was exposed.
