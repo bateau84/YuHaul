@@ -8,6 +8,10 @@ timestamp: 2026-12-11T00:00:00Z
 
 # YuHaul Requirements Update Log
 
+## 2026-12-12
+
+**Schedule status:** Corrected the [index](index.md) to record the v1.12.0 release of BR-016 AC7 rather than call it unimplemented.
+
 ## 2026-12-11
 
 **BR-048 AC4: stacks and carousels (designer's question, `e45cd47` on `feat/just-delivered-postcards`).** [BR-048](requirements/br-048-youtube-attribution-and-own-content-disclosure.md) AC4 now says that in a component showing one video in focus with previews of the next (the Board's postcard stack and its desktop next-titles list), only the video in focus needs "Watch on YouTube", provided every previewed video gets it when in focus and each preview only brings its video into focus; a preview that opens the Journey or YouTube directly needs its own link. Before, AC4 said each video shown in a list, table, card or detail view has the link. Verification and specification choices updated.
