@@ -553,6 +553,8 @@ YuHaul refuses a state-changing request (`POST`, `PUT`, `PATCH`, `DELETE`) that 
 
 ## OAuth callback hostname and client-secret provisioning
 
+For project creation, Google consent and client setup without a source checkout, see [Installation and Google setup](installation.md).
+
 The YouTube OAuth2 flow requires a registered redirect URI. The value of
 `YUHAUL_OAUTH_REDIRECT_URL` must match one of the **Authorized redirect URIs**
 configured in the Google Cloud Console exactly, including scheme, hostname, and
