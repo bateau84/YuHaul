@@ -4,7 +4,7 @@ title: Depot Board Redesign — Experience Design
 description: "Accepted visual and navigation redesign of the YuHaul admin interface: a moving-company world built around a departures board and an animated mascot, Yu, whose mood shows real system state, whose outfit follows the calendar and whose sky follows the time of day. Presentation, navigation and vocabulary only; behavior defined in the admin interface design is unchanged."
 tags: [design-spec, web-ui, redesign, visual-design, mascot, accessibility, motion]
 status: accepted
-timestamp: 2026-12-14T00:00:00Z
+timestamp: 2026-12-15T00:00:00Z
 authorities:
   - docs/design/design-spec/yuhaul-admin-ui-design.md
   - docs/requirements/requirements/br-029-responsive-administration-interface.md
@@ -576,7 +576,7 @@ The original library allowed up to 6,912 combinations per theme before exclusion
 | Games & chiptune | Blocky headset and square studs, diamond eyes | Stepped night platforms, star glints | Hop; coin bobs |
 | Neutral | Mail cap and collar, curious glance | Sorting yard, cloud drifts | Tilt; paper plane floats |
 
-Treat the mirrored visor as eyewear in the expression, not a second pair on the cap. Apply the object check to the whole costume. The seasonal outfit replaces the whole theme costume, not the face, prop or scenery. Keep the existing single seasonal accent static. Add the parcel, candy, coin and paper plane to their respective item choices where missing. Animate only objects actually drawn. An older background without a moving detail uses a blink or small glint instead; an older prop can stay still while Yu performs the theme gesture. Never invent a second prop to complete a motion.
+Treat the mirrored visor as eyewear in the expression, not a second pair on the cap. Apply the object check to the whole costume. The seasonal outfit replaces the whole theme costume, not the face, prop or scenery. Keep the existing single seasonal accent static. Add Electronic's speaker, the parcel, candy, coin and paper plane to their respective item choices where missing, so each example prop in the table can be drawn; the other items stay. Animate only objects actually drawn. An older background without a moving detail uses a blink or small glint instead; an older prop can stay still while Yu performs the theme gesture. Never invent a second prop to complete a motion.
 
 **Motion is decorative.** Use the existing §8 preferences, including their defaults and session pause. One moving postcard gives each track character without the fanned cards competing with the title or the live stage. No playback, audio, automatic turns or claim of synchronisation to music.
 

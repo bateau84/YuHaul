@@ -2,7 +2,7 @@
 // drawn bounds table is checked against the browser by npm run test:after-hours.
 import { describe, expect, it } from 'vitest'
 import { items, poses } from './compose'
-import { FRAME, floats, itemBounds, placeItem } from './placement'
+import { FRAME, POSTMARK, floats, itemBounds, placeItem } from './placement'
 
 // Yu's figure spans about 100 card units from the hat to the casters.
 const YU_HEIGHT = 100
@@ -31,10 +31,22 @@ describe('placeItem', () => {
       if (side === 'left') expect(x1, `${item} left of Yu`).toBeLessThanOrEqual(yuLeft)
       else expect(x0, `${item} right of Yu`).toBeGreaterThanOrEqual(yuRight)
       if (pose.dx > 0) expect(side, item).toBe('left')
-      if (pose.dx < 0) expect(side, item).toBe('right')
-      if (pose.dx === 0) expect(side, item).toBe(floats(item) ? 'right' : 'left')
+      if (pose.dx === 0) expect(side, item).toBe('left')
+      // Yu off to the left leaves the prop on the right, unless a hanging prop would not fit clear of the postmark there.
+      if (pose.dx < 0 && side === 'left') expect(floats(item), `${item} left of a left-leaning Yu`).toBe(true)
+      // The Board's postmark covers the picture's top-right corner: no prop reaches it.
+      expect(x1 <= POSTMARK.left || y0 >= POSTMARK.bottom, `${item} under the postmark`).toBe(true)
       expect(y1 - y0, item).toBeGreaterThan(0.4 * YU_HEIGHT * 0.5)
     }
+  })
+
+  it('a hanging prop stays clear of the postmark in every pose, on the left of a centred or right-leaning Yu', () => {
+    for (const item of ['disco-ball', 'star', 'laser', 'balloon', 'pixel-heart'] as const)
+      for (const pose of poses) {
+        const { box } = placeItem(item, pose)
+        expect(box[2] <= POSTMARK.left || box[1] >= POSTMARK.bottom, `${item} ${pose.name}`).toBe(true)
+        if (pose.dx >= 0) expect(box[2], `${item} ${pose.name}`).toBeLessThan(138)
+      }
   })
 
   it('stands a grounded prop on the ground and hangs a floating one from the top, never the other way round', () => {

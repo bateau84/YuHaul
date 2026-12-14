@@ -85,12 +85,33 @@ describe('the After Hours library (14 themes)', () => {
     }
   })
 
-  it('adds the parcel, candy, coin and paper plane to the themes that lack them, as drawable items', () => {
-    for (const [theme, item] of [['ambient', 'parcel'], ['pop', 'candy'], ['games', 'coin'], ['neutral', 'paper-plane']] as const) {
+  it('adds the speaker, parcel, candy, coin and paper plane to the themes that lack them, as drawable items', () => {
+    for (const [theme, item] of [['electronic', 'speaker'], ['ambient', 'parcel'], ['pop', 'candy'], ['games', 'coin'], ['neutral', 'paper-plane']] as const) {
       expect(coverLibrary[theme].items, theme).toContain(item)
       expect(items).toContain(item)
       expect(itemParts[item]).toBeDefined()
     }
+    // The other Electronic props stay.
+    expect(coverLibrary.electronic.items).toEqual(['synth', 'laser', 'mixer', 'headphones', 'speaker'])
+  })
+
+  // The approved neon-highway walkthrough (§9.1): Electronic's cap, visor and highway with its speaker, whose cone pulses.
+  it('Electronic can show the neon-highway card with its speaker, and the cone pulses only when Lively', () => {
+    const lib = coverLibrary.electronic
+    const cover = afterHoursCover('electronic', { item: 'speaker' })
+    expect(lib.items).toContain(cover.item)
+    for (const look of looks) {
+      const lively = art(cover, look, 'lively')
+      expect(lively.querySelector('[data-headwear="neon-cap"]')).not.toBeNull()
+      expect(lively.querySelector('[data-expression="smug-visor"]')).not.toBeNull()
+      expect(lively.querySelector('[data-background="sunset-highway"]')).not.toBeNull()
+      expect([...lively.querySelectorAll('[data-item="speaker"] [data-fx]')].map((n) => n.getAttribute('data-fx'))).toEqual(['pulse'])
+      expect(lively.querySelector('svg')).toHaveAttribute('data-motion', 'lively')
+    }
+    // The seeded generator really reaches it: some Electronic cards draw the speaker.
+    const drawn = new Set(Array.from({ length: 400 }, (_, i) => composeCover({ videoId: `neon${i}`, title: 'synthwave', channel: '', routes: [] }).item))
+    expect(drawn.has('speaker')).toBe(true)
+    expect(drawn.has('synth') && drawn.has('laser') && drawn.has('mixer') && drawn.has('headphones')).toBe(true)
   })
 
   it('the original keywords, themes and a mood-free face stay: the mirrored visor counts as eyewear and the headset as headphones', () => {

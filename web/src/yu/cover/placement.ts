@@ -26,12 +26,23 @@ export const FRAME = { left: 4, right: 272, top: 8, bottom: 142 } as const
 // when the pose is a close-up, in step with Yu), magnified at most 4.3 times (the 14-unit pixel heart).
 const BOX = 60
 const MAX_SCALE = 4.3
-// Yu's body and hat reach 47 units either side of the figure's centre (a hat or the van's wheels at most 46), plus a little for the pose's tilt.
+// Smaller than this and a prop stops reading as the card's one large prop.
+const MIN_SCALE = 1.2
+// Yu's body and hat reach 47 units either side of the figure's centre (a hat or the van's wheels at most 46); a tilted pose adds its swing.
 const YU_HALF = 47
 const GAP = 3
 // Where a standing prop's base is, and where a hanging or floating prop starts.
 const GROUND = 138
 const FLOAT_TOP = 10
+/**
+ * The Board stamps the postmark over the picture's top-right corner: at most
+ * 58 px on desktop and 44 px on phones, which is up to 200 card units across
+ * and 66 down on the narrowest card (128 × 72 px). No prop may stand there,
+ * so a hanging or floating prop (a mirror ball, a star) takes the free
+ * top-left instead. The art is the same on the Board and in Journey, so the
+ * zone is a constant rather than something measured on the page.
+ */
+export const POSTMARK = { left: 198, bottom: 66 } as const
 
 export interface Placement {
   // For a <g> around the item part, which is drawn in Yu's box.
@@ -46,28 +57,45 @@ export interface Placement {
 /** Items drawn above Yu's right hand (a hanging ball, a star, a balloon …), not standing on the ground. */
 export const floats = (item: Item): boolean => itemBounds[item][3] <= 45
 
-export function placeItem(item: Item, pose: Pose): Placement {
+const round = (v: number) => Number(v.toFixed(2))
+
+// The prop on one side of Yu, or null when nothing large enough clears Yu and the postmark there.
+function onSide(item: Item, pose: Pose, side: 'left' | 'right'): Placement | null {
   const [x0, y0, x1, y1] = itemBounds[item]
   const w = x1 - x0
   const h = y1 - y0
   const centre = 138 + pose.dx
-  const half = YU_HALF * pose.scale + GAP
-  const room = { left: centre - half - FRAME.left, right: FRAME.right - (centre + half) }
-  // Opposite Yu: Yu off to one side leaves the prop on the other; a centred Yu keeps the item's own side.
-  const side: 'left' | 'right' = pose.dx > 0 ? 'left' : pose.dx < 0 ? 'right' : floats(item) ? 'right' : 'left'
+  // A tilted pose swings Yu's hat (up to 70 units above the pivot) sideways.
+  const tilt = 70 * Math.sin((Math.abs(pose.rotate) * Math.PI) / 180) * pose.scale
+  const half = YU_HALF * pose.scale + GAP + tilt
+  const edge = side === 'left' ? centre - half : centre + half
+  const room = side === 'left' ? edge - FRAME.left : FRAME.right - edge
   const box = BOX * pose.scale
-  const scale = Math.min(box / h, box / w, MAX_SCALE, room[side] / w)
+  const scale = Math.min(box / h, box / w, MAX_SCALE, room / w)
   const width = w * scale
   const height = h * scale
-  // The middle of the free space on that side, so the prop neither crowds Yu nor the paper.
-  const x = side === 'left' ? FRAME.left + room.left / 2 : FRAME.right - room.right / 2
   const top = floats(item) ? FLOAT_TOP : GROUND - height
+  // The middle of the free space on that side, so the prop neither crowds Yu nor the paper;
+  // on the right, pulled left of the postmark when its top would reach it.
+  let x = side === 'left' ? FRAME.left + room / 2 : FRAME.right - room / 2
+  if (side === 'right' && top < POSTMARK.bottom && x + width / 2 > POSTMARK.left) x = POSTMARK.left - width / 2
+  if (side === 'right' ? x - width / 2 < edge : x + width / 2 > edge) return null
+  if (scale < MIN_SCALE) return null
   const anchorY = floats(item) ? y0 : y1
-  const n = (v: number) => Number(v.toFixed(2))
   return {
-    transform: `translate(${n(x)} ${n(top + (floats(item) ? 0 : height))}) scale(${n(scale)}) translate(${n(-(x0 + x1) / 2)} ${n(-anchorY)})`,
-    box: [n(x - width / 2), n(top), n(x + width / 2), n(top + height)],
-    scale: n(scale),
+    transform: `translate(${round(x)} ${round(top + (floats(item) ? 0 : height))}) scale(${round(scale)}) translate(${round(-(x0 + x1) / 2)} ${round(-anchorY)})`,
+    box: [round(x - width / 2), round(top), round(x + width / 2), round(top + height)],
+    scale: round(scale),
     side,
   }
+}
+
+/** Opposite Yu: Yu off to one side leaves the prop on the other; a centred Yu leaves it on the left, away from the postmark. */
+export function placeItem(item: Item, pose: Pose): Placement {
+  const sides: ['left' | 'right', 'left' | 'right'] = pose.dx < 0 ? ['right', 'left'] : ['left', 'right']
+  for (const side of sides) {
+    const placed = onSide(item, pose, side)
+    if (placed) return placed
+  }
+  throw new Error(`cover art: no room for ${item} beside Yu in pose ${pose.name}`)
 }

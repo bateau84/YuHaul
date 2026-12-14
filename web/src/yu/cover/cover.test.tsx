@@ -119,11 +119,11 @@ describe('seeded selection (check 1)', () => {
 })
 
 describe('parts library (targets) and even use (check 3)', () => {
-  it('meets the targets: 8 poses, 10 shared expressions, per theme 6 + 1 After Hours expression, 4 items (5 where After Hours adds one), 3 + 1 headwear, 3 + 1 backgrounds, 4 palettes', () => {
+  it('meets the targets: 8 poses, 10 shared expressions, per theme 6 + 1 After Hours expression, 4 items (5 where After Hours adds a prop), 3 + 1 headwear, 3 + 1 backgrounds, 4 palettes', () => {
     expect(poses).toHaveLength(8)
     expect(expressions).toHaveLength(10)
     expect(afterHoursExpressions).toHaveLength(14)
-    const addedItem: Partial<Record<(typeof themes)[number], string>> = { ambient: 'parcel', pop: 'candy', games: 'coin', neutral: 'paper-plane' }
+    const addedItem: Partial<Record<(typeof themes)[number], string>> = { electronic: 'speaker', ambient: 'parcel', pop: 'candy', games: 'coin', neutral: 'paper-plane' }
     for (const t of themes) {
       const lib = coverLibrary[t]
       expect(lib.expressions, t).toHaveLength(7)

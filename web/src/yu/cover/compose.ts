@@ -218,13 +218,13 @@ export interface AfterHours {
   // Night-themed: Halloween adds its bats here (§9.1 "Seasons").
   night: boolean
   gesture: Gesture
-  // Added to the theme's items where the theme lacks it (§9.1: parcel, candy, coin, paper plane).
+  // Added to the theme's items where the theme lacks it (§9.1: Electronic's speaker, parcel, candy, coin, paper plane).
   item?: Item
 }
 
 /** Yu After Hours, one entry per theme (§9.1 table). */
 export const afterHours: Record<Theme, AfterHours> = {
-  electronic: { expression: 'smug-visor', costume: 'neon-cap', background: 'sunset-highway', night: true, gesture: 'bounce' },
+  electronic: { expression: 'smug-visor', costume: 'neon-cap', background: 'sunset-highway', night: true, gesture: 'bounce', item: 'speaker' },
   lofi: { expression: 'bashful', costume: 'knit-hood', background: 'rainy-cabin', night: true, gesture: 'slow-sway' },
   ambient: { expression: 'wonder', costume: 'bubble-helmet', background: 'ringed-planet', night: true, gesture: 'float', item: 'parcel' },
   jazz: { expression: 'heart-eyes', costume: 'feathered-fedora', background: 'moonlit-rooftop', night: true, gesture: 'sway' },

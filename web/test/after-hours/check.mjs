@@ -148,10 +148,12 @@ try {
           if (new Set(frames).size < 2) out.push(`${card.getAttribute('data-card')}/${item}: ${expected[item]} changes nothing (${frames[0]})`)
         }
       }
-      return [out, seen.size]
+      return [out, [...seen]]
     }, expected)
     check(report[0].length === 0, `named prop motion: ${report[0].slice(0, 8).join('; ')}`)
-    check(report[1] >= Object.keys(expected).length, `named prop motion saw only ${report[1]} prop cards`)
+    check(report[1].length >= Object.keys(expected).length, `named prop motion saw only ${report[1].length} prop cards`)
+    // Electronic's speaker is reachable and its cone pulses, in both looks.
+    for (const card of ['electronic-tv-cart/speaker', 'electronic-classic/speaker']) check(report[1].includes(card), `named prop motion never saw ${card}`)
     await shot(page, 'props-lively-288')
     await context.close()
   }
@@ -229,9 +231,11 @@ try {
   // ---- 2. The assembled Board, its postcard stack and Journey ----------------
   const titles = ['Late Night Jazz Mix', 'Lofi Rain Study Beats', 'Liquid Drum & Bass Mix', 'Ambient Space Drone', 'Synthwave Techno Night', 'Pop Hit 2026']
   const run = { id: 42, started_at: '2026-10-05T07:00:00Z', completed_at: '2026-10-05T07:10:00Z', run_type: 'scheduled', status: 'completed', videos_discovered: 6, videos_accepted: 6, videos_rejected: 0, videos_excluded: 0, videos_deferred: 0, videos_failed: 0, videos_not_yet_evaluated: 0, quota_cost: 100 }
+  // The deliveries the faked backend lists; a check may replace them before opening the Board.
+  let fixture = titles.map((title, i) => ({ id: `vid${i}`, title }))
   const video = (i) => ({
-    id: i + 1, video_id: `vid${i}`, channel_id: 'c', processing_state: 'completed', final_outcome: 'accepted',
-    current_local_metadata: { attribution: 'current_local_not_necessarily_evaluated', title: titles[i], title_availability: 'current_local', channel_name: 'Chan', channel_name_availability: 'current_local', duration_seconds: 240, duration_availability: 'current_local' },
+    id: i + 1, video_id: fixture[i].id, channel_id: 'c', processing_state: 'completed', final_outcome: 'accepted',
+    current_local_metadata: { attribution: 'current_local_not_necessarily_evaluated', title: fixture[i].title, title_availability: 'current_local', channel_name: 'Chan', channel_name_availability: 'current_local', duration_seconds: 240, duration_availability: 'current_local' },
     route_decisions: [{ route_id: 'r1', route_name: 'New Discoveries', evaluation_order: 1, decision: 'matched', action_counts: { succeeded: 1, failed: 0, deferred: 0, not_attempted: 0 }, executed_actions: [{ action_type: 'add_to_playlist', target_playlist_id: 'P', outcome: 'succeeded' }] }],
     continued_decision_run_ids: [],
   })
@@ -248,23 +252,24 @@ try {
       if (p === '/api/routes') return r.fulfill(json({ routes: [route] }))
       if (p === '/api/account/status') return r.fulfill(json({ connected: true, authorization_state: 'authorized' }))
       if (p.startsWith('/api/analytics/route-match-rates')) return r.fulfill(json({ routes: [] }))
-      if (p === '/api/runs/42/videos') return r.fulfill(json({ videos: titles.map((_, i) => video(i)), pagination: { page: 1, page_size: 100, total: 6, total_pages: 1 } }))
-      const m = p.match(/^\/api\/runs\/42\/videos\/vid(\d)$/)
-      if (m) return r.fulfill(json({ video: video(Number(m[1])) }))
+      if (p === '/api/runs/42/videos') return r.fulfill(json({ videos: fixture.map((_, i) => video(i)), pagination: { page: 1, page_size: 100, total: fixture.length, total_pages: 1 } }))
+      const m = p.match(/^\/api\/runs\/42\/videos\/([^/]+)$/)
+      const at = m ? fixture.findIndex((f) => f.id === m[1]) : -1
+      if (at >= 0) return r.fulfill(json({ video: video(at) }))
       unhandled.add(p)
       return r.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not found' }) })
     })
   }
-  const newBoard = async ({ width, look, motion, reduced = false, date = [2026, 9, 5] }) => {
+  const newBoard = async ({ width, look, motion, reduced = false, date = [2026, 9, 5], seasonal = true }) => {
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: reduced ? 'reduce' : 'no-preference' })
     const page = await context.newPage()
     page.on('pageerror', (e) => failures.push(`page error: ${e.message}`))
-    await page.addInitScript(([look, motion, date]) => {
+    await page.addInitScript(([look, motion, date, seasonal]) => {
       const NativeDate = Date
       const now = new NativeDate(date[0], date[1], date[2], 12).getTime()
       globalThis.Date = class extends NativeDate { constructor(...args) { super(...(args.length ? args : [now])) } static now() { return now } }
-      localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ look, motion, chattiness: 'brief', seasonalOutfits: true, timeOfDaySky: false }))
-    }, [look, motion, date])
+      localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ look, motion, chattiness: 'brief', seasonalOutfits: seasonal, timeOfDaySky: false }))
+    }, [look, motion, date, seasonal])
     await fakeBackend(page)
     await page.goto(`${base}/`)
     try {
@@ -278,6 +283,116 @@ try {
   // The stack's drawn art that is moving, by animation objects, not by attributes.
   const movingArt = (page) => page.evaluate(() => [...document.querySelectorAll('.postcards__stack svg.cover-art')].filter((s) => s.getAnimations({ subtree: true }).length > 0).map((s) => s.closest('.postcard').className))
   const settled = (page) => page.waitForFunction(() => !document.querySelector('.postcard--leaving'))
+
+  // The postmark is drawn over the picture's top-right corner on the Board. No prop of any card may
+  // sit under it, on the real Board at every phone width and on desktop, in both looks, and the prop
+  // must still read (at least half Yu's height) at each card size. One card per (item, pose) pair,
+  // chosen by the real seeded generator.
+  const { composeCover, coverLibrary } = await server.ssrLoadModule('/src/yu/cover/compose.ts')
+  const { themeKeywords, themes } = await server.ssrLoadModule('/src/yu/cover/themes.ts')
+  const byPair = new Map()
+  for (const theme of themes) {
+    for (let n = 0; n < 4000; n++) {
+      const title = themeKeywords[theme][0] ?? ''
+      const cover = composeCover({ videoId: `pm-${theme}-${n}`, title, channel: '', routes: [] })
+      const key = `${cover.item}|${cover.pose}`
+      if (!byPair.has(key)) byPair.set(key, { id: `pm-${theme}-${n}`, title, item: cover.item, pose: cover.pose, theme })
+    }
+  }
+  const pairs = [...byPair.values()]
+  check(pairs.length >= 37 * 8 - 40, `only ${pairs.length} item/pose pairs found for the postmark check`)
+  const measure = (page) => page.evaluate(() => {
+    const top = document.querySelector('.postcard--top')
+    const prop = top.querySelector('[data-item]').getBoundingClientRect()
+    const mark = top.querySelector('.postcard__postmark').getBoundingClientRect()
+    const figure = top.querySelector('[data-yu-figure]').getBoundingClientRect()
+    const [cx, cy, r] = [mark.left + mark.width / 2, mark.top + mark.height / 2, top.querySelector('.postcard__postmark').offsetWidth / 2]
+    let hidden = 0
+    const N = 24
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const x = prop.left + ((i + 0.5) / N) * prop.width
+      const y = prop.top + ((j + 0.5) / N) * prop.height
+      if (Math.hypot(x - cx, y - cy) <= r) hidden++
+    }
+    return { hidden: hidden / (N * N), size: Math.max(prop.width, prop.height), figure: figure.height }
+  })
+  for (const [width, look] of [[320, 'tv-cart'], [320, 'classic'], [360, 'classic'], [420, 'tv-cart'], [420, 'classic'], [1280, 'tv-cart']]) {
+    const bad = []
+    for (let from = 0; from < pairs.length; from += 100) {
+      const chunk = pairs.slice(from, from + 100)
+      fixture = chunk.map((c) => ({ id: c.id, title: c.title }))
+      const { context, page } = await newBoard({ width, look, motion: 'still' })
+      const next = page.getByRole('button', { name: 'Next ›' })
+      for (let i = 0; i < chunk.length; i++) {
+        const m = await measure(page)
+        const c = chunk[i]
+        if (m.hidden > 0) bad.push(`${c.item}/pose ${c.pose}: ${(m.hidden * 100).toFixed(0)}% under the postmark`)
+        else if (m.size < 0.5 * m.figure) bad.push(`${c.item}/pose ${c.pose}: prop ${m.size.toFixed(1)} px against Yu ${m.figure.toFixed(1)} px`)
+        if (i < chunk.length - 1) await next.click()
+      }
+      if (from === 0) await shot(page, `postmark-${width}-${look}`)
+      await context.close()
+    }
+    check(bad.length === 0, `Board ${width}/${look}: ${bad.slice(0, 8).join('; ')}${bad.length > 8 ? ` (+${bad.length - 8} more)` : ''}`)
+  }
+  fixture = titles.map((title, i) => ({ id: `vid${i}`, title }))
+
+  // The approved neon-highway walkthrough: Electronic's neon cap, mirrored visor and sunset highway
+  // with its speaker, found by the real seeded generator, opened on the real Board. The speaker
+  // cone pulses in Lively and does not in Cozy; the card is one the library can really draw.
+  {
+    const { afterHours } = await server.ssrLoadModule('/src/yu/cover/compose.ts')
+    const ah = afterHours.electronic
+    let neon = null
+    for (let n = 0; n < 300000 && !neon; n++) {
+      const c = composeCover({ videoId: `neon-${n}`, title: 'synthwave', channel: '', routes: [] })
+      if (c.theme === 'electronic' && c.item === 'speaker' && c.expression === ah.expression && c.headwear === ah.costume && coverLibrary.electronic.backgrounds[c.background].id === ah.background) neon = `neon-${n}`
+    }
+    check(neon !== null, 'no video ID draws the neon-highway card with the speaker')
+    if (neon) {
+      fixture = [{ id: neon, title: 'synthwave' }]
+      for (const look of ['tv-cart', 'classic']) {
+        for (const motion of ['cozy', 'lively']) {
+          // Seasonal outfits off: with one on, the season's outfit replaces the costume (§9.1).
+          const { context, page } = await newBoard({ width: 420, look, motion, seasonal: false })
+          await page.waitForTimeout(150)
+          const card = await page.evaluate(() => {
+            const art = document.querySelector('.postcard--top svg.cover-art')
+            const item = art.querySelector('[data-item]')
+            return {
+              item: item.getAttribute('data-item'),
+              cap: !!art.querySelector('[data-headwear="neon-cap"]'),
+              visor: !!art.querySelector('[data-expression="smug-visor"]'),
+              road: !!art.querySelector('[data-background="sunset-highway"]'),
+              pulse: item.getAnimations({ subtree: true }).map((a) => a.animationName),
+            }
+          })
+          const label = `neon highway ${look}/${motion}`
+          check(card.item === 'speaker' && card.cap && card.visor && card.road, `${label}: ${JSON.stringify(card)}`)
+          check(motion === 'lively' ? card.pulse.length > 0 && card.pulse.every((n) => n === 'cover-pulse') : card.pulse.length === 0, `${label}: the speaker's animations are ${JSON.stringify(card.pulse)}`)
+          if (motion === 'lively') await shot(page, `neon-highway-${look}`)
+          await context.close()
+        }
+      }
+    }
+    fixture = titles.map((title, i) => ({ id: `vid${i}`, title }))
+  }
+
+  // Evidence: the House mirror ball clear of the postmark, where the review found it ~45 % (420) and ~71 % (320 Classic) covered.
+  {
+    const ball = pairs.find((c) => c.item === 'disco-ball' && c.pose === 0)
+    if (ball) {
+      fixture = [{ id: ball.id, title: ball.title }]
+      for (const [width, look] of [[320, 'classic'], [420, 'tv-cart'], [420, 'classic']]) {
+        const { context, page } = await newBoard({ width, look, motion: 'still' })
+        const m = await measure(page)
+        check(m.hidden === 0, `House mirror ball ${width}/${look}: ${(m.hidden * 100).toFixed(0)}% under the postmark`)
+        await shot(page, `mirror-ball-${width}-${look}`)
+        await context.close()
+      }
+      fixture = titles.map((title, i) => ({ id: `vid${i}`, title }))
+    }
+  }
 
   for (const [width, look] of [[1280, 'tv-cart'], [360, 'classic'], [320, 'tv-cart']]) {
     const { context, page } = await newBoard({ width, look, motion: 'lively' })
