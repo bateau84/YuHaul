@@ -26,9 +26,11 @@
 @keyframes cover-spin { to { transform: rotate(360deg); } }
 @keyframes cover-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 @keyframes cover-rock { 0% { transform: rotate(-6deg); } 100% { transform: rotate(6deg); } }
-@keyframes cover-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes cover-float { 0% { transform: translate(0, 0) rotate(-3deg); } 100% { transform: translate(3px, -4px) rotate(4deg); } }
-@keyframes cover-steam { 0% { transform: translateY(0); opacity: 0.9; } 100% { transform: translateY(-5px); opacity: 0.35; } }
+/* A prop is magnified by placement.ts; --prop-k (1 / magnification) keeps its travel at card scale. */
+@keyframes cover-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--prop-k, 1) * -3px)); } }
+@keyframes cover-float { 0% { transform: translate(0, 0) rotate(-3deg); } 100% { transform: translate(calc(var(--prop-k, 1) * 3px), calc(var(--prop-k, 1) * -4px)) rotate(4deg); } }
+@keyframes cover-note { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(calc(var(--prop-k, 1) * -5px)); opacity: 0.4; } }
+@keyframes cover-steam { 0% { transform: translateY(0); opacity: 0.9; } 100% { transform: translateY(calc(var(--prop-k, 1) * -4px)); opacity: 0.35; } }
 
 @keyframes cover-g-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes cover-g-slow-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
@@ -66,6 +68,7 @@
 .cover-art[data-motion='lively'] .cover-fx--rock { animation: cover-rock 1.6s ease-in-out infinite alternate; }
 .cover-art[data-motion='lively'] .cover-fx--bob { animation: cover-bob 1.6s ease-in-out infinite; }
 .cover-art[data-motion='lively'] .cover-fx--float { animation: cover-float 4s ease-in-out infinite alternate; }
+.cover-art[data-motion='lively'] .cover-fx--note { animation: cover-note 2.6s ease-out infinite; }
 .cover-art[data-motion='lively'] .cover-fx--steam { animation: cover-steam 2.6s ease-out infinite; }
 
 .cover-art[data-motion='lively'] .cover-gesture--bounce { animation: cover-g-bounce 1.3s ease-in-out infinite; }

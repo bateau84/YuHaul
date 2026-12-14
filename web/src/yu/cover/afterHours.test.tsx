@@ -211,10 +211,12 @@ describe('motion hooks', () => {
       expect(el.querySelectorAll('[data-item]'), t).toHaveLength(1)
       expect(el.querySelector(`[data-background="${afterHours[t].background}"] [data-fx]`), `${t} setting detail`).not.toBeNull()
     }
-    // Props that move when Lively; an older prop may stay still.
-    for (const item of ['vinyl', 'disco-ball', 'subwoofer', 'mic', 'electric-guitar', 'speaker', 'boombox', 'baton', 'parcel', 'candy', 'coin', 'paper-plane', 'mug'] as const) {
-      const el = art({ ...afterHoursCover('jazz'), item })
-      expect(el.querySelector(`[data-item="${item}"] [data-fx]`), item).not.toBeNull()
+    // Props that move when Lively, each by its own named movement; an older prop may stay still.
+    const moves: Record<string, string> = { vinyl: 'spin', 'disco-ball': 'spin', subwoofer: 'pulse', mic: 'rock', 'electric-guitar': 'rock', speaker: 'pulse', boombox: 'pulse', baton: 'rock', parcel: 'rock', candy: 'spin', coin: 'bob', 'paper-plane': 'float', mug: 'steam', banjo: 'note' }
+    for (const [item, kind] of Object.entries(moves)) {
+      const el = art({ ...afterHoursCover('jazz'), item: item as Cover['item'] })
+      const kinds = new Set([...el.querySelectorAll(`[data-item="${item}"] [data-fx]`)].map((n) => n.getAttribute('data-fx')))
+      expect([...kinds], item).toEqual([kind])
     }
     expect(art({ ...afterHoursCover('jazz'), item: 'sax' }).querySelector('[data-item="sax"] [data-fx]')).toBeNull()
   })
@@ -253,7 +255,7 @@ describe('cover.css', () => {
       const parts = r.selector.split(',').map((s) => s.trim())
       for (const p of parts) {
         expect(p, r.selector).toMatch(/\[data-motion=('|")?(cozy|lively)\1?\]/)
-        if (/cover-gesture|cover-fx--(spin|pulse|rock|bob|float|steam)/.test(p)) expect(p, r.selector).toMatch(/\[data-motion=('|")?lively\1?\]/)
+        if (/cover-gesture|cover-fx--(spin|pulse|rock|bob|float|steam|note)/.test(p)) expect(p, r.selector).toMatch(/\[data-motion=('|")?lively\1?\]/)
       }
     }
     expect(css).not.toMatch(/\[data-motion=('|")?still\1?\][^{]*\{[^}]*animation:\s*[^n]/)
@@ -303,6 +305,17 @@ describe('cover.css', () => {
       const used = animations.flatMap((r) => [...r.body.matchAll(new RegExp(`animation:\\s*${name}\\s+([\\d.]+)s`, 'g'))].map((m) => Number(m[1])))
       expect(used.length, name).toBeGreaterThan(0)
       for (const s of used) expect(s, name).toBeGreaterThanOrEqual(1.5)
+    }
+  })
+
+  it('a prop moves at card scale, not magnified: its travel is divided by its magnification and stays within 6 units', () => {
+    for (const name of ['cover-bob', 'cover-float', 'cover-note', 'cover-steam']) {
+      const body = keyframes.get(name)!
+      const scaled = [...body.matchAll(/calc\(var\(--prop-k,\s*1\)\s*\*\s*(-?[\d.]+)px\)/g)]
+      expect(scaled.length, name).toBeGreaterThan(0)
+      for (const m of scaled) expect(Math.abs(Number(m[1])), name).toBeLessThanOrEqual(6)
+      // Nothing moves by a bare pixel length that placement.ts's magnification would multiply.
+      expect(body.replace(/calc\(var\([^)]*\)[^)]*\)/g, ''), name).not.toMatch(/translate[XY]?\([^)]*\d+px/)
     }
   })
 

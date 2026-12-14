@@ -133,6 +133,12 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
   }, [leaving])
   const at = Math.min(index, Math.max(0, n - 1))
   const animated = motion !== 'still'
+  // Still, Pause and reduced motion swap at once (§9.1): a turn in progress is
+  // cancelled rather than merely left unanimated, so no outgoing copy is
+  // painted over the newly selected card and resuming inside its old 300 ms
+  // cannot bring the slides back. Adjusting state while rendering, not in an
+  // effect, so no frame shows the stale copy.
+  if (!animated && leaving) setLeaving(null)
 
   const flip = (dir: 1 | -1) => {
     const next = at + dir

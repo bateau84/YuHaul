@@ -71,6 +71,91 @@ try {
     await context.close()
   }
 
+  // placement.ts places each prop by a table of its drawn bounds: the table must match the browser's.
+  {
+    const page = await browser.newPage()
+    await page.goto(`${base}/test/after-hours/items.html`)
+    await page.waitForSelector('svg[data-raw]')
+    const off = await page.evaluate(() => [...document.querySelectorAll('[data-item]')].flatMap((g) => {
+      const item = g.getAttribute('data-item')
+      const b = g.getBBox()
+      const actual = [b.x, b.y, b.x + b.width, b.y + b.height]
+      const listed = window.__bounds[item]
+      return actual.some((v, i) => Math.abs(v - listed[i]) > 0.6) ? [`${item}: drawn ${actual.map((v) => v.toFixed(1))}, table ${listed}`] : []
+    }))
+    check(off.length === 0, `placement.ts bounds differ from the drawn parts: ${off.join('; ')}`)
+    await page.close()
+  }
+
+  // The one large prop opposite Yu reads at 160 px and 288 px, in both looks, for every item of
+  // every theme in every pose: at least half Yu's height, beside Yu (not behind or over it), and
+  // inside the picture with a margin, so nothing clips at the paper.
+  for (const size of [160, 288]) {
+    const context = await browser.newContext({ viewport: { width: 700, height: 900 }, reducedMotion: 'no-preference' })
+    for (const pose of [0, 1, 2, 3, 4, 5, 6, 7]) {
+      const page = await gallery(context, `size=${size}&pose=${pose}&items=all`)
+      const problems = await page.evaluate(() => {
+        const out = []
+        for (const card of document.querySelectorAll('[data-card]')) {
+          const name = `${card.getAttribute('data-card')}/${card.getAttribute('data-item-name')}`
+          const box = card.getBoundingClientRect()
+          const figure = card.querySelector('[data-yu-figure]').getBoundingClientRect()
+          const prop = card.querySelector('[data-item]').getBoundingClientRect()
+          const big = Math.max(prop.width, prop.height)
+          if (big < 0.5 * figure.height) out.push(`${name}: prop ${big.toFixed(1)} px against Yu ${figure.height.toFixed(1)} px`)
+          if (prop.left < box.left + 2 || prop.right > box.right - 2 || prop.top < box.top + 2 || prop.bottom > box.bottom - 2) out.push(`${name}: prop leaves the picture`)
+          if (prop.right > figure.left + 1 && prop.left < figure.right - 1) out.push(`${name}: prop overlaps Yu horizontally`)
+        }
+        return out
+      })
+      check(problems.length === 0, `props at ${size} px, pose ${pose}: ${problems.slice(0, 6).join('; ')}${problems.length > 6 ? ` (+${problems.length - 6} more)` : ''}`)
+      if (pose === 0 || pose === 6) await shot(page, `props-${size}-pose${pose}`)
+      await page.close()
+    }
+    await context.close()
+  }
+
+  // Named prop motion in Lively: each moving prop runs its own animation on its own parts, and
+  // that animation really changes them while they stay inside the prop's own box.
+  {
+    const expected = { vinyl: 'cover-spin', 'disco-ball': 'cover-spin', subwoofer: 'cover-pulse', mic: 'cover-rock', 'electric-guitar': 'cover-rock', speaker: 'cover-pulse', boombox: 'cover-pulse', baton: 'cover-rock', parcel: 'cover-rock', candy: 'cover-spin', coin: 'cover-bob', 'paper-plane': 'cover-float', mug: 'cover-steam', banjo: 'cover-note' }
+    const context = await browser.newContext({ viewport: { width: 700, height: 900 }, reducedMotion: 'no-preference' })
+    const page = await gallery(context, 'size=288&items=all&motion=lively')
+    const report = await page.evaluate(async (expected) => {
+      const out = []
+      const seen = new Set()
+      for (const card of document.querySelectorAll('[data-card]')) {
+        const item = card.getAttribute('data-item-name')
+        if (!(item in expected) || seen.has(`${card.getAttribute('data-card')}/${item}`)) continue
+        seen.add(`${card.getAttribute('data-card')}/${item}`)
+        const group = card.querySelector('[data-item]')
+        const anims = group.getAnimations({ subtree: true })
+        const names = [...new Set(anims.map((a) => a.animationName))]
+        if (!names.includes(expected[item]) || names.length !== 1) { out.push(`${card.getAttribute('data-card')}/${item}: runs ${JSON.stringify(names)}, wanted ${expected[item]}`); continue }
+        const box = group.getBoundingClientRect()
+        for (const a of anims) {
+          const target = a.effect.target
+          a.pause()
+          const frames = []
+          for (const f of [0, 0.5, 0.75]) {
+            a.currentTime = a.effect.getComputedTiming().duration * f
+            await a.ready
+            const s = getComputedStyle(target)
+            frames.push(`${s.transform}|${s.opacity}`)
+            const r = target.getBoundingClientRect()
+            if (r.left < box.left - 6 || r.right > box.right + 6 || r.top < box.top - 8 || r.bottom > box.bottom + 6) out.push(`${card.getAttribute('data-card')}/${item}: ${expected[item]} leaves the prop's box`)
+          }
+          if (new Set(frames).size < 2) out.push(`${card.getAttribute('data-card')}/${item}: ${expected[item]} changes nothing (${frames[0]})`)
+        }
+      }
+      return [out, seen.size]
+    }, expected)
+    check(report[0].length === 0, `named prop motion: ${report[0].slice(0, 8).join('; ')}`)
+    check(report[1] >= Object.keys(expected).length, `named prop motion saw only ${report[1]} prop cards`)
+    await shot(page, 'props-lively-288')
+    await context.close()
+  }
+
   // Motion levels, per card, from the real animation objects.
   const levels = {}
   for (const motion of ['still', 'cozy', 'lively']) {
@@ -257,6 +342,57 @@ try {
     await page.waitForTimeout(250)
     const running = await page.evaluate(() => [...document.querySelectorAll('svg.cover-art')].flatMap((s) => s.getAnimations({ subtree: true })).length)
     check(running === 0, `${label}: ${running} cover animations run`)
+    await context.close()
+  }
+
+  // A turn that is stopped by Pause or by reduced motion is cancelled outright (keyboard, with the
+  // page's timers held so Pause and Resume both land inside the original 300 ms): no outgoing card is
+  // painted over the newly selected delivery, its title and Watch link stay reachable, and a quick
+  // resume brings back no slide.
+  for (const [stop, width] of [['keyboard Pause', 1280], ['live reduced motion', 1280], ['keyboard Pause', 360], ['live reduced motion', 360]]) {
+    const { context, page } = await newBoard({ width, look: width === 360 ? 'classic' : 'tv-cart', motion: 'lively' })
+    await page.clock.install()
+    await page.clock.pauseAt(new Date(2030, 0, 1))
+    const label = `${stop} during a turn at ${width}`
+    const state = () => page.evaluate(() => {
+      const hit = (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(sel.startsWith('.postcards__watch') ? '.postcards__watch' : sel) !== null }
+      return {
+        leaving: document.querySelectorAll('.postcard--leaving').length,
+        arriving: document.querySelectorAll('.postcard--arriving').length,
+        slides: document.getAnimations().filter((a) => a.animationName?.startsWith('postcard-')).length,
+        titleReachable: hit('.postcards__title'),
+        watchReachable: hit('.postcards__watch a'),
+        counter: document.querySelector('.postcards__info .postcards__counter')?.textContent,
+      }
+    })
+    await page.getByRole('button', { name: 'Next ›' }).focus()
+    await page.keyboard.press('Enter')
+    check((await state()).leaving === 1, `${label}: the turn did not start`)
+    if (stop === 'keyboard Pause') {
+      await page.getByRole('button', { name: 'Pause animation' }).focus()
+      await page.keyboard.press('Space')
+    } else {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      // The browser reports the media change on its next rendering step; the held clock does not stop that.
+      await page.waitForFunction(() => document.querySelector('.postcards[data-motion="still"]'), null, { polling: 25, timeout: 3000 }).catch(() => {})
+    }
+    let s = await state()
+    check(s.leaving === 0 && s.arriving === 0 && s.slides === 0, `${label}: the turn was not cancelled ${JSON.stringify(s)}`)
+    check(s.titleReachable && s.watchReachable, `${label}: the title or Watch link is covered ${JSON.stringify(s)}`)
+    check(s.counter === 'Postcard 2 of 6', `${label}: wrong delivery selected ${s.counter}`)
+    await page.clock.runFor(100)
+    if (stop === 'keyboard Pause') await page.keyboard.press('Space')
+    else {
+      await page.emulateMedia({ reducedMotion: 'no-preference' })
+      await page.waitForFunction(() => document.querySelector('.postcards[data-motion="lively"]'), null, { polling: 25, timeout: 3000 }).catch(() => {})
+    }
+    for (const wait of [0, 150, 500]) {
+      await page.clock.runFor(wait)
+      s = await state()
+      check(s.leaving === 0 && s.arriving === 0 && s.slides === 0, `${label}: resuming brought back a slide after ${wait} ms ${JSON.stringify(s)}`)
+      check(s.titleReachable && s.watchReachable, `${label}: the title or Watch link is covered after resume ${JSON.stringify(s)}`)
+    }
+    check((await movingArt(page)).length === 1, `${label}: after resuming only the front card should move`)
     await context.close()
   }
 

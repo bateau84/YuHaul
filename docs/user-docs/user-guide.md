@@ -3,7 +3,7 @@ type: guide
 title: Using YuHaul
 description: How to read the Depot Board, what Yu's moods mean, the depot words used on screen, where each page is, and how hauls, the holding bay, Insights and Settings behave in the current release.
 tags: [user-guide, web-ui, depot-board, yu, operations]
-timestamp: 2026-12-11T18:30:00Z
+timestamp: 2026-12-15T00:00:00Z
 ---
 
 # Using YuHaul
@@ -65,7 +65,7 @@ From top to bottom:
    Below the routes: **Holding bay**, **Errors** (● CLEAR or ▲ NEEDS YOU) and **Turned away / No entry** with separate counts. Every row is a link. The last row opens Turned away when that count is positive, or when both counts are zero; when only No entry has a count, it opens No entry. If both counts are positive, the desktop **No entry →** link opens that filter instead. On a phone, choose the other filter on the haul page.
 3. **Just delivered**: a stack of postcards, one per video that haul delivered, so the Board stays the same size whether the haul delivered 1 video or 100. The top postcard shows the video's title (a link to its journey), channel and length, the route that added it, and a postmark with the route number and the haul's date. **‹ Previous** and **Next ›** flip through the stack (the ← and → keys work while one of them has focus), on a desktop the next three titles are listed under **Up next** (choosing one brings that postcard to the top), and **All {n} in haul {id} ›** opens the haul filtered to Delivered. While a haul is running, this place shows the haul's phases and a stop control instead.
 
-   The picture on each postcard is **Yu cover art**, not a YouTube image: Yu posing as the video's poster boy, with an expression, a prop, headwear and a background chosen from words in the title, the route name and the channel (jazz, lo-fi, drum & bass, and so on), and varied by the video's ID. The theme is a guess from those words. The same video gets the same picture on any device. It can change if YuHaul no longer holds the video's title (titles are kept for 30 days without a refresh), if a route that delivered it is renamed, or when a new YuHaul version changes the pictures. It is drawn in your browser, so it costs no quota and works offline. In a season Yu wears the season's outfit on the cards, and a small stamp shows the season. The journey page shows the same picture in its header.
+   The picture on each postcard is **Yu cover art**, not a YouTube image: Yu posing as the video's poster boy in an after-hours costume for its kind of music, with an expression, one large prop beside Yu and a background chosen from words in the title, the route name and the channel (jazz, lo-fi, drum & bass, and so on), and varied by the video's ID. The theme is a guess from those words. The same video gets the same picture on any device. It can change if YuHaul no longer holds the video's title (titles are kept for 30 days without a refresh), if a route that delivered it is renamed, or when a new YuHaul version changes the pictures. It is drawn in your browser, so it costs no quota and works offline. In a season Yu wears the season's outfit on the cards, and a small stamp shows the season. The journey page shows the same picture in its header. With **Cozy** or **Lively** selected, only the top postcard's picture moves (Cozy: a blink and a gentle detail in the scenery; Lively: Yu's own gesture and the prop as well); the cards behind it and the journey page never move, and **Still**, **Pause animation** and a device's reduced-motion setting show the picture at rest at once, even in the middle of a flip.
 4. **Haul Now** and **Test drive (dry run)**, the latest haul's status line and today's quota.
 
 Under the board's header, **Next haul** says when the next scheduled haul is due, in your browser's time zone, for example "Next haul today at 12:00". When your browser's clock differs from the schedule's zone at that time it adds the zone ("Next haul tomorrow at 00:00 · America/New_York time"). It says "Scheduling is off." when there is no schedule, and "▲ Scheduled hauls stopped: …" when the schedule can't start hauls. The line links to Settings → Schedule. *(Since `v1.12.0`.)*
@@ -107,7 +107,7 @@ In **Settings → Yu & looks**. These are saved in this browser only and apply a
   On December 24 and 25, Yu wears a Santa suit on the stage and is joined by one reindeer. On a phone the stage can grow to show the full scene; scroll to reach the content below it. Postcards keep their ordinary Christmas outfit.
 - **Time-of-day sky**: on by default. Off always shows the day sky.
 - **Motion**:
-  - **Still**: Yu holds a still pose and nothing moves. Seasonal set pieces are shown at rest.
+  - **Still**: Yu holds a still pose and nothing moves, including the picture on the top postcard. Seasonal set pieces are shown at rest.
   - **Cozy** (default): Yu breathes, blinks and moves with its mood; the Santa-hat pompom swings gently, tree bulbs twinkle, and a few seasonal particles (snow, leaves) fall inside Yu's scene.
   - **Lively**: everything in Cozy, plus:
     - in the Ready, Proud and Hauling moods, a short idle flourish every 8–14 seconds (a small hop, a look around, a bump on the road). A worried, ill or sleeping Yu doesn't hop;

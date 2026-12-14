@@ -622,12 +622,12 @@ export function OutfitLayer({ outfit }: { outfit: Outfit }) {
 
 /**
  * Yu as a figure in Yu's 140 × 110 units, for the cover art (§9.1): the chosen
- * look, a given face (never a mood face), headwear or the season's outfit, and
- * an item held beside the body. No mood extras. `gesture` (class names) moves
- * Yu's body when the art is Lively: the TV on its planted cart, or the whole
- * van with its wheels. The item is outside it and moves on its own.
+ * look, a given face (never a mood face) and headwear or the season's outfit.
+ * No mood extras and no item: the cover art stands its prop beside Yu itself.
+ * `gesture` (class names) moves Yu's body when the art is Lively: the TV on
+ * its planted cart, or the whole van with its wheels.
  */
-export function YuFigure({ look, face, outfit, headwear, item, gesture }: { look: YuLook; face: ReactNode; outfit: Outfit | null; headwear?: ReactNode; item?: ReactNode; gesture?: string }) {
+export function YuFigure({ look, face, outfit, headwear, gesture }: { look: YuLook; face: ReactNode; outfit: Outfit | null; headwear?: ReactNode; gesture?: string }) {
   const body = (
     <Body shape={look} mood="ready" night={false} prop={null} motionClass={look === 'tv-cart' ? gesture : undefined}>
       {face}
@@ -636,7 +636,6 @@ export function YuFigure({ look, face, outfit, headwear, item, gesture }: { look
   )
   return (
     <g data-yu-figure={look}>
-      {item}
       {look === 'classic' && gesture ? <g className={gesture}>{body}</g> : body}
     </g>
   )

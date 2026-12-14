@@ -12,8 +12,8 @@ import { INK } from '../palette'
 import type { BackgroundId, Expression, Headwear, Item, Palette } from './compose'
 
 // Cozy kinds (blink … breathe) move in Cozy and Lively; object kinds (spin …
-// steam) are Lively's matching object movement.
-type Fx = 'blink' | 'glint' | 'twinkle' | 'rain' | 'drift' | 'soft' | 'beam' | 'breathe' | 'spin' | 'pulse' | 'rock' | 'bob' | 'float' | 'steam'
+// note) are Lively's matching object movement.
+type Fx = 'blink' | 'glint' | 'twinkle' | 'rain' | 'drift' | 'soft' | 'beam' | 'breathe' | 'spin' | 'pulse' | 'rock' | 'bob' | 'float' | 'steam' | 'note'
 const fx = (kind: Fx) => ({ className: `cover-fx cover-fx--${kind}`, 'data-fx': kind }) as const
 
 const eye = (x: number) => <rect {...fx('blink')} x={x} y={47} width={8} height={12} rx={4} fill={INK} />
@@ -94,7 +94,7 @@ export const itemParts: Record<Item, ReactNode> = {
   'sheet-music': <><rect x={2} y={48} width={22} height={28} rx={1.5} fill="#fffdf5" {...s} /><path d="M5 55 h16 M5 59 h16 M5 63 h16 M5 67 h16" stroke="#9ca3af" strokeWidth={0.8} /><circle cx={9} cy={63} r={1.8} fill={INK} /><circle cx={16} cy={59} r={1.8} fill={INK} /></>,
   note: <><path d="M14 66 v-20 l10 -3 v18" stroke={INK} strokeWidth={2.2} fill="none" /><circle cx={11} cy={66} r={3.4} fill={INK} /><circle cx={21} cy={64} r={3.4} fill={INK} /></>,
   'acoustic-guitar': <><path d="M6 76 q-6 -8 2 -12 q-2 -8 6 -8 q8 0 6 8 q8 4 2 12 z" fill="#b45309" {...s} /><path d="M14 58 l6 -22" stroke="#6b3d1a" strokeWidth={3} /><circle cx={14} cy={66} r={2.6} fill={INK} /></>,
-  banjo: <><circle cx={12} cy={68} r={9} fill="#fef3c7" stroke="#92400e" strokeWidth={2} /><path d="M17 61 l7 -22" stroke="#6b3d1a" strokeWidth={2.6} /><path d="M8 68 h8" stroke="#92400e" strokeWidth={1} /></>,
+  banjo: <><circle cx={12} cy={68} r={9} fill="#fef3c7" stroke="#92400e" strokeWidth={2} /><path d="M17 61 l7 -22" stroke="#6b3d1a" strokeWidth={2.6} /><path d="M8 68 h8" stroke="#92400e" strokeWidth={1} /><g {...fx('note')}><path d="M5 51 v-10 l5 -1.5 v8.5" stroke={INK} strokeWidth={1.4} fill="none" /><circle cx={3.4} cy={51} r={2.2} fill={INK} /><circle cx={8.4} cy={48.5} r={2.2} fill={INK} /></g></>,
   campfire: <><path d="M2 78 l20 -6 M2 72 l20 6" stroke="#6b3d1a" strokeWidth={3} /><path d="M12 52 q8 10 4 20 h-8 q-4 -10 4 -20z" fill="#ff8a1a" /><path d="M12 60 q4 6 2 12 h-4 q-2 -6 2 -12z" fill="#ffd166" /></>,
   synth: <><rect x={0} y={64} width={26} height={12} rx={2} fill="#1f2937" {...s} /><path d="M3 70 h20" stroke="#fff" strokeWidth={5} strokeDasharray="2 1" /><circle cx={6} cy={66.5} r={1} fill="#f472b6" /></>,
   laser: <><path d="M118 4 l-6 30 M128 6 l-2 30" stroke="#22d3ee" strokeWidth={1.6} opacity={0.9} /><rect x={114} y={0} width={16} height={6} rx={2} fill="#374151" /></>,

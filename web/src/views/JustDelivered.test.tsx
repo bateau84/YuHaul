@@ -373,6 +373,29 @@ describe('After Hours motion on the front postcard', () => {
     expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 3 of 6')).toBeInTheDocument()
   })
 
+  // Review blocker: a Pause or reduced motion that arrives during a turn must
+  // cancel that turn. The outgoing copy must not be painted over the newly
+  // selected card, and a quick resume must not bring its slides back.
+  it.each([
+    ['Pause', 'lively'],
+    ['reduced motion', 'cozy'],
+  ] as const)('%s during a turn cancels it: no outgoing card, and resuming before the old timer ends brings back no slide', async (_, level) => {
+    const { rerender } = render(stackElement({ motion: level }))
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    expect(region().querySelector('.postcard--leaving')).not.toBeNull()
+    rerender(stackElement({ motion: 'still' }))
+    expect(region().querySelector('.postcard--leaving')).toBeNull()
+    expect(region().querySelector('.postcard--arriving')).toBeNull()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 2 of 6')).toBeInTheDocument()
+    // Resumed well inside the original 300 ms: still no slide, and the art is not moving yet.
+    rerender(stackElement({ motion: level }))
+    expect(region().querySelector('.postcard--leaving, .postcard--arriving')).toBeNull()
+    expect(front()).toHaveAttribute('data-motion', level)
+    await new Promise((r) => setTimeout(r, 400))
+    expect(region().querySelector('.postcard--leaving, .postcard--arriving')).toBeNull()
+    expect(moving()).toHaveLength(1)
+  })
+
   it('a quiet refresh leaves the current cover alone when its inputs are unchanged', () => {
     const { rerender } = render(stackElement({ motion: 'lively' }))
     const art = front()

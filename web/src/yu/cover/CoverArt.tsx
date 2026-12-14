@@ -3,12 +3,13 @@
 // (aria-hidden, no title; the adjacent title text carries the meaning). The
 // drawing is the same at every motion level; `motion` only tells cover.css
 // whether to move it (§9.1 "Yu After Hours": the settled front postcard only).
-import { Component, type ReactNode } from 'react'
+import { Component, type CSSProperties, type ReactNode } from 'react'
 import type { Outfit } from '../calendar'
 import type { MotionLevel, YuLook } from '../prefs'
 import { YuFigure } from '../Yu'
 import { afterHours, coverLibrary, poses, type Cover } from './compose'
 import { backgroundParts, expressionParts, headwearParts, itemParts } from './parts'
+import { placeItem } from './placement'
 import './cover.css'
 
 type Accent = 'snow' | 'confetti' | 'bats' | 'bunting' | 'petals' | 'leaves'
@@ -72,6 +73,7 @@ function Drawing({ cover, look, outfit, motion = 'still' }: CoverArtProps) {
   const face = need(expressionParts[cover.expression], `expression ${cover.expression}`)
   const hat = need(headwearParts[cover.headwear], `headwear ${cover.headwear}`)
   const accent = accentFor(outfit, background.night)
+  const prop = placeItem(cover.item, pose)
   const { dx, dy, scale, rotate, hop } = pose
   const x = 138 - 70 * scale + dx
   const y = 150 - 110 * scale - 4 + dy
@@ -82,6 +84,10 @@ function Drawing({ cover, look, outfit, motion = 'still' }: CoverArtProps) {
         {!afterHoursSettings.has(background.id) && glint}
       </g>
       {accent && <g data-accent={accent}>{accentParts[accent]}</g>}
+      {/* The one large prop, in the free space opposite Yu (placement.ts). */}
+      <g data-item={cover.item} style={{ '--prop-k': (1 / prop.scale).toFixed(3) } as CSSProperties}>
+        <g transform={prop.transform}>{item}</g>
+      </g>
       <ellipse cx={138 + dx} cy={146} rx={(hop ? 36 : 48) * scale} ry={4} fill="#000" opacity={hop ? 0.18 : 0.25} />
       <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rotate} 70 80) scale(${scale})`}>
         <YuFigure
@@ -90,7 +96,6 @@ function Drawing({ cover, look, outfit, motion = 'still' }: CoverArtProps) {
           gesture={`cover-gesture cover-gesture--${afterHours[cover.theme].gesture}`}
           face={<g data-expression={cover.expression}>{face}</g>}
           headwear={<g data-headwear={cover.headwear}>{hat}</g>}
-          item={<g data-item={cover.item}>{item}</g>}
         />
       </g>
     </svg>
