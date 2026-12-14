@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { render } from '@testing-library/react'
 import { normalise, scoreThemes, themes, themeKeywords } from './themes'
 import { fnv1a32, mulberry32 } from './seed'
-import { composeCover, coverLibrary, expressions, objectsOf, poses } from './compose'
+import { afterHoursExpressions, composeCover, coverLibrary, expressions, objectsOf, poses } from './compose'
 import { CoverArt } from './CoverArt'
 import { coverInputFor } from './input'
 import type { RouteDecision, VideoOutcome } from '../../types'
@@ -104,8 +104,8 @@ describe('seeded selection (check 1)', () => {
     // A known card, so a changed library or generator is noticed in review.
     expect(a).toMatchInlineSnapshot(`
       {
-        "background": 0,
-        "expression": "happy",
+        "background": 1,
+        "expression": "grin",
         "headwear": "beret",
         "item": "mic",
         "palette": 3,
@@ -119,17 +119,23 @@ describe('seeded selection (check 1)', () => {
 })
 
 describe('parts library (targets) and even use (check 3)', () => {
-  it('meets the targets: 8 poses, 10 expressions (6 per theme), 4 items, 3 headwear, 3 backgrounds, 4 palettes per theme', () => {
+  it('meets the targets: 8 poses, 10 shared expressions, per theme 6 + 1 After Hours expression, 4 items (5 where After Hours adds one), 3 + 1 headwear, 3 + 1 backgrounds, 4 palettes', () => {
     expect(poses).toHaveLength(8)
     expect(expressions).toHaveLength(10)
+    expect(afterHoursExpressions).toHaveLength(14)
+    const addedItem: Partial<Record<(typeof themes)[number], string>> = { ambient: 'parcel', pop: 'candy', games: 'coin', neutral: 'paper-plane' }
     for (const t of themes) {
       const lib = coverLibrary[t]
-      expect(lib.expressions, t).toHaveLength(6)
-      expect(new Set(lib.items).size, t).toBe(4)
-      expect(new Set(lib.headwear).size, t).toBe(3)
-      expect(lib.backgrounds, t).toHaveLength(3)
+      expect(lib.expressions, t).toHaveLength(7)
+      expect(lib.items, t).toHaveLength(addedItem[t] ? 5 : 4)
+      if (addedItem[t]) expect(lib.items, t).toContain(addedItem[t])
+      expect(new Set(lib.items).size, t).toBe(lib.items.length)
+      expect(new Set(lib.headwear).size, t).toBe(4)
+      expect(lib.backgrounds, t).toHaveLength(4)
       expect(lib.palettes, t).toHaveLength(4)
-      for (const e of lib.expressions) expect(expressions).toContain(e)
+      const shared = lib.expressions.filter((e) => (expressions as readonly string[]).includes(e))
+      expect(shared, t).toHaveLength(6)
+      expect(lib.expressions.filter((e) => (afterHoursExpressions as readonly string[]).includes(e)), t).toHaveLength(1)
     }
   })
 
@@ -144,7 +150,7 @@ describe('parts library (targets) and even use (check 3)', () => {
         m.set(v, (m.get(v) ?? 0) + 1)
       }
     }
-    const sizes = { pose: 8, expression: 6, item: 4, headwear: 3, background: 3, palette: 4 }
+    const sizes = { pose: 8, expression: 7, item: 4, headwear: 4, background: 4, palette: 4 }
     for (const [k, m] of Object.entries(counts)) {
       expect(m.size, k).toBe(sizes[k as keyof typeof sizes])
       for (const [part, n] of m) expect(n, `${k} ${part}`).toBeLessThanOrEqual((2 * N) / m.size)
@@ -177,7 +183,7 @@ describe('the drawing (checks 4 and 5)', () => {
         expect(moods as readonly string[]).not.toContain(expr)
         unmount()
       }
-    for (const m of moods) expect(expressions as readonly string[]).not.toContain(m)
+    for (const m of moods) expect([...expressions, ...afterHoursExpressions] as readonly string[]).not.toContain(m)
   })
 
   it('is decorative YuHaul art: aria-hidden, no title, Yu always in the picture', () => {

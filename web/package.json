@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:santa-reins": "node test/santa-reins/check.mjs",
+    "test:after-hours": "node test/after-hours/check.mjs",
     "lint": "oxlint && tsc --noEmit -p tsconfig.contract.json",
     "preview": "vite preview"
   },

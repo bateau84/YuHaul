@@ -6,13 +6,17 @@ import { scoreThemes, themes, type Theme } from './themes'
 // Never a mood face (worried, ill, asleep, offline, stuck): the art must not
 // look like system state.
 export const expressions = ['happy', 'grin', 'wink', 'cool', 'surprised', 'singing', 'bliss', 'starry', 'determined', 'cheeky'] as const
-export type Expression = (typeof expressions)[number]
+// Yu After Hours (§9.1, 2026-12-14): one more expression per theme, in table order.
+export const afterHoursExpressions = [
+  'smug-visor', 'bashful', 'wonder', 'heart-eyes', 'open-laugh', 'smirk', 'belting', 'crooked', 'side-eye', 'serene', 'raised-brow', 'kiss', 'diamond', 'curious',
+] as const
+export type Expression = (typeof expressions)[number] | (typeof afterHoursExpressions)[number]
 
 export const items = [
   'sax', 'trumpet', 'mic', 'vinyl', 'mug', 'notebook', 'cat', 'plant', 'disco-ball', 'glowsticks', 'mixer',
   'telescope', 'crystal', 'star', 'lantern', 'speaker', 'subwoofer', 'headphones', 'star-mic', 'electric-guitar',
   'drumsticks', 'boombox', 'spray-can', 'violin', 'baton', 'sheet-music', 'note', 'acoustic-guitar', 'banjo',
-  'campfire', 'synth', 'laser', 'balloon', 'gamepad', 'pixel-heart', 'joystick', 'parcel',
+  'campfire', 'synth', 'laser', 'balloon', 'gamepad', 'pixel-heart', 'joystick', 'parcel', 'candy', 'coin', 'paper-plane',
 ] as const
 export type Item = (typeof items)[number]
 
@@ -20,7 +24,12 @@ export const headwear = [
   'fedora', 'beret', 'shades', 'headphones', 'beanie', 'cap', 'crown', 'visor', 'star-crown', 'bandana',
   'top-hat', 'bow', 'straw-hat', 'cowboy-hat', 'pixel-cap',
 ] as const
-export type Headwear = (typeof headwear)[number]
+// The After Hours costume of each theme: a hat and one detail below the face.
+export const afterHoursCostumes = [
+  'neon-cap', 'knit-hood', 'bubble-helmet', 'feathered-fedora', 'swept-quiff', 'racing-goggles', 'plumed-cap',
+  'pink-mohawk', 'sideways-cap', 'powdered-curls', 'ribbon-straw', 'peppermint-bow', 'blocky-headset', 'mail-cap',
+] as const
+export type Headwear = (typeof headwear)[number] | (typeof afterHoursCostumes)[number]
 
 export const backgrounds = [
   'smoky-bar', 'night-street', 'brick-stage', 'rainy-window', 'desk-lamp', 'rooftop-dusk', 'disco-floor', 'light-beams',
@@ -29,7 +38,11 @@ export const backgrounds = [
   'concert-hall', 'chandelier', 'hills-night', 'forest', 'cabin', 'synth-sun', 'neon-grid', 'neon-city', 'confetti-burst',
   'hearts', 'pink-spotlight', 'pixel-blocks', 'platformer', 'arcade', 'depot', 'parcel-shelf', 'plain-sky',
 ] as const
-export type BackgroundId = (typeof backgrounds)[number]
+export const afterHoursBackgrounds = [
+  'sunset-highway', 'rainy-cabin', 'ringed-planet', 'moonlit-rooftop', 'mirrored-ballroom', 'metro-tunnel', 'big-top',
+  'sunset-canyon', 'roof-deck', 'opera-box', 'lake-jetty', 'candy-rings', 'night-platforms', 'sorting-yard',
+] as const
+export type BackgroundId = (typeof backgrounds)[number] | (typeof afterHoursBackgrounds)[number]
 
 // (dx, dy, scale, rotation) in card units; the hop has a separate shadow.
 export interface Pose {
@@ -69,6 +82,14 @@ const objects: Partial<Record<Item | Headwear | Expression, readonly string[]>> 
   cool: ['shades'],
   mic: ['microphone'],
   'star-mic': ['microphone', 'star'],
+  // After Hours: the mirrored visor is eyewear in the face, not a second pair on the cap;
+  // the goggles are eyewear, the headset is headphones and the peppermint bow and candy
+  // are the same peppermint (§9.1 "object check").
+  'smug-visor': ['shades'],
+  'racing-goggles': ['shades'],
+  'blocky-headset': ['headphones'],
+  'peppermint-bow': ['peppermint'],
+  candy: ['peppermint'],
   star: ['star'],
   'star-crown': ['star'],
   'pixel-heart': ['pixel'],
@@ -86,7 +107,7 @@ export interface ThemeLibrary {
 
 const bg = (id: BackgroundId, night = true): Background => ({ id, night })
 
-export const coverLibrary: Record<Theme, ThemeLibrary> = {
+const baseLibrary: Record<Theme, ThemeLibrary> = {
   jazz: {
     expressions: ['cool', 'singing', 'bliss', 'wink', 'happy', 'grin'],
     items: ['sax', 'trumpet', 'mic', 'vinyl'],
@@ -186,6 +207,54 @@ export const coverLibrary: Record<Theme, ThemeLibrary> = {
     palettes: [['#fde7c7', '#e8c99a', '#c8955a'], ['#dbeafe', '#c7b08a', '#c8955a'], ['#e7f5df', '#c9a978', '#b45309'], ['#f3e8ff', '#d6bd94', '#a0703a']],
   },
 }
+
+// What Lively's gesture does to Yu (§9.1 table). Cozy keeps Yu planted.
+export type Gesture = 'bounce' | 'slow-sway' | 'float' | 'sway' | 'side-step' | 'nod' | 'headbang' | 'lean' | 'conduct' | 'hop' | 'tilt'
+
+export interface AfterHours {
+  expression: (typeof afterHoursExpressions)[number]
+  costume: (typeof afterHoursCostumes)[number]
+  background: (typeof afterHoursBackgrounds)[number]
+  // Night-themed: Halloween adds its bats here (§9.1 "Seasons").
+  night: boolean
+  gesture: Gesture
+  // Added to the theme's items where the theme lacks it (§9.1: parcel, candy, coin, paper plane).
+  item?: Item
+}
+
+/** Yu After Hours, one entry per theme (§9.1 table). */
+export const afterHours: Record<Theme, AfterHours> = {
+  electronic: { expression: 'smug-visor', costume: 'neon-cap', background: 'sunset-highway', night: true, gesture: 'bounce' },
+  lofi: { expression: 'bashful', costume: 'knit-hood', background: 'rainy-cabin', night: true, gesture: 'slow-sway' },
+  ambient: { expression: 'wonder', costume: 'bubble-helmet', background: 'ringed-planet', night: true, gesture: 'float', item: 'parcel' },
+  jazz: { expression: 'heart-eyes', costume: 'feathered-fedora', background: 'moonlit-rooftop', night: true, gesture: 'sway' },
+  house: { expression: 'open-laugh', costume: 'swept-quiff', background: 'mirrored-ballroom', night: true, gesture: 'side-step' },
+  dnb: { expression: 'smirk', costume: 'racing-goggles', background: 'metro-tunnel', night: true, gesture: 'nod' },
+  live: { expression: 'belting', costume: 'plumed-cap', background: 'big-top', night: true, gesture: 'bounce' },
+  rock: { expression: 'crooked', costume: 'pink-mohawk', background: 'sunset-canyon', night: false, gesture: 'headbang' },
+  hiphop: { expression: 'side-eye', costume: 'sideways-cap', background: 'roof-deck', night: false, gesture: 'lean' },
+  classical: { expression: 'serene', costume: 'powdered-curls', background: 'opera-box', night: true, gesture: 'conduct' },
+  folk: { expression: 'raised-brow', costume: 'ribbon-straw', background: 'lake-jetty', night: true, gesture: 'sway' },
+  pop: { expression: 'kiss', costume: 'peppermint-bow', background: 'candy-rings', night: false, gesture: 'hop', item: 'candy' },
+  games: { expression: 'diamond', costume: 'blocky-headset', background: 'night-platforms', night: true, gesture: 'hop', item: 'coin' },
+  neutral: { expression: 'curious', costume: 'mail-cap', background: 'sorting-yard', night: false, gesture: 'tilt', item: 'paper-plane' },
+}
+
+// The original choices, then the After Hours ones, appended in draw order.
+export const coverLibrary: Record<Theme, ThemeLibrary> = Object.fromEntries(
+  themes.map((t) => {
+    const base = baseLibrary[t]
+    const ah = afterHours[t]
+    const library: ThemeLibrary = {
+      ...base,
+      expressions: [...base.expressions, ah.expression],
+      items: ah.item && !base.items.includes(ah.item) ? [...base.items, ah.item] : base.items,
+      headwear: [...base.headwear, ah.costume],
+      backgrounds: [...base.backgrounds, bg(ah.background, ah.night)],
+    }
+    return [t, library]
+  }),
+) as Record<Theme, ThemeLibrary>
 
 export interface CoverInput {
   videoId: string

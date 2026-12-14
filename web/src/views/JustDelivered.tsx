@@ -168,11 +168,15 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
   const dateText = date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).toUpperCase() : ''
 
   // Art is chosen only for the cards drawn: the top card, up to three behind
-  // it and the one sliding away (§9.1 "Performance").
-  const card = (i: number, className: string) => (
+  // it and the one sliding away (§9.1 "Performance"). Only the settled front
+  // card's art may move (§9.1 "Yu After Hours"): not a card behind, not the
+  // one sliding away, and not the new front card until the slide is over, so
+  // a rapid change never leaves two running. `motion` is already Still under
+  // reduced motion and Pause.
+  const card = (i: number, className: string, live = false) => (
     <span className="postcard__paper">
       <span className="postcard__picture">
-        <CoverArt cover={composeCover(coverInputFor(list[i]))} look={look} outfit={outfit} />
+        <CoverArt cover={composeCover(coverInputFor(list[i]))} look={look} outfit={outfit} motion={live ? motion : 'still'} />
       </span>
       {className === 'postcard--top' && (
         <>
@@ -239,8 +243,8 @@ export function JustDelivered({ runId, videos, routeNumbers, finishedAt, motion,
                 </span>
               )}
               {/* The card is part of the title's link: one tab stop, named by the title. */}
-              <Link key={`top-${at}`} to={journey(runId, list[at])} className={`postcard postcard--top${leaving ? ' postcard--arriving' : ''}`} tabIndex={-1} aria-hidden="true">
-                {card(at, 'postcard--top')}
+              <Link key={`top-${at}-${list[at].video_id}`} to={journey(runId, list[at])} className={`postcard postcard--top${leaving ? ' postcard--arriving' : ''}`} tabIndex={-1} aria-hidden="true">
+                {card(at, 'postcard--top', !leaving)}
               </Link>
             </div>
           }

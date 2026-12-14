@@ -12,7 +12,10 @@ npm run dev     # Vite dev server on http://localhost:5173, /api proxied to http
 npm test        # Vitest (jsdom)
 npm run lint    # Oxlint
 npm run build   # type-check and build into dist/
+npm run test:after-hours  # real-Chrome check of the animated postcard art (not part of npm test)
 ```
+
+`npm run test:after-hours` drives Chrome (`/usr/bin/google-chrome`, or set `CHROME_BIN`) through the postcard art of all 14 themes and the Board's postcard stack. Set `AFTER_HOURS_EVIDENCE_DIR` to keep its screenshots.
 
 `npm run dev` needs a YuHaul server on port 8080 for the API. The tests use a fetch mock (`src/test/setup.ts`) over the demo data in `src/api/mock.ts`, so they need no server.
 
