@@ -10,7 +10,8 @@ timestamp: 2026-12-15T00:00:00Z
 
 ## 2026-12-15
 
-- **Yu After Hours postcards (branch `feat/yu-after-hours-postcards`):** [Using YuHaul](/docs/user-docs/user-guide.md) has a **Coming (not released yet)** paragraph describing the postcard picture's costume, larger prop and movement (top card only, at rest under Still, Pause animation or reduced motion); the current-behaviour text is unchanged. [Upgrade notes](/docs/user-docs/upgrade-notes.md) has a no-migration section and table row saying a video's picture can differ after the update. This is a branch description, not a release claim.
+- **Yu After Hours released as `v1.18.0` (PR #60, tag on `c3c20ee`, [GitHub release](https://github.com/bateau84/YuHaul/releases/tag/v1.18.0)):** [Using YuHaul](/docs/user-docs/user-guide.md) now describes the postcard picture's costume, larger prop and top-card movement as released since `v1.18.0` instead of **Coming**, and says the same video gets the same resting picture on any device when the title, channel, route names, Yu look and outfit match and the version is the same. [Upgrade notes](/docs/user-docs/upgrade-notes.md) labels its Yu After Hours row and section `v1.18.0` instead of unreleased, with the same qualification; its no-migration and rollback statements are unchanged. No other behavior, deployment or capability is described.
+- **Yu After Hours postcards (branch `feat/yu-after-hours-postcards`):** [Using YuHaul](/docs/user-docs/user-guide.md) then had a **Coming (not released yet)** paragraph describing the postcard picture's costume, larger prop and movement (top card only, at rest under Still, Pause animation or reduced motion); the current-behaviour text was unchanged. [Upgrade notes](/docs/user-docs/upgrade-notes.md) then had a no-migration section and table row saying a video's picture can differ after the update. This was a branch description, not a release claim; the entry above records its release in `v1.18.0`.
 
 ## 2026-12-12
 

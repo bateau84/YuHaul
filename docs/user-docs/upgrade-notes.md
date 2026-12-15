@@ -29,7 +29,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.16.3` (`7b3063b`, cross-origin requests refused, PR #48) | 35 (no migration) | [Cross-origin requests refused](#cross-origin-requests-refused-no-database-change-v1163) |
 | Unreleased (branch `fix/frame-protection`) | 35 (no migration) | [Frame protection](#frame-protection-no-database-change-unreleased) |
 | Unreleased (branch `fix/run-now-after-ending-impl`, PR #49) | 35 (no migration) | [Haul Now right after a haul ends](#haul-now-right-after-a-haul-ends-no-database-change-unreleased) |
-| Unreleased (branch `feat/yu-after-hours-postcards`) | 35 (no migration) | [Yu After Hours postcard art](#yu-after-hours-postcard-art-no-database-change-unreleased) |
+| `v1.18.0` (`c3c20ee`, Yu After Hours postcard art, PR #60) | 35 (no migration) | [Yu After Hours postcard art](#yu-after-hours-postcard-art-no-database-change-v1180) |
 
 Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
@@ -322,11 +322,11 @@ Written on 2026-12-12 for the branch `fix/run-now-after-ending-impl` (PR #49, [A
 
 **Rollback.** Start the older image.
 
-## Yu After Hours postcard art: no database change (unreleased)
+## Yu After Hours postcard art: no database change (`v1.18.0`)
 
-Written on 2026-12-15 for the branch `feat/yu-after-hours-postcards` ([Depot Board design §9.1](../design/design-spec/depot-board-redesign.md#yu-after-hours--animated-cover-art)). No migration and nothing to configure; the picture is drawn in the browser and the server is unchanged.
+Written on 2026-12-15 for the branch `feat/yu-after-hours-postcards`, before it was merged; it shipped as `v1.18.0` (PR #60, tag on `c3c20ee`, [GitHub release](https://github.com/bateau84/YuHaul/releases/tag/v1.18.0), published 2026-12-15) ([Depot Board design §9.1](../design/design-spec/depot-board-redesign.md#yu-after-hours--animated-cover-art)). No migration and nothing to configure; the picture is drawn in the browser and the server is unchanged.
 
-**What changes.** The cover art on the Board's postcards and on the journey page gains a costume, an expression and a setting for each kind of music, and the top postcard's picture moves in Cozy and Lively. **A video's picture can look different after this update:** the art is picked from a larger set of parts, so the same video ID can now get another expression, background or prop size than before. Its theme and the rest of the card are unchanged, and the picture is still the same on every device. This is expected, not a fault.
+**What changes.** The cover art on the Board's postcards and on the journey page gains a costume, an expression and a setting for each kind of music, and the top postcard's picture moves in Cozy and Lively. **A video's picture can look different after this update:** the art is picked from a larger set of parts, so the same video ID can now get another expression, background or prop size than before. Its theme and the rest of the card are unchanged. With the same title, channel, route names, Yu look and outfit, the resting picture is still the same on every device running the same version. This is expected, not a fault.
 
 **Rollback.** Start the older image; the pictures go back to the earlier set.
 
