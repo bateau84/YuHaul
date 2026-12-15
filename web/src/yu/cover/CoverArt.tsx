@@ -1,13 +1,16 @@
 // Yu cover art (Depot Board design §9.1): Yu as the poster boy for one
 // delivered video, drawn in the browser from the parts library. Decorative
-// (aria-hidden, no title; the adjacent title text carries the meaning) and
-// static at every motion level.
-import { Component, type ReactNode } from 'react'
+// (aria-hidden, no title; the adjacent title text carries the meaning). The
+// drawing is the same at every motion level; `motion` only tells cover.css
+// whether to move it (§9.1 "Yu After Hours": the settled front postcard only).
+import { Component, type CSSProperties, type ReactNode } from 'react'
 import type { Outfit } from '../calendar'
-import type { YuLook } from '../prefs'
+import type { MotionLevel, YuLook } from '../prefs'
 import { YuFigure } from '../Yu'
-import { coverLibrary, poses, type Cover } from './compose'
+import { afterHours, coverLibrary, poses, type Cover } from './compose'
 import { backgroundParts, expressionParts, headwearParts, itemParts } from './parts'
+import { placeItem } from './placement'
+import './cover.css'
 
 type Accent = 'snow' | 'confetti' | 'bats' | 'bunting' | 'petals' | 'leaves'
 
@@ -55,7 +58,13 @@ function need<T>(value: T | undefined, what: string): T {
   return value
 }
 
-function Drawing({ cover, look, outfit }: CoverArtProps) {
+const afterHoursSettings: ReadonlySet<string> = new Set(Object.values(afterHours).map((a) => a.background))
+
+// A small glint for a setting that has no moving detail of its own; invisible
+// at rest (cover.css), so the resting illustration is unchanged.
+const glint = <path className="cover-fx cover-fx--glint" data-fx="glint" d="M248 18 l2 -6 2 6 6 2 -6 2 -2 6 -2 -6 -6 -2z" fill="#fff" />
+
+function Drawing({ cover, look, outfit, motion = 'still' }: CoverArtProps) {
   const lib = need(coverLibrary[cover.theme], `theme ${cover.theme}`)
   const pose = need(poses[cover.pose], `pose ${cover.pose}`)
   const background = need(lib.backgrounds[cover.background], `background ${cover.background}`)
@@ -64,21 +73,29 @@ function Drawing({ cover, look, outfit }: CoverArtProps) {
   const face = need(expressionParts[cover.expression], `expression ${cover.expression}`)
   const hat = need(headwearParts[cover.headwear], `headwear ${cover.headwear}`)
   const accent = accentFor(outfit, background.night)
+  const prop = placeItem(cover.item, pose)
   const { dx, dy, scale, rotate, hop } = pose
   const x = 138 - 70 * scale + dx
   const y = 150 - 110 * scale - 4 + dy
   return (
-    <svg className="cover-art" viewBox="0 0 276 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" data-theme={cover.theme}>
-      <g data-background={background.id}>{backgroundParts[background.id](palette)}</g>
+    <svg className="cover-art" viewBox="0 0 276 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false" data-theme={cover.theme} data-motion={motion}>
+      <g data-background={background.id}>
+        {backgroundParts[background.id](palette)}
+        {!afterHoursSettings.has(background.id) && glint}
+      </g>
       {accent && <g data-accent={accent}>{accentParts[accent]}</g>}
+      {/* The one large prop, in the free space opposite Yu (placement.ts). */}
+      <g data-item={cover.item} style={{ '--prop-k': (1 / prop.scale).toFixed(3) } as CSSProperties}>
+        <g transform={prop.transform}>{item}</g>
+      </g>
       <ellipse cx={138 + dx} cy={146} rx={(hop ? 36 : 48) * scale} ry={4} fill="#000" opacity={hop ? 0.18 : 0.25} />
       <g transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rotate} 70 80) scale(${scale})`}>
         <YuFigure
           look={look}
           outfit={outfit}
+          gesture={`cover-gesture cover-gesture--${afterHours[cover.theme].gesture}`}
           face={<g data-expression={cover.expression}>{face}</g>}
           headwear={<g data-headwear={cover.headwear}>{hat}</g>}
-          item={<g data-item={cover.item}>{item}</g>}
         />
       </g>
     </svg>
@@ -90,6 +107,9 @@ export interface CoverArtProps {
   look: YuLook
   // The season's outfit while Seasonal outfits is on, else null.
   outfit: Outfit | null
+  // Still unless the caller says the art is the settled front postcard and the
+  // effective motion (reduced motion and Pause already applied) allows it.
+  motion?: MotionLevel
 }
 
 // If the parts can't be drawn, the parcel on the board-cell colour (§9.1

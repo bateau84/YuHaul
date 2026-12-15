@@ -306,3 +306,111 @@ describe('phone counter format (rule 7, amended)', () => {
     expect(c.textContent).not.toMatch(/1[,. \u00a0\u202f]000/)
   })
 })
+
+// Yu After Hours (§9.1, 2026-12-14): only the settled front postcard's art can move.
+describe('After Hours motion on the front postcard', () => {
+  const stackElement = (props: Partial<JustDeliveredProps> = {}) => (
+    <MemoryRouter>
+      <JustDelivered runId={112} videos={many(6)} routeNumbers={new Map([['r3-0000-0000', '03']])} motion="still" look="tv-cart" outfit={null} {...props} />
+    </MemoryRouter>
+  )
+  const moving = () => [...region().querySelectorAll('svg.cover-art')].filter((s) => s.getAttribute('data-motion') !== 'still')
+  const front = () => region().querySelector('.postcard--top svg.cover-art')!
+
+  it.each(['cozy', 'lively'] as const)('%s: the front card moves and nothing behind it does', (motion) => {
+    renderStack({ motion })
+    expect(front()).toHaveAttribute('data-motion', motion)
+    expect(moving()).toHaveLength(1)
+    expect(region().querySelectorAll('.postcard--behind svg.cover-art')).toHaveLength(3)
+  })
+
+  it('Still: nothing moves, and the card looks the same as when it moves', () => {
+    const still = renderStack({ motion: 'still' })
+    const restingArt = front().outerHTML
+    expect(moving()).toHaveLength(0)
+    still.unmount()
+    renderStack({ motion: 'lively' })
+    expect(front().outerHTML.replace('data-motion="lively"', 'data-motion="still"')).toBe(restingArt)
+  })
+
+  it('a turn stops the outgoing art, and the new card starts only once it has settled', async () => {
+    renderStack({ motion: 'lively' })
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    expect(region().querySelector('.postcard--leaving')).not.toBeNull()
+    expect(moving()).toHaveLength(0)
+    await waitFor(() => expect(region().querySelector('.postcard--leaving')).toBeNull())
+    expect(moving()).toHaveLength(1)
+    expect(front()).toHaveAttribute('data-motion', 'lively')
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 2 of 6')).toBeInTheDocument()
+  })
+
+  it('a rapid change never leaves two running', async () => {
+    renderStack({ motion: 'lively' })
+    const next = within(region()).getByRole('button', { name: 'Next ›' })
+    for (let i = 0; i < 4; i++) {
+      fireEvent.click(next)
+      expect(moving()).toHaveLength(0)
+    }
+    fireEvent.click(within(region()).getAllByRole('button', { name: /^Show postcard/ })[0])
+    expect(moving()).toHaveLength(0)
+    await waitFor(() => expect(region().querySelector('.postcard--leaving')).toBeNull())
+    expect(moving()).toHaveLength(1)
+  })
+
+  it('Pause or reduced motion stop it at once; resuming moves only the selected front card and queues nothing', async () => {
+    const { rerender } = render(stackElement({ motion: 'lively' }))
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    await waitFor(() => expect(moving()).toHaveLength(1))
+    rerender(stackElement({ motion: 'still' }))
+    expect(moving()).toHaveLength(0)
+    // With motion off a choice goes straight to the selected card: no slide.
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    expect(region().querySelector('.postcard--leaving, .postcard--arriving')).toBeNull()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 3 of 6')).toBeInTheDocument()
+    rerender(stackElement({ motion: 'lively' }))
+    expect(moving()).toHaveLength(1)
+    expect(front()).toHaveAttribute('data-motion', 'lively')
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 3 of 6')).toBeInTheDocument()
+  })
+
+  // Review blocker: a Pause or reduced motion that arrives during a turn must
+  // cancel that turn. The outgoing copy must not be painted over the newly
+  // selected card, and a quick resume must not bring its slides back.
+  it.each([
+    ['Pause', 'lively'],
+    ['reduced motion', 'cozy'],
+  ] as const)('%s during a turn cancels it: no outgoing card, and resuming before the old timer ends brings back no slide', async (_, level) => {
+    const { rerender } = render(stackElement({ motion: level }))
+    fireEvent.click(within(region()).getByRole('button', { name: 'Next ›' }))
+    expect(region().querySelector('.postcard--leaving')).not.toBeNull()
+    rerender(stackElement({ motion: 'still' }))
+    expect(region().querySelector('.postcard--leaving')).toBeNull()
+    expect(region().querySelector('.postcard--arriving')).toBeNull()
+    expect(within(region().querySelector('.postcards__info') as HTMLElement).getByText('Postcard 2 of 6')).toBeInTheDocument()
+    // Resumed well inside the original 300 ms: still no slide, and the art is not moving yet.
+    rerender(stackElement({ motion: level }))
+    expect(region().querySelector('.postcard--leaving, .postcard--arriving')).toBeNull()
+    expect(front()).toHaveAttribute('data-motion', level)
+    await new Promise((r) => setTimeout(r, 400))
+    expect(region().querySelector('.postcard--leaving, .postcard--arriving')).toBeNull()
+    expect(moving()).toHaveLength(1)
+  })
+
+  it('a quiet refresh leaves the current cover alone when its inputs are unchanged', () => {
+    const { rerender } = render(stackElement({ motion: 'lively' }))
+    const art = front()
+    const html = art.outerHTML
+    rerender(stackElement({ motion: 'lively', videos: many(6) }))
+    expect(front()).toBe(art)
+    expect(front().outerHTML).toBe(html)
+    // A longer list behind the front card changes nothing about it either.
+    rerender(stackElement({ motion: 'lively', videos: many(9) }))
+    expect(front()).toBe(art)
+  })
+
+  it('the moving art is decorative: no focus stop, no title and no announcement', () => {
+    renderStack({ motion: 'lively' })
+    expect(region().querySelector('svg.cover-art a, svg.cover-art [tabindex], svg.cover-art title')).toBeNull()
+    expect(region().querySelector('p[role="status"]')).toHaveTextContent('')
+  })
+})

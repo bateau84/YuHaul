@@ -3,10 +3,14 @@ type: Log
 title: User and Operator Documentation Change Log
 description: Changes to the user and operator documentation bundle.
 tags: [changelog, user-docs, operations]
-timestamp: 2026-12-12T00:00:00Z
+timestamp: 2026-12-15T00:00:00Z
 ---
 
 # User and Operator Documentation Change Log
+
+## 2026-12-15
+
+- **Yu After Hours postcards (branch `feat/yu-after-hours-postcards`):** [Using YuHaul](/docs/user-docs/user-guide.md) has a **Coming (not released yet)** paragraph describing the postcard picture's costume, larger prop and movement (top card only, at rest under Still, Pause animation or reduced motion); the current-behaviour text is unchanged. [Upgrade notes](/docs/user-docs/upgrade-notes.md) has a no-migration section and table row saying a video's picture can differ after the update. This is a branch description, not a release claim.
 
 ## 2026-12-12
 

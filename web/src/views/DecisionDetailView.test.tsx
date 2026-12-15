@@ -874,6 +874,8 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
     expect(header.querySelector('img')).toBeNull()
     const art = header.querySelector('svg.cover-art')!
     expect(art).not.toBeNull()
+    // Journey is always at rest (§9.1 "Yu After Hours"): the same art as the postcard, never moving.
+    expect(art).toHaveAttribute('data-motion', 'still')
     // The postcard for the same video, as the Board's list read gives it
     // (route decisions with action counts), drawn by the stack itself.
     const listForm = {

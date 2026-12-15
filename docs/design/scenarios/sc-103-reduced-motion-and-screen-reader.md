@@ -3,7 +3,7 @@ type: scenario
 title: "SC-103: Reduced motion and a screen reader"
 description: A person with reduced motion enabled and a screen reader uses the Board and Settings; nothing moves, Yu's state is spoken as text, and no information is lost.
 tags: [scenario, redesign, accessibility, motion, screen-reader]
-timestamp: 2026-12-09T00:00:00Z
+timestamp: 2026-12-14T00:00:00Z
 relationships:
   stories: [docs/design/user-stories/us-102-control-yus-liveliness.md]
   design: docs/design/design-spec/depot-board-redesign.md
@@ -24,6 +24,8 @@ relationships:
 There is no Pause animation toggle in steps 1–4: reduced motion already keeps Yu still, so there is nothing to pause.
 
 **Success condition:** in steps 1–4 no element has a running animation. Every piece of state that Yu's pose conveys is also present as text. Pause animation stops all motion for the rest of the browser session.
+
+**Postcard variation (2026-12-14).** After the haul delivers several videos, the person returns to the Board with reduced motion still on. They use Next to reach a jazz delivery. The switch is immediate, focus stays on Next and they hear the position and title once. There is no spoken illustration. With reduced motion off, Lively selected and Pause released, only the front postcard's artwork moves. They pause mid-gesture and choose Previous. Neither the turn nor the new illustration moves. Resuming starts only the selected postcard's art within the stack. Opening its title shows the same illustration at rest in Journey. The person can identify and open the intended delivery without ever enabling motion.
 
 ## Design specification
 

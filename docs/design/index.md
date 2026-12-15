@@ -67,7 +67,7 @@ Extracted word for word from the design specification on 2026-12-09. The specifi
 - [US-026: Know what comes from YouTube, and watch a video there](user-stories/us-026-know-what-comes-from-youtube.md) (added 2026-12-11 with YouTube attribution)
 - [US-027: Know where my quota went and whether the next haul will fit](user-stories/us-027-know-where-my-quota-went.md) (added 2026-12-11 with Insights · Quota)
 - [US-101: Glance at the depot and know if anything needs me](user-stories/us-101-glance-at-the-depot.md) (Depot Board redesign)
-- [US-102: Control how lively Yu is](user-stories/us-102-control-yus-liveliness.md) (Depot Board redesign)
+- [US-102: Control how lively Yu is](user-stories/us-102-control-yus-liveliness.md) (Depot Board, including [Yu After Hours postcard art](design-spec/depot-board-redesign.md#yu-after-hours--animated-cover-art))
 
 ## Scenarios
 

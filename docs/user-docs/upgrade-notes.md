@@ -3,7 +3,7 @@ type: guide
 title: Upgrade Notes
 description: Operator steps for releases that change the YuHaul database, including backups and rollback.
 tags: [operations, upgrade, rollback, migration, release-notes]
-timestamp: 2026-12-12T00:00:00Z
+timestamp: 2026-12-15T00:00:00Z
 ---
 
 YuHaul upgrades its SQLite database automatically when a new image starts. Some upgrades cannot be undone by starting the older image again. This page lists those upgrades and what to do.
@@ -29,6 +29,7 @@ Find the release you are deploying. Each section says which database version it 
 | `v1.16.3` (`7b3063b`, cross-origin requests refused, PR #48) | 35 (no migration) | [Cross-origin requests refused](#cross-origin-requests-refused-no-database-change-v1163) |
 | Unreleased (branch `fix/frame-protection`) | 35 (no migration) | [Frame protection](#frame-protection-no-database-change-unreleased) |
 | Unreleased (branch `fix/run-now-after-ending-impl`, PR #49) | 35 (no migration) | [Haul Now right after a haul ends](#haul-now-right-after-a-haul-ends-no-database-change-unreleased) |
+| Unreleased (branch `feat/yu-after-hours-postcards`) | 35 (no migration) | [Yu After Hours postcard art](#yu-after-hours-postcard-art-no-database-change-unreleased) |
 
 Upgrade one database version at a time: the direct 030 to 032 path is not supported (see version 32).
 
@@ -320,6 +321,14 @@ Written on 2026-12-12 for the branch `fix/run-now-after-ending-impl` (PR #49, [A
 - The `executing` field of `GET /api/runs`, `GET /api/runs/{id}` and `last_run` in `GET /api/overview` turns `false` as soon as the run's ending is saved, not when its goroutine finishes. A script that waits for `executing: false` before acting may now act a few hundred microseconds earlier; that is safe.
 
 **Rollback.** Start the older image.
+
+## Yu After Hours postcard art: no database change (unreleased)
+
+Written on 2026-12-15 for the branch `feat/yu-after-hours-postcards` ([Depot Board design §9.1](../design/design-spec/depot-board-redesign.md#yu-after-hours--animated-cover-art)). No migration and nothing to configure; the picture is drawn in the browser and the server is unchanged.
+
+**What changes.** The cover art on the Board's postcards and on the journey page gains a costume, an expression and a setting for each kind of music, and the top postcard's picture moves in Cozy and Lively. **A video's picture can look different after this update:** the art is picked from a larger set of parts, so the same video ID can now get another expression, background or prop size than before. Its theme and the rest of the card are unchanged, and the picture is still the same on every device. This is expected, not a fault.
+
+**Rollback.** Start the older image; the pictures go back to the earlier set.
 
 ## Frame protection: no database change (unreleased)
 

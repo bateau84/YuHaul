@@ -3,8 +3,16 @@ type: Log
 title: Design documentation change log
 description: Records maintenance of the accepted human-facing design documentation.
 tags: [design, documentation, change-log]
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-15T00:00:00Z
 ---
+
+## 2026-12-15
+
+- [Yu After Hours, Depot Board §9.1](design-spec/depot-board-redesign.md#yu-after-hours--animated-cover-art): the item list that may be added to a theme now names Electronic's speaker, so the neon-highway walkthrough's speaker can be drawn. The existing Electronic props stay. Clarification of the accepted example, not a new scope.
+
+## 2026-12-14
+
+- [Yu After Hours, Depot Board §9.1](design-spec/depot-board-redesign.md#yu-after-hours--animated-cover-art): extended the owner's approved postcard direction to all 14 themes and both looks. Only the front Board illustration can animate; Journey stays still. Updated [US-102](user-stories/us-102-control-yus-liveliness.md), [SC-103](scenarios/sc-103-reduced-motion-and-screen-reader.md) and the design index. The linked gallery illustrates the design, not a release.
 
 ## 2026-12-12
 

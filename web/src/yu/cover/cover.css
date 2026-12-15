@@ -1,0 +1,90 @@
+/* Yu After Hours (Depot Board design §9.1, 2026-12-14): the motion of the front
+   postcard's cover art. Decorative only. Nothing here moves unless the art
+   is told data-motion="cozy" or "lively", which JustDelivered does for the
+   settled front card alone and only when the effective motion (reduced motion
+   and Pause already applied) is not Still. Cozy: a blink and a gentle detail
+   in the scenery. Lively: those plus Yu's gesture and the prop's movement.
+   Gestures tilt at most 5° and travel at most 5 drawing units (about 5 CSS px
+   at desktop size), and nothing pulses faster than about 1.7 times a second. */
+
+.cover-art .cover-fx { transform-box: fill-box; transform-origin: center; }
+/* A setting without a detail of its own gets a small glint; at rest it is not drawn. */
+.cover-art .cover-fx--glint { opacity: 0; }
+.cover-art .cover-fx--beam { transform-origin: 50% 0; }
+/* Yu's body: the TV above its planted cart, or the van with its wheels. */
+.cover-art .cover-gesture { transform-box: fill-box; transform-origin: 50% 100%; }
+
+@keyframes cover-blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes cover-glint { 0%, 72%, 100% { opacity: 0; transform: scale(0.6); } 86% { opacity: 1; transform: scale(1); } }
+@keyframes cover-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+@keyframes cover-rain { 0% { transform: translate(0, -6px); opacity: 0.8; } 100% { transform: translate(-4px, 12px); opacity: 0.2; } }
+@keyframes cover-drift { 0% { transform: translate(0, 0); } 100% { transform: translate(6px, -4px); } }
+@keyframes cover-soft { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes cover-beam { 0% { transform: rotate(-3deg); opacity: 0.7; } 100% { transform: rotate(3deg); opacity: 1; } }
+@keyframes cover-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+@keyframes cover-spin { to { transform: rotate(360deg); } }
+@keyframes cover-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@keyframes cover-rock { 0% { transform: rotate(-6deg); } 100% { transform: rotate(6deg); } }
+/* A prop is magnified by placement.ts; --prop-k (1 / magnification) keeps its travel at card scale. */
+@keyframes cover-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(calc(var(--prop-k, 1) * -3px)); } }
+@keyframes cover-float { 0% { transform: translate(0, 0) rotate(-3deg); } 100% { transform: translate(calc(var(--prop-k, 1) * 3px), calc(var(--prop-k, 1) * -4px)) rotate(4deg); } }
+@keyframes cover-note { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(calc(var(--prop-k, 1) * -5px)); opacity: 0.4; } }
+@keyframes cover-steam { 0% { transform: translateY(0); opacity: 0.9; } 100% { transform: translateY(calc(var(--prop-k, 1) * -4px)); opacity: 0.35; } }
+
+@keyframes cover-g-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes cover-g-slow-sway { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg); } }
+@keyframes cover-g-float { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
+@keyframes cover-g-sway { 0%, 100% { transform: translateX(-1px) rotate(-3deg); } 50% { transform: translateX(1px) rotate(3deg); } }
+@keyframes cover-g-side-step { 0%, 100% { transform: translateX(-4px); } 50% { transform: translateX(4px); } }
+@keyframes cover-g-nod { 0%, 100% { transform: rotate(0deg) translateY(0); } 50% { transform: rotate(3deg) translateY(1.5px); } }
+@keyframes cover-g-headbang { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-4deg) translateY(2px); } }
+@keyframes cover-g-lean { 0%, 100% { transform: translateX(-2px) rotate(-3deg); } 50% { transform: translateX(2px) rotate(3deg); } }
+@keyframes cover-g-conduct { 0%, 100% { transform: rotate(-2deg) translateY(0); } 50% { transform: rotate(2deg) translateY(-1px); } }
+@keyframes cover-g-hop { 0%, 45%, 100% { transform: translateY(0); } 22% { transform: translateY(-5px); } }
+@keyframes cover-g-tilt { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(4deg); } }
+
+/* ---- Cozy and Lively ---- */
+.cover-art[data-motion='cozy'] .cover-fx--blink,
+.cover-art[data-motion='lively'] .cover-fx--blink { animation: cover-blink 5s ease-in-out infinite; }
+.cover-art[data-motion='cozy'] .cover-fx--glint,
+.cover-art[data-motion='lively'] .cover-fx--glint { animation: cover-glint 5s ease-in-out infinite; }
+.cover-art[data-motion='cozy'] .cover-fx--twinkle,
+.cover-art[data-motion='lively'] .cover-fx--twinkle { animation: cover-twinkle 2.6s ease-in-out infinite; }
+.cover-art[data-motion='cozy'] .cover-fx--rain,
+.cover-art[data-motion='lively'] .cover-fx--rain { animation: cover-rain 1.6s linear infinite; }
+.cover-art[data-motion='cozy'] .cover-fx--drift,
+.cover-art[data-motion='lively'] .cover-fx--drift { animation: cover-drift 6s ease-in-out infinite alternate; }
+.cover-art[data-motion='cozy'] .cover-fx--soft,
+.cover-art[data-motion='lively'] .cover-fx--soft { animation: cover-soft 4.2s ease-in-out infinite; }
+.cover-art[data-motion='cozy'] .cover-fx--beam,
+.cover-art[data-motion='lively'] .cover-fx--beam { animation: cover-beam 6s ease-in-out infinite alternate; }
+.cover-art[data-motion='cozy'] .cover-fx--breathe,
+.cover-art[data-motion='lively'] .cover-fx--breathe { animation: cover-breathe 3.6s ease-in-out infinite; }
+
+/* ---- Lively only: the gesture and the prop's movement ---- */
+.cover-art[data-motion='lively'] .cover-fx--spin { animation: cover-spin 6s linear infinite; }
+.cover-art[data-motion='lively'] .cover-fx--pulse { animation: cover-pulse 0.9s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-fx--rock { animation: cover-rock 1.6s ease-in-out infinite alternate; }
+.cover-art[data-motion='lively'] .cover-fx--bob { animation: cover-bob 1.6s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-fx--float { animation: cover-float 4s ease-in-out infinite alternate; }
+.cover-art[data-motion='lively'] .cover-fx--note { animation: cover-note 2.6s ease-out infinite; }
+.cover-art[data-motion='lively'] .cover-fx--steam { animation: cover-steam 2.6s ease-out infinite; }
+
+.cover-art[data-motion='lively'] .cover-gesture--bounce { animation: cover-g-bounce 1.3s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--slow-sway { animation: cover-g-slow-sway 5s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--float { animation: cover-g-float 5s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--sway { animation: cover-g-sway 3.4s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--side-step { animation: cover-g-side-step 1.6s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--nod { animation: cover-g-nod 1.1s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--headbang { animation: cover-g-headbang 1.2s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--lean { animation: cover-g-lean 1.8s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--conduct { animation: cover-g-conduct 2s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--hop { animation: cover-g-hop 1.4s ease-in-out infinite; }
+.cover-art[data-motion='lively'] .cover-gesture--tilt { animation: cover-g-tilt 4s ease-in-out infinite; }
+
+/* Reduced motion wins over every setting (the app also resolves it to Still). */
+@media (prefers-reduced-motion: reduce) {
+  .cover-art,
+  .cover-art * { animation: none !important; }
+}

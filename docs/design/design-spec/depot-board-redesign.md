@@ -4,7 +4,7 @@ title: Depot Board Redesign — Experience Design
 description: "Accepted visual and navigation redesign of the YuHaul admin interface: a moving-company world built around a departures board and an animated mascot, Yu, whose mood shows real system state, whose outfit follows the calendar and whose sky follows the time of day. Presentation, navigation and vocabulary only; behavior defined in the admin interface design is unchanged."
 tags: [design-spec, web-ui, redesign, visual-design, mascot, accessibility, motion]
 status: accepted
-timestamp: 2026-12-11T00:00:00Z
+timestamp: 2026-12-15T00:00:00Z
 authorities:
   - docs/design/design-spec/yuhaul-admin-ui-design.md
   - docs/requirements/requirements/br-029-responsive-administration-interface.md
@@ -217,7 +217,7 @@ The setting **Seasonal outfits** (on by default) turns off the outfit layer and 
 - Yu wears the familiar Santa hat and a red coat with white trim and a dark belt with a gold buckle. Leave the entire mood face visible. The TV cart remains the default; Classic remains available. The approved round, cute reindeer has a soft oversized head, cream muzzle and inner ears, small branched antlers, warm tan spotted body, short legs and a friendly eye and smile. It stands on Yu's right, facing away from Yu; exactly one animal wears a red harness or collar with a small yellow bell, and carries the tied gift sack on its flank.
 - When the **selected mood** is Hauling, the animal has a lively forward-pulling pose, with a raised foreleg and taut reins running back to Yu. For every other mood it waits beside Yu with relaxed reins. Preserve §6.2's priority: Offline, Needs you and Stuck override Hauling; Out of fuel has closed eyes and “z”, Ill its own face and thermometer. Neither the animal nor its pose is a new status cue; the existing visible mood label and bubble remain authoritative. No bell sound is added.
 - Still, Pause and the device's reduced-motion setting show a stationary pose appropriate to the selected mood, with no animal, rein, bell or sack motion. Cozy and Lively may animate the animal only within the existing motion controls and stage bounds; no motion obscures status or delays an action.
-- **Postcards are unchanged:** the new suit, animal and sack do not appear on Yu cover art. On these dates postcard Yu keeps its ordinary Christmas hat and scarf, the existing seasonal stamp and static art. This is an exception to “Seasons” in §9.1, not a new postcard treatment.
+- **Postcards are unchanged:** the new suit, animal and sack do not appear on Yu cover art. On these dates postcard Yu keeps its ordinary Christmas hat and scarf and the existing seasonal stamp. The front card follows the same motion rules as other dates (§9.1, amended 2026-12-14). This is an exception to “Seasons” in §9.1, not a new postcard treatment.
 - **Owner decision B — full scene on phones (2026-12-12).** After reviewing [the paired options](depot-board-redesign-mockups/santa-phone-tradeoffs.html) at `efb34ee8ea8e2f3fa2e9048219b43bd2b9c4c20a`, the owner chose B: on 24–25 December while Seasonal outfits is enabled, keep the complete Santa Yu and reindeer scene on phones and let the stage grow when necessary, even if the first postcard moves below the fold. This explicitly supersedes the earlier no-added-height direction for this active scene only. Ordinary dates, other outfits and Seasonal outfits off retain §9.1's existing fold rule. Do not use the spike's 16.89 px as a height cap or promise.
 - **Visual approval of the pictured Board (2026-12-12).** The owner reviewed the 360 px TV-cart reference capture of actual-component candidate `0b92b6c64b981c9949d1bf6c5185942fd791e526` and said “That is cute :) accepted”. This approves the Santa B expression and placement **in that picture**, building on decision B; it is not approval of a release or evidence of prop clearance, stationary behavior, accessibility, date boundaries or ordinary-date/outfits-off fold. The captured image is `docs/ephemeral-reports/designer/santa-stage-validation-0b92b6c/360-tv-cart-reference-candidate.png`, SHA-256 `84ea8506db87967c3a4e85100a5130669e0681c5485f8a27001cfa8fa4a11066` (local ephemeral evidence; may expire). Its Board used substituted API data, date and preferences. The separate functional review remains necessary.
 - **Stage arrangement for the active scene:** Keep Yu at the usual phone scale (about 72 px for its 140-unit box) and show the whole approved round reindeer to its right, facing away, with sack, bell and connecting reins. Reserve actual visible space for the full animal, props and mood extras, including their outlines and motion extents; drawing it behind the bubble is not space. Keep the stage label, bubble and actions in their normal reading order and preserve their full text and usable targets. When the ordinary side-by-side stage cannot accommodate those elements without overlap or narrowing the bubble into an extra line, put the label and bubble above a separate ground-level illustration row within the same stage. The row holds Yu, the reindeer and the Christmas scenery, with clear space between them; the label, bubble, action and sky controls remain unobscured. When side-by-side fits without those costs it may remain side-by-side. Grow the stage only by the space the selected arrangement and actual content need; retain normal document scrolling so every Board item and postcard can be reached. No fixed added height, forced cropping, hidden item or altered text size. Apply this arrangement for both looks and all moods, including Still, Pause and reduced motion; no motion is required to perceive status.
@@ -528,10 +528,10 @@ The owner: "posing in different outfits maybe related to title, tags … poses, 
 | Part | Per theme | Notes |
 |---|---|---|
 | Pose (framing) | 8, shared | centred, leaning left, leaning right, mid-hop with a shadow, close-up, low angle, off-centre left, off-centre right. Yu's box is placed by the pose; nothing is cropped through the face |
-| Expression | 6 of a shared set of 10 | happy, grin, wink, cool (shades on the screen), surprised, singing, bliss, starry eyes, determined, cheeky. **Never the mood faces** (worried, ill, asleep, offline, stuck): the art must not look like system state |
+| Expression | 6 existing choices plus the After Hours expression below | Keep happy, grin, wink, cool (shades on the screen), surprised, singing, bliss, starry eyes, determined and cheeky in the shared set. **Never the mood faces** (worried, ill, asleep, offline, stuck): the art must not look like system state |
 | Theme item (hand or shelf) | 4 | e.g. jazz: saxophone, trumpet, microphone, vinyl; lo-fi: mug, notebook, cat, plant; house: disco ball, glow sticks, vinyl, mirror ball; drum & bass: speaker stack, subwoofer, headphones, mixer; neutral: parcel, music note, star, plant |
-| Headwear | 3 | e.g. fedora, beret, headphones; cap, beanie, sunglasses; crown of stars. Replaced by the season's outfit when one applies (below) |
-| Background | 3 | e.g. jazz: smoky bar, night street, brick stage; lo-fi: rainy window, desk lamp, rooftop at dusk; house: disco floor, light beams, club ceiling; ambient: star field, moon, aurora; drum & bass: speaker wall, laser grid, warehouse; live: stage lights, crowd silhouettes, festival tent; neutral: the depot, a parcel shelf, a plain sky |
+| Headwear and matching costume details | 3 existing choices plus the After Hours outfit | e.g. fedora, beret, headphones; cap, beanie, sunglasses; crown of stars. Replaced by the season's outfit when one applies (below) |
+| Background | 3 existing choices plus the After Hours setting | e.g. jazz: smoky bar, night street, brick stage; lo-fi: rainy window, desk lamp, rooftop at dusk; house: disco floor, light beams, club ceiling; ambient: star field, moon, aurora; drum & bass: speaker wall, laser grid, warehouse; live: stage lights, crowd silhouettes, festival tent; neutral: the depot, a parcel shelf, a plain sky |
 | Palette | 4 | colour variants of the background and props within the theme's mood |
 
 - Items and headwear may be shared between themes where they fit. Each background is marked night-themed or not (for Halloween's bats).
@@ -541,17 +541,51 @@ The owner: "posing in different outfits maybe related to title, tags … poses, 
 
   A season's outfit replaces the headwear as usual.
 
-That is up to 8 × 6 × 4 × 3 × 3 × 4 = **6,912 combinations per theme** (a few fewer where doubled objects are skipped) and over 90,000 across the 14 themes, so even 100 deliveries of one genre rarely repeat a card.
+The original library allowed up to 6,912 combinations per theme before exclusions. After Hours expands the choices independently rather than replacing a whole genre with one fixed scene. Motion never counts as a different cover.
 
 **Seeded selection.** `seed = FNV-1a 32-bit hash of the video ID`. A small deterministic generator (for example mulberry32) seeded with it draws, in this fixed order: the tie-break among top themes, pose, expression, theme item, headwear (then the no-doubled-objects rule), background, palette.
 
 - The same video ID gives the same card on every device and reload.
-- **Nothing depends on neighbouring cards**, so the Journey header shows exactly the postcard's art. Two neighbouring cards of one theme share both background and item about 1 time in 12; their pose, expression, headwear and palette still differ in most of those cases.
+- **Nothing depends on neighbouring cards**, so the Journey header shows the same illustration at rest. Changing motion never redraws a different combination.
 - Changing the library changes the cards. That is acceptable, because the art is decoration, and it is noted in the release notes.
 
 **Seasons.** While Seasonal outfits is on and a season applies (§6.4), Yu on the card wears **the season's outfit instead of the theme headwear** (Santa hat and scarf, Lucia crown and gown, witch hat, …); the theme item and background stay, and the background gains **one** seasonal accent at most (snow for Christmas and deep winter, confetti for New Year, bats for Halloween at night-themed backgrounds, bunting for 17 May, petals for spring and Easter, leaves for autumn; snow for Lucia day, like Christmas; nothing for summer and Midsummer). The card's seasonal stamp (above) stays.
 
-**Look and motion.** Yu on the card uses the chosen look (§6.0, TV cart or Classic). The art is **static at every motion level**: no idle animation, no flourish, no confetti inside the card; the card itself slides only when flipped (below).
+##### Yu After Hours — animated cover art
+
+**Owner decision, 2026-12-14.** Extend the approved four-scene [After Hours art study](depot-board-redesign-mockups/yu-after-hours.html) to all 14 themes and both looks. This replaces the original static-only rule for the **front Board postcard only**. The expanded study shows one example per theme. Its made-up tracks, gallery, enlargement and separate controls are for comparison, not new Board features.
+
+**Walkthrough.** Mats flips from a neon highway to a cabin in the rain. The speaker stops as soon as he turns the card. The mug starts steaming only once the cabin is in front. He pauses Yu to read a long title, then chooses another delivery. The new illustration is still, the watch link follows that delivery, and the title opens Journey with the same still cover. Resuming never advances the stack. See [US-102](../user-stories/us-102-control-yus-liveliness.md) and [SC-103](../scenarios/sc-103-reduced-motion-and-screen-reader.md).
+
+**Composition.** Use the study's bold orange silhouette, white face, dark features, one large prop opposite Yu and two or three broad planes of scenery. Give each costume a distinct outline and one coordinating detail below the face. Keep the cart shelf and wheels or the van's headlights and tyres visible. Judge the face first on the 160 px card, then at 288 px: no hat, prop or animation crosses the eyes or paper margin. Preserve the existing framing, palette choices, attribution, postmark, stamp and duration. No new controls or enlarged art in the stack.
+
+| Theme | Added outfit and expression | Added setting and Cozy detail | Lively gesture and example prop |
+|---|---|---|---|
+| Electronic & synth | Neon cap and lapels, smug mirrored visor | Sunset highway, visor glint | Bounce; speaker cone pulses |
+| Lo-fi & chill | Knitted hood and scarf, bashful smile | Rainy forest cabin, falling rain | Slow sway; cocoa steams |
+| Ambient & space | Bubble helmet and suit panel, wide-eyed wonder | Ringed planet, twinkling stars | Float; parcel turns gently |
+| Jazz & soul | Feathered fedora and bow tie, heart eyes | Moonlit rooftop, distant glints | Sway; vinyl spins |
+| House & disco | Swept quiff and rhinestone collar, open laugh | Mirrored ballroom, soft reflections | Side step; mirror ball turns |
+| Drum & bass | Raised racing goggles and racing stripe, focused smirk | Metro tunnel, track lights breathe | Short nod; subwoofer pulses |
+| Live & stage | Plumed band cap and braid, belting a high note | Striped big top, warm beam shifts | Bounce; microphone tilts |
+| Rock & metal | Pink mohawk and studs, crooked grin | Sunset canyon, glint over the ridge | Headbang; electric guitar rocks |
+| Hip-hop & rap | Sideways cap and chain, playful side-eye | Sunset roof deck, windows glow | Lean; boombox cones move |
+| Classical & piano | Powdered curls and cravat, serene smile | Gilded opera box, highlights soften | Conduct; baton marks time |
+| Folk & acoustic | Ribboned straw hat and neckerchief, raised brow | Lakeside jetty, fireflies drift | Sway; note rises by the banjo |
+| Pop | Peppermint bow and beads, blown kiss | Candy rings, small sparkles | Hop; peppermint turns |
+| Games & chiptune | Blocky headset and square studs, diamond eyes | Stepped night platforms, star glints | Hop; coin bobs |
+| Neutral | Mail cap and collar, curious glance | Sorting yard, cloud drifts | Tilt; paper plane floats |
+
+Treat the mirrored visor as eyewear in the expression, not a second pair on the cap. Apply the object check to the whole costume. The seasonal outfit replaces the whole theme costume, not the face, prop or scenery. Keep the existing single seasonal accent static. Add Electronic's speaker, the parcel, candy, coin and paper plane to their respective item choices where missing, so each example prop in the table can be drawn; the other items stay. Animate only objects actually drawn. An older background without a moving detail uses a blink or small glint instead; an older prop can stay still while Yu performs the theme gesture. Never invent a second prop to complete a motion.
+
+**Motion is decorative.** Use the existing §8 preferences, including their defaults and session pause. One moving postcard gives each track character without the fanned cards competing with the title or the live stage. No playback, audio, automatic turns or claim of synchronisation to music.
+
+- **Still, system reduced motion or Pause animation:** immediately show the resting illustration, even mid-gesture or mid-turn. No blink, drift, rotation or slide. A pending change goes directly to the selected card. Turning motion back on affects only the current front card and only if no other stop applies. No queued gestures.
+- **Cozy:** an occasional blink where appropriate (roughly every 4–6 seconds) and a gentle environmental or prop detail. Keep Yu planted. Allow slow, small changes such as steam or rain, not a moving camera.
+- **Lively:** add a gesture and a matching object movement. Use a short beat for energetic themes (roughly 1–2 seconds per cycle) and 3–6 seconds for a slow sway or float. Keep body tilt within about 5°, travel within 6 CSS px at desktop size and proportionally smaller on phones. Keep the cart base planted; move the van with its wheels. No flashes or full-frame pulses.
+- **Previous, Next or Up next:** stop the outgoing illustration before the existing turn. Only the settled front illustration moves. A rapid change never leaves two running. Keep the existing focus, position announcement and link destinations; no announcement for motion. During quiet refreshes leave the current cover alone if its inputs are unchanged. Cards behind, Journey and the parcel fallback are always still. If motion is unavailable, the same illustration works at rest; if the illustration cannot be drawn, use the existing parcel fallback.
+
+**Check at both sizes and in both looks.** Compare all 14 themes in Still, Cozy and Lively, including ordinary and seasonal outfits. With a keyboard, pause during a gesture, change cards, and resume: the same selected delivery remains and only its illustration restarts (WCAG 2.2 AA 2.1.1, 2.2.2). Enable reduced motion while running and verify zero running cover animations. Check no flashes (2.3.1), no new focus stops or spoken decoration (1.1.1), and no clipping or shift of titles or controls at 320 CSS px and 200% text size (1.4.10, 1.4.4).
 
 **Accessibility and honesty.**
 - The art is decorative: the SVG is `aria-hidden="true"` with no title; the adjacent title text carries the meaning (SC 1.1.1). The theme is a guess from words and is never stated as a fact.
