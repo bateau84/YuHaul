@@ -8,7 +8,7 @@ timestamp: 2026-12-22T00:00:00Z
 
 ## 2026-12-22
 
-- Added [DESIGN.md](../../DESIGN.md) at the repository root: YuHaul's visual identity and principles, summarised from the [Depot Board redesign](design-spec/depot-board-redesign.md) §1, §6–§11 without changing them, plus a design-authority table. Token values stay owned by `web/src/index.css`; DESIGN.md names the tokens by role and holds no values. The one existing overlap, the accepted values in Depot Board §10.2, is recorded there with its guard (`web/src/views/contrast.test.ts`).
+- Added [DESIGN.md](../../DESIGN.md) at the repository root: YuHaul's visual identity and principles, summarised from the [Depot Board redesign](design-spec/depot-board-redesign.md) §1, §6–§11 without changing them, plus a design-authority table. Token values stay owned by `web/src/index.css`; DESIGN.md names the tokens by role and holds no values. The remaining overlaps (the accepted values in Depot Board §10.2, guarded by `web/src/views/contrast.test.ts`; Yu's own body orange; the body font size and line height in the design-time CSS; the variant lists in `yu.elyx`; the app's storage keys in the design-time shims, guarded by `DesignApp.test.tsx`) are listed under "Known overlaps" in DESIGN.md.
 - Added the [Elyx design project](elyx/) as a retrospective representation of the implemented Depot Board: `board.elyx` (representative states at 1280 and 360 px rendered from the real `App` through the design-time wrapper `web/src/elyx/DesignApp.tsx`) and `yu.elyx` (every Yu variant from `web/src/yu/Yu.tsx`). No design decision changed. Listed in the [design index](index.md).
 
 ## 2026-12-15

@@ -152,7 +152,7 @@ illDesktopLabel = frame {
 }
 
 illDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md"},
   left: 1400px,
   top: 2070px,
   width: 1280px,
@@ -332,7 +332,7 @@ christmasMorningLabel = frame {
 }
 
 christmasMorningState = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md"},
   left: 0px,
   top: 4950px,
   width: 360px,
@@ -416,16 +416,16 @@ stillLabel = frame {
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [stillTitle, stillNote],
   stillTitle = text {width: 100%, contents: "Reduced motion (SC-103)", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  stillNote = text {width: 100%, contents: "The system asks for reduced motion: Still is forced and there is no Pause button (§8, §11.4). Elyx shows the first frame; that no animation runs needs a browser check.", fill: nt.notes.note-text, font-size: 14}
+  stillNote = text {width: 100%, contents: "Motion is set to Lively and the system asks for reduced motion: Still is forced, so there is no Pause button and no Lively extras (§8, §11.4; SC-103). Elyx shows the first frame; that no animation runs needs a browser check.", fill: nt.notes.note-text, font-size: 14}
 }
 
 stillState = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md"},
   left: 2720px,
   top: 4950px,
   width: 360px,
   height: 740px,
-  props: {path: "/", scenario: "proud", date: "2026-11-18T11:00:00Z", motion: "still", look: "tv-cart", reducedMotion: .true}
+  props: {path: "/", scenario: "proud", date: "2026-11-18T11:00:00Z", motion: "lively", look: "tv-cart", reducedMotion: .true}
 }
 
 darkLabel = frame {
