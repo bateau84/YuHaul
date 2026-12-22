@@ -23,7 +23,7 @@ heading = frame {
   layout: {stack: {direction: .column, item-gap: 8px}},
   children: [headingTitle, headingNote],
   headingTitle = text {contents: "Depot Board — implemented design", fill: nt.notes.note-title, font-style: "ExtraBold", font-size: 40}
-  headingNote = text {width: 100%, contents: "Representative states of the real Board page, rendered from the shipped React code with design fixtures. Desktop 1280 px and phone 360 px. The design clock is 18 Nov 2026 11:00 UTC unless a state names another time; sky, greeting and times all follow UTC. Elyx ignores the CSS font shorthand, so typefaces and weights here are not authoritative (see DESIGN.md).", fill: nt.notes.note-text, font-size: 18}
+  headingNote = text {width: 100%, contents: "Representative states of the real Board page, rendered from the shipped React code with design fixtures. Desktop 1280 px and phone 360 px. The design clock is 18 Nov 2026 11:00 UTC unless a state names another time; sky, greeting and times all follow UTC. Remaining Elyx renderer differences are listed in DESIGN.md.", fill: nt.notes.note-text, font-size: 18}
 }
 
 desktopSection = frame {left: 0px, top: 160px, padding: [8px, 16px], corner-radius: 8px, fill: nt.notes.canvas, children: [desktopSectionText], desktopSectionText = text {contents: "Desktop · 1280 px", fill: nt.notes.note-title, font-style: "ExtraBold", font-size: 30}}
@@ -316,6 +316,50 @@ stuckPhone = frame : app.DesignApp {
   props: {path: "/", scenario: "stuck", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
 }
 
+needsAccountPhoneLabel = frame {
+  left: 3400px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [needsAccountPhoneTitle, needsAccountPhoneNote],
+  needsAccountPhoneTitle = text {width: 100%, contents: "Needs you: reconnect YouTube", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  needsAccountPhoneNote = text {width: 100%, contents: "YouTube needs reconnecting: worried Yu with a Reconnect action; on phones the mood label links to it (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
+}
+
+needsAccountPhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 3400px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "needs-you-account", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+needsSchedulePhoneLabel = frame {
+  left: 4080px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [needsSchedulePhoneTitle, needsSchedulePhoneNote],
+  needsSchedulePhoneTitle = text {width: 100%, contents: "Needs you: schedule zone", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  needsSchedulePhoneNote = text {width: 100%, contents: "The schedule's time zone can't be loaded: worried Yu with a Fix the schedule action (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
+}
+
+needsSchedulePhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 4080px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "needs-you-schedule", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
 variationSection = frame {left: 0px, top: 4750px, padding: [8px, 16px], corner-radius: 8px, fill: nt.notes.canvas, children: [variationSectionText], variationSectionText = text {contents: "Seasons, sky, looks, motion and theme · phone 360 × 740", fill: nt.notes.note-title, font-style: "ExtraBold", font-size: 30}}
 
 christmasMorningLabel = frame {
@@ -328,7 +372,7 @@ christmasMorningLabel = frame {
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [christmasMorningTitle, christmasMorningNote],
   christmasMorningTitle = text {width: 100%, contents: "Christmas morning, out of fuel (SC-101)", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  christmasMorningNote = text {width: 100%, contents: "9 Dec, 08:40 UTC: morning sky, Christmas outfit and countdown, Yu asleep (§6.4, §6.5; SC-101). The countdown is missing in Elyx (see DESIGN.md).", fill: nt.notes.note-text, font-size: 14}
+  christmasMorningNote = text {width: 100%, contents: "9 Dec, 08:40 UTC, as in SC-101: haul 42 delivered 3 and deferred 12; quota is empty until 09:00. Morning sky, Christmas outfit, the 15-day countdown, Yu asleep. Route 02 has been quiet for 14 days: the board warns, Yu stays quiet about it (§6.3, §6.4, §6.5).", fill: nt.notes.note-text, font-size: 14}
 }
 
 christmasMorningState = frame : app.DesignApp {
@@ -337,7 +381,7 @@ christmasMorningState = frame : app.DesignApp {
   top: 4950px,
   width: 360px,
   height: 740px,
-  props: {path: "/", scenario: "out-of-fuel", date: "2026-12-09T08:40:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+  props: {path: "/", scenario: "sc-101", date: "2026-12-09T08:40:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
 }
 
 christmasEveLabel = frame {

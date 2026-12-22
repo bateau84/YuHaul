@@ -3,8 +3,14 @@ type: Log
 title: Design documentation change log
 description: Records maintenance of the accepted human-facing design documentation.
 tags: [design, documentation, change-log]
-timestamp: 2026-12-22T00:00:00Z
+timestamp: 2026-12-23T00:00:00Z
 ---
+
+## 2026-12-23
+
+- Fixed most remaining Elyx render differences without changing what browsers draw (checked pixel-identical on 44 pages). In production code: the Yu stage's desktop margin moved onto the talk column's rows so Pause sits in the stage corner, a board route's number and name are one text node, and the phone Just delivered header uses a grid. In design-time CSS: the Christmas countdown is forced visible and the night ground's brightness is approximated. Recorded as Elyx 1.0.2 limits in DESIGN.md; the remaining differences are board table widths and the "◷" glyph.
+- `board.elyx`: the SC-101 state now uses a fixture that matches the scenario (haul 42, route 02 quiet for 14 days, quota reset at 09:00), and two phone states show the account and schedule time-zone forms of Needs you. The sheet now has 21 states.
+- The `yu.elyx` variant lists are now checked against the code by `web/src/elyx/yu-sheet.test.ts`.
 
 ## 2026-12-22
 
