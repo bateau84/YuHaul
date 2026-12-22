@@ -1,0 +1,136 @@
+// Design-time browser shims (Elyx only, never imported by the app): a fixed
+// clock, the fixture fetch, Yu's per-browser preferences and reduced motion.
+// They replace globals, so DesignApp installs them before the app renders and
+// tests call restoreDesignRuntime() afterwards.
+import { answer, type Scenario } from './fixtures'
+import type { MotionLevel, YuLook } from '../yu/prefs'
+
+export interface DesignRuntime {
+  scenario: Scenario
+  date: string
+  motion: MotionLevel
+  look: YuLook
+  reducedMotion: boolean
+}
+
+const RealDate = Date
+const RealDateTimeFormat = Intl.DateTimeFormat
+const realFetch = globalThis.fetch
+const realMatchMedia = typeof window !== 'undefined' ? window.matchMedia : undefined
+
+const PREFS_KEY = 'yuhaul.yu-looks'
+const PROUD_KEY = 'yuhaul.yu.proud-seen-run'
+const PROUD_RUN = '157'
+const REDUCE = '(prefers-reduced-motion: reduce)'
+
+// A UTC design clock: new Date() and Date.now() return `iso`, and local-time
+// reads and writes behave as UTC, so the sky, greeting and displayed times agree
+// whatever zone the render machine is in.
+const localToUtc = ['FullYear', 'Month', 'Date', 'Day', 'Hours', 'Minutes', 'Seconds', 'Milliseconds'] as const
+const localeMethods = ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'] as const
+
+function utcOptions(options?: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions {
+  return { ...options, timeZone: options?.timeZone ?? 'UTC' }
+}
+
+// Elyx's runtime does not give subclass instances the subclass prototype, so
+// the local-time methods are swapped on Date.prototype itself while installed.
+const dateProto = RealDate.prototype as unknown as Record<string, unknown>
+const realDateMethods = new Map<string, unknown>()
+
+function makeLocalTimeUtc(): void {
+  const real = (name: string) => {
+    if (!realDateMethods.has(name)) realDateMethods.set(name, dateProto[name])
+    return realDateMethods.get(name) as (...a: unknown[]) => unknown
+  }
+  for (const part of localToUtc) {
+    dateProto[`get${part}`] = real(`getUTC${part}`)
+    if (part !== 'Day') dateProto[`set${part}`] = real(`setUTC${part}`)
+    real(`get${part}`)
+    if (part !== 'Day') real(`set${part}`)
+  }
+  real('getTimezoneOffset')
+  dateProto.getTimezoneOffset = () => 0
+  for (const m of localeMethods) {
+    const original = real(m)
+    dateProto[m] = function (this: Date, locales?: string | string[], options?: Intl.DateTimeFormatOptions) {
+      return original.call(this, locales, utcOptions(options))
+    }
+  }
+}
+
+function restoreLocalTime(): void {
+  for (const [name, method] of realDateMethods) dateProto[name] = method
+  realDateMethods.clear()
+}
+
+function fixedDate(iso: string): DateConstructor {
+  const fixed = new RealDate(iso).getTime()
+  if (Number.isNaN(fixed)) throw new Error(`DesignApp: date is not an ISO timestamp: ${iso}`)
+  class FixedDate extends RealDate {
+    constructor(...args: unknown[]) {
+      if (args.length === 0) super(fixed)
+      // Local components (new Date(y, m, d, ...)) are read as UTC.
+      else if (args.length >= 2) super(RealDate.UTC(...(args as [number, number])))
+      else super(args[0] as string | number | Date)
+    }
+    static now() {
+      return fixed
+    }
+  }
+  return FixedDate as DateConstructor
+}
+
+// Intl.DateTimeFormat defaults to UTC (also what the app reads as the viewer's zone).
+function utcDateTimeFormat(): typeof Intl.DateTimeFormat {
+  const Format = function (locales?: string | string[], options?: Intl.DateTimeFormatOptions) {
+    return new RealDateTimeFormat(locales, utcOptions(options))
+  } as unknown as typeof Intl.DateTimeFormat
+  Format.supportedLocalesOf = RealDateTimeFormat.supportedLocalesOf
+  Object.defineProperty(Format, 'prototype', { value: RealDateTimeFormat.prototype })
+  return Format
+}
+
+function mediaList(query: string, matches: boolean): MediaQueryList {
+  return {
+    matches,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }
+}
+
+export function installDesignRuntime(r: DesignRuntime): void {
+  const now = new RealDate(r.date)
+  globalThis.Date = fixedDate(r.date)
+  makeLocalTimeUtc()
+  Intl.DateTimeFormat = utcDateTimeFormat()
+
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    return answer(r.scenario, now, url)
+  }) as unknown as typeof fetch
+
+  window.matchMedia = (query: string) =>
+    query === REDUCE ? mediaList(query, r.reducedMotion) : realMatchMedia ? realMatchMedia.call(window, query) : mediaList(query, false)
+
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ motion: r.motion, look: r.look }))
+  // Proud only while this browser has not shown haul 157 as proud (useProud).
+  if (r.scenario === 'proud') localStorage.removeItem(PROUD_KEY)
+  else localStorage.setItem(PROUD_KEY, PROUD_RUN)
+}
+
+export function restoreDesignRuntime(): void {
+  globalThis.Date = RealDate
+  restoreLocalTime()
+  Intl.DateTimeFormat = RealDateTimeFormat
+  globalThis.fetch = realFetch
+  if (realMatchMedia) window.matchMedia = realMatchMedia
+  else delete (window as { matchMedia?: unknown }).matchMedia
+  localStorage.removeItem(PREFS_KEY)
+  localStorage.removeItem(PROUD_KEY)
+}

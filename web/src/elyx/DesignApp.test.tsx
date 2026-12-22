@@ -1,0 +1,94 @@
+// Synchronization guard for the Elyx design fixtures: every scenario renders
+// the real Board with the state it promises. A change to the API shapes or the
+// page that the fixtures no longer satisfy fails here.
+import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import { DesignApp } from './DesignApp'
+import { restoreDesignRuntime } from './design-runtime'
+import type { Scenario } from './fixtures'
+
+afterEach(() => {
+  cleanup()
+  restoreDesignRuntime()
+  // The app remembers proud hauls under its own key; start every test without it.
+  localStorage.clear()
+})
+
+const expected: Record<Scenario, { mood: string; text: RegExp[] }> = {
+  proud: { mood: 'proud', text: [/I delivered 3 videos in haul 157\./, /Route 02 · Ambient hasn't added anything in 21 days\./] },
+  ready: { mood: 'ready', text: [/Route 02 · Ambient hasn't added anything in 21 days\./] },
+  hauling: { mood: 'hauling', text: [/Haul 158 is on the road: Evaluating routes\./] },
+  'needs-you': { mood: 'needs you', text: [/2 things went wrong and are waiting in Errors\./] },
+  'out-of-fuel': { mood: 'out of fuel', text: [/12 videos are in the holding bay\./] },
+  ill: { mood: 'ill', text: [/Haul 157 failed while /] },
+  stuck: { mood: 'stuck', text: [/Haul 158 stopped and I can't safely pick it up again\./, /Open haul 158/] },
+  'first-run': { mood: 'ready', text: [/No hauls yet\./, /No routes yet\./] },
+  offline: { mood: "can't reach the depot", text: [/Failed to load overview/] },
+}
+
+const withRoutes: Scenario[] = ['proud', 'ready', 'hauling', 'needs-you', 'out-of-fuel', 'ill', 'stuck']
+const failureText = /could not be read|Failed to load|unavailable|Unknown/
+
+describe('DesignApp scenarios', () => {
+  it.each(Object.keys(expected) as Scenario[])('%s renders its Board state', async (scenario) => {
+    render(<DesignApp scenario={scenario} />)
+    const { mood, text } = expected[scenario]
+    expect((await screen.findAllByText(new RegExp(`Yu · ${mood}`))).length).toBeGreaterThan(0)
+    for (const t of text) expect((await screen.findAllByText(t)).length).toBeGreaterThan(0)
+    if (withRoutes.includes(scenario)) {
+      for (const name of ['01 New Discoveries', '02 Ambient', '03 Rotation', '– Lo-fi Archive']) {
+        expect(await screen.findByRole('link', { name: new RegExp(`^${name}`) })).toBeInTheDocument()
+      }
+    }
+    if (scenario === 'proud' || scenario === 'ready') {
+      expect(await screen.findByText('+2')).toBeInTheDocument()
+      expect(await screen.findByText('+1')).toBeInTheDocument()
+      expect(screen.queryByText(/Loading/)).toBeNull()
+    }
+    if (scenario !== 'offline') expect(document.body.textContent).not.toMatch(failureText)
+  })
+
+  it('fixes the clock to the date prop', async () => {
+    render(<DesignApp scenario="ready" date="2026-12-24T16:00:00Z" />)
+    expect(new Date().toISOString()).toBe('2026-12-24T16:00:00.000Z')
+    // The Christmas board dresses for the day (no countdown on the Eve itself).
+    await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    expect(document.querySelector('.board-wrap--christmas')).not.toBeNull()
+  })
+
+  // The UTC design clock: local-time reads are UTC wherever the render runs.
+  it('reads local time as UTC', async () => {
+    render(<DesignApp scenario="ready" date="2026-12-09T07:40:00Z" />)
+    const now = new Date()
+    expect([now.getHours(), now.getMinutes(), now.getDate(), now.getTimezoneOffset()]).toEqual([7, 40, 9, 0])
+    expect(new Date(2026, 11, 9).toISOString()).toBe('2026-12-09T00:00:00.000Z')
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe('UTC')
+    await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    // December mornings start at 08:15, so 07:40 is still night (sky.ts).
+    expect(document.querySelector('[data-sky]')?.getAttribute('data-sky')).toBe('night')
+  })
+
+  // Look, motion and the proud memory reach the app only through the app's
+  // own localStorage keys; these fail if design-runtime.ts copies drift.
+  const stage = () => screen.getByRole('region', { name: "Yu's summary" })
+
+  it('draws the look the look prop asks for', async () => {
+    render(<DesignApp scenario="ready" look="classic" />)
+    await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    expect(stage().querySelector('[data-look]')?.getAttribute('data-look')).toBe('classic')
+    cleanup()
+    render(<DesignApp scenario="ready" look="tv-cart" />)
+    await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    expect(stage().querySelector('[data-look]')?.getAttribute('data-look')).toBe('tv-cart')
+  })
+
+  it.each([
+    { props: { motion: 'cozy' as const }, pause: true },
+    { props: { motion: 'still' as const }, pause: false },
+    { props: { motion: 'lively' as const, reducedMotion: true }, pause: false },
+  ])('motion $props shows Pause: $pause', async ({ props, pause }) => {
+    render(<DesignApp scenario="ready" {...props} />)
+    await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    expect(within(stage()).queryByRole('button', { name: 'Pause animation' }) !== null).toBe(pause)
+  })
+})
