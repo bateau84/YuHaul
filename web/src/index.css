@@ -652,12 +652,6 @@ dialog.card::backdrop {
   transform: translateX(20px);
 }
 
-.field-row {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
 .empty-state {
   text-align: center;
   padding: 48px 16px;
@@ -782,12 +776,6 @@ button.bottom-nav-link:focus-visible {
 }
 
 /* Responsive breakpoints */
-@media (min-width: 768px) {
-  .field-row {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
 @media (min-width: 1024px) {
   .top-bar {
     display: flex;
@@ -1485,19 +1473,11 @@ button.bottom-nav-link:focus-visible {
 
 /* ---- Shared page layout helpers (replace per-view inline styles) ---- */
 .page-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.page-row--wide { gap: 12px; }
-.page-stack { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .page-muted { color: var(--ink-faint); }
-.page-small { font-size: 0.875rem; }
 .page-plain { margin: 0; }
-.page-gap { margin-bottom: 16px; }
 .page-list { list-style: none; margin: 0; padding: 0; }
-.page-strong { font-weight: 600; }
-.page-lead { font-size: 1.125rem; font-weight: 600; }
 .page-tall { min-height: 44px; }
 .page-target { display: inline-block; min-height: 24px; }
-.page-old { color: var(--danger-text); }
-.page-new { color: var(--ok-text); }
 
 /* Section tabs drawn as links (Insights) or as an ARIA tablist (Errors). */
 .ui-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
@@ -1526,11 +1506,11 @@ button.bottom-nav-link:focus-visible {
 /* Atomic layout utilities (spacing, flex, text tone) used where a view needs
    one-off arrangement; colours come only from §10.2 tokens. */
 .u-m-0 { margin: 0; }
-.u-mt-0 { margin-top: 0; } .u-mt-4 { margin-top: 4px; } .u-mt-6 { margin-top: 6px; } .u-mt-8 { margin-top: 8px; } .u-mt-12 { margin-top: 12px; } .u-mt-16 { margin-top: 16px; }
+.u-mt-0 { margin-top: 0; } .u-mt-4 { margin-top: 4px; } .u-mt-8 { margin-top: 8px; } .u-mt-12 { margin-top: 12px; } .u-mt-16 { margin-top: 16px; }
 .u-mb-0 { margin-bottom: 0; } .u-mb-4 { margin-bottom: 4px; } .u-mb-8 { margin-bottom: 8px; } .u-mb-12 { margin-bottom: 12px; } .u-mb-16 { margin-bottom: 16px; }
 .u-flex { display: flex; } .u-block { display: block; } .u-col { flex-direction: column; } .u-wrap { flex-wrap: wrap; }
 .u-center { align-items: center; } .u-end { align-items: end; } .u-start { align-items: flex-start; } .u-between { justify-content: space-between; }
-.u-gap-4 { gap: 4px; } .u-gap-6 { gap: 6px; } .u-gap-8 { gap: 8px; } .u-gap-12 { gap: 12px; }
+.u-gap-4 { gap: 4px; } .u-gap-8 { gap: 8px; } .u-gap-12 { gap: 12px; }
 .u-small { font-size: 0.875rem; } .u-large { font-size: 1.125rem; } .u-bold { font-weight: 600; } .u-no-underline { text-decoration: none; }
 .u-c-ink-faint { color: var(--ink-faint); } .u-c-danger-text { color: var(--danger-text); } .u-c-ok-text { color: var(--ok-text); }
 .u-c-bad-text { color: var(--bad-text); } .u-c-neutral-text { color: var(--neutral-text); }
