@@ -1,0 +1,145 @@
+---
+type: design-spec
+title: YuHaul design — visual identity, principles and design authority
+description: "YuHaul's visual identity and design principles, which representation owns each design concern (OKF documents, CSS tokens, React, Elyx, browser validation), and how to inspect and propose interface changes through the Elyx design project without maintaining a second implementation."
+tags: [design-spec, visual-design, design-system, design-authority, elyx, web-ui]
+status: accepted
+timestamp: 2026-12-22T00:00:00Z
+external_refs:
+  - relation: values_in
+    path: web/src/index.css
+  - relation: represented_by
+    path: docs/design/elyx/board.elyx
+  - relation: represented_by
+    path: docs/design/elyx/yu.elyx
+  - relation: implemented_by
+    path: web/src/views/Overview.tsx
+    symbol: Overview
+  - relation: implemented_by
+    path: web/src/yu/Yu.tsx
+    symbol: Yu
+  - relation: rendered_through
+    path: web/src/elyx/DesignApp.tsx
+    symbol: DesignApp
+  - relation: verified_by
+    path: web/src/views/contrast.test.ts
+  - relation: verified_by
+    path: web/src/elyx/DesignApp.test.tsx
+---
+
+# YuHaul design
+
+YuHaul is warm, rounded and a little toy-like around the edges, with a calm, dense, industrial departures board at its centre. All the playfulness lives in **Yu**, the mascot, and the small scene behind Yu; the board, lists and forms stay quiet and readable. Yu's mood is never decoration: it is a truthful summary of the system's state, always written out in words as well.
+
+This file holds the visual identity and the design principles. It does not repeat token values, behaviour or requirements: each of those has one owner, listed below. To see the interface, open the Elyx design project in [docs/design/elyx](docs/design/elyx); it renders the real React components, so it cannot drift from them.
+
+## Who owns what
+
+Change a concern where it is owned. Every other representation reads or renders that owner instead of keeping its own copy.
+
+| Concern | Owner | How the others follow it |
+|---|---|---|
+| Visual identity and design principles | This file | The OKF design documents give the reasons; Elyx and React apply the principles. |
+| Requirements, behaviour, rationale, stories and scenarios | The OKF documents in [docs/design](docs/design/index.md) and [docs/requirements](docs/requirements/index.md), above all the [admin interface design](docs/design/design-spec/yuhaul-admin-ui-design.md) and the [Depot Board redesign](docs/design/design-spec/depot-board-redesign.md) | React implements them; Elyx states cite them; browser validation checks them. |
+| Token values: colours, radii, spacing, font stacks | The CSS custom properties in [web/src/index.css](web/src/index.css) (light theme, and dark theme under `prefers-color-scheme: dark`); Yu's own drawing colours in `web/src/yu/Yu.tsx` (body colours per mood) and `web/src/yu/palette.ts` | React uses `var(--…)`. Elyx renders the same stylesheet, so it holds no token copies. `web/src/views/contrast.test.ts` reads the values from the stylesheet and checks the accessible contrast pairs. |
+| Runtime behaviour and procedural drawing: Yu, cover art, the board, motion | React in [web/src](web/src) | Elyx places these components directly as code components and never redraws them. |
+| Visual composition of representative states: which states are shown, at which sizes, side by side, with what notes | The Elyx project in [docs/design/elyx](docs/design/elyx) | Each state is the real page rendered from deterministic design fixtures (`web/src/elyx/`). |
+| Actual runtime behaviour: interaction, animation, focus, screen readers, real data | Browser validation of the running application | Reports go to `docs/ephemeral-reports/designer/`. An Elyx render is never evidence that the product behaves correctly. |
+
+**Known overlaps.**
+
+- The Depot Board redesign §10.2 records the accepted token values together with their measured contrast; `index.css` implements them. Change both in the same change: the specification records the decision, the stylesheet carries the value, and `contrast.test.ts` fails if a pair drops below its threshold.
+- Yu's body orange (`#ff7a1a` in `Yu.tsx`) is its own value, close to `--orange` but not bound to it. Changing the brand orange therefore needs two edits; changing `--orange` alone recolours the interface but not Yu.
+- `web/src/elyx/renderer-compat.css` repeats the `body` rule's font size and line height (no custom property exists for them) and references every other value through custom properties.
+- `docs/design/elyx/yu.elyx` lists the moods, page props and outfits and captions them, copied from `web/src/yu/mood.ts`, `stageLayout.ts` and `calendar.ts` on 22 Dec 2026. A variant added in code appears there only when someone adds it to the sheet.
+- `web/src/elyx/design-runtime.ts` writes Yu's preferences and the proud memory under the app's local-storage keys; `DesignApp.test.tsx` checks that the look, motion and proud memory still take effect, so a renamed key fails the test.
+
+Nothing else copies token values. The fixtures in `web/src/elyx/` are data, not visuals; they are typed with the app's own API types and `web/src/elyx/DesignApp.test.tsx` fails when they stop producing the intended states.
+
+## Visual identity
+
+- **Paper, ink and one orange.** Pages sit on warm paper with dark ink text. There is one strong orange, for the logo, primary buttons and the current-navigation underline. Text on orange is always ink; white on orange is not allowed. Orange used as text or a link uses the darker orange text token.
+- **The board is the only dark surface** in the light theme, and it stays dark in the dark theme. Board text is warm amber in a monospace face with tabular figures; board statuses have their own bright status colours.
+- **Status is never colour alone.** Every status has a symbol and words ("▲ NOTHING IN 21 DAYS", "✓ Delivered"). Chip foregrounds appear only on their own chip background; anywhere else status colour uses the matching `*-text` token.
+- **Sky never sits behind text.** Scene text always sits on a panel-coloured bubble or label.
+- **Shape:** generous rounding (panels more than buttons, chips pill-shaped) and a 2 px solid "shelf" shadow under panels for the toy feel. No blurred shadows.
+- **Type:** a rounded system face for headings, the logo and Yu's bubbles; the system UI face for body text; a monospace for board numbers. No web font is loaded.
+- **Focus** is a 2 px ink outline on light surfaces and a 2 px light outline on the dark board surfaces, drawn inside board rows so the layout never moves.
+
+## Principles
+
+1. **Truth at a glance.** In under 30 seconds the owner can tell whether anything needs them, what was delivered and when the next haul is. Yu's mood, bubbles and the board only state what the data holds.
+2. **Calm structure.** Exactly one thing moves continuously: Yu (and optionally its scene). Board numbers flip once when they change.
+3. **Yu is a companion, not a control.** Yu's drawing is hidden from assistive technology; the mood label and bubbles are real text and carry the meaning. Each bubble offers at most two buttons, each leading to a real page or an existing confirmation.
+4. **Motion is the person's choice.** Still, Cozy (default) and Lively; reduced motion or Pause forces Still. No cycle is shorter than 1.2 s.
+5. **Seasons and time of day are delight, never information.** Outfits follow the calendar and the sky follows the clock; both can be turned off and never change what is true.
+6. **One shared set of components and tokens.** Views use the shared components in `web/src/components/ui` and the tokens above instead of styling themselves.
+
+The detailed rules for each of these, with their accessibility checks, are in the Depot Board redesign: Yu (§6), the stage (§7), motion (§8), views (§9), the visual system (§10) and accessibility (§11, WCAG 2.2 AA).
+
+## Tokens by role
+
+Names only; the values live in [web/src/index.css](web/src/index.css).
+
+| Role | Custom properties |
+|---|---|
+| Surfaces and lines | `--paper`, `--panel`, `--nav-surface`, `--line`, `--shelf`, `--shadow` |
+| Text | `--ink`, `--ink-muted`, `--ink-faint` |
+| Orange | `--orange`, `--orange-hover`, `--orange-text`, `--orange-text-hover` |
+| Departures board | `--board`, `--board-cell`, `--board-text`, `--board-muted`, `--board-ok`, `--board-warn`, `--board-bad`, `--focus-on-dark` |
+| Chips (foreground only on its own background) | `--ok-chip-fg/-bg`, `--warn-chip-fg/-bg`, `--bad-chip-fg/-bg`, `--neutral-chip-fg/-bg`, `--info-chip-fg/-bg` |
+| Status as text, icon, series or border | `--ok-text`, `--warn-text`, `--bad-text`, `--neutral-text`, `--info-text`, `--danger-text` |
+| Controls | `--switch-on` |
+| Shape and spacing | `--radius`, `--radius-button`, `--radius-panel`, `--space-unit` |
+| Type | `--font-rounded`, `--font-body`, `--font-mono` |
+
+## The Elyx design project
+
+[docs/design/elyx](docs/design/elyx) shows the implemented interface as editable, renderable design files. It contains no redrawn components and no token copies.
+
+- `board.elyx`: the Depot Board in 19 representative states. Desktop (1280 px, whole page): proud, ready, hauling, needs you, out of fuel, ill, first run and offline. Phone (360 × 740, the fold of US-101): proud, needs you, out of fuel, offline and stuck. Variations at phone size: Christmas morning out of fuel (SC-101), Christmas Eve at dusk, night, the Classic look, reduced motion (SC-103) and the dark theme. Each state is the real `App` rendered at `/` by the design-time wrapper `web/src/elyx/DesignApp.tsx#DesignApp`. Its props choose the fixture `scenario`, the design clock `date` in UTC (season, sky and greeting), `motion`, `reducedMotion`, Yu's `look`, the `path` and `fullPage` (grow to the whole page instead of one viewport).
+- `yu.elyx`: every Yu variant the product draws (moods, looks, page props, calendar outfits), each the real `web/src/yu/Yu.tsx#Yu`.
+- Elyx owns only the arrangement, the choice of states and sizes, and the notes beside them.
+
+**How it is wired.** `web/package.json` names a design-time render root, `web/src/elyx/RenderRoot.tsx`, which loads the app's stylesheet and draws the page background from the same custom properties as `body`. `DesignApp` installs design-only shims while it renders (fixed clock, fixture `fetch`, reduced-motion media query, Yu preferences in local storage) and renders the real `App` in an in-memory router. The application never imports anything in `web/src/elyx/`, so none of it reaches the production bundle; `web/src/elyx/DesignApp.test.tsx` renders every scenario in CI so the fixtures fail loudly when the API or the page changes.
+
+**Tools.** Rendering code components needs Node 24 or later, the web dependencies (`cd web && npm ci`) and the npm build of the Elyx CLI (`@elyx-design/cli`) started through its Node launcher. The launcher supplies the props analyzer; the bare platform binary inside the package does not, and fails with "this elyx has no props analyzer beside it". With the package installed under `~/.local/opt/elyx-1.0.2`:
+
+```sh
+export PATH="$HOME/.nvm/versions/node/v24.15.0/bin:$PATH"
+ELYX="$HOME/.local/opt/elyx-1.0.2/node_modules/.bin/elyx"
+cd docs/design/elyx
+"$ELYX" diagnostics board.elyx
+"$ELYX" render board.elyx -o /tmp/opencode/board.png
+```
+
+Opening these files runs the app's code, in the Elyx app and the CLI. Only open a trusted checkout.
+
+### What Elyx can and cannot show
+
+| Kind | Examples | Status |
+|---|---|---|
+| Directly reused implementation | The whole Board page (`App` at `/`) with its top bar, phone header, bottom bar, Yu stage, departures board, postcards and cover art, Haul controls and panels; `Yu` | Rendered from the shipped code and stylesheets |
+| Native Elyx layers | Note panels, section titles and sheet backgrounds (colours in `docs/design/elyx/tokens/notes.elyx`) | Annotation only; no product visuals |
+| Design-time adapters and fixtures | `web/src/elyx/` | Data and environment only, guarded by `DesignApp.test.tsx` |
+| Representative static states | Fixture scenarios at a fixed design clock in UTC; sky, greeting and times all follow it, and times are formatted en-US (12-hour) | First frame only |
+| Needs browser validation | Animation, flourishes and number flips; focus order and focus rings; hover; screen-reader output; real data and live refresh; the actual reduced-motion behaviour | Not shown by Elyx |
+| Renderer limits with a design-time workaround (`web/src/elyx/renderer-compat.css`) | The Yu stage's scene painted over Yu; the page background; the off-screen skip link; the Christmas board's string of lights, which Elyx would paint as a solid yellow board, so **Elyx shows the Christmas board without its lights** | Workarounds; browsers already draw these correctly |
+| Unresolved renderer differences | **Typography:** Elyx ignores the CSS `font:` shorthand (used in `index.css`, `board.css` and `yu.css`), so the logo, titles, mood label, bubbles and buttons lose weight, size or the rounded face, and the board header and Next haul line lose their monospace face. Also: the desktop Pause button sits about 150 px left of the stage corner; at 360 px the "Just delivered" heading wraps letter by letter and "Holding bay (deferred)" runs into its count instead of wrapping; the Christmas countdown ("🎄 15 DAYS") is missing; "◷" is drawn as a box; board column widths differ; a route name followed by the LAST STOP tag loses its space on desktop; `filter: brightness()` is unsupported | Known; trust the browser for typography, wrapping and the phone fold |
+| Not editable without an adapter | Object props such as the sky (`SkyState`) or cover art (`Cover`) | The Board states show them through the design clock instead |
+
+**Not represented on the Board sheet.** These Board states exist in the product but are not drawn: the results of Haul Now and Test drive (interactive; check them in a browser), and the sections' own loading and failure lines ("Loading routes…", "Route status unavailable", §9.1). Add them as `DesignApp` scenarios when they are needed.
+
+**Recommended follow-up (production, needs a decision).** Writing the `font:` shorthands in `index.css`, `board.css` and `yu.css` as longhand properties (`font-family`, `font-weight`, `font-size`, `line-height`) renders identically in browsers and would let Elyx show the real typography without any design-time copy.
+
+## Proposing a change
+
+1. Find the state in `board.elyx` (or add one by setting `DesignApp` props). The notes beside each state name the design specification section it shows.
+2. To explore a visual change, copy the state into a file under `docs/design/elyx/explorations/` and change it there. Use Elyx's **Convert to Layers** on a copy if you need to sketch over the rendered result. An exploration is a proposal, never the accepted design.
+3. When the change is accepted: record the decision in the OKF design specification, change the owning code or tokens (`web/src`), and the Elyx states update by themselves on the next render. Delete the exploration or keep it as a record.
+4. Never change fixtures to show a state the product cannot reach. A state needs real data to be possible.
+
+## Derived from
+
+- [Depot Board redesign](docs/design/design-spec/depot-board-redesign.md)
+- [YuHaul admin interface design](docs/design/design-spec/yuhaul-admin-ui-design.md)

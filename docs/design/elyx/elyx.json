@@ -1,0 +1,24 @@
+{
+  "name": "yuhaul-design",
+  "files": {
+    "include": [
+      "."
+    ]
+  },
+  "color": {
+    "encoding": "hex"
+  },
+  "defaults": {
+    "text": {
+      "font": {
+        "family": "Inter",
+        "style": "Regular"
+      },
+      "fontSize": 16
+    }
+  },
+  "canvasColor": {
+    "file": "tokens/notes.elyx",
+    "token": "notes.canvas"
+  }
+}

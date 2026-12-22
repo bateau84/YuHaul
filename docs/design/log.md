@@ -3,8 +3,13 @@ type: Log
 title: Design documentation change log
 description: Records maintenance of the accepted human-facing design documentation.
 tags: [design, documentation, change-log]
-timestamp: 2026-12-15T00:00:00Z
+timestamp: 2026-12-22T00:00:00Z
 ---
+
+## 2026-12-22
+
+- Added [DESIGN.md](../../DESIGN.md) at the repository root: YuHaul's visual identity and principles, summarised from the [Depot Board redesign](design-spec/depot-board-redesign.md) §1, §6–§11 without changing them, plus a design-authority table. Token values stay owned by `web/src/index.css`; DESIGN.md names the tokens by role and holds no values. The one existing overlap, the accepted values in Depot Board §10.2, is recorded there with its guard (`web/src/views/contrast.test.ts`).
+- Added the [Elyx design project](elyx/) as a retrospective representation of the implemented Depot Board: `board.elyx` (representative states at 1280 and 360 px rendered from the real `App` through the design-time wrapper `web/src/elyx/DesignApp.tsx`) and `yu.elyx` (every Yu variant from `web/src/yu/Yu.tsx`). No design decision changed. Listed in the [design index](index.md).
 
 ## 2026-12-15
 

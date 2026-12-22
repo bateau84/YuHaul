@@ -1,0 +1,7 @@
+// Colours of this design project's own canvas and notes. These are annotation colours for
+// the Elyx boards only, not product tokens: product colours live in web/src/index.css.
+export notes = tokens {
+  canvas: #efe6d8,
+  note-title: #2b1a05,
+  note-text: #5b4a33
+}
