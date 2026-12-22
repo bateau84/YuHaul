@@ -395,7 +395,7 @@ export function BacktestView() {
     <>
       <div className="page-header">
         <h1 className="page-title" ref={headingRef} tabIndex={-1}>
-          Backtest & Replay
+          Backtest &amp; Replay
         </h1>
       </div>
       <YuStage prop="clipboard" offline={mode === 'hypothetical' && routesState === 'error'} />
