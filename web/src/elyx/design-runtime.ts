@@ -35,33 +35,35 @@ function utcOptions(options?: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOp
 
 // Elyx's runtime does not give subclass instances the subclass prototype, so
 // the local-time methods are swapped on Date.prototype itself while installed.
-const dateProto = RealDate.prototype as unknown as Record<string, unknown>
-const realDateMethods = new Map<string, unknown>()
+// The real methods are captured once, at load, before any swap, so restoring
+// always reinstates them however often the runtime was installed.
+type DateMethod = (this: Date, ...args: unknown[]) => unknown
+const dateProto = RealDate.prototype as unknown as Record<string, DateMethod>
+const swapped = [
+  ...localToUtc.map((part) => `get${part}`),
+  ...localToUtc.filter((part) => part !== 'Day').map((part) => `set${part}`),
+  'getTimezoneOffset',
+  ...localeMethods,
+]
+const realDateMethods = new Map(swapped.map((name) => [name, dateProto[name]]))
+const realDateMethod = (name: string) => realDateMethods.get(name) ?? dateProto[name]
 
 function makeLocalTimeUtc(): void {
-  const real = (name: string) => {
-    if (!realDateMethods.has(name)) realDateMethods.set(name, dateProto[name])
-    return realDateMethods.get(name) as (...a: unknown[]) => unknown
-  }
   for (const part of localToUtc) {
-    dateProto[`get${part}`] = real(`getUTC${part}`)
-    if (part !== 'Day') dateProto[`set${part}`] = real(`setUTC${part}`)
-    real(`get${part}`)
-    if (part !== 'Day') real(`set${part}`)
+    dateProto[`get${part}`] = dateProto[`getUTC${part}`]
+    if (part !== 'Day') dateProto[`set${part}`] = dateProto[`setUTC${part}`]
   }
-  real('getTimezoneOffset')
   dateProto.getTimezoneOffset = () => 0
   for (const m of localeMethods) {
-    const original = real(m)
-    dateProto[m] = function (this: Date, locales?: string | string[], options?: Intl.DateTimeFormatOptions) {
-      return original.call(this, locales, utcOptions(options))
+    const original = realDateMethod(m)
+    dateProto[m] = function (this: Date, locales?: unknown, options?: unknown) {
+      return original.call(this, locales, utcOptions(options as Intl.DateTimeFormatOptions | undefined))
     }
   }
 }
 
 function restoreLocalTime(): void {
   for (const [name, method] of realDateMethods) dateProto[name] = method
-  realDateMethods.clear()
 }
 
 function fixedDate(iso: string): DateConstructor {
