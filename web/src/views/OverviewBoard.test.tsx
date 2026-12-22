@@ -574,7 +574,10 @@ describe('Phone fold layout (≤ 480 px)', () => {
     expect(rule(narrow, '.postcards__counter--phone')).toMatch(/font-size:\s*12\.5px/)
     expect(rule(narrow, '.postcards__counter--phone')).toMatch(/font-variant-numeric:\s*tabular-nums/)
     expect(rule(narrow, '.board-delivered .source-row')).toMatch(/column-gap:\s*8px/)
-    expect(rule(narrow, '.board-delivered .source-row > .ui-panel__title')).toMatch(/flex-basis:\s*100%/)
+    // The heading has its own line; the counter and the label share the next.
+    expect(rule(narrow, '.board-delivered .source-row')).toMatch(/display:\s*grid/)
+    expect(rule(narrow, '.board-delivered .source-row > .ui-panel__title')).toMatch(/grid-column:\s*1 \/ -1/)
+    expect(rule(narrow, '.board-delivered .source-row .source-label')).toMatch(/grid-column:\s*2/)
   })
 })
 

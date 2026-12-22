@@ -743,7 +743,7 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
               dimmed={!r.is_enabled}
               cells={[
                 <Link key="route" to={`/routes/${r.id}`}>
-                  {num} {r.name}
+                  {`${num} ${r.name}`}
                   {r.is_final && <span className="board-tag"> LAST<span className="board-narrow-sr"> STOP</span></span>}
                 </Link>,
                 <FlipNumber key="count" motion={motion} value={run ? (count === null ? (extras.delivered === undefined ? 'Loading' : 'Unknown') : count > 0 ? `+${count}` : '0') : haul.run === undefined ? (haul.failed ? 'Unknown' : 'Loading') : '–'} />,

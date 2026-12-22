@@ -265,7 +265,10 @@ describe('the model and yu.css agree (§7)', () => {
     expect(phoneMetrics.talkMargin).toBe(36)
     const desktop = css.split('@media (min-width: 1024px) {')[1].split('\n}\n')[0]
     const phone = css.split('@media (max-width: 1023px) {')[1].split('\n}\n')[0]
-    expect(desktop).toContain('.yu-stage__talk { padding-right: var(--yu-talk-margin); }')
+    // Desktop: the talk column's two rows keep the margin (the column itself
+    // has none, so Pause sits in the stage's corner).
+    expect(desktop).toMatch(/\.yu-stage__top,\s*\.yu-stage__top:has\(\.yu-stage__pause\),\s*\.yu-stage__bubbles \{ padding-right: var\(--yu-talk-margin\); \}/)
+    expect(css).not.toMatch(/\.yu-stage__talk \{[^}]*padding-right/)
     expect(phone).toContain('.yu-stage--slot .yu-stage__bubbles { padding-right: var(--yu-talk-margin); }')
     expect(css).not.toMatch(/\.yu-stage--slot \.yu-stage__talk \{/)
   })
