@@ -3,13 +3,14 @@
 // shape change fails `tsc` and DesignApp.test.tsx instead of drifting.
 import type { Overview } from '../api/overview'
 import type { Route, RouteDecisionSummary, RouteMatchRate, Run } from '../types'
+import type { getAccountStatus } from '../api/account'
 import recorded from '../api/__fixtures__/run-112-videos.json'
 
-export const scenarios = ['proud', 'ready', 'hauling', 'needs-you', 'out-of-fuel', 'ill', 'stuck', 'first-run', 'offline'] as const
+const scenarios = ['proud', 'ready', 'hauling', 'needs-you', 'needs-you-account', 'needs-you-schedule', 'out-of-fuel', 'sc-101', 'ill', 'stuck', 'first-run', 'offline'] as const
 export type Scenario = (typeof scenarios)[number]
 
 // A plain response object: Elyx has no global Response constructor.
-export interface DesignResponse {
+interface DesignResponse {
   ok: boolean
   status: number
   json: () => Promise<unknown>
@@ -102,8 +103,8 @@ function deliveredVideos() {
   }))
 }
 
-// Daily match-rate buckets: 01 and 03 matched today, 02 last matched 21 days ago.
-function matchRates(now: Date): RouteMatchRate[] {
+// Daily match-rate buckets: 01 and 03 matched today, 02 last matched `quietDays` ago.
+function matchRates(now: Date, quietDays = 21): RouteMatchRate[] {
   const bucket = (days: number) => at(now, 0, 0, -days)
   const rate = (r: Route, days: number, matched: number): RouteMatchRate => ({
     bucket: bucket(days),
@@ -116,7 +117,7 @@ function matchRates(now: Date): RouteMatchRate[] {
   return [
     rate(routes[0], 0, 2),
     rate(routes[0], 3, 1),
-    rate(routes[1], 21, 1),
+    rate(routes[1], quietDays, 1),
     rate(routes[1], 0, 0),
     rate(routes[2], 0, 1),
   ]
@@ -141,14 +142,18 @@ function overview(now: Date, extra: Partial<Overview> = {}): Overview {
 
 interface DepotData {
   overview: Overview | null
+  account: AccountStatus
   runs: Run[]
   routes: Route[]
   rates: RouteMatchRate[]
   delivered: ReturnType<typeof deliveredVideos>
 }
 
-export function depotData(scenario: Scenario, now: Date): DepotData {
-  const base: DepotData = { overview: overview(now), runs: [haul(now)], routes, rates: matchRates(now), delivered: deliveredVideos() }
+type AccountStatus = Awaited<ReturnType<typeof getAccountStatus>>
+const connected: AccountStatus = { connected: true, authorization_state: 'usable', email: 'depot@example.com' }
+
+function depotData(scenario: Scenario, now: Date): DepotData {
+  const base: DepotData = { overview: overview(now), account: connected, runs: [haul(now)], routes, rates: matchRates(now), delivered: deliveredVideos() }
   switch (scenario) {
     case 'proud':
     case 'ready':
@@ -159,8 +164,26 @@ export function depotData(scenario: Scenario, now: Date): DepotData {
     }
     case 'needs-you':
       return { ...base, overview: overview(now, { error_count: 2 }) }
+    // YouTube stopped accepting the account's access: reconnect (§6.2).
+    case 'needs-you-account':
+      return { ...base, account: { connected: true, authorization_state: 'reconnect_required', authorization_reason: 'invalid_grant', email: 'depot@example.com' } }
+    // Scheduling is on but the saved schedule zone can't be loaded (§6.2, 2026-12-11).
+    case 'needs-you-schedule':
+      return { ...base, overview: overview(now, { schedule_status: { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { source: 'saved', name: 'Europe/Oslo', utc_offset_seconds: null } } }) }
     case 'out-of-fuel':
       return { ...base, overview: overview(now, { quota: { daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: at(now, 8, 0, 1) }, deferred_count: 12 }) }
+    // SC-101 (with date 2026-12-09T08:40:00Z): haul 42 finished at 06:02 with 42 picked
+    // up, 3 delivered and 12 deferred when quota ran out; quota resets at 09:00; route 02
+    // last matched 14 days ago, so the board warns and Yu stays quiet about it.
+    case 'sc-101': {
+      const haul42 = haul(now, { id: 42, started_at: at(now, 5, 30), completed_at: at(now, 6, 2), videos_discovered: 42, videos_selected: 42, videos_evaluated: 30, videos_accepted: 3, videos_rejected: 27, videos_deferred: 12, quota_cost: 10000, duration_seconds: 1920 })
+      return {
+        ...base,
+        overview: overview(now, { last_run: haul42, quota: { daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: at(now, 9, 0) }, deferred_count: 12 }),
+        runs: [haul42],
+        rates: matchRates(now, 14),
+      }
+    }
     case 'ill': {
       const failed = haul(now, { status: 'failed', videos_accepted: 0, videos_rejected: 0, videos_evaluated: 1, quota_cost: 640, current_phase: 'discovery', interrupt_reason: 'diag:v1 phase=discovery operation=discover code=unknown_error' })
       return { ...base, overview: overview(now, { last_run: failed }), runs: [failed], delivered: [] }
@@ -170,7 +193,7 @@ export function depotData(scenario: Scenario, now: Date): DepotData {
       return { ...base, overview: overview(now, { last_run: endable, runs_today: 2 }), runs: [endable, haul(now)] }
     }
     case 'first-run':
-      return { overview: overview(now, { last_run: null, runs_today: 0, deferred_count: 0, quota: { daily_limit: 10000, consumed_today: 0, remaining: 10000, reset_at: at(now, 8, 0, 1) } }), runs: [], routes: [], rates: [], delivered: [] }
+      return { account: connected, overview: overview(now, { last_run: null, runs_today: 0, deferred_count: 0, quota: { daily_limit: 10000, consumed_today: 0, remaining: 10000, reset_at: at(now, 8, 0, 1) } }), runs: [], routes: [], rates: [], delivered: [] }
     case 'offline':
       return { ...base, overview: null }
   }
@@ -195,7 +218,7 @@ export function answer(scenario: Scenario, now: Date, url: string): DesignRespon
   if (path === '/api/analytics/route-match-rates') {
     return respond({ from: at(now, 0, 0, -29), to: at(now, 0), granularity: 'day', routes: data.rates })
   }
-  if (path === '/api/account/status') return respond({ connected: true, authorization_state: 'usable', email: 'depot@example.com' })
+  if (path === '/api/account/status') return respond(data.account)
   const videos = path.match(/^\/api\/runs\/(\d+)\/videos$/)
   if (videos) {
     const list = data.runs.some((r) => r.id === Number(videos[1]) && r.status !== 'running') ? data.delivered : []

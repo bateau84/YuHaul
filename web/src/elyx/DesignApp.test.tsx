@@ -19,14 +19,17 @@ const expected: Record<Scenario, { mood: string; text: RegExp[] }> = {
   ready: { mood: 'ready', text: [/Route 02 · Ambient hasn't added anything in 21 days\./] },
   hauling: { mood: 'hauling', text: [/Haul 158 is on the road: Evaluating routes\./] },
   'needs-you': { mood: 'needs you', text: [/2 things went wrong and are waiting in Errors\./] },
+  'needs-you-account': { mood: 'needs you', text: [/YouTube isn't accepting my access\. Can you reconnect me\?/, /^Reconnect$/] },
+  'needs-you-schedule': { mood: 'needs you', text: [/I can't start scheduled hauls: this server can't load their time zone/, /^Fix the schedule$/] },
   'out-of-fuel': { mood: 'out of fuel', text: [/12 videos are in the holding bay\./] },
+  'sc-101': { mood: 'out of fuel', text: [/12 videos are in the holding bay\. I'll take them after 09:00 AM\./] },
   ill: { mood: 'ill', text: [/Haul 157 failed while /] },
   stuck: { mood: 'stuck', text: [/Haul 158 stopped and I can't safely pick it up again\./, /Open haul 158/] },
   'first-run': { mood: 'ready', text: [/No hauls yet\./, /No routes yet\./] },
   offline: { mood: "can't reach the depot", text: [/Failed to load overview/] },
 }
 
-const withRoutes: Scenario[] = ['proud', 'ready', 'hauling', 'needs-you', 'out-of-fuel', 'ill', 'stuck']
+const withRoutes: Scenario[] = ['proud', 'ready', 'hauling', 'needs-you', 'needs-you-account', 'needs-you-schedule', 'out-of-fuel', 'sc-101', 'ill', 'stuck']
 const failureText = /could not be read|Failed to load|unavailable|Unknown/
 
 describe('DesignApp scenarios', () => {
@@ -53,6 +56,20 @@ describe('DesignApp scenarios', () => {
     expect(new Date().toISOString()).toBe('2026-12-24T16:00:00.000Z')
     // The Christmas board dresses for the day (no countdown on the Eve itself).
     await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    expect(document.querySelector('.board-wrap--christmas')).not.toBeNull()
+  })
+
+  // SC-101 step 1 to 3 at its own date and time.
+  it('sc-101 shows Christmas morning with the quota used up', async () => {
+    render(<DesignApp scenario="sc-101" date="2026-12-09T08:40:00Z" />)
+    expect(await screen.findByText(/Morning! I've used up today's YouTube quota\. 12 videos are in the holding bay\. I'll take them after 09:00 AM\./)).toBeInTheDocument()
+    const ambient = await screen.findByRole('link', { name: /^02 Ambient/ })
+    expect(ambient.closest('tr')?.textContent).toContain('▲ NOTHING IN 14 DAYS')
+    // At 14 days the board warns, but Yu stays quiet: the bubble needs more than 14.
+    expect(screen.queryByText(/hasn't added anything/)).toBeNull()
+    expect(screen.getAllByText(/Haul 42/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/15 days to Christmas Eve/).length).toBeGreaterThan(0)
+    expect(screen.getByText('◷ AFTER 09:00 AM')).toBeInTheDocument()
     expect(document.querySelector('.board-wrap--christmas')).not.toBeNull()
   })
 

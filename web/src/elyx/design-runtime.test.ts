@@ -35,3 +35,12 @@ it('restores local time after repeated installs', () => {
 
   expect(localReading(new Date(instant))).toEqual(before)
 })
+
+it('formats dates with the default fields while installed', () => {
+  installDesignRuntime(runtime)
+  const d = new Date(runtime.date)
+  expect(d.toLocaleString('en-US')).toBe('12/24/2026, 11:30:00 PM')
+  expect(d.toLocaleDateString('en-US')).toBe('12/24/2026')
+  expect(d.toLocaleTimeString('en-US')).toBe('11:30:00 PM')
+  expect(d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })).toBe('11:30 PM')
+})

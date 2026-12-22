@@ -29,6 +29,22 @@ const REDUCE = '(prefers-reduced-motion: reduce)'
 const localToUtc = ['FullYear', 'Month', 'Date', 'Day', 'Hours', 'Minutes', 'Seconds', 'Milliseconds'] as const
 const localeMethods = ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'] as const
 
+// The fields each method shows when none are asked for (ECMA-402 ToDateTimeOptions).
+// Spelled out because Elyx shows only the date for options that hold just timeZone.
+const dateFields: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'numeric', day: 'numeric' }
+const timeFields: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: 'numeric', second: 'numeric' }
+const defaultFields: Record<(typeof localeMethods)[number], Intl.DateTimeFormatOptions> = {
+  toLocaleString: { ...dateFields, ...timeFields },
+  toLocaleDateString: dateFields,
+  toLocaleTimeString: timeFields,
+}
+const fieldKeys = ['weekday', 'era', 'year', 'month', 'day', 'dayPeriod', 'hour', 'minute', 'second', 'fractionalSecondDigits', 'timeZoneName', 'dateStyle', 'timeStyle'] as const
+
+function withDefaultFields(method: (typeof localeMethods)[number], options?: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions {
+  const asked = options !== undefined && fieldKeys.some((k) => options[k] !== undefined)
+  return asked ? { ...options } : { ...options, ...defaultFields[method] }
+}
+
 function utcOptions(options?: Intl.DateTimeFormatOptions): Intl.DateTimeFormatOptions {
   return { ...options, timeZone: options?.timeZone ?? 'UTC' }
 }
@@ -57,7 +73,7 @@ function makeLocalTimeUtc(): void {
   for (const m of localeMethods) {
     const original = realDateMethod(m)
     dateProto[m] = function (this: Date, locales?: unknown, options?: unknown) {
-      return original.call(this, locales, utcOptions(options as Intl.DateTimeFormatOptions | undefined))
+      return original.call(this, locales, utcOptions(withDefaultFields(m, options as Intl.DateTimeFormatOptions | undefined)))
     }
   }
 }
