@@ -17,14 +17,12 @@
 /* Design-time only. Elyx does not apply the html/body rule in index.css, so the
    page outside the panels would be transparent. RenderRoot's wrapper draws the page
    as that rule does, from the same custom properties (light and dark follow them).
-   Size and line height have no custom property; keep them in step with body. */
+   Size and line height are left to Elyx's defaults, which render the same. */
 .elyx-page {
   min-height: 100dvh;
   background-color: var(--paper);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.5;
 }
 
 /* Design-time only. The Christmas board's string of lights (board.css) is not drawn

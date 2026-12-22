@@ -234,7 +234,8 @@
 /* The toggle sits in the top-right corner; the top row keeps clear of it. */
 .yu-stage__top:has(.yu-stage__pause) { padding-right: 36px; min-height: 28px; }
 .yu-stage__label {
-  font: 700 0.8125rem/1.2 var(--font-rounded);
+  font: 700 0.8125rem/1.2 sans-serif;
+  font-family: var(--font-rounded);
   background: var(--panel);
   color: var(--ink);
   border-radius: 999px;
@@ -274,7 +275,8 @@
   transform: translateY(-50%);
   display: none;
   white-space: nowrap;
-  font: 700 0.75rem/1.2 var(--font-rounded);
+  font: 700 0.75rem/1.2 sans-serif;
+  font-family: var(--font-rounded);
   padding: 4px 8px;
   border-radius: 6px;
   background: #1b1a17;

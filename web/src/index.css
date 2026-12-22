@@ -34,6 +34,10 @@
 
   --radius-panel: 14px;
   --radius-button: 10px;
+  /* Rules using these write `font: <weight> <size>/<line-height> <generic>;
+     font-family: var(--font-…);`. The shorthand keeps its reset of every font
+     sub-property, and the family longhand after it wins. A shorthand holding
+     var() is dropped whole by some renderers, such as Elyx. */
   --font-rounded: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
   --font-body: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -190,7 +194,8 @@ a {
 
 .top-bar__logo,
 .phone-header__logo {
-  font: 800 1.25rem/1 var(--font-rounded);
+  font: 800 1.25rem/1 sans-serif;
+  font-family: var(--font-rounded);
   color: var(--ink);
   text-decoration: none;
   display: inline-flex;
@@ -351,12 +356,14 @@ a {
 
 .page-title {
   margin: 0;
-  font: 800 1.5rem/1.25 var(--font-rounded);
+  font: 800 1.5rem/1.25 sans-serif;
+  font-family: var(--font-rounded);
 }
 
 .section-title {
   margin: 0 0 12px;
-  font: 700 1.125rem/1.3 var(--font-rounded);
+  font: 700 1.125rem/1.3 sans-serif;
+  font-family: var(--font-rounded);
 }
 
 /* A <dialog> does not inherit body text colour: the browser default is black. */
@@ -863,7 +870,8 @@ button.bottom-nav-link:focus-visible {
     border-radius: 999px;
     background: var(--panel);
     color: var(--ink);
-    font: 600 0.875rem/1.2 var(--font-rounded);
+    font: 600 0.875rem/1.2 sans-serif;
+    font-family: var(--font-rounded);
   }
 
   .table--sortable th[aria-sort] .sort-button {
@@ -1080,7 +1088,8 @@ button.bottom-nav-link:focus-visible {
 
 .ui-panel__title {
   margin: 0 0 12px;
-  font: 700 1.125rem/1.3 var(--font-rounded);
+  font: 700 1.125rem/1.3 sans-serif;
+  font-family: var(--font-rounded);
 }
 
 .ui-bubble {
@@ -1090,7 +1099,8 @@ button.bottom-nav-link:focus-visible {
   padding: 6px 10px;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
   max-width: 36rem;
-  font: 500 0.875rem/1.4 var(--font-rounded);
+  font: 500 0.875rem/1.4 sans-serif;
+  font-family: var(--font-rounded);
 }
 
 .ui-bubble__text {
@@ -1130,7 +1140,8 @@ button.bottom-nav-link:focus-visible {
   padding: 8px 16px;
   border-radius: var(--radius-button);
   border: 2px solid transparent;
-  font: 700 1rem/1.2 var(--font-rounded);
+  font: 700 1rem/1.2 sans-serif;
+  font-family: var(--font-rounded);
   text-decoration: none;
   cursor: pointer;
 }
@@ -1295,7 +1306,8 @@ button.bottom-nav-link:focus-visible {
   justify-content: space-between;
   gap: 8px;
   color: var(--board-muted);
-  font: 600 0.8125rem/1.3 var(--font-mono);
+  font: 600 0.8125rem/1.3 monospace;
+  font-family: var(--font-mono);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   margin-bottom: 8px;
@@ -1406,7 +1418,8 @@ button.bottom-nav-link:focus-visible {
 .ui-count-strip dd {
   margin: 0;
   color: var(--board-text);
-  font: 700 1.25rem/1.3 var(--font-mono);
+  font: 700 1.25rem/1.3 monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1452,7 +1465,8 @@ button.bottom-nav-link:focus-visible {
 
 .ui-journey__heading {
   margin: 0 0 6px;
-  font: 700 1rem/1.3 var(--font-rounded);
+  font: 700 1rem/1.3 sans-serif;
+  font-family: var(--font-rounded);
 }
 
 .ui-journey__evidence {
@@ -1496,7 +1510,8 @@ button.bottom-nav-link:focus-visible {
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--ink);
-  font: 600 0.9375rem/1.2 var(--font-rounded);
+  font: 600 0.9375rem/1.2 sans-serif;
+  font-family: var(--font-rounded);
   text-decoration: none;
   cursor: pointer;
 }
@@ -1794,7 +1809,8 @@ button.bottom-nav-link:focus-visible {
     border-radius: 999px;
     background: var(--panel);
     color: var(--ink);
-    font: 600 0.875rem/1.2 var(--font-rounded);
+    font: 600 0.875rem/1.2 sans-serif;
+    font-family: var(--font-rounded);
   }
 
   .table--figures th[aria-sort] .sort-button {
