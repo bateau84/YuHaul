@@ -181,11 +181,14 @@ function depotData(scenario: Scenario, now: Date): DepotData {
         ...base,
         overview: overview(now, { last_run: haul42, quota: { daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: at(now, 9, 0) }, deferred_count: 12 }),
         runs: [haul42],
+        // SC-101's board has routes 01 to 03 only: no parked route.
+        routes: routes.filter((r) => r.is_enabled),
         rates: matchRates(now, 14),
       }
     }
+    // SC-104: the scheduled haul started at 00:35 and failed at 00:41 while discovering.
     case 'ill': {
-      const failed = haul(now, { status: 'failed', videos_accepted: 0, videos_rejected: 0, videos_evaluated: 1, quota_cost: 640, current_phase: 'discovery', interrupt_reason: 'diag:v1 phase=discovery operation=discover code=unknown_error' })
+      const failed = haul(now, { started_at: at(now, 0, 35), completed_at: at(now, 0, 41), duration_seconds: 360, status: 'failed', videos_accepted: 0, videos_rejected: 0, videos_evaluated: 1, quota_cost: 640, current_phase: 'discovery', interrupt_reason: 'diag:v1 phase=discovery operation=discover code=unknown_error' })
       return { ...base, overview: overview(now, { last_run: failed }), runs: [failed], delivered: [] }
     }
     case 'stuck': {

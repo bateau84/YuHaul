@@ -40,9 +40,11 @@ describe('DesignApp scenarios', () => {
     expect((await screen.findAllByText(new RegExp(`Yu · ${mood}`))).length).toBeGreaterThan(0)
     for (const t of text) expect((await screen.findAllByText(t)).length).toBeGreaterThan(0)
     if (withRoutes.includes(scenario)) {
-      for (const name of ['01 New Discoveries', '02 Ambient', '03 Rotation', '– Lo-fi Archive']) {
+      for (const name of ['01 New Discoveries', '02 Ambient', '03 Rotation']) {
         expect(await screen.findByRole('link', { name: new RegExp(`^${name}`) })).toBeInTheDocument()
       }
+      // SC-101 has no parked route; the other states show one.
+      expect(screen.queryByRole('link', { name: /^– Lo-fi Archive/ }) !== null).toBe(scenario !== 'sc-101')
     }
     if (scenario === 'proud' || scenario === 'ready') {
       expect(await screen.findByText('+2')).toBeInTheDocument()
@@ -72,6 +74,24 @@ describe('DesignApp scenarios', () => {
     expect(screen.getAllByText(/15 days to Christmas Eve/).length).toBeGreaterThan(0)
     expect(screen.getByText('◷ AFTER 09:00 AM')).toBeInTheDocument()
     expect(document.querySelector('.board-wrap--christmas')).not.toBeNull()
+  })
+
+  // board.elyx stillState: SC-103 step 1 (a running haul at Christmas, Lively under reduced motion).
+  it('sc-103 hauls at Christmas with motion held still', async () => {
+    render(<DesignApp scenario="hauling" date="2026-12-16T11:00:00Z" motion="lively" reducedMotion />)
+    expect((await screen.findAllByText(/Yu · hauling/)).length).toBeGreaterThan(0)
+    await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    expect(within(stage()).queryByRole('button', { name: 'Pause animation' })).toBeNull()
+    expect(document.querySelector('.board-wrap--christmas')).not.toBeNull()
+  })
+
+  // board.elyx illDesktop: SC-104 at night, after the haul failed at 00:41.
+  it('sc-104 is ill at night without the late-night greeting', async () => {
+    render(<DesignApp scenario="ill" date="2026-12-10T00:50:00Z" />)
+    expect((await screen.findAllByText(/Haul 157 failed while discovering new videos\./)).length).toBeGreaterThan(0)
+    await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    expect(document.querySelector('[data-sky]')?.getAttribute('data-sky')).toBe('night')
+    expect(document.body.textContent).not.toMatch(/Still up\?/)
   })
 
   // The UTC design clock: local-time reads are UTC wherever the render runs.

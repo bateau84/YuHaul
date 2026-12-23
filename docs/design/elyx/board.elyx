@@ -42,7 +42,7 @@ proudDesktopLabel = frame {
 }
 
 proudDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 0px,
   top: 340px,
   width: 1280px,
@@ -64,7 +64,7 @@ readyDesktopLabel = frame {
 }
 
 readyDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 1400px,
   top: 340px,
   width: 1280px,
@@ -86,7 +86,7 @@ haulingDesktopLabel = frame {
 }
 
 haulingDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 2800px,
   top: 340px,
   width: 1280px,
@@ -108,7 +108,7 @@ needsYouDesktopLabel = frame {
 }
 
 needsYouDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 4200px,
   top: 340px,
   width: 1280px,
@@ -130,7 +130,7 @@ outOfFuelDesktopLabel = frame {
 }
 
 outOfFuelDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 0px,
   top: 2070px,
   width: 1280px,
@@ -148,16 +148,16 @@ illDesktopLabel = frame {
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [illDesktopTitle, illDesktopNote],
   illDesktopTitle = text {width: 100%, contents: "Ill: the latest haul failed", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  illDesktopNote = text {width: 100%, contents: "The latest finished production haul failed: Yu is ill and names the step where it failed, from the haul's recorded reason (§6.2, §6.3; SC-104).", fill: nt.notes.note-text, font-size: 14}
+  illDesktopNote = text {width: 100%, contents: "10 Dec, 00:50 UTC, at night as in SC-104: the latest finished production haul failed while discovering videos. Yu is ill in the Christmas outfit and names the step where it failed, from the haul's recorded reason (§6.2, §6.3). The fixture's haul is 157, where SC-104 names haul 109.", fill: nt.notes.note-text, font-size: 14}
 }
 
 illDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md"},
   left: 1400px,
   top: 2070px,
   width: 1280px,
   height: 1600px,
-  props: {path: "/", scenario: "ill", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+  props: {path: "/", scenario: "ill", date: "2026-12-10T00:50:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
 }
 
 firstRunDesktopLabel = frame {
@@ -174,7 +174,7 @@ firstRunDesktopLabel = frame {
 }
 
 firstRunDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 2800px,
   top: 2070px,
   width: 1280px,
@@ -196,7 +196,7 @@ offlineDesktopLabel = frame {
 }
 
 offlineDesktop = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 4200px,
   top: 2070px,
   width: 1280px,
@@ -220,7 +220,7 @@ proudPhoneLabel = frame {
 }
 
 proudPhone = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 0px,
   top: 3890px,
   width: 360px,
@@ -242,7 +242,7 @@ needsYouPhoneLabel = frame {
 }
 
 needsYouPhone = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 680px,
   top: 3890px,
   width: 360px,
@@ -264,7 +264,7 @@ outOfFuelPhoneLabel = frame {
 }
 
 outOfFuelPhone = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 1360px,
   top: 3890px,
   width: 360px,
@@ -286,7 +286,7 @@ offlinePhoneLabel = frame {
 }
 
 offlinePhone = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 2040px,
   top: 3890px,
   width: 360px,
@@ -308,7 +308,7 @@ stuckPhoneLabel = frame {
 }
 
 stuckPhone = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 2720px,
   top: 3890px,
   width: 360px,
@@ -330,7 +330,7 @@ needsAccountPhoneLabel = frame {
 }
 
 needsAccountPhone = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 3400px,
   top: 3890px,
   width: 360px,
@@ -352,7 +352,7 @@ needsSchedulePhoneLabel = frame {
 }
 
 needsSchedulePhone = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 4080px,
   top: 3890px,
   width: 360px,
@@ -376,7 +376,7 @@ christmasMorningLabel = frame {
 }
 
 christmasMorningState = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md"},
   left: 0px,
   top: 4950px,
   width: 360px,
@@ -398,7 +398,7 @@ christmasEveLabel = frame {
 }
 
 christmasEveState = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 680px,
   top: 4950px,
   width: 360px,
@@ -420,7 +420,7 @@ nightLabel = frame {
 }
 
 nightState = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 1360px,
   top: 4950px,
   width: 360px,
@@ -442,7 +442,7 @@ classicLabel = frame {
 }
 
 classicState = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 2040px,
   top: 4950px,
   width: 360px,
@@ -459,17 +459,17 @@ stillLabel = frame {
   fill: nt.notes.canvas,
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [stillTitle, stillNote],
-  stillTitle = text {width: 100%, contents: "Reduced motion (SC-103)", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  stillNote = text {width: 100%, contents: "Motion is set to Lively and the system asks for reduced motion: Still is forced, so there is no Pause button and no Lively extras (§8, §11.4; SC-103). Elyx shows the first frame; that no animation runs needs a browser check.", fill: nt.notes.note-text, font-size: 14}
+  stillTitle = text {width: 100%, contents: "Reduced motion, hauling at Christmas (SC-103)", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  stillNote = text {width: 100%, contents: "16 Dec, SC-103 step 1: a haul runs, Motion is Lively and the system asks for reduced motion. Still is forced: Yu holds the Hauling pose in the Santa hat, with no Pause button or Lively extras (§8, §11.4). Haul 158, not SC-103's 43 (DESIGN.md). That nothing animates needs a browser.", fill: nt.notes.note-text, font-size: 14}
 }
 
 stillState = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md"},
   left: 2720px,
   top: 4950px,
   width: 360px,
   height: 740px,
-  props: {path: "/", scenario: "proud", date: "2026-11-18T11:00:00Z", motion: "lively", look: "tv-cart", reducedMotion: .true}
+  props: {path: "/", scenario: "hauling", date: "2026-12-16T11:00:00Z", motion: "lively", look: "tv-cart", reducedMotion: .true}
 }
 
 darkLabel = frame {
@@ -487,7 +487,7 @@ darkLabel = frame {
 
 @with-context(appearance = "dark")
 darkState = frame : app.DesignApp {
-  meta: {code: "web/src/views/Overview.tsx#Overview", wrapper: "web/src/elyx/DesignApp.tsx#DesignApp", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
   left: 3400px,
   top: 4950px,
   width: 360px,
