@@ -238,7 +238,7 @@ needsYouPhoneLabel = frame {
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [needsYouPhoneTitle, needsYouPhoneNote],
   needsYouPhoneTitle = text {width: 100%, contents: "Needs you", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  needsYouPhoneNote = text {width: 100%, contents: "On phones the mood label links to the fix; one bubble (§7).", fill: nt.notes.note-text, font-size: 14}
+  needsYouPhoneNote = text {width: 100%, contents: "On the Board Yu speaks for the page, so on phones its one bubble carries Open errors and the mood label stays plain text (§7).", fill: nt.notes.note-text, font-size: 14}
 }
 
 needsYouPhone = frame : app.DesignApp {
@@ -282,7 +282,7 @@ offlinePhoneLabel = frame {
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [offlinePhoneTitle, offlinePhoneNote],
   offlinePhoneTitle = text {width: 100%, contents: "Offline", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  offlinePhoneNote = text {width: 100%, contents: "The mood label is the Try again button on phones (§7).", fill: nt.notes.note-text, font-size: 14}
+  offlinePhoneNote = text {width: 100%, contents: "Grey Yu; its one bubble carries Try again and the mood label stays plain text (§7). Elyx clips the error card's message; browsers wrap it.", fill: nt.notes.note-text, font-size: 14}
 }
 
 offlinePhone = frame : app.DesignApp {
@@ -304,7 +304,7 @@ stuckPhoneLabel = frame {
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [stuckPhoneTitle, stuckPhoneNote],
   stuckPhoneTitle = text {width: 100%, contents: "Stuck", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  stuckPhoneNote = text {width: 100%, contents: "The latest haul can't be resumed safely: puzzled Yu, Open haul 158; on phones the mood label links there (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
+  stuckPhoneNote = text {width: 100%, contents: "The latest haul can't be resumed safely: puzzled Yu; its one bubble carries Open haul 158 and the mood label stays plain text (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
 }
 
 stuckPhone = frame : app.DesignApp {
@@ -326,7 +326,7 @@ needsAccountPhoneLabel = frame {
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [needsAccountPhoneTitle, needsAccountPhoneNote],
   needsAccountPhoneTitle = text {width: 100%, contents: "Needs you: reconnect YouTube", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  needsAccountPhoneNote = text {width: 100%, contents: "YouTube needs reconnecting: worried Yu with a Reconnect action; on phones the mood label links to it (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
+  needsAccountPhoneNote = text {width: 100%, contents: "YouTube needs reconnecting: worried Yu; its one bubble carries Reconnect and the mood label stays plain text (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
 }
 
 needsAccountPhone = frame : app.DesignApp {
