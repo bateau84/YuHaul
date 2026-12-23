@@ -56,7 +56,7 @@ Change a concern where it is owned. Every other representation reads or renders 
 - Yu's body orange (`#ff7a1a` in `Yu.tsx`) is its own value, close to `--orange` but not bound to it. Changing the brand orange therefore needs two edits; changing `--orange` alone recolours the interface but not Yu.
 - `docs/design/elyx/yu.elyx` lists the moods, page props and outfits and captions them, copied from `web/src/yu/mood.ts`, `stageLayout.ts` and `calendar.ts`. `web/src/elyx/yu-sheet.test.ts` fails, naming the variant, when the sheet and the code disagree, so a variant added in code must be added to the sheet in the same change.
 - `web/src/elyx/renderer-compat.css` approximates the night ground's `filter: brightness(0.75)` from `web/src/yu/yu.css` with a 25% dark overlay. Change both if the night ground's brightness changes; only Elyx renders are affected if they disagree.
-- `web/src/elyx/design-runtime.ts` writes Yu's preferences and the proud memory under the app's local-storage keys; `DesignApp.test.tsx` checks that the look, motion and proud memory still take effect, so a renamed key fails the test.
+- `web/src/elyx/design-runtime.ts` writes Yu's preferences, the proud and confetti memories under the app's local-storage keys and clears the session's Pause; `DesignApp.test.tsx` checks that the look, motion, Pause and proud memory still take effect, so a renamed key fails the test. Restoring puts back each key's earlier value or absence and the globals present before the first install (`design-runtime.test.ts`).
 
 Nothing else copies token values. The fixtures in `web/src/elyx/` are data, not visuals; they are typed with the app's own API types and `web/src/elyx/DesignApp.test.tsx` fails when they stop producing the intended states.
 

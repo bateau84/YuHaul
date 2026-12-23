@@ -1,7 +1,9 @@
 // Design-time browser shims (Elyx only, never imported by the app): a fixed
 // clock, the fixture fetch, Yu's per-browser preferences and reduced motion.
 // They replace globals, so DesignApp installs them before the app renders and
-// tests call restoreDesignRuntime() afterwards.
+// tests call restoreDesignRuntime() afterwards. The first install records what
+// it replaces (globals, and each storage key's value or absence); restore puts
+// exactly that back, however often install ran in between.
 import { answer, type Scenario } from './fixtures'
 import type { MotionLevel, YuLook } from '../yu/prefs'
 
@@ -15,11 +17,12 @@ export interface DesignRuntime {
 
 const RealDate = Date
 const RealDateTimeFormat = Intl.DateTimeFormat
-const realFetch = globalThis.fetch
-const realMatchMedia = typeof window !== 'undefined' ? window.matchMedia : undefined
 
+// Copies of the app's own keys (yu/prefs.ts, yu/mood.ts, views/JustDelivered.tsx).
 const PREFS_KEY = 'yuhaul.yu-looks'
 const PROUD_KEY = 'yuhaul.yu.proud-seen-run'
+const CONFETTI_KEY = 'yuhaul.yu.confetti-run'
+const PAUSE_KEY = 'yuhaul.yu-paused'
 const PROUD_RUN = '157'
 const REDUCE = '(prefers-reduced-motion: reduce)'
 
@@ -122,9 +125,39 @@ function mediaList(query: string, matches: boolean): MediaQueryList {
   }
 }
 
+interface Saved {
+  date: DateConstructor
+  dateTimeFormat: typeof Intl.DateTimeFormat
+  fetch: typeof fetch
+  matchMedia: typeof window.matchMedia | undefined
+  ownMatchMedia: boolean
+  local: [string, string | null][]
+  session: [string, string | null][]
+}
+let saved: Saved | null = null
+
+const keep = (storage: Storage, keys: string[]) => keys.map((k): [string, string | null] => [k, storage.getItem(k)])
+function put(storage: Storage, entries: [string, string | null][]) {
+  for (const [k, v] of entries) {
+    if (v === null) storage.removeItem(k)
+    else storage.setItem(k, v)
+  }
+}
+
 export function installDesignRuntime(r: DesignRuntime): void {
   const now = new RealDate(r.date)
-  globalThis.Date = fixedDate(r.date)
+  const FixedDate = fixedDate(r.date)
+  saved ??= {
+    date: globalThis.Date,
+    dateTimeFormat: Intl.DateTimeFormat,
+    fetch: globalThis.fetch,
+    matchMedia: window.matchMedia as typeof window.matchMedia | undefined,
+    ownMatchMedia: Object.hasOwn(window, 'matchMedia'),
+    local: keep(localStorage, [PREFS_KEY, PROUD_KEY, CONFETTI_KEY]),
+    session: keep(sessionStorage, [PAUSE_KEY]),
+  }
+  const realMatchMedia = saved.matchMedia
+  globalThis.Date = FixedDate
   makeLocalTimeUtc()
   Intl.DateTimeFormat = utcDateTimeFormat()
 
@@ -137,18 +170,25 @@ export function installDesignRuntime(r: DesignRuntime): void {
     query === REDUCE ? mediaList(query, r.reducedMotion) : realMatchMedia ? realMatchMedia.call(window, query) : mediaList(query, false)
 
   localStorage.setItem(PREFS_KEY, JSON.stringify({ motion: r.motion, look: r.look }))
-  // Proud only while this browser has not shown haul 157 as proud (useProud).
-  if (r.scenario === 'proud') localStorage.removeItem(PROUD_KEY)
-  else localStorage.setItem(PROUD_KEY, PROUD_RUN)
+  // Proud (and lively confetti) only while this browser has not shown haul 157
+  // yet (useProud, useConfettiOnce).
+  for (const key of [PROUD_KEY, CONFETTI_KEY]) {
+    if (r.scenario === 'proud') localStorage.removeItem(key)
+    else localStorage.setItem(key, PROUD_RUN)
+  }
+  // Pause lasts a browser session; motion comes from the props alone.
+  sessionStorage.removeItem(PAUSE_KEY)
 }
 
 export function restoreDesignRuntime(): void {
-  globalThis.Date = RealDate
   restoreLocalTime()
-  Intl.DateTimeFormat = RealDateTimeFormat
-  globalThis.fetch = realFetch
-  if (realMatchMedia) window.matchMedia = realMatchMedia
+  if (!saved) return
+  globalThis.Date = saved.date
+  Intl.DateTimeFormat = saved.dateTimeFormat
+  globalThis.fetch = saved.fetch
+  if (saved.ownMatchMedia) window.matchMedia = saved.matchMedia as typeof window.matchMedia
   else delete (window as { matchMedia?: unknown }).matchMedia
-  localStorage.removeItem(PREFS_KEY)
-  localStorage.removeItem(PROUD_KEY)
+  put(localStorage, saved.local)
+  put(sessionStorage, saved.session)
+  saved = null
 }

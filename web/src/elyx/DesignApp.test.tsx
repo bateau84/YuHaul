@@ -12,6 +12,7 @@ afterEach(() => {
   restoreDesignRuntime()
   // The app remembers proud hauls under its own key; start every test without it.
   localStorage.clear()
+  sessionStorage.clear()
 })
 
 const expected: Record<Scenario, { mood: string; text: RegExp[] }> = {
@@ -107,5 +108,14 @@ describe('DesignApp scenarios', () => {
     render(<DesignApp scenario="ready" {...props} />)
     await screen.findByRole('link', { name: /^01 New Discoveries/ })
     expect(within(stage()).queryByRole('button', { name: 'Pause animation' }) !== null).toBe(pause)
+  })
+
+  // Pause lasts a browser session, so an earlier render or visit must not
+  // turn the motion prop's Cozy into Still.
+  it('ignores a Pause left in the session', async () => {
+    sessionStorage.setItem('yuhaul.yu-paused', '1')
+    render(<DesignApp scenario="ready" motion="cozy" />)
+    await screen.findByRole('link', { name: /^01 New Discoveries/ })
+    expect(within(stage()).getByRole('button', { name: 'Pause animation' })).toHaveAttribute('aria-pressed', 'false')
   })
 })
