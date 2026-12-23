@@ -104,6 +104,9 @@ describe('DesignApp scenarios', () => {
     await screen.findByRole('link', { name: /^01 New Discoveries/ })
     expect(document.querySelector('[data-sky]')?.getAttribute('data-sky')).toBe('night')
     expect(document.body.textContent).not.toMatch(/Still up\?/)
+    // The failed haul ran 00:35-00:41 and quota resets at the coming 08:00.
+    expect(screen.getAllByText(/12:35 AM–12:41 AM/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/Resets at 12\/10\/2026, 8:00:00 AM/)).toBeInTheDocument()
   })
 
   // The UTC design clock: local-time reads are UTC wherever the render runs.

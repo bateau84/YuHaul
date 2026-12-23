@@ -54,6 +54,11 @@ function at(now: Date, hourUtc: number, minute = 0, dayOffset = 0): string {
   return d.toISOString()
 }
 
+// The next hourUtc:00 after now: today if it is still ahead, otherwise tomorrow.
+function nextAt(now: Date, hourUtc: number): string {
+  return at(now, hourUtc, 0, now.getUTCHours() < hourUtc ? 0 : 1)
+}
+
 function haul(now: Date, extra: Partial<Run> = {}): Run {
   return {
     id: 157,
@@ -127,7 +132,7 @@ function overview(now: Date, extra: Partial<Overview> = {}): Overview {
   return {
     last_run: haul(now),
     runs_today: 1,
-    quota: { daily_limit: 10000, consumed_today: 2275, remaining: 7725, reset_at: at(now, 8, 0, 1) },
+    quota: { daily_limit: 10000, consumed_today: 2275, remaining: 7725, reset_at: nextAt(now, 8) },
     error_count: 0,
     deferred_count: 1,
     schedule_status: {
@@ -171,7 +176,7 @@ function depotData(scenario: Scenario, now: Date): DepotData {
     case 'needs-you-schedule':
       return { ...base, overview: overview(now, { schedule_status: { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { source: 'saved', name: 'Europe/Oslo', utc_offset_seconds: null } } }) }
     case 'out-of-fuel':
-      return { ...base, overview: overview(now, { quota: { daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: at(now, 8, 0, 1) }, deferred_count: 12 }) }
+      return { ...base, overview: overview(now, { quota: { daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: nextAt(now, 8) }, deferred_count: 12 }) }
     // SC-101 (with date 2026-12-09T08:40:00Z): haul 42 finished at 06:02 with 42 picked
     // up, 3 delivered and 12 deferred when quota ran out; quota resets at 09:00; route 02
     // last matched 14 days ago, so the board warns and Yu stays quiet about it.
@@ -196,7 +201,7 @@ function depotData(scenario: Scenario, now: Date): DepotData {
       return { ...base, overview: overview(now, { last_run: endable, runs_today: 2 }), runs: [endable, haul(now)] }
     }
     case 'first-run':
-      return { account: connected, overview: overview(now, { last_run: null, runs_today: 0, deferred_count: 0, quota: { daily_limit: 10000, consumed_today: 0, remaining: 10000, reset_at: at(now, 8, 0, 1) } }), runs: [], routes: [], rates: [], delivered: [] }
+      return { account: connected, overview: overview(now, { last_run: null, runs_today: 0, deferred_count: 0, quota: { daily_limit: 10000, consumed_today: 0, remaining: 10000, reset_at: nextAt(now, 8) } }), runs: [], routes: [], rates: [], delivered: [] }
     case 'offline':
       return { ...base, overview: null }
   }
