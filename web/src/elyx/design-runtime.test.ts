@@ -20,8 +20,13 @@ function localReading(d: Date) {
   }
 }
 
+// The environment's own matchMedia property (an accessor in vitest's jsdom).
+const matchMediaProperty = Object.getOwnPropertyDescriptor(window, 'matchMedia')
+
 afterEach(() => {
   restoreDesignRuntime()
+  if (matchMediaProperty) Object.defineProperty(window, 'matchMedia', matchMediaProperty)
+  else delete (window as { matchMedia?: unknown }).matchMedia
   localStorage.clear()
   sessionStorage.clear()
   vi.unstubAllGlobals()
@@ -72,15 +77,4 @@ it('restores the globals that were there before the first install', () => {
 
   expect(globalThis.fetch).toBe(fetch)
   expect(window.matchMedia).toBe(matchMedia)
-  delete (window as { matchMedia?: unknown }).matchMedia
-})
-
-it('sets the confetti memory each install, as it does the proud memory', () => {
-  installDesignRuntime({ ...runtime, scenario: 'proud' })
-  // A lively proud render remembers its confetti (useConfettiOnce).
-  localStorage.setItem('yuhaul.yu.confetti-run', '157')
-  installDesignRuntime({ ...runtime, scenario: 'proud' })
-  expect(localStorage.getItem('yuhaul.yu.confetti-run')).toBeNull()
-  installDesignRuntime(runtime)
-  expect(localStorage.getItem('yuhaul.yu.confetti-run')).toBe('157')
 })

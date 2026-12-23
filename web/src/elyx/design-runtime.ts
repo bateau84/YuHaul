@@ -3,7 +3,8 @@
 // They replace globals, so DesignApp installs them before the app renders and
 // tests call restoreDesignRuntime() afterwards. The first install records what
 // it replaces (globals, and each storage key's value or absence); restore puts
-// exactly that back, however often install ran in between.
+// exactly that back, however often install ran in between. Exception: the
+// Date.prototype local-time methods are the ones captured at module load.
 import { answer, type Scenario } from './fixtures'
 import type { MotionLevel, YuLook } from '../yu/prefs'
 

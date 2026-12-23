@@ -6,6 +6,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { DesignApp } from './DesignApp'
 import { restoreDesignRuntime } from './design-runtime'
 import type { Scenario } from './fixtures'
+import { setAnimationPaused } from '../yu/prefs'
 
 afterEach(() => {
   cleanup()
@@ -76,6 +77,17 @@ describe('DesignApp scenarios', () => {
     expect(document.querySelector('.board-wrap--christmas')).not.toBeNull()
   })
 
+  // Lively proud shows confetti on every render of the state, not only the
+  // first: the app remembers the burst under its own key (useConfettiOnce),
+  // so this fails if that key and the shim's copy differ.
+  it('shows the proud confetti again on a second render', async () => {
+    for (let i = 0; i < 2; i++) {
+      render(<DesignApp scenario="proud" motion="lively" />)
+      expect(await screen.findByTestId('board-confetti')).toBeInTheDocument()
+      cleanup()
+    }
+  })
+
   // board.elyx stillState: SC-103 step 1 (a running haul at Christmas, Lively under reduced motion).
   it('sc-103 hauls at Christmas with motion held still', async () => {
     render(<DesignApp scenario="hauling" date="2026-12-16T11:00:00Z" motion="lively" reducedMotion />)
@@ -131,9 +143,10 @@ describe('DesignApp scenarios', () => {
   })
 
   // Pause lasts a browser session, so an earlier render or visit must not
-  // turn the motion prop's Cozy into Still.
+  // turn the motion prop's Cozy into Still. Paused through the app's own
+  // setter, so this fails if the app's Pause key and the shim's copy differ.
   it('ignores a Pause left in the session', async () => {
-    sessionStorage.setItem('yuhaul.yu-paused', '1')
+    setAnimationPaused(true)
     render(<DesignApp scenario="ready" motion="cozy" />)
     await screen.findByRole('link', { name: /^01 New Discoveries/ })
     expect(within(stage()).getByRole('button', { name: 'Pause animation' })).toHaveAttribute('aria-pressed', 'false')
