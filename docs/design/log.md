@@ -3,8 +3,35 @@ type: Log
 title: Design documentation change log
 description: Records maintenance of the accepted human-facing design documentation.
 tags: [design, documentation, change-log]
-timestamp: 2026-12-15T00:00:00Z
+timestamp: 2026-12-25T00:00:00Z
 ---
+
+## 2026-12-25
+
+- [Board qualification](../../DESIGN.md#board-qualification) now rejects indirect frames and a changed renderer import. The ordinary out-of-fuel example keeps its completed haul inside the quota day, even before 06:00 and at 08:40 UTC. It rejects the first 21 minutes after reset because the whole example haul must fit. The [Christmas scenario](scenarios/sc-101-christmas-morning-out-of-quota.md) keeps its own reset.
+
+- [Depot Board §9.1](design-spec/depot-board-redesign.md#91-board-) now shows “Holding bay” at 480 px and narrower. Its accessible name stays “Holding bay (deferred)”. The count and reset time keep their full text.
+- [Board qualification](../../DESIGN.md#board-qualification) now exercises the actual sheet. Night schedules the next haul tomorrow, quota spending follows the fixture runs, executing hauls offer Stop, and the [SC-103](scenarios/sc-103-reduced-motion-and-screen-reader.md) example shows haul 43 checking duplicates. Unknown scenarios fail before changing browser state.
+- The next-day check exposed an invalid date in the Elyx host. The schedule now builds civil day keys independently of display punctuation. The design renderer also compensates for the phone navigation width, Yu's height and the short speech column. DESIGN.md records remaining silent artwork differences.
+
+## 2026-12-23
+
+- Design fixtures: the quota now resets at the next 08:00 after the design clock. Before this, the night `illDesktop` state (10 Dec, 00:50) showed a reset 31 hours away, on 11 Dec. The other 20 Board states show the same reset as before. `DesignApp.test.tsx` now also checks SC-104's 00:35–00:41 haul times.
+- `board.elyx`: the notes for the phone Needs you, Stuck, Reconnect YouTube and Offline states no longer say that the mood label becomes the link or button. On the Board, Yu speaks for the page, so the phone shows the one bubble with its action and a plain label, as the Depot Board redesign §7 ("Phones: the page's own bubble wins") and the product already do. Only the notes changed.
+- DESIGN.md "What Elyx can and cannot show": added the Elyx 1.0.2 differences found in qualification on 23 Dec 2026 (the clipped offline error message on phones, "⚙" as a colour emoji, the underlined postmark, the lost space in "▲ 21 DAYS", the raised "LAST" tag) and a "Reading render output" note (warnings cover the whole file, missing warnings prove nothing, renders are one pixel per unit; use `--scale 2` for detail). The route-text workaround is no longer described as pixel-identical in browsers: layout, text and styles are the same, and only the antialiasing of the "LAST" tag differs. The `&amp;` spelling in three headings is recorded as removing warnings only, with unchanged behaviour. No product code, scenario or specification changed.
+- The storage-key guard now covers the Pause and confetti keys: `DesignApp.test.tsx` sets Pause through the app's own setter and checks confetti on a second lively proud render, so renaming any of the four keys the design shims copy fails a test. DESIGN.md "Known overlaps" now names what each test guards.
+- `board.elyx`: removed the redundant `wrapper` metadata from the 21 Board states; the native `rendered_by` reference to `web/src/elyx/DesignApp.tsx#DesignApp` already records it, and DESIGN.md now says to find the states through that reference. `stillState` now shows SC-103's situation (a running haul on 16 Dec, Lively under reduced motion, Santa hat) instead of a proud November Yu, and `illDesktop` is a December night (10 Dec, 00:50 UTC) as in SC-104, with the `ill` fixture failing at 00:35–00:41. The haul numbers still differ from the scenarios' examples; DESIGN.md records it. The `sc-101` fixture no longer has the parked route that SC-101 does not include.
+- DESIGN.md "Known overlaps": corrected "Nothing else copies token values". It now lists the literal light-theme values and the two literal mono-font rules in product CSS, and records as open drift that SC-101's row list predates the "Turned away / No entry" row. Both are for the design owner; no token or CSS changed.
+- Design-time fixture isolation (`web/src/elyx/design-runtime.ts`): restoring no longer deletes Yu's preferences and proud memory that were stored before a render, and it reinstates the `fetch`, `matchMedia`, `Date` and `Intl.DateTimeFormat` present before the first install instead of those seen when the module loaded. A Pause left in the browser session no longer turns a Cozy render Still, and the confetti memory follows the scenario like the proud memory. App behaviour is unchanged. DESIGN.md "Known overlaps" updated.
+- Fixed most remaining Elyx render differences without changing what browsers draw (checked pixel-identical on 44 pages). In production code: the Yu stage's desktop margin moved onto the talk column's rows so Pause sits in the stage corner, a board route's number and name are one text node, and the phone Just delivered header uses a grid. In design-time CSS: the Christmas countdown is forced visible and the night ground's brightness is approximated. Recorded as Elyx 1.0.2 limits in DESIGN.md; the remaining differences are board table widths and the "◷" glyph.
+- `board.elyx`: the SC-101 state now uses a fixture that matches the scenario (haul 42, route 02 quiet for 14 days, quota reset at 09:00), and two phone states show the account and schedule time-zone forms of Needs you. The sheet now has 21 states.
+- The `yu.elyx` variant lists are now checked against the code by `web/src/elyx/yu-sheet.test.ts`.
+
+## 2026-12-22
+
+- Added [DESIGN.md](../../DESIGN.md) at the repository root: YuHaul's visual identity and principles, summarised from the [Depot Board redesign](design-spec/depot-board-redesign.md) §1, §6–§11 without changing them, plus a design-authority table. Token values stay owned by `web/src/index.css`; DESIGN.md names the tokens by role and holds no values. The remaining overlaps (the accepted values in Depot Board §10.2, guarded by `web/src/views/contrast.test.ts`; Yu's own body orange; the variant lists in `yu.elyx`; the app's storage keys in the design-time shims, guarded by `DesignApp.test.tsx`) are listed under "Known overlaps" in DESIGN.md.
+- Added the [Elyx design project](elyx/) as a retrospective representation of the implemented Depot Board: `board.elyx` (representative states at 1280 and 360 px rendered from the real `App` through the design-time wrapper `web/src/elyx/DesignApp.tsx`) and `yu.elyx` (every Yu variant from `web/src/yu/Yu.tsx`). No design decision changed. Listed in the [design index](index.md).
+- Recorded an Elyx 1.0.2 compatibility limit in DESIGN.md: Elyx drops a `font:` shorthand that contains `var()`. The affected rules in `index.css`, `yu/yu.css`, `views/board.css` and `views/quota.css` now use a literal-family shorthand followed by `font-family: var(--font-…)`; browsers compute identical styles and Elyx now shows the real typography. The design-time copy of the body font size and line height is gone, so that overlap no longer exists.
 
 ## 2026-12-15
 

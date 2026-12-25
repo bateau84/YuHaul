@@ -4,7 +4,7 @@ title: Depot Board Redesign — Experience Design
 description: "Accepted visual and navigation redesign of the YuHaul admin interface: a moving-company world built around a departures board and an animated mascot, Yu, whose mood shows real system state, whose outfit follows the calendar and whose sky follows the time of day. Presentation, navigation and vocabulary only; behavior defined in the admin interface design is unchanged."
 tags: [design-spec, web-ui, redesign, visual-design, mascot, accessibility, motion]
 status: accepted
-timestamp: 2026-12-15T00:00:00Z
+timestamp: 2026-12-25T00:00:00Z
 authorities:
   - docs/design/design-spec/yuhaul-admin-ui-design.md
   - docs/requirements/requirements/br-029-responsive-administration-interface.md
@@ -426,7 +426,10 @@ Each extra route row costs one line, and the fold moves by that much; a board wi
    - "● ON TIME", "○ QUIET", "▲ {d} DAYS" and "▲ 30+ DAYS", whose words "NOTHING IN" are visually hidden but read;
    - "PARKED";
    - the last-stop tag reads "LAST" (accessible text "last stop");
+   - At 480 px and narrower the Board link reads **Holding bay**. Keep **Holding bay (deferred)** as its accessible name at every width and as the visible label above 480 px. Leave the count and localised reset time intact. Preserve wrapping when enlarged text needs more space.
    - the queue rows keep "◷ NEXT HAUL", "◷ AFTER {time}", "● CLEAR" and "▲ NEEDS YOU". Turned away / No entry hides its secondary "No entry →" link when present; the row link names its destination and both counts.
+
+   **Holding bay check (2026-12-25).** With quota exhausted, check both looks at 320, 360, 375, 390 and 480 px with 12- and 24-hour clocks. Expect 28 px of content plus the 2 px separator, no overlap or horizontal scroll, and a link named "Holding bay (deferred)" opening the deferred tab. Above 480 px the suffix is visible. Repeat the 360 × 740 fold check separately with the reference state above.
 
    A route name longer than the space left wraps (it is never cut off). The reference names fit on one line.
 2. **The board header** drops its visible "Departures · " prefix; the visually hidden caption still names the board.

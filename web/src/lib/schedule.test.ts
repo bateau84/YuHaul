@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   boardNextHaul,
   dayAt,
@@ -39,6 +39,20 @@ describe('dayAt', () => {
     expect(dayAt(new Date('2027-01-11T23:30:00Z'), { iana: 'America/Los_Angeles' }, now, L)).toBe('tomorrow at 15:30')
     expect(dayAt(new Date('2027-01-15T05:00:00Z'), { iana: 'Europe/Oslo' }, now, L)).toBe('Fri 15 Jan at 06:00')
     expect(dayAt(new Date('2028-01-14T05:00:00Z'), { iana: 'Europe/Oslo' }, now, L)).toBe('Fri 14 Jan 2028 at 06:00')
+  })
+  it('recognises tomorrow across New Year even when en-CA formats dates with slashes', () => {
+    const RealFormat = Intl.DateTimeFormat
+    const mock = vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(function (locale, options) {
+      return new RealFormat(locale === 'en-CA' ? 'en-US' : locale, options)
+    })
+    try {
+      const night = new Date('2026-12-31T22:30:00Z')
+      const next = new Date('2027-01-01T17:00:00Z')
+      expect(dayAt(next, { iana: 'UTC' }, night, L)).toBe('tomorrow at 17:00')
+      expect(dayAt(next, { iana: 'Europe/Oslo' }, night, L)).toBe('tomorrow at 18:00')
+    } finally {
+      mock.mockRestore()
+    }
   })
   it('formats a fixed offset when the zone has no name', () => {
     expect(dayAt(new Date('2027-01-11T11:00:00Z'), { offset: 3600 }, now, L)).toBe('today at 12:00')

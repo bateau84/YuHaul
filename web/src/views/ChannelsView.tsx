@@ -508,7 +508,7 @@ function ChannelDetailView({ channelId, onBack }: { channelId: string; onBack: (
         </>
       )}
 
-      <h2 className="section-title">Discovery & Relevance Credit</h2>
+      <h2 className="section-title">Discovery &amp; Relevance Credit</h2>
       <div className="card u-mb-16">
         <div className="card-grid u-mb-0">
           <div className="card">

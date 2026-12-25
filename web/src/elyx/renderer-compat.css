@@ -1,0 +1,53 @@
+/* Design-time only (Elyx renderer). Elyx paints a z-index: 0 absolutely positioned layer above
+   later z-index: auto siblings; browsers paint those siblings on top. Same result in browsers. */
+.yu-stage { isolation: isolate; z-index: 0; }
+.yu-stage > .yu-scene { z-index: -1; }
+
+/* Design-time only. Elyx's canvas grows to include content placed above it, so the
+   off-screen skip link (top: -40px) shows and pushes the page down. Browsers clip it;
+   it still appears when focused (elyx --focus). */
+.skip-link:not(:focus) { display: none; }
+
+/* DesignApp fullPage: the whole page in one tall frame instead of a viewport with
+   its own scroll area. Not a browser rendering; for reviewing everything at once. */
+.elyx-full-page .layout { height: auto; min-height: 100dvh; }
+.elyx-full-page .main,
+.elyx-full-page .main-scroll { overflow: visible; }
+
+/* Design-time only. Elyx does not apply the html/body rule in index.css, so the
+   page outside the panels would be transparent. RenderRoot's wrapper draws the page
+   as that rule does, from the same custom properties (light and dark follow them).
+   Size and line height are left to Elyx's defaults, which render the same. */
+.elyx-page {
+  min-height: 100dvh;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+
+/* Design-time only. The Christmas board's string of lights (board.css) is not drawn
+   in Elyx, because Elyx ignores background-size/background-repeat on gradients and
+   would fill the whole board with it. The browser shows the lights. */
+/* The shorthand resets every background layer (background-image: none alone left
+   Elyx drawing the lights); the doubled class wins over board.css, which loads later. */
+.board-wrap.board-wrap--christmas .ui-board { background: var(--board); }
+
+/* Design-time only. The phone countdown hides itself when its own measurement says
+   it does not fit beside the haul. Elyx's offsetWidth does not follow its layout, so
+   that check always fails there; show it, as browsers do when it fits. Whether it fits
+   at a given width is for the browser to judge. */
+.board-wrap .board-countdown--narrow { visibility: visible !important; }
+
+/* Design-time only. Elyx ignores filter, so the night ground (yu.css: brightness(0.75))
+   is drawn in day colours. Over the opaque ground, a 25 % black layer gives about the
+   same colours. */
+.yu-ground--night::after { content: ''; position: absolute; inset: 0; background: rgb(0 0 0 / 0.25); }
+
+/* Elyx 1.0.2 misses the bottom bar's inset width, the SVG's proportional
+   height (72 × 110/140 px) and the stretch of the talk column in a short stage.
+   Keep these approximations here so production layout still follows its CSS. */
+.bottom-nav { width: 100%; }
+@media (max-width: 1023px) {
+  .yu-stage .yu-stage__yu svg { height: 56.57px; }
+  .yu-stage:not(.yu-stage--santa) > .yu-stage__talk { min-height: 80px; }
+}

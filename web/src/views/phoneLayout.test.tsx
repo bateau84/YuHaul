@@ -39,7 +39,10 @@ describe('board reflow at 480 px and below (§11.10)', () => {
 
   it('keeps each row on one line: route, then count and status (decision by General 2026-12-10)', () => {
     expect(narrow).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto/)
-    expect(narrow).not.toMatch(/grid-column:\s*1 \/ -1/)
+    // No board cell takes a line of its own.
+    const boardRules = [...narrow.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes('ui-board'))
+    expect(boardRules.length).toBeGreaterThan(0)
+    for (const m of boardRules) expect(m[2], m[1].trim()).not.toMatch(/grid-column:\s*1 \/ -1/)
   })
 
   it('keeps table semantics with explicit roles, which a grid display cannot remove', () => {

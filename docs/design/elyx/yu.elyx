@@ -1,0 +1,320 @@
+// Yu, the mascot: the real drawing component web/src/yu/Yu.tsx#Yu placed as Elyx code
+// components. Nothing here redraws Yu: every figure is rendered by the shipped code
+// with the props in its declaration. Change Yu in web/src/yu/, not here.
+// Behaviour and rules: docs/design/design-spec/depot-board-redesign.md §6 and §7.
+// Not shown here: motion (Elyx draws the first frame, so every figure is Still) and the sky
+// (an object prop Elyx can't edit; the Board states show the sky through the design clock).
+// Captions and the lists of variants are annotations of this sheet, copied from the code on
+// 22 Dec 2026: the mood words shown to people live in web/src/yu/mood.ts (moodLabels), the
+// variant lists in mood.ts (moods), stageLayout.ts (yuProps) and calendar.ts (outfits).
+// Rendering needs the npm Elyx CLI launcher, Node 24 and web/node_modules (see DESIGN.md).
+import "tokens/notes.elyx" as nt
+import "../../../web/src/yu/Yu.tsx" as yuCode
+
+export yuSheet = frame {
+  doc: "Yu's moods, both looks, the page props and the calendar outfits as listed in the code on 22 Dec 2026 (web/src/yu/mood.ts moods, stageLayout.ts yuProps, calendar.ts outfits). All figures are the real Yu component. A variant added in code later does not appear here until it is added to this sheet.",
+  meta: {code: "web/src/yu/Yu.tsx#Yu"},
+  left: 0px,
+  top: 0px,
+  padding: 32px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 32px}},
+  children: [moodsTv, moodsClassic, pageProps, outfits],
+
+  // Moods, highest priority first (TV cart)
+  moodsTv = frame {
+    layout: {stack: {direction: .column, item-gap: 6px}},
+    children: [moodsTvTitle, moodsTvNote, moodsTvItems],
+    moodsTvTitle = text {contents: "Moods, highest priority first (TV cart)", fill: nt.notes.note-title, font-style: "Bold", font-size: 18}
+    moodsTvNote = text {max-width: 1500px, contents: "Design spec §6.2. One mood is chosen from depot state; the mood label next to Yu always says it in words. Drawn Still, in daylight, without an outfit.", fill: nt.notes.note-text, font-size: 13}
+    moodsTvItems = frame {
+      layout: {stack: {direction: .row, item-gap: 8px}},
+      children: [tvOffline, tvNeedsYou, tvStuck, tvHauling, tvIll, tvOutOfFuel, tvProud, tvReady],
+      tvOffline = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [tvOfflineYu, tvOfflineCaption],
+        tvOfflineYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "offline", size: 120, motion: "still", look: "tv-cart"}}
+        tvOfflineCaption = text {contents: "can't reach the depot", fill: nt.notes.note-text, font-size: 12}
+      }
+      tvNeedsYou = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [tvNeedsYouYu, tvNeedsYouCaption],
+        tvNeedsYouYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "needs-you", size: 120, motion: "still", look: "tv-cart"}}
+        tvNeedsYouCaption = text {contents: "needs you", fill: nt.notes.note-text, font-size: 12}
+      }
+      tvStuck = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [tvStuckYu, tvStuckCaption],
+        tvStuckYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "stuck", size: 120, motion: "still", look: "tv-cart"}}
+        tvStuckCaption = text {contents: "stuck", fill: nt.notes.note-text, font-size: 12}
+      }
+      tvHauling = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [tvHaulingYu, tvHaulingCaption],
+        tvHaulingYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "hauling", size: 120, motion: "still", look: "tv-cart"}}
+        tvHaulingCaption = text {contents: "hauling", fill: nt.notes.note-text, font-size: 12}
+      }
+      tvIll = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [tvIllYu, tvIllCaption],
+        tvIllYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ill", size: 120, motion: "still", look: "tv-cart"}}
+        tvIllCaption = text {contents: "ill", fill: nt.notes.note-text, font-size: 12}
+      }
+      tvOutOfFuel = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [tvOutOfFuelYu, tvOutOfFuelCaption],
+        tvOutOfFuelYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "out-of-fuel", size: 120, motion: "still", look: "tv-cart"}}
+        tvOutOfFuelCaption = text {contents: "out of fuel", fill: nt.notes.note-text, font-size: 12}
+      }
+      tvProud = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [tvProudYu, tvProudCaption],
+        tvProudYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "proud", size: 120, motion: "still", look: "tv-cart"}}
+        tvProudCaption = text {contents: "proud", fill: nt.notes.note-text, font-size: 12}
+      }
+      tvReady = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [tvReadyYu, tvReadyCaption],
+        tvReadyYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart"}}
+        tvReadyCaption = text {contents: "ready", fill: nt.notes.note-text, font-size: 12}
+      }
+    }
+  }
+  // Moods, Classic look
+  moodsClassic = frame {
+    layout: {stack: {direction: .column, item-gap: 6px}},
+    children: [moodsClassicTitle, moodsClassicNote, moodsClassicItems],
+    moodsClassicTitle = text {contents: "Moods, Classic look", fill: nt.notes.note-title, font-style: "Bold", font-size: 18}
+    moodsClassicNote = text {max-width: 1500px, contents: "Design spec §6.0: the first van, chosen in Settings → Yu & looks.", fill: nt.notes.note-text, font-size: 13}
+    moodsClassicItems = frame {
+      layout: {stack: {direction: .row, item-gap: 8px}},
+      children: [classicOffline, classicNeedsYou, classicStuck, classicHauling, classicIll, classicOutOfFuel, classicProud, classicReady],
+      classicOffline = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [classicOfflineYu, classicOfflineCaption],
+        classicOfflineYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "offline", size: 120, motion: "still", look: "classic"}}
+        classicOfflineCaption = text {contents: "can't reach the depot", fill: nt.notes.note-text, font-size: 12}
+      }
+      classicNeedsYou = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [classicNeedsYouYu, classicNeedsYouCaption],
+        classicNeedsYouYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "needs-you", size: 120, motion: "still", look: "classic"}}
+        classicNeedsYouCaption = text {contents: "needs you", fill: nt.notes.note-text, font-size: 12}
+      }
+      classicStuck = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [classicStuckYu, classicStuckCaption],
+        classicStuckYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "stuck", size: 120, motion: "still", look: "classic"}}
+        classicStuckCaption = text {contents: "stuck", fill: nt.notes.note-text, font-size: 12}
+      }
+      classicHauling = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [classicHaulingYu, classicHaulingCaption],
+        classicHaulingYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "hauling", size: 120, motion: "still", look: "classic"}}
+        classicHaulingCaption = text {contents: "hauling", fill: nt.notes.note-text, font-size: 12}
+      }
+      classicIll = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [classicIllYu, classicIllCaption],
+        classicIllYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ill", size: 120, motion: "still", look: "classic"}}
+        classicIllCaption = text {contents: "ill", fill: nt.notes.note-text, font-size: 12}
+      }
+      classicOutOfFuel = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [classicOutOfFuelYu, classicOutOfFuelCaption],
+        classicOutOfFuelYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "out-of-fuel", size: 120, motion: "still", look: "classic"}}
+        classicOutOfFuelCaption = text {contents: "out of fuel", fill: nt.notes.note-text, font-size: 12}
+      }
+      classicProud = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [classicProudYu, classicProudCaption],
+        classicProudYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "proud", size: 120, motion: "still", look: "classic"}}
+        classicProudCaption = text {contents: "proud", fill: nt.notes.note-text, font-size: 12}
+      }
+      classicReady = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [classicReadyYu, classicReadyCaption],
+        classicReadyYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "classic"}}
+        classicReadyCaption = text {contents: "ready", fill: nt.notes.note-text, font-size: 12}
+      }
+    }
+  }
+  // Page props
+  pageProps = frame {
+    layout: {stack: {direction: .column, item-gap: 6px}},
+    children: [pagePropsTitle, pagePropsNote, pagePropsItems],
+    pagePropsTitle = text {contents: "Page props", fill: nt.notes.note-title, font-style: "Bold", font-size: 18}
+    pagePropsNote = text {max-width: 1500px, contents: "Design spec §7: each page hands Yu a prop; Settings shows the workshop, or the mirror while previewing an outfit.", fill: nt.notes.note-text, font-size: 13}
+    pagePropsItems = frame {
+      layout: {stack: {direction: .row, item-gap: 8px}},
+      children: [propClipboard, propClipboardPencil, propParcels, propMagnifier, propBinoculars, propMirror, propMap, propWorkshop],
+      propClipboard = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [propClipboardYu, propClipboardCaption],
+        propClipboardYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", prop: "clipboard"}}
+        propClipboardCaption = text {contents: "clipboard", fill: nt.notes.note-text, font-size: 12}
+      }
+      propClipboardPencil = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [propClipboardPencilYu, propClipboardPencilCaption],
+        propClipboardPencilYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", prop: "clipboard-pencil"}}
+        propClipboardPencilCaption = text {contents: "clipboard-pencil", fill: nt.notes.note-text, font-size: 12}
+      }
+      propParcels = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [propParcelsYu, propParcelsCaption],
+        propParcelsYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", prop: "parcels"}}
+        propParcelsCaption = text {contents: "parcels", fill: nt.notes.note-text, font-size: 12}
+      }
+      propMagnifier = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [propMagnifierYu, propMagnifierCaption],
+        propMagnifierYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", prop: "magnifier"}}
+        propMagnifierCaption = text {contents: "magnifier", fill: nt.notes.note-text, font-size: 12}
+      }
+      propBinoculars = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [propBinocularsYu, propBinocularsCaption],
+        propBinocularsYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", prop: "binoculars"}}
+        propBinocularsCaption = text {contents: "binoculars", fill: nt.notes.note-text, font-size: 12}
+      }
+      propMirror = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [propMirrorYu, propMirrorCaption],
+        propMirrorYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", prop: "mirror"}}
+        propMirrorCaption = text {contents: "mirror", fill: nt.notes.note-text, font-size: 12}
+      }
+      propMap = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [propMapYu, propMapCaption],
+        propMapYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", prop: "map"}}
+        propMapCaption = text {contents: "map", fill: nt.notes.note-text, font-size: 12}
+      }
+      propWorkshop = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [propWorkshopYu, propWorkshopCaption],
+        propWorkshopYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", prop: "workshop"}}
+        propWorkshopCaption = text {contents: "workshop", fill: nt.notes.note-text, font-size: 12}
+      }
+    }
+  }
+  // Calendar outfits
+  outfits = frame {
+    layout: {stack: {direction: .column, item-gap: 6px}},
+    children: [outfitsTitle, outfitsNote, outfitsItems],
+    outfitsTitle = text {contents: "Calendar outfits", fill: nt.notes.note-title, font-style: "Bold", font-size: 18}
+    outfitsNote = text {max-width: 1500px, contents: "Design spec §6.4: the outfit follows the calendar while Seasonal outfits is on. Santa is a stage-only costume (Christmas Eve).", fill: nt.notes.note-text, font-size: 13}
+    outfitsItems = frame {
+      layout: {stack: {direction: .row, item-gap: 8px}},
+      children: [outfitNewYear, outfitDeepWinter, outfitSpring, outfitEaster, outfitMay17, outfitSummer, outfitMidsummer, outfitAutumn, outfitHalloween, outfitChristmas, outfitLucia, outfitSanta],
+      outfitNewYear = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitNewYearYu, outfitNewYearCaption],
+        outfitNewYearYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "new-year"}}
+        outfitNewYearCaption = text {contents: "new-year", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitDeepWinter = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitDeepWinterYu, outfitDeepWinterCaption],
+        outfitDeepWinterYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "deep-winter"}}
+        outfitDeepWinterCaption = text {contents: "deep-winter", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitSpring = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitSpringYu, outfitSpringCaption],
+        outfitSpringYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "spring"}}
+        outfitSpringCaption = text {contents: "spring", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitEaster = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitEasterYu, outfitEasterCaption],
+        outfitEasterYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "easter"}}
+        outfitEasterCaption = text {contents: "easter", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitMay17 = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitMay17Yu, outfitMay17Caption],
+        outfitMay17Yu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "may17"}}
+        outfitMay17Caption = text {contents: "may17", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitSummer = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitSummerYu, outfitSummerCaption],
+        outfitSummerYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "summer"}}
+        outfitSummerCaption = text {contents: "summer", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitMidsummer = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitMidsummerYu, outfitMidsummerCaption],
+        outfitMidsummerYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "midsummer"}}
+        outfitMidsummerCaption = text {contents: "midsummer", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitAutumn = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitAutumnYu, outfitAutumnCaption],
+        outfitAutumnYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "autumn"}}
+        outfitAutumnCaption = text {contents: "autumn", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitHalloween = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitHalloweenYu, outfitHalloweenCaption],
+        outfitHalloweenYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "halloween"}}
+        outfitHalloweenCaption = text {contents: "halloween", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitChristmas = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitChristmasYu, outfitChristmasCaption],
+        outfitChristmasYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "christmas"}}
+        outfitChristmasCaption = text {contents: "christmas", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitLucia = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitLuciaYu, outfitLuciaCaption],
+        outfitLuciaYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "lucia"}}
+        outfitLuciaCaption = text {contents: "lucia", fill: nt.notes.note-text, font-size: 12}
+      }
+      outfitSanta = frame {
+        width: 128px,
+        layout: {stack: {direction: .column, align-items: .center, item-gap: 4px}},
+        children: [outfitSantaYu, outfitSantaCaption],
+        outfitSantaYu = frame : yuCode.Yu {width: 120px, height: 94px, props: {mood: "ready", size: 120, motion: "still", look: "tv-cart", outfit: "santa"}}
+        outfitSantaCaption = text {contents: "santa", fill: nt.notes.note-text, font-size: 12}
+      }
+    }
+  }
+}

@@ -18,7 +18,8 @@
   min-height: 24px;
   padding: 3px 0;
   color: var(--board-text);
-  font: 600 0.875rem/1.3 var(--font-mono);
+  font: 600 0.875rem/1.3 monospace;
+  font-family: var(--font-mono);
   text-decoration: none;
 }
 .board-next:hover,
@@ -324,11 +325,13 @@
   .board-delivered { padding: 10px 12px 12px; }
   .board-delivered .ui-panel__title { margin-bottom: 8px; }
   /* The source label's line follows the heading with no extra gap (US-101 fold). */
-  .board-delivered .source-row { margin-bottom: 6px; row-gap: 0; column-gap: 8px; }
-  .board-delivered .source-row > .ui-panel__title { margin-bottom: 0; flex-basis: 100%; }
+  /* A grid rather than a wrapping flex row: the heading has its own line, the
+     counter and the label share the next (rule 7). */
+  .board-delivered .source-row { display: grid; grid-template-columns: auto 1fr; margin-bottom: 6px; row-gap: 0; column-gap: 8px; }
+  .board-delivered .source-row > .ui-panel__title { margin-bottom: 0; grid-column: 1 / -1; }
   /* Rule 7: the counter on the label's line, at its left; the label at its right. */
   .postcards__counter--phone { display: block; margin: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  .board-delivered .source-row .source-label { flex-basis: auto; margin-left: auto; }
+  .board-delivered .source-row .source-label { grid-column: 2; margin-left: auto; }
   .postcards__info .postcards__counter { display: none; }
   .board-wrap .ui-board__row td { text-align: right; white-space: nowrap; }
   .board-wrap .ui-board__row td:nth-child(3) { font-size: 0.6875rem; }

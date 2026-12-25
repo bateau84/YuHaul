@@ -234,7 +234,8 @@
 /* The toggle sits in the top-right corner; the top row keeps clear of it. */
 .yu-stage__top:has(.yu-stage__pause) { padding-right: 36px; min-height: 28px; }
 .yu-stage__label {
-  font: 700 0.8125rem/1.2 var(--font-rounded);
+  font: 700 0.8125rem/1.2 sans-serif;
+  font-family: var(--font-rounded);
   background: var(--panel);
   color: var(--ink);
   border-radius: 999px;
@@ -274,7 +275,8 @@
   transform: translateY(-50%);
   display: none;
   white-space: nowrap;
-  font: 700 0.75rem/1.2 var(--font-rounded);
+  font: 700 0.75rem/1.2 sans-serif;
+  font-family: var(--font-rounded);
   padding: 4px 8px;
   border-radius: 6px;
   background: #1b1a17;
@@ -286,7 +288,6 @@
   display: block;
 }
 .yu-stage__bubbles { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.yu-stage__extra { position: relative; font: 600 0.8125rem/1.2 var(--font-rounded); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 3px 10px; align-self: flex-start; }
 
 @media (max-width: 1023px) {
   .yu-stage { min-height: 96px; padding: 8px; gap: 8px; }
@@ -339,9 +340,12 @@
 @media (min-width: 1024px) {
   .yu-stage .yu-stage__label--phone { display: none; }
   /* The talk column always keeps 152 px on the right (§7 part 2): clear of
-     Pause, the moon or sun, the bats beside it and the scenery slot. */
-  .yu-stage__talk { padding-right: var(--yu-talk-margin); }
-  .yu-stage__top:has(.yu-stage__pause) { padding-right: 0; }
+     Pause, the moon or sun, the bats beside it and the scenery slot. The room
+     is padding on its two rows, not on the column, so the column's corner,
+     where Pause sits, is the stage's corner for every renderer. */
+  .yu-stage__top,
+  .yu-stage__top:has(.yu-stage__pause),
+  .yu-stage__bubbles { padding-right: var(--yu-talk-margin); }
 }
 
 a.yu-stage__label--phone,

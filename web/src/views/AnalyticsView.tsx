@@ -319,7 +319,7 @@ export function AnalyticsView() {
       </div>
 
       <div className="card u-mb-16">
-        <h2 className="section-title" id={volumesId}>Volume & outcome breakdown</h2>
+        <h2 className="section-title" id={volumesId}>Volume &amp; outcome breakdown</h2>
         <p id={outcomeNoteId}>{OUTCOME_NOTE}</p>
         <p className="sr-only" id={`${volumesId}-summary`}>{summarizeOutcomes(combined)}</p>
         <div

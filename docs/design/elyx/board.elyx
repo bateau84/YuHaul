@@ -1,0 +1,496 @@
+// The Depot Board (/) as implemented, in representative states.
+// Every state is the real application (web/src/App.tsx at "/") rendered by the design-time
+// wrapper web/src/elyx/DesignApp.tsx#DesignApp from deterministic fixtures. Nothing on this
+// board redraws the product: change the product in web/src, and these states follow.
+// Elyx owns only the choice of states, sizes, placement and the notes.
+// Intent and rules: docs/design/design-spec/depot-board-redesign.md (§6 Yu, §7 stage, §8 motion,
+// §9.1 Board, §10 visual system, §11 accessibility); behaviour: yuhaul-admin-ui-design.md.
+// Each state is a canvas-level viewport, so media queries see its own width (phone at 360 px).
+// Elyx draws the first frame only: animation, focus, hover and screen-reader output need a browser.
+// Times show in the renderer's locale and time zone (en-US, UTC), not the viewer's.
+// Rendering needs the npm Elyx CLI launcher, Node 24 and web/node_modules (see DESIGN.md).
+import "tokens/notes.elyx" as nt
+import "../../../web/src/elyx/DesignApp.tsx" as app
+
+
+heading = frame {
+  left: 0px,
+  top: 0px,
+  width: 2800px,
+  padding: 16px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 8px}},
+  children: [headingTitle, headingNote],
+  headingTitle = text {contents: "Depot Board — implemented design", fill: nt.notes.note-title, font-style: "ExtraBold", font-size: 40}
+  headingNote = text {width: 100%, contents: "Representative states of the real Board page, rendered from the shipped React code with design fixtures. Desktop 1280 px and phone 360 px. The design clock is 18 Nov 2026 11:00 UTC unless a state names another time; sky, greeting and times all follow UTC. Remaining Elyx renderer differences are listed in DESIGN.md.", fill: nt.notes.note-text, font-size: 18}
+}
+
+desktopSection = frame {left: 0px, top: 160px, padding: [8px, 16px], corner-radius: 8px, fill: nt.notes.canvas, children: [desktopSectionText], desktopSectionText = text {contents: "Desktop · 1280 px", fill: nt.notes.note-title, font-style: "ExtraBold", font-size: 30}}
+
+proudDesktopLabel = frame {
+  left: 0px,
+  top: 230px,
+  width: 1280px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [proudDesktopTitle, proudDesktopNote],
+  proudDesktopTitle = text {width: 100%, contents: "Proud: a haul delivered", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  proudDesktopNote = text {width: 100%, contents: "The latest production haul delivered 3 videos and this browser has not shown it yet (§6.2). Second bubble: a quiet route (§6.3). Board, Just delivered postcards, Haul Now, haul and quota panels (§9.1).", fill: nt.notes.note-text, font-size: 14}
+}
+
+proudDesktop = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 0px,
+  top: 340px,
+  width: 1280px,
+  height: 1600px,
+  props: {path: "/", scenario: "proud", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+}
+
+readyDesktopLabel = frame {
+  left: 1400px,
+  top: 230px,
+  width: 1280px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [readyDesktopTitle, readyDesktopNote],
+  readyDesktopTitle = text {width: 100%, contents: "Ready: all quiet", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  readyDesktopNote = text {width: 100%, contents: "The same depot after Proud was shown: “All quiet. Next haul at …” (§6.3).", fill: nt.notes.note-text, font-size: 14}
+}
+
+readyDesktop = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 1400px,
+  top: 340px,
+  width: 1280px,
+  height: 1600px,
+  props: {path: "/", scenario: "ready", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+}
+
+haulingDesktopLabel = frame {
+  left: 2800px,
+  top: 230px,
+  width: 1280px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [haulingDesktopTitle, haulingDesktopNote],
+  haulingDesktopTitle = text {width: 100%, contents: "Hauling: a haul on the road", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  haulingDesktopNote = text {width: 100%, contents: "A production haul is running; the board shows its phase (§6.2, §9.1).", fill: nt.notes.note-text, font-size: 14}
+}
+
+haulingDesktop = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 2800px,
+  top: 340px,
+  width: 1280px,
+  height: 1600px,
+  props: {path: "/", scenario: "hauling", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+}
+
+needsYouDesktopLabel = frame {
+  left: 4200px,
+  top: 230px,
+  width: 1280px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [needsYouDesktopTitle, needsYouDesktopNote],
+  needsYouDesktopTitle = text {width: 100%, contents: "Needs you: errors waiting", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  needsYouDesktopNote = text {width: 100%, contents: "Two errors: worried Yu, one bubble with Open errors; the Errors row asks for attention (§6.2, §6.3).", fill: nt.notes.note-text, font-size: 14}
+}
+
+needsYouDesktop = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 4200px,
+  top: 340px,
+  width: 1280px,
+  height: 1600px,
+  props: {path: "/", scenario: "needs-you", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+}
+
+outOfFuelDesktopLabel = frame {
+  left: 0px,
+  top: 1960px,
+  width: 1280px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [outOfFuelDesktopTitle, outOfFuelDesktopNote],
+  outOfFuelDesktopTitle = text {width: 100%, contents: "Out of fuel: quota used up", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  outOfFuelDesktopNote = text {width: 100%, contents: "Quota left is 0: Yu sleeps, the holding bay holds 12 for after the reset (§6.2, §6.3).", fill: nt.notes.note-text, font-size: 14}
+}
+
+outOfFuelDesktop = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 0px,
+  top: 2070px,
+  width: 1280px,
+  height: 1600px,
+  props: {path: "/", scenario: "out-of-fuel", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+}
+
+illDesktopLabel = frame {
+  left: 1400px,
+  top: 1960px,
+  width: 1280px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [illDesktopTitle, illDesktopNote],
+  illDesktopTitle = text {width: 100%, contents: "Ill: the latest haul failed", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  illDesktopNote = text {width: 100%, contents: "10 Dec, 00:50 UTC, at night as in SC-104: the latest finished production haul failed while discovering videos. Yu is ill in the Christmas outfit and names the step where it failed, from the haul's recorded reason (§6.2, §6.3). The fixture's haul is 157, where SC-104 names haul 109.", fill: nt.notes.note-text, font-size: 14}
+}
+
+illDesktop = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md"},
+  left: 1400px,
+  top: 2070px,
+  width: 1280px,
+  height: 1600px,
+  props: {path: "/", scenario: "ill", date: "2026-12-10T00:50:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+}
+
+firstRunDesktopLabel = frame {
+  left: 2800px,
+  top: 1960px,
+  width: 1280px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [firstRunDesktopTitle, firstRunDesktopNote],
+  firstRunDesktopTitle = text {width: 100%, contents: "First run: nothing yet", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  firstRunDesktopNote = text {width: 100%, contents: "No hauls and no routes yet: the empty states (§9.1).", fill: nt.notes.note-text, font-size: 14}
+}
+
+firstRunDesktop = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 2800px,
+  top: 2070px,
+  width: 1280px,
+  height: 1600px,
+  props: {path: "/", scenario: "first-run", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+}
+
+offlineDesktopLabel = frame {
+  left: 4200px,
+  top: 1960px,
+  width: 1280px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [offlineDesktopTitle, offlineDesktopNote],
+  offlineDesktopTitle = text {width: 100%, contents: "Offline: the depot can't be reached", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  offlineDesktopNote = text {width: 100%, contents: "The page's own data request failed: grey Yu, Try again, no counts or all-clear (§6.2).", fill: nt.notes.note-text, font-size: 14}
+}
+
+offlineDesktop = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 4200px,
+  top: 2070px,
+  width: 1280px,
+  height: 1600px,
+  props: {path: "/", scenario: "offline", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false, fullPage: .true}
+}
+
+phoneSection = frame {left: 0px, top: 3690px, padding: [8px, 16px], corner-radius: 8px, fill: nt.notes.canvas, children: [phoneSectionText], phoneSectionText = text {contents: "Phone · 360 × 740 (the fold, US-101)", fill: nt.notes.note-title, font-style: "ExtraBold", font-size: 30}}
+
+proudPhoneLabel = frame {
+  left: 0px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [proudPhoneTitle, proudPhoneNote],
+  proudPhoneTitle = text {width: 100%, contents: "Proud", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  proudPhoneNote = text {width: 100%, contents: "Intended above the bottom bar without scrolling: mood label, every board row, Next haul, Just delivered with its counter and the top card's title (§9.1 phone fold). Elyx draws some text with other fonts and wrapping, so judge the fold in a browser at 360 × 740.", fill: nt.notes.note-text, font-size: 14}
+}
+
+proudPhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 0px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "proud", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+needsYouPhoneLabel = frame {
+  left: 680px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [needsYouPhoneTitle, needsYouPhoneNote],
+  needsYouPhoneTitle = text {width: 100%, contents: "Needs you", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  needsYouPhoneNote = text {width: 100%, contents: "On the Board Yu speaks for the page, so on phones its one bubble carries Open errors and the mood label stays plain text (§7).", fill: nt.notes.note-text, font-size: 14}
+}
+
+needsYouPhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 680px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "needs-you", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+outOfFuelPhoneLabel = frame {
+  left: 1360px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [outOfFuelPhoneTitle, outOfFuelPhoneNote],
+  outOfFuelPhoneTitle = text {width: 100%, contents: "Out of fuel", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  outOfFuelPhoneNote = text {width: 100%, contents: "Holding bay row and reset time on the compact board (§9.1).", fill: nt.notes.note-text, font-size: 14}
+}
+
+outOfFuelPhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 1360px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "out-of-fuel", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+offlinePhoneLabel = frame {
+  left: 2040px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [offlinePhoneTitle, offlinePhoneNote],
+  offlinePhoneTitle = text {width: 100%, contents: "Offline", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  offlinePhoneNote = text {width: 100%, contents: "Grey Yu; its one bubble carries Try again and the mood label stays plain text (§7). Elyx clips the error card's message; browsers wrap it.", fill: nt.notes.note-text, font-size: 14}
+}
+
+offlinePhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 2040px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "offline", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+stuckPhoneLabel = frame {
+  left: 2720px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [stuckPhoneTitle, stuckPhoneNote],
+  stuckPhoneTitle = text {width: 100%, contents: "Stuck", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  stuckPhoneNote = text {width: 100%, contents: "The latest haul can't be resumed safely: puzzled Yu; its one bubble carries Open haul 158 and the mood label stays plain text (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
+}
+
+stuckPhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 2720px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "stuck", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+needsAccountPhoneLabel = frame {
+  left: 3400px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [needsAccountPhoneTitle, needsAccountPhoneNote],
+  needsAccountPhoneTitle = text {width: 100%, contents: "Needs you: reconnect YouTube", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  needsAccountPhoneNote = text {width: 100%, contents: "YouTube needs reconnecting: worried Yu; its one bubble carries Reconnect and the mood label stays plain text (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
+}
+
+needsAccountPhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 3400px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "needs-you-account", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+needsSchedulePhoneLabel = frame {
+  left: 4080px,
+  top: 3760px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [needsSchedulePhoneTitle, needsSchedulePhoneNote],
+  needsSchedulePhoneTitle = text {width: 100%, contents: "Needs you: schedule zone", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  needsSchedulePhoneNote = text {width: 100%, contents: "The schedule's time zone can't be loaded: worried Yu with a Fix the schedule action (§6.2, §6.3, §7).", fill: nt.notes.note-text, font-size: 14}
+}
+
+needsSchedulePhone = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 4080px,
+  top: 3890px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "needs-you-schedule", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+variationSection = frame {left: 0px, top: 4750px, padding: [8px, 16px], corner-radius: 8px, fill: nt.notes.canvas, children: [variationSectionText], variationSectionText = text {contents: "Seasons, sky, looks, motion and theme · phone 360 × 740", fill: nt.notes.note-title, font-style: "ExtraBold", font-size: 30}}
+
+christmasMorningLabel = frame {
+  left: 0px,
+  top: 4820px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [christmasMorningTitle, christmasMorningNote],
+  christmasMorningTitle = text {width: 100%, contents: "Christmas morning, out of fuel (SC-101)", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  christmasMorningNote = text {width: 100%, contents: "9 Dec, 08:40 UTC, as in SC-101: haul 42 delivered 3 and deferred 12; quota is empty until 09:00. Morning sky, Christmas outfit, the 15-day countdown, Yu asleep. Route 02 has been quiet for 14 days: the board warns, Yu stays quiet about it (§6.3, §6.4, §6.5).", fill: nt.notes.note-text, font-size: 14}
+}
+
+christmasMorningState = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md"},
+  left: 0px,
+  top: 4950px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "sc-101", date: "2026-12-09T08:40:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+christmasEveLabel = frame {
+  left: 680px,
+  top: 4820px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [christmasEveTitle, christmasEveNote],
+  christmasEveTitle = text {width: 100%, contents: "Christmas Eve at dusk", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  christmasEveNote = text {width: 100%, contents: "24 Dec, 15:30 UTC: Santa on the stage, dusk sky (§6.4, §7).", fill: nt.notes.note-text, font-size: 14}
+}
+
+christmasEveState = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 680px,
+  top: 4950px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "ready", date: "2026-12-24T15:30:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+nightLabel = frame {
+  left: 1360px,
+  top: 4820px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [nightTitle, nightNote],
+  nightTitle = text {width: 100%, contents: "Night", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  nightNote = text {width: 100%, contents: "18 Nov, 22:30 UTC: night sky; Yu's screen glows, Yu is not asleep (§6.5).", fill: nt.notes.note-text, font-size: 14}
+}
+
+nightState = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 1360px,
+  top: 4950px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "ready", date: "2026-11-18T22:30:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
+
+classicLabel = frame {
+  left: 2040px,
+  top: 4820px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [classicTitle, classicNote],
+  classicTitle = text {width: 100%, contents: "Classic look", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  classicNote = text {width: 100%, contents: "The first van, chosen in Settings → Yu & looks (§6.0).", fill: nt.notes.note-text, font-size: 14}
+}
+
+classicState = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 2040px,
+  top: 4950px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "proud", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "classic", reducedMotion: .false}
+}
+
+stillLabel = frame {
+  left: 2720px,
+  top: 4820px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [stillTitle, stillNote],
+  stillTitle = text {width: 100%, contents: "Reduced motion, hauling at Christmas (SC-103)", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  stillNote = text {width: 100%, contents: "16 Dec, SC-103 step 1: a haul runs, Motion is Lively and the system asks for reduced motion. Still is forced: Yu holds the Hauling pose in the Santa hat, with no Pause button or Lively extras (§8, §11.4). Haul 43 is checking duplicates. That nothing animates needs a browser.", fill: nt.notes.note-text, font-size: 14}
+}
+
+stillState = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-", scenario: "docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md"},
+  left: 2720px,
+  top: 4950px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "sc-103", date: "2026-12-16T11:00:00Z", motion: "lively", look: "tv-cart", reducedMotion: .true}
+}
+
+darkLabel = frame {
+  left: 3400px,
+  top: 4820px,
+  width: 560px,
+  padding: 12px,
+  corner-radius: 8px,
+  fill: nt.notes.canvas,
+  layout: {stack: {direction: .column, item-gap: 4px}},
+  children: [darkTitle, darkNote],
+  darkTitle = text {width: 100%, contents: "Dark theme", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
+  darkNote = text {width: 100%, contents: "prefers-color-scheme: dark: paper, panel and ink change; the board and Yu don't (§10.2).", fill: nt.notes.note-text, font-size: 14}
+}
+
+@with-context(appearance = "dark")
+darkState = frame : app.DesignApp {
+  meta: {code: "web/src/views/Overview.tsx#Overview", spec: "docs/design/design-spec/depot-board-redesign.md#91-board-"},
+  left: 3400px,
+  top: 4950px,
+  width: 360px,
+  height: 740px,
+  props: {path: "/", scenario: "proud", date: "2026-11-18T11:00:00Z", motion: "cozy", look: "tv-cart", reducedMotion: .false}
+}
