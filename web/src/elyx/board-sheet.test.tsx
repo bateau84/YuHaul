@@ -38,11 +38,23 @@ const links: Record<string, string> = {
   illDesktop: 'docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md',
 }
 
+function checkRenderTargets(source: string) {
+  const imports = [...source.matchAll(/^\s*import\s+"([^"]+)"\s+as\s+app\b/gm)]
+  expect(imports.map(([, path]) => path)).toEqual(['../../../web/src/elyx/DesignApp.tsx'])
+  // Count even compact or indirect declarations that the direct-frame reader skips.
+  expect(source.match(/=\s*frame\s*:/g)).toHaveLength(frames.length)
+}
+
 it('keeps the Board inventory and its direct render targets in sync', () => {
   expect(frames.map(f => f.name).sort()).toEqual(Object.keys(scenarios).sort())
-  expect(sheet.match(/= frame :/g)).toHaveLength(frames.length)
+  checkRenderTargets(sheet)
   const spec = readFileSync(resolve(root, 'docs/design/design-spec/depot-board-redesign.md'), 'utf8')
   expect(spec).toContain('### 9.1 Board (`/`)')
+})
+
+it('rejects an unexamined instance that inherits the illness link for a ready state', () => {
+  const override = 'recovered = frame:illDesktop { props: {scenario: "ready"} }'
+  expect(() => checkRenderTargets(sheet + '\n' + override)).toThrow()
 })
 
 it.each(frames)('$name links to the intended scenario and has coherent schedule and quota data', async ({ name, context, props, meta }) => {
@@ -86,6 +98,37 @@ it.each(frames)('$name links to the intended scenario and has coherent schedule 
   }
   expect(quota.consumed_today).toBe(spent)
   expect(quota.remaining).toBe(quota.daily_limit - spent)
+  if (props.scenario === 'out-of-fuel' || props.scenario === 'sc-101') expect(quota.remaining).toBe(0)
+})
+
+const phone = frames.find(f => f.name === 'outOfFuelPhone')!.props
+const morning = '2026-11-18T08:40:00Z'
+
+it.each([
+  ['2026-11-18T05:59:59Z', '2026-11-18T08:00:00Z'],
+  ['2026-11-18T07:59:59Z', '2026-11-18T08:00:00Z'],
+  ['2026-11-18T08:21:00Z', '2026-11-19T08:00:00Z'],
+  [morning, '2026-11-19T08:00:00Z'],
+  ['2026-11-18T11:00:00Z', '2026-11-19T08:00:00Z'],
+] as const)('outOfFuelPhone charges a completed haul to the current quota day at %s', async (date, reset) => {
+  const duration = 21 * 60
+  const now = new Date(date)
+  const overview = await answer(phone.scenario, now, '/api/overview').json() as Overview
+  const { runs } = await answer(phone.scenario, now, '/api/runs').json() as { runs: Run[] }
+  expect(overview.quota).toEqual({
+    daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: new Date(reset).toISOString(),
+  })
+  expect(overview.deferred_count).toBe(12)
+  expect(runs).toEqual([overview.last_run])
+  const [run] = runs
+  expect(run).toMatchObject({ id: 157, status: 'completed', quota_cost: 10000, videos_deferred: 12, duration_seconds: duration })
+  const start = Date.parse(run.started_at)
+  const end = Date.parse(run.completed_at!)
+  expect(start).toBeGreaterThanOrEqual(Date.parse(reset) - 86_400_000)
+  expect(end).toBeLessThanOrEqual(now.getTime())
+  expect(end - start).toBe(duration * 1000)
+  if (date === '2026-11-18T07:59:59Z') expect(run.started_at).toBe('2026-11-18T05:30:00.000Z')
+  if (date === '2026-11-18T11:00:00Z') expect(run.started_at).toBe('2026-11-18T08:30:00.000Z')
 })
 
 afterEach(() => {
@@ -93,7 +136,21 @@ afterEach(() => {
   restoreDesignRuntime()
 })
 
+it('keeps Yu asleep and the Holding bay waiting for reset on the 08:40 phone', async () => {
+  render(<DesignApp {...phone} date={morning} />)
+  const holding = await screen.findByRole('link', { name: 'Holding bay (deferred)' })
+  expect(Date.now()).toBe(Date.parse(morning))
+  expect(holding).toHaveAttribute('href', '/errors?tab=deferred')
+  expect(holding.closest('tr')).toHaveTextContent('12◷ AFTER 08:00 AM')
+  const stage = screen.getByRole('region', { name: "Yu's summary" })
+  expect(stage).toHaveTextContent('Yu · out of fuel')
+  expect(stage.querySelector('[data-face="out-of-fuel"]')).toBeInTheDocument()
+  expect(stage).toHaveTextContent("Morning! I've used up today's YouTube quota. 12 videos are in the holding bay. I'll take them after 08:00 AM.")
+})
+
 it.each([
+  ['outOfFuelPhone', 'out of fuel', /12 videos.*08:00 AM/],
+  ['outOfFuelDesktop', 'out of fuel', /12 videos.*08:00 AM/],
   ['christmasMorningState', 'out of fuel', /Morning!.*12 videos.*09:00 AM/],
   ['stillState', 'hauling', /Haul 43 is on the road: Checking duplicates/],
   ['illDesktop', 'ill', /failed while discovering new videos/],
@@ -104,7 +161,11 @@ it.each([
   render(<DesignApp {...props} />)
   await screen.findAllByText(new RegExp('Yu · ' + mood))
   await screen.findAllByText(text)
-  if (name === 'christmasMorningState') await screen.findAllByText(/15 days to Christmas Eve/)
+  if (name === 'christmasMorningState') {
+    await screen.findAllByText(/15 days to Christmas Eve/)
+    const ambient = await screen.findByRole('link', { name: /^02 Ambient/ })
+    expect(ambient.closest('tr')).toHaveTextContent('▲ NOTHING IN 14 DAYS')
+  }
   if (name === 'stillState') {
     expect(props).toMatchObject({ motion: 'lively', reducedMotion: true })
     expect(document.querySelector('.board-wrap--christmas')).not.toBeNull()

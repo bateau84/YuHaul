@@ -8,6 +8,8 @@ timestamp: 2026-12-25T00:00:00Z
 
 ## 2026-12-25
 
+- [Board qualification](../../DESIGN.md#board-qualification) now rejects indirect frames and a changed renderer import. The ordinary out-of-fuel example keeps its completed haul inside the quota day, even before 06:00 and at 08:40 UTC. It rejects the first 21 minutes after reset because the whole example haul must fit. The [Christmas scenario](scenarios/sc-101-christmas-morning-out-of-quota.md) keeps its own reset.
+
 - [Depot Board §9.1](design-spec/depot-board-redesign.md#91-board-) now shows “Holding bay” at 480 px and narrower. Its accessible name stays “Holding bay (deferred)”. The count and reset time keep their full text.
 - [Board qualification](../../DESIGN.md#board-qualification) now exercises the actual sheet. Night schedules the next haul tomorrow, quota spending follows the fixture runs, executing hauls offer Stop, and the [SC-103](scenarios/sc-103-reduced-motion-and-screen-reader.md) example shows haul 43 checking duplicates. Unknown scenarios fail before changing browser state.
 - The next-day check exposed an invalid date in the Elyx host. The schedule now builds civil day keys independently of display punctuation. The design renderer also compensates for the phone navigation width, Yu's height and the short speech column. DESIGN.md records remaining silent artwork differences.

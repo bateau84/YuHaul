@@ -59,6 +59,8 @@ function nextAt(now: Date, hourUtc: number): string {
   return at(now, hourUtc, 0, now.getUTCHours() < hourUtc ? 0 : 1)
 }
 
+const haulMinutes = 21
+
 function haul(now: Date, extra: Partial<Run> = {}): Run {
   // Keep the completed haul inside the quota day for the daytime Board.
   const hour = now.getUTCHours() >= 9 ? 8 : 5
@@ -66,7 +68,7 @@ function haul(now: Date, extra: Partial<Run> = {}): Run {
   return {
     id: 157,
     started_at: at(now, hour, 30, day),
-    completed_at: at(now, hour, 51, day),
+    completed_at: at(now, hour, 30 + haulMinutes, day),
     run_type: 'scheduled',
     status: 'completed',
     videos_discovered: 4,
@@ -79,7 +81,7 @@ function haul(now: Date, extra: Partial<Run> = {}): Run {
     videos_failed: 0,
     videos_not_yet_evaluated: 0,
     quota_cost: 2275,
-    duration_seconds: 1260,
+    duration_seconds: haulMinutes * 60,
     interrupt_reason: null,
     ...extra,
   }
@@ -131,11 +133,25 @@ function matchRates(now: Date, quietDays = 21): RouteMatchRate[] {
   ]
 }
 
+function quotaDay(now: Date, resetHour = 8) {
+  const reset = nextAt(now, resetHour)
+  return { reset, start: Date.parse(reset) - 86_400_000 }
+}
+
+// A full completed haul must fit after the reset. Report impossible clocks
+// before installing browser shims as well as for direct fixture readers.
+export function exhaustedDayStart(now: Date): number {
+  const { start } = quotaDay(now)
+  if (now.getTime() - start < haulMinutes * 60_000) {
+    throw new Error(`out-of-fuel needs ${haulMinutes} minutes after the 08:00 UTC reset`)
+  }
+  return start
+}
+
 // These fixtures have no off-haul spending and no haul straddles a reset.
 // Both API responses must describe the same runs, newest first.
-function history(now: Date, runs: Run[], extra: Partial<Overview> = {}, resetHour = 8) {
-  const reset = nextAt(now, resetHour)
-  const start = Date.parse(reset) - 86_400_000
+function history(now: Date, runs: Run[], extra: Partial<Overview> = {}, resetHour?: number) {
+  const { reset, start } = quotaDay(now, resetHour)
   const spent = runs.reduce((sum, run) => sum + (Date.parse(run.started_at) >= start ? run.quota_cost : 0), 0)
   const overview: Overview = {
     last_run: runs[0] ?? null,
@@ -194,7 +210,12 @@ function depotData(scenario: Scenario, now: Date): DepotData {
     case 'needs-you-schedule':
       return { ...base, ...history(now, [completed], { schedule_status: { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { source: 'saved', name: 'Europe/Oslo', utc_offset_seconds: null } } }) }
     case 'out-of-fuel': {
-      const exhausted = haul(now, { videos_discovered: 16, videos_selected: 16, videos_deferred: 12, quota_cost: 10000 })
+      const exhausted = { ...completed, videos_discovered: 16, videos_selected: 16, videos_deferred: 12, quota_cost: 10000 }
+      const start = exhaustedDayStart(now)
+      if (Date.parse(exhausted.started_at) < start) {
+        exhausted.started_at = new Date(start).toISOString()
+        exhausted.completed_at = new Date(start + haulMinutes * 60_000).toISOString()
+      }
       return { ...base, ...history(now, [exhausted], { deferred_count: 12 }) }
     }
     // SC-101 (with date 2026-12-09T08:40:00Z): haul 42 finished at 06:02 with 42 picked

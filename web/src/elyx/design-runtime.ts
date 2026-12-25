@@ -5,7 +5,7 @@
 // it replaces (globals, and each storage key's value or absence); restore puts
 // exactly that back, however often install ran in between. Exception: the
 // Date.prototype local-time methods are the ones captured at module load.
-import { answer, scenarios, type Scenario } from './fixtures'
+import { answer, exhaustedDayStart, scenarios, type Scenario } from './fixtures'
 import type { MotionLevel, YuLook } from '../yu/prefs'
 
 export interface DesignRuntime {
@@ -149,6 +149,7 @@ export function installDesignRuntime(r: DesignRuntime): void {
   // Sheet props bypass TypeScript. A failure inside fetch would appear as Offline.
   if (!scenarios.includes(r.scenario)) throw new Error('Unknown Board scenario: ' + r.scenario)
   const now = new RealDate(r.date)
+  if (r.scenario === 'out-of-fuel') exhaustedDayStart(now)
   const FixedDate = fixedDate(r.date)
   saved ??= {
     date: globalThis.Date,

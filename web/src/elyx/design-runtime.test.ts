@@ -85,3 +85,10 @@ it('rejects an unknown sheet scenario before changing globals or storage', () =>
     .toThrow(/Unknown.*raedy/)
   expect({ date: Date, fetch, local: { ...localStorage } }).toEqual(original)
 })
+
+it.each(['08:00:00', '08:00:01', '08:20:59'])('rejects an exhausted haul that cannot fit since reset at %s UTC', (time) => {
+  const original = { date: Date, fetch, local: { ...localStorage } }
+  const date = `2026-11-18T${time}Z`
+  expect(() => installDesignRuntime({ ...runtime, scenario: 'out-of-fuel', date })).toThrow(/out-of-fuel.*21 minutes/)
+  expect({ date: Date, fetch, local: { ...localStorage } }).toEqual(original)
+})
