@@ -48,6 +48,8 @@ it('keeps the Board inventory and its direct render targets in sync', () => {
 it.each(frames)('$name links to the intended scenario and has coherent schedule and quota data', async ({ name, context, props, meta }) => {
   expect(context).toBe(name === 'darkState' ? 'appearance = "dark"' : undefined)
   expect(props.path).toBe('/')
+  expect(props.look).toBe(name === 'classicState' ? 'classic' : 'tv-cart')
+  expect(Boolean(props.fullPage)).toBe(name.endsWith('Desktop'))
   expect(props.scenario).toBe(scenarios[name as keyof typeof scenarios])
   expect(meta.code).toBe('web/src/views/Overview.tsx#Overview')
   expect(meta.spec).toBe('docs/design/design-spec/depot-board-redesign.md#91-board-')

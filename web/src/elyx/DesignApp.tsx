@@ -32,7 +32,9 @@ export interface DesignAppProps {
 export function DesignApp({
   path = '/',
   scenario = 'proud',
-  date = '2026-11-18T11:00:00Z',
+  date = scenario === 'sc-101' ? '2026-12-09T08:40:00Z'
+    : scenario === 'sc-103' ? '2026-12-16T11:00:00Z'
+    : '2026-11-18T11:00:00Z',
   motion = 'cozy',
   look = 'tv-cart',
   reducedMotion = false,

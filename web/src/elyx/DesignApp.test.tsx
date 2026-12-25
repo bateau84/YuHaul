@@ -37,7 +37,7 @@ const failureText = /could not be read|Failed to load|unavailable|Unknown/
 
 describe('DesignApp scenarios', () => {
   it.each(Object.keys(expected) as Scenario[])('%s renders its Board state', async (scenario) => {
-    render(<DesignApp scenario={scenario} date={scenario === 'sc-101' ? '2026-12-09T08:40:00Z' : undefined} />)
+    render(<DesignApp scenario={scenario} />)
     const { mood, text } = expected[scenario]
     expect((await screen.findAllByText(new RegExp(`Yu · ${mood}`))).length).toBeGreaterThan(0)
     for (const t of text) expect((await screen.findAllByText(t)).length).toBeGreaterThan(0)

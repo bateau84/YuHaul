@@ -386,6 +386,7 @@ describe('Departures board', () => {
     expect(within(table).getByRole('link', { name: /Ambient/ })).toHaveAttribute('href', '/routes/r2')
     const holding = within(table).getByRole('link', { name: 'Holding bay (deferred)' })
     expect(holding).toHaveAttribute('href', '/errors?tab=deferred')
+    expect(holding).toHaveAttribute('aria-label', 'Holding bay (deferred)')
     expect(holding.querySelector('.board-narrow-none')?.textContent).toBe(' (deferred)')
     expect(within(table).getByRole('link', { name: 'Errors' })).toHaveAttribute('href', '/errors')
     expect(within(table).getByRole('link', { name: /^Turned away \/ No entry/ })).toHaveAttribute('href', '/runs/42?outcome=rejected')
