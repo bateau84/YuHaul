@@ -42,3 +42,12 @@
    is drawn in day colours. Over the opaque ground, a 25 % black layer gives about the
    same colours. */
 .yu-ground--night::after { content: ''; position: absolute; inset: 0; background: rgb(0 0 0 / 0.25); }
+
+/* Elyx 1.0.2 misses the bottom bar's inset width, the SVG's proportional
+   height (72 × 110/140 px) and the stretch of the talk column in a short stage.
+   Keep these approximations here so production layout still follows its CSS. */
+.bottom-nav { width: 100%; }
+@media (max-width: 1023px) {
+  .yu-stage .yu-stage__yu svg { height: 56.57px; }
+  .yu-stage:not(.yu-stage--santa) > .yu-stage__talk { min-height: 80px; }
+}

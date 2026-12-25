@@ -757,7 +757,7 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
         <BoardRow
           separator
           cells={[
-            <Link key="name" to="/errors?tab=deferred">Holding bay (deferred)</Link>,
+            <Link key="name" to="/errors?tab=deferred" aria-label="Holding bay (deferred)">Holding bay<span className="board-narrow-none"> (deferred)</span></Link>,
             <FlipNumber key="count" motion={motion} value={String(overview.deferred_count)} />,
             <BoardStatus key="status" tone={overview.quota.remaining === 0 ? 'warn' : 'muted'}>
               {overview.quota.remaining === 0 && reset ? `◷ AFTER ${reset}` : '◷ NEXT HAUL'}

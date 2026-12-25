@@ -13,7 +13,7 @@ export interface DesignAppProps {
   /**
    * Depot state the API fixtures describe.
    * proud: haul 157 delivered 3, not yet shown as proud. ready: same, already shown.
-   * hauling: haul 158 running (routing). needs-you: 2 errors. out-of-fuel: quota used up, 12 deferred.
+   * hauling: haul 158 running (routing). sc-103: haul 43 checking duplicates. sc-101: Christmas morning quota exhausted. needs-you: 2 errors. out-of-fuel: quota used up, 12 deferred.
    * ill: haul 157 failed while discovering videos. stuck: haul 158 saved as running but nothing executes it. first-run: no hauls, no routes. offline: the overview request fails.
    */
   scenario?: Scenario

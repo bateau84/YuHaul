@@ -140,8 +140,12 @@ function inZone(d: Date, zone: ZoneRef): { date: Date; timeZone?: string } {
 }
 
 function civilDate(d: Date, zone: ZoneRef): string {
+  // Calendar arithmetic needs ISO dates. Some Intl hosts format en-CA with slashes.
   const z = inZone(d, zone)
-  return new Intl.DateTimeFormat('en-CA', { timeZone: z.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(z.date)
+  if (isUTCName(z.timeZone)) return z.date.toISOString().slice(0, 10)
+  const parts = new Intl.DateTimeFormat('en', { timeZone: z.timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(z.date)
+  const part = (type: 'year' | 'month' | 'day') => parts.find(p => p.type === type)!.value
+  return `${part('year')}-${part('month')}-${part('day')}`
 }
 
 function nextCivilDate(ymd: string): string {

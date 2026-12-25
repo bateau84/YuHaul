@@ -25,18 +25,19 @@ const expected: Record<Scenario, { mood: string; text: RegExp[] }> = {
   'needs-you-schedule': { mood: 'needs you', text: [/I can't start scheduled hauls: this server can't load their time zone/, /^Fix the schedule$/] },
   'out-of-fuel': { mood: 'out of fuel', text: [/12 videos are in the holding bay\./] },
   'sc-101': { mood: 'out of fuel', text: [/12 videos are in the holding bay\. I'll take them after 09:00 AM\./] },
+  'sc-103': { mood: 'hauling', text: [/Haul 43 is on the road: Checking duplicates\./] },
   ill: { mood: 'ill', text: [/Haul 157 failed while /] },
   stuck: { mood: 'stuck', text: [/Haul 158 stopped and I can't safely pick it up again\./, /Open haul 158/] },
   'first-run': { mood: 'ready', text: [/No hauls yet\./, /No routes yet\./] },
   offline: { mood: "can't reach the depot", text: [/Failed to load overview/] },
 }
 
-const withRoutes: Scenario[] = ['proud', 'ready', 'hauling', 'needs-you', 'needs-you-account', 'needs-you-schedule', 'out-of-fuel', 'sc-101', 'ill', 'stuck']
+const withRoutes: Scenario[] = ['proud', 'ready', 'hauling', 'needs-you', 'needs-you-account', 'needs-you-schedule', 'out-of-fuel', 'sc-101', 'sc-103', 'ill', 'stuck']
 const failureText = /could not be read|Failed to load|unavailable|Unknown/
 
 describe('DesignApp scenarios', () => {
   it.each(Object.keys(expected) as Scenario[])('%s renders its Board state', async (scenario) => {
-    render(<DesignApp scenario={scenario} />)
+    render(<DesignApp scenario={scenario} date={scenario === 'sc-101' ? '2026-12-09T08:40:00Z' : undefined} />)
     const { mood, text } = expected[scenario]
     expect((await screen.findAllByText(new RegExp(`Yu · ${mood}`))).length).toBeGreaterThan(0)
     for (const t of text) expect((await screen.findAllByText(t)).length).toBeGreaterThan(0)
@@ -90,7 +91,7 @@ describe('DesignApp scenarios', () => {
 
   // board.elyx stillState: SC-103 step 1 (a running haul at Christmas, Lively under reduced motion).
   it('sc-103 hauls at Christmas with motion held still', async () => {
-    render(<DesignApp scenario="hauling" date="2026-12-16T11:00:00Z" motion="lively" reducedMotion />)
+    render(<DesignApp scenario="sc-103" date="2026-12-16T11:00:00Z" motion="lively" reducedMotion />)
     expect((await screen.findAllByText(/Yu · hauling/)).length).toBeGreaterThan(0)
     await screen.findByRole('link', { name: /^01 New Discoveries/ })
     expect(within(stage()).queryByRole('button', { name: 'Pause animation' })).toBeNull()

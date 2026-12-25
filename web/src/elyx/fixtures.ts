@@ -6,7 +6,7 @@ import type { Route, RouteDecisionSummary, RouteMatchRate, Run } from '../types'
 import type { getAccountStatus } from '../api/account'
 import recorded from '../api/__fixtures__/run-112-videos.json'
 
-const scenarios = ['proud', 'ready', 'hauling', 'needs-you', 'needs-you-account', 'needs-you-schedule', 'out-of-fuel', 'sc-101', 'ill', 'stuck', 'first-run', 'offline'] as const
+export const scenarios = ['proud', 'ready', 'hauling', 'needs-you', 'needs-you-account', 'needs-you-schedule', 'out-of-fuel', 'sc-101', 'sc-103', 'ill', 'stuck', 'first-run', 'offline'] as const
 export type Scenario = (typeof scenarios)[number]
 
 // A plain response object: Elyx has no global Response constructor.
@@ -60,10 +60,13 @@ function nextAt(now: Date, hourUtc: number): string {
 }
 
 function haul(now: Date, extra: Partial<Run> = {}): Run {
+  // Keep the completed haul inside the quota day for the daytime Board.
+  const hour = now.getUTCHours() >= 9 ? 8 : 5
+  const day = now.getUTCHours() < 6 ? -1 : 0
   return {
     id: 157,
-    started_at: at(now, 5, 0),
-    completed_at: at(now, 5, 21),
+    started_at: at(now, hour, 30, day),
+    completed_at: at(now, hour, 51, day),
     run_type: 'scheduled',
     status: 'completed',
     videos_discovered: 4,
@@ -76,7 +79,7 @@ function haul(now: Date, extra: Partial<Run> = {}): Run {
     videos_failed: 0,
     videos_not_yet_evaluated: 0,
     quota_cost: 2275,
-    duration_seconds: 1272,
+    duration_seconds: 1260,
     interrupt_reason: null,
     ...extra,
   }
@@ -128,21 +131,27 @@ function matchRates(now: Date, quietDays = 21): RouteMatchRate[] {
   ]
 }
 
-function overview(now: Date, extra: Partial<Overview> = {}): Overview {
-  return {
-    last_run: haul(now),
-    runs_today: 1,
-    quota: { daily_limit: 10000, consumed_today: 2275, remaining: 7725, reset_at: nextAt(now, 8) },
+// These fixtures have no off-haul spending and no haul straddles a reset.
+// Both API responses must describe the same runs, newest first.
+function history(now: Date, runs: Run[], extra: Partial<Overview> = {}, resetHour = 8) {
+  const reset = nextAt(now, resetHour)
+  const start = Date.parse(reset) - 86_400_000
+  const spent = runs.reduce((sum, run) => sum + (Date.parse(run.started_at) >= start ? run.quota_cost : 0), 0)
+  const overview: Overview = {
+    last_run: runs[0] ?? null,
+    runs_today: runs.filter(run => run.started_at >= at(now, 0)).length,
+    quota: { daily_limit: 10000, consumed_today: spent, remaining: 10000 - spent, reset_at: reset },
     error_count: 0,
     deferred_count: 1,
     schedule_status: {
       state: 'on',
       enabled: true,
-      next_run_at: at(now, 17, 0),
+      next_run_at: nextAt(now, 17),
       zone: { source: 'saved', name: 'UTC', utc_offset_seconds: 0 },
     },
     ...extra,
   }
+  return { overview, runs }
 }
 
 interface DepotData {
@@ -158,25 +167,36 @@ type AccountStatus = Awaited<ReturnType<typeof getAccountStatus>>
 const connected: AccountStatus = { connected: true, authorization_state: 'usable', email: 'depot@example.com' }
 
 function depotData(scenario: Scenario, now: Date): DepotData {
-  const base: DepotData = { overview: overview(now), account: connected, runs: [haul(now)], routes, rates: matchRates(now), delivered: deliveredVideos() }
+  const completed = haul(now)
+  const base: DepotData = { ...history(now, [completed]), account: connected, routes, rates: matchRates(now), delivered: deliveredVideos() }
   switch (scenario) {
     case 'proud':
     case 'ready':
       return base
-    case 'hauling': {
-      const running = haul(now, { id: 158, started_at: new Date(now.getTime() - 4 * 60_000).toISOString(), completed_at: undefined, status: 'running', current_phase: 'routing', videos_accepted: 0, videos_rejected: 0, videos_evaluated: 1, quota_cost: 310 })
-      return { ...base, overview: overview(now, { last_run: running, runs_today: 2 }), runs: [running, haul(now)] }
+    case 'hauling':
+    case 'sc-103': {
+      const sc103 = scenario === 'sc-103'
+      const running = haul(now, {
+        id: sc103 ? 43 : 158,
+        started_at: new Date(now.getTime() - 4 * 60_000).toISOString(),
+        completed_at: undefined, duration_seconds: undefined, status: 'running', executing: true,
+        current_phase: sc103 ? 'duplicate_detection' : 'routing',
+        videos_accepted: 0, videos_rejected: 0, videos_evaluated: sc103 ? 0 : 1, quota_cost: 310,
+      })
+      return { ...base, ...history(now, [running, sc103 ? { ...completed, id: 42 } : completed]) }
     }
     case 'needs-you':
-      return { ...base, overview: overview(now, { error_count: 2 }) }
+      return { ...base, ...history(now, [completed], { error_count: 2 }) }
     // YouTube stopped accepting the account's access: reconnect (§6.2).
     case 'needs-you-account':
       return { ...base, account: { connected: true, authorization_state: 'reconnect_required', authorization_reason: 'invalid_grant', email: 'depot@example.com' } }
     // Scheduling is on but the saved schedule zone can't be loaded (§6.2, 2026-12-11).
     case 'needs-you-schedule':
-      return { ...base, overview: overview(now, { schedule_status: { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { source: 'saved', name: 'Europe/Oslo', utc_offset_seconds: null } } }) }
-    case 'out-of-fuel':
-      return { ...base, overview: overview(now, { quota: { daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: nextAt(now, 8) }, deferred_count: 12 }) }
+      return { ...base, ...history(now, [completed], { schedule_status: { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { source: 'saved', name: 'Europe/Oslo', utc_offset_seconds: null } } }) }
+    case 'out-of-fuel': {
+      const exhausted = haul(now, { videos_discovered: 16, videos_selected: 16, videos_deferred: 12, quota_cost: 10000 })
+      return { ...base, ...history(now, [exhausted], { deferred_count: 12 }) }
+    }
     // SC-101 (with date 2026-12-09T08:40:00Z): haul 42 finished at 06:02 with 42 picked
     // up, 3 delivered and 12 deferred when quota ran out; quota resets at 09:00; route 02
     // last matched 14 days ago, so the board warns and Yu stays quiet about it.
@@ -184,8 +204,7 @@ function depotData(scenario: Scenario, now: Date): DepotData {
       const haul42 = haul(now, { id: 42, started_at: at(now, 5, 30), completed_at: at(now, 6, 2), videos_discovered: 42, videos_selected: 42, videos_evaluated: 30, videos_accepted: 3, videos_rejected: 27, videos_deferred: 12, quota_cost: 10000, duration_seconds: 1920 })
       return {
         ...base,
-        overview: overview(now, { last_run: haul42, quota: { daily_limit: 10000, consumed_today: 10000, remaining: 0, reset_at: at(now, 9, 0) }, deferred_count: 12 }),
-        runs: [haul42],
+        ...history(now, [haul42], { deferred_count: 12 }, 9),
         // SC-101's board has routes 01 to 03 only: no parked route.
         routes: routes.filter((r) => r.is_enabled),
         rates: matchRates(now, 14),
@@ -194,14 +213,14 @@ function depotData(scenario: Scenario, now: Date): DepotData {
     // SC-104: the scheduled haul started at 00:35 and failed at 00:41 while discovering.
     case 'ill': {
       const failed = haul(now, { started_at: at(now, 0, 35), completed_at: at(now, 0, 41), duration_seconds: 360, status: 'failed', videos_accepted: 0, videos_rejected: 0, videos_evaluated: 1, quota_cost: 640, current_phase: 'discovery', interrupt_reason: 'diag:v1 phase=discovery operation=discover code=unknown_error' })
-      return { ...base, overview: overview(now, { last_run: failed }), runs: [failed], delivered: [] }
+      return { ...base, ...history(now, [failed]), delivered: [] }
     }
     case 'stuck': {
-      const endable = haul(now, { id: 158, started_at: at(now, 9, 0), completed_at: undefined, status: 'running', endable: true, current_phase: 'routing', videos_accepted: 0, videos_rejected: 0, videos_evaluated: 1, quota_cost: 310 })
-      return { ...base, overview: overview(now, { last_run: endable, runs_today: 2 }), runs: [endable, haul(now)] }
+      const endable = haul(now, { id: 158, started_at: at(now, 9, 0), completed_at: undefined, duration_seconds: undefined, status: 'running', endable: true, current_phase: 'routing', videos_accepted: 0, videos_rejected: 0, videos_evaluated: 1, quota_cost: 310 })
+      return { ...base, ...history(now, [endable, completed]) }
     }
     case 'first-run':
-      return { account: connected, overview: overview(now, { last_run: null, runs_today: 0, deferred_count: 0, quota: { daily_limit: 10000, consumed_today: 0, remaining: 10000, reset_at: nextAt(now, 8) } }), runs: [], routes: [], rates: [], delivered: [] }
+      return { account: connected, ...history(now, [], { deferred_count: 0 }), routes: [], rates: [], delivered: [] }
     case 'offline':
       return { ...base, overview: null }
   }

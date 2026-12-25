@@ -78,3 +78,10 @@ it('restores the globals that were there before the first install', () => {
   expect(globalThis.fetch).toBe(fetch)
   expect(window.matchMedia).toBe(matchMedia)
 })
+
+it('rejects an unknown sheet scenario before changing globals or storage', () => {
+  const original = { date: Date, fetch, local: { ...localStorage } }
+  expect(() => installDesignRuntime({ ...runtime, scenario: 'raedy' } as unknown as DesignRuntime))
+    .toThrow(/Unknown.*raedy/)
+  expect({ date: Date, fetch, local: { ...localStorage } }).toEqual(original)
+})

@@ -460,7 +460,7 @@ stillLabel = frame {
   layout: {stack: {direction: .column, item-gap: 4px}},
   children: [stillTitle, stillNote],
   stillTitle = text {width: 100%, contents: "Reduced motion, hauling at Christmas (SC-103)", fill: nt.notes.note-title, font-style: "Bold", font-size: 22}
-  stillNote = text {width: 100%, contents: "16 Dec, SC-103 step 1: a haul runs, Motion is Lively and the system asks for reduced motion. Still is forced: Yu holds the Hauling pose in the Santa hat, with no Pause button or Lively extras (§8, §11.4). Haul 158, not SC-103's 43 (DESIGN.md). That nothing animates needs a browser.", fill: nt.notes.note-text, font-size: 14}
+  stillNote = text {width: 100%, contents: "16 Dec, SC-103 step 1: a haul runs, Motion is Lively and the system asks for reduced motion. Still is forced: Yu holds the Hauling pose in the Santa hat, with no Pause button or Lively extras (§8, §11.4). Haul 43 is checking duplicates. That nothing animates needs a browser.", fill: nt.notes.note-text, font-size: 14}
 }
 
 stillState = frame : app.DesignApp {
@@ -469,7 +469,7 @@ stillState = frame : app.DesignApp {
   top: 4950px,
   width: 360px,
   height: 740px,
-  props: {path: "/", scenario: "hauling", date: "2026-12-16T11:00:00Z", motion: "lively", look: "tv-cart", reducedMotion: .true}
+  props: {path: "/", scenario: "sc-103", date: "2026-12-16T11:00:00Z", motion: "lively", look: "tv-cart", reducedMotion: .true}
 }
 
 darkLabel = frame {
