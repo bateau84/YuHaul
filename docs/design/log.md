@@ -3,8 +3,12 @@ type: Log
 title: Design documentation change log
 description: Records maintenance of the accepted human-facing design documentation.
 tags: [design, documentation, change-log]
-timestamp: 2026-12-25T00:00:00Z
+timestamp: 2026-12-28T00:00:00Z
 ---
+
+## 2026-12-28
+
+- [Depot Board §9.1](design-spec/depot-board-redesign.md#91-board-) now checks the links themselves, reflow with doubled text and the offline icon. If loading deliveries fails, the status wraps to preserve a usable route link. Full wording returns above 480 px while compact table spacing continues through 640 px. The [browser qualification](../../DESIGN.md#board-qualification) covers both transitions. The separate reference fold still requires 4 px clearance.
 
 ## 2026-12-25
 

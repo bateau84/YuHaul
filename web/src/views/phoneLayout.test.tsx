@@ -26,7 +26,8 @@ describe('phone Yu stage (§7)', () => {
   })
 })
 
-describe('board reflow at 480 px and below (§11.10)', () => {
+describe('compact board reflow (§11.10)', () => {
+  const compact = block(read('views/board.css'), '@media (max-width: 640px)')
   const narrow = block(read('views/board.css'), '@media (max-width: 480px)')
 
   it('never removes the Status header from the accessibility tree', () => {
@@ -34,15 +35,14 @@ describe('board reflow at 480 px and below (§11.10)', () => {
     // the row (the "No entry →" link, the long countdown), §9.1 "The phone fold".
     const hiding = [...narrow.matchAll(/([^{}]+)\{([^{}]*display:\s*none[^{}]*)\}/g)].map((m) => m[1].trim())
     expect(hiding).toEqual(['.board-narrow-none', '.postcards__info .postcards__counter'])
+    expect(compact).not.toMatch(/display:\s*none|visibility:\s*hidden/)
     expect(narrow).not.toMatch(/visibility:\s*hidden/)
   })
 
-  it('keeps each row on one line: route, then count and status (decision by General 2026-12-10)', () => {
-    expect(narrow).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto/)
-    // No board cell takes a line of its own.
-    const boardRules = [...narrow.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].includes('ui-board'))
-    expect(boardRules.length).toBeGreaterThan(0)
-    for (const m of boardRules) expect(m[2], m[1].trim()).not.toMatch(/grid-column:\s*1 \/ -1/)
+  it('keeps one line when it fits and gives the route its own line at large text sizes', () => {
+    expect(compact).toMatch(/grid-template-columns:\s*minmax\(7rem, 1fr\) auto auto/)
+    const enlarged = block(compact, '@container departures (width < 17rem)')
+    expect(enlarged).toMatch(/\.ui-board__row th\s*\{[^}]*grid-column:\s*1 \/ -1/)
   })
 
   it('keeps table semantics with explicit roles, which a grid display cannot remove', () => {
