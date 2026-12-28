@@ -4,7 +4,7 @@ title: Depot Board Redesign — Experience Design
 description: "Accepted visual and navigation redesign of the YuHaul admin interface: a moving-company world built around a departures board and an animated mascot, Yu, whose mood shows real system state, whose outfit follows the calendar and whose sky follows the time of day. Presentation, navigation and vocabulary only; behavior defined in the admin interface design is unchanged."
 tags: [design-spec, web-ui, redesign, visual-design, mascot, accessibility, motion]
 status: accepted
-timestamp: 2026-12-25T00:00:00Z
+timestamp: 2026-12-28T00:00:00Z
 authorities:
   - docs/design/design-spec/yuhaul-admin-ui-design.md
   - docs/requirements/requirements/br-029-responsive-administration-interface.md
@@ -25,6 +25,14 @@ relationships:
     - docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md
     - docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md
     - docs/design/scenarios/sc-014-why-did-the-quota-run-out-on-tuesday.md
+external_refs:
+  - relation: implemented_by
+    path: web/src/views/board.css
+  - relation: implemented_by
+    path: web/src/components/FetchErrorRegion.tsx
+    symbol: FetchErrorRegion
+  - relation: verified_by
+    path: web/test/board-layout/check.mjs
 ---
 
 # Depot Board Redesign — Experience Design
@@ -421,15 +429,17 @@ The first item in Just delivered is identified by its title. The card's picture 
 
 Each extra route row costs one line, and the fold moves by that much; a board with more routes is expected to scroll.
 
-**Layout at 480 px and narrower.** These rules always apply at those widths; they are not fallbacks.
-1. **One line per board row** (§11 item 10), **28 px high**: one text line with 5 px above and below it. That is still at least 24 px of target. A focused row shows the §10.2 `focus-on-dark` ring **inside** the row, on its edge, so focus changes neither the layout nor the fold. Compact status words:
+**Row targets and reflow at every width.** Each route and queue link itself must accept a tap over at least 24 × 24 CSS px, including on desktop. Check the hit area at its top and bottom. Empty cell padding does not count. At enlarged text sizes the route can occupy a line above its count and status. Allow the haul timestamp and long labels to wrap. Keep each line legible and clear of neighbouring cells. An offline warning keeps its 16 × 16 px icon while the message wraps.
+
+**Layout at 480 px and narrower.** The measurements below use normal text size. At 200% text size, keep all information and allow more height (§11 item 10).
+1. **One line per board row** (§11 item 10), **28 px high** including 5 px above and below the text. The link includes that vertical padding. A focused row shows the §10.2 `focus-on-dark` ring **inside** the row, on its edge, so focus changes neither the layout nor the fold. Compact status words:
    - "● ON TIME", "○ QUIET", "▲ {d} DAYS" and "▲ 30+ DAYS", whose words "NOTHING IN" are visually hidden but read;
    - "PARKED";
    - the last-stop tag reads "LAST" (accessible text "last stop");
    - At 480 px and narrower the Board link reads **Holding bay**. Keep **Holding bay (deferred)** as its accessible name at every width and as the visible label above 480 px. Leave the count and localised reset time intact. Preserve wrapping when enlarged text needs more space.
    - the queue rows keep "◷ NEXT HAUL", "◷ AFTER {time}", "● CLEAR" and "▲ NEEDS YOU". Turned away / No entry hides its secondary "No entry →" link when present; the row link names its destination and both counts.
 
-   **Holding bay check (2026-12-25).** With quota exhausted, check both looks at 320, 360, 375, 390 and 480 px with 12- and 24-hour clocks. Expect 28 px of content plus the 2 px separator, no overlap or horizontal scroll, and a link named "Holding bay (deferred)" opening the deferred tab. Above 480 px the suffix is visible. Repeat the 360 × 740 fold check separately with the reference state above.
+   **Holding bay check (2026-12-25).** With quota exhausted, check both looks at 320, 360, 375, 390 and 480 px with 12- and 24-hour clocks. Expect 28 px of content plus the 2 px separator, no overlap or horizontal scroll, and a link named "Holding bay (deferred)" opening the deferred tab. Above 480 px the suffix is visible. The table stays compact through 640 px so restoring the full wording at 481 px does not also expand every row. At 481 and 640 px check that the full name, count and reset time still share one line. At 641 px check the wider table, its visible headings and its link targets. Repeat the 360 × 740 fold check separately with the reference state above.
 
    A route name longer than the space left wraps (it is never cut off). The reference names fit on one line.
 2. **The board header** drops its visible "Departures · " prefix; the visually hidden caption still names the board.
@@ -463,7 +473,7 @@ Each extra route row costs one line, and the fold moves by that much; a board wi
 | No zone | 6 px below the bar | ≥ 28 px | 21 px (the measured gap between the counter and the first title line) | ≥ 43 px above |
 | Named zone (12-hour clock, line wraps) | 24 px below the bar | ≥ 28 px | 21 px | ≥ 25 px above |
 
-Both clear the pass condition (≥ 4 px above) by at least 21 px. The stage, the heading and the margins are unchanged. Not used: a shorter clock format (it would break the locale format used everywhere else and still not stop the zone line wrapping) and tighter margins.
+The last column estimates the available space. The acceptance threshold is 4 px. Chromium measured 37.0 px without a zone and 19.9 px with a named zone in the December 28 check, across both looks and both dates. Keep local clock formatting and the existing margins.
 
 **Check:**
 - **Pass condition:** in the reference state, at 360 × 740, the bottom of the first title line is at least 4 px above the bottom bar's top edge, except while the full Santa scene is active on December 24–25 (§6.4). For that exception, record the displacement and verify the full scene, content and controls remain visible or reachable by scrolling; do not assert a fixed displacement.
@@ -1074,7 +1084,7 @@ These are HTML fragments made for the design companion. Opened directly they ren
 7. **Keyboard (2.1.1, 2.4.3, 2.4.7):** every action is reachable by Tab. Route reordering has buttons. Focus order follows the reading order in §9.1. The focus indicator is the §10.2 `focus` outline on light surfaces and `focus-on-dark` on the board surfaces. The Yu stage's only focusable elements are its reply buttons, Pause animation and, on phones, the mood label when it links to a fix (§7).
 8. **Focus not obscured (2.4.11):** the phone bottom bar and Yu stage never cover the focused element. The Yu stage is not sticky. Below 1024 px the layout reserves the bar's height under the scroll area, so no content can scroll beneath the bar.
 9. **Target size (2.5.8):** buttons, chips and nav items are ≥ 24 × 24 CSS px. Primary actions are ≥ 44 px tall on a phone.
-10. **Reflow (1.4.10):** usable at 320 px wide with no horizontal scroll. At 480 px and below each board row is one compact line: the route, then its count and its compact status (§9.1 “The phone fold (US-101)”), so that at 360 × 740 everything US-101 names is above the bottom bar. A route name too long for the line wraps rather than being cut off. The caption is visually hidden there because the board header already names the haul. The column headers stay in the accessibility tree (visually hidden), and the board's table elements carry explicit ARIA roles so the layout change cannot remove table semantics.
+10. **Reflow (1.4.10)** requires a usable Board at 320 px without horizontal scrolling. Through 640 px the compact grid keeps route, count and status together where they fit. At 480 px and below use the shorter wording (§9.1 “The phone fold (US-101)”). At 360 × 740 with normal text, everything US-101 names must be above the bottom bar. Double the root font from 16 to 32 px at the same width and verify the route, Holding bay, count, status and haul time can wrap without clipping or overlap. Scrolling vertically is expected. The compact grid visually hides the caption and column headings while keeping both accessible. Explicit table roles preserve the relationships.
 11. **Status messages (4.1.3):** unchanged from the admin interface design. Yu's bubbles are not live regions.
 12. **Ill (2026-12-11):** "Yu · ill" and the Ill bubbles are text; the face, tint and thermometer are inside the `aria-hidden` drawing and carry no meaning of their own (1.1.1, 1.4.1). The paler body and green face are decorative: no text sits on them, and the face features stay `ink` on the pale face (about 15:1). The bubbles keep the §10.2 bubble colours. [Read why] and [Open haul {id}] are links with visible text and ≥ 24 × 24 px targets (2.5.8); [Read why] moves focus to the "Haul failed" heading (2.4.3). *Check:* on a failed haul a screen reader reads "Yu · ill", "Haul 109 failed while discovering new videos.", "I couldn't tell what went wrong." and "Read why", and nothing for the drawing; with reduced motion Yu has no running animation.
 13. **Next haul (2026-12-11):** the Board's "Next haul …" line and Yu's Ready bubble are text and name the zone whenever it differs from the schedule zone, so the time is never heard or seen without it (1.3.1). The line is a link with its text as name and a target ≥ 24 px tall (2.4.4, 2.5.8). It is not a live region; a re-read that changes it is not announced. *Check:* in a browser set to America/New_York with the schedule in Europe/Oslo, a screen reader reads "Next haul tomorrow at 00:00 · America/New_York time, link" (at 480 px and narrower, "· New York time", §9.1 “The phone fold (US-101)”); with scheduling off, "Scheduling is off, link"; with the zone failing, "▲ Scheduled hauls stopped: the time zone can't be loaded, link", and following it puts focus on the Settings warning block.

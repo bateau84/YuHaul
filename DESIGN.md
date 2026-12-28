@@ -4,7 +4,7 @@ title: YuHaul design — visual identity, principles and design authority
 description: "YuHaul's visual identity and design principles, which representation owns each design concern (OKF documents, CSS tokens, React, Elyx, browser validation), and how to inspect and propose interface changes through the Elyx design project without maintaining a second implementation."
 tags: [design-spec, visual-design, design-system, design-authority, elyx, web-ui]
 status: accepted
-timestamp: 2026-12-25T00:00:00Z
+timestamp: 2026-12-28T00:00:00Z
 relationships:
   derived-from:
     - docs/design/design-spec/yuhaul-admin-ui-design.md
@@ -35,6 +35,8 @@ external_refs:
     path: web/src/lib/schedule.test.ts
   - relation: verified_by
     path: web/src/views/OverviewBoard.test.tsx
+  - relation: verified_by
+    path: web/test/board-layout/check.mjs
 ---
 
 # YuHaul design
@@ -158,7 +160,8 @@ From `web/`, run `npm test -- src/elyx src/views/OverviewBoard.test.tsx src/lib/
 - Move `outOfFuelPhone` to 18 Nov at 08:40 UTC in a disposable copy. The 21-minute haul must have completed since 08:00. Verify 0 units remaining, Yu asleep, 12 deferred until 08:00 tomorrow and the full Holding bay link name. From 08:00 up to 08:21 UTC the ordinary out-of-fuel fixture rejects the clock before changing browser state. Its completed haul cannot fit yet. SC-101 retains its separate 09:00 reset and 14-day warning.
 - Inspect `nightState` with the Elyx CLI. At 22:30 both Yu and the Board must name tomorrow’s 17:00 haul. Watch for the application error screen even on exit 0. Day comparison uses UTC ISO keys or named-zone calendar fields because the host’s formatted date may use slashes. Quota resets at the next 08:00 UTC (09:00 in SC-101). Only listed runs in that quota day contribute to spending.
 - Confirm Stop for the running hauls 158 and 43 in the browser. Scroll the phone if necessary. The saved, stuck haul has no Stop. SC-103 also needs a separate reduced-motion and screen-reader check.
-- For the exhausted-quota phone state, repeat the [compact row and reference fold checks](docs/design/design-spec/depot-board-redesign.md#91-board-). Keep “Holding bay (deferred)” as the accessible link name at every width.
+- From `web/` after `npm ci`, run `npm run test:board-layout`. Set `CHROME_BIN` if the Chromium executable is outside `/usr/bin/google-chrome`. The [browser check](web/test/board-layout/check.mjs) mounts the exhausted-quota and offline states with the app stylesheet. It probes actual link targets, text bounds with normal and doubled root font sizes, the full accessible name of “Holding bay (deferred)”, the 480/481 and 640/641 px transitions and the 16 px warning icon. A passing Elyx image cannot establish these properties.
+- Repeat the [US-101 reference fold](docs/design/design-spec/depot-board-redesign.md#91-board-) separately with 100 deliveries and both zone cases. The browser regression uses the ordinary three-delivery example. Also check real browser zoom, device text settings and a screen reader separately.
 
 **Not represented on the Board sheet.** These Board states exist in the product but are not drawn: the results of Haul Now and Test drive (interactive; check them in a browser), and the sections' own loading and failure lines ("Loading routes…", "Route status unavailable", §9.1). Add them as `DesignApp` scenarios when they are needed.
 

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  <body>
+    <div id="root"></div>
+    <script type="module">
+      import { createElement } from 'react'
+      import { createRoot } from 'react-dom/client'
+      import '../../src/index.css'
+      import { DesignApp } from '../../src/elyx/DesignApp'
+
+      // App, production styles and deterministic data. Never import Elyx's renderer CSS.
+      const params = new URLSearchParams(location.search)
+      createRoot(document.getElementById('root')).render(createElement(DesignApp, {
+        scenario: params.get('scenario') || 'out-of-fuel',
+        look: params.get('look') || 'tv-cart',
+        motion: 'still',
+      }))
+    </script>
+  </body>
+</html>

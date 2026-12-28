@@ -774,7 +774,7 @@ function DeparturesBoard({ overview, haul, extras, outfit, now, motion }: {
         {run && (
           <BoardRow
             cells={[
-              <Link key="name" className="board-outcomes-link"
+              <Link key="name"
                 to={`/runs/${run.id}?outcome=${rejectedFirst ? 'rejected' : 'excluded'}`}
                 aria-label={`Turned away / No entry, ${run.videos_rejected} turned away, ${run.videos_excluded} no entry, open ${rejectedFirst ? 'Turned away' : 'No entry'}`}
               >Turned away / No entry</Link>,

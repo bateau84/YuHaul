@@ -438,6 +438,7 @@ describe('Departures board', () => {
 // width switch is CSS, so these check the markup the CSS acts on and the rules.
 describe('Phone fold layout (≤ 480 px)', () => {
   const css = readFileSync(join(process.cwd(), 'src/views/board.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+  const compact = css.split('@media (max-width: 640px) {')[1].split('\n}\n')[0]
   const narrow = css.split('@media (max-width: 480px) {')[1].split('\n}\n')[0]
   const rule = (block: string, sel: string) => [...block.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(',').map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(';')
 
@@ -548,15 +549,16 @@ describe('Phone fold layout (≤ 480 px)', () => {
   })
 
   it('CSS at ≤ 480 px: compact words, one line per row, no seasonal height, tight spacing', () => {
-    expect(rule(narrow, '.board-outcomes-link')).toMatch(/min-height:\s*24px/)
+    expect(rule(css, '.board-wrap .ui-board__row th a')).toMatch(/min-height:\s*24px/)
+    expect(rule(css, '.board-why')).toMatch(/min-height:\s*24px/)
     // Visually hidden but read; or not shown at all.
     expect(rule(narrow, '.board-narrow-sr')).toMatch(/clip-path:\s*inset\(50%\)/)
     expect(rule(narrow, '.board-narrow-none')).toMatch(/display:\s*none/)
     expect(rule(css, '.board-wide-none')).toMatch(/display:\s*none/)
     expect(rule(narrow, '.board-wide-none')).toMatch(/display:\s*inline/)
-    // One line per row: route, count and status in one grid row; counts and statuses never wrap.
-    expect(rule(narrow, '.board-wrap .ui-board__row')).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto/)
-    expect(rule(narrow, '.board-wrap .ui-board__row td')).toMatch(/white-space:\s*nowrap/)
+    // Route, count and status share one line when they fit. Allow enlarged text to wrap.
+    expect(rule(compact, '.board-wrap .ui-board__row')).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto/)
+    expect(rule(compact, '.board-wrap .ui-board__row td')).toMatch(/overflow-wrap:\s*anywhere/)
     // The header is one line, the countdown at its right end.
     expect(rule(narrow, '.board-wrap .ui-board__header')).toMatch(/flex-wrap:\s*nowrap/)
     expect(rule(narrow, '.board-countdown--narrow')).toMatch(/margin-left:\s*auto/)
@@ -570,8 +572,8 @@ describe('Phone fold layout (≤ 480 px)', () => {
     expect(rule(narrow, '.board-delivered')).toMatch(/padding:\s*10px 12px 12px/)
     expect(rule(narrow, '.board-delivered .source-row')).toMatch(/row-gap:\s*0/)
     // Rule 1: 28 px rows, one 18 px text line with 5 px above and below.
-    expect(rule(narrow, '.board-wrap .ui-board__row th')).toMatch(/padding:\s*5px 6px/)
-    expect(rule(narrow, '.board-wrap .ui-board__row th')).toMatch(/line-height:\s*18px/)
+    expect(rule(compact, '.board-wrap .ui-board__row th')).toMatch(/padding:\s*5px 6px/)
+    expect(rule(compact, '.board-wrap .ui-board__row th')).toMatch(/line-height:\s*1\.125rem/)
     // Rule 7: one counter per width; at ≤ 480 px it sits on the label's line, left.
     expect(rule(narrow, '.postcards__info .postcards__counter')).toMatch(/display:\s*none/)
     expect(rule(css, '.postcards__counter--phone')).toMatch(/display:\s*none/)

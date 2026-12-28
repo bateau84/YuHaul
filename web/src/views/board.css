@@ -3,6 +3,13 @@
   position: relative;
 }
 
+.board-wrap .ui-board__row th a {
+  display: block;
+  min-height: 24px;
+  margin-block: -2px;
+  padding-block: 2px;
+}
+
 .board-wrap .ui-board__row a {
   text-decoration: none;
 }
@@ -42,6 +49,8 @@
 }
 
 .board-why {
+  display: inline-block;
+  min-height: 24px;
   font-weight: 600;
 }
 
@@ -249,14 +258,14 @@
 .board-quota__fill--empty { background: var(--ink-faint); }
 .board-quota__numbers { font-weight: 600; font-variant-numeric: tabular-nums; }
 
-/* Reflow (§11.10): one compact line per row at narrow widths (route, then
-   count and status), so a phone sees the whole board and the first delivered
-   video after it. The column headers stay in the accessibility tree (visually
-   hidden), and the explicit ARIA roles keep it a table under the grid display. */
-@media (max-width: 480px) {
+/* Keep the compact table geometry past the 480 px wording change. Switching
+   both at once squeezed the columns and pushed the postcard off the screen. */
+@media (max-width: 640px) {
+  .board-wrap .ui-board__table { container: departures / inline-size; }
   .board-wrap .ui-board__table,
   .board-wrap .ui-board__table thead,
   .board-wrap .ui-board__table tbody { display: block; }
+  .board-wrap .ui-board__caption,
   .board-wrap .ui-board__table thead tr {
     position: absolute;
     width: 1px;
@@ -271,26 +280,38 @@
     align-items: center;
     margin-bottom: 3px;
     font-size: 0.8125rem;
-  }
-  .board-wrap .ui-board__row {
     background: var(--board-cell);
     border-radius: 4px;
   }
-  /* Rule 1: 28 px rows, one 18 px line with 5 px above and below; the focus
-     ring is drawn inside the row (index.css, focus-on-dark). */
+  /* One 18 px line at normal size. Include the padding in the link's hit
+     area, keeping the row at 28 px plus any separator (§9.1). */
   .board-wrap .ui-board__row th,
-  .board-wrap .ui-board__row td { padding: 5px 6px; line-height: 18px; background: transparent; border-top: 0; }
-  .board-outcomes-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 24px;
-    margin-block: -3px;
-    vertical-align: top;
+  .board-wrap .ui-board__row td {
+    padding: 5px 6px;
+    line-height: 1.125rem;
+    background: transparent;
+    border-top: 0;
+    overflow-wrap: anywhere;
   }
+  .board-wrap .ui-board__row th a { margin-block: -5px; padding-block: 5px; }
+  .board-wrap .ui-board__row td { text-align: right; }
+  .board-wrap .ui-board__row td:nth-child(3) { font-size: 0.6875rem; }
+  .board-wrap .board-tag { font-size: 0.625rem; }
+  .board-why { margin-block: -3px; vertical-align: top; }
   .board-wrap .ui-board__row--separator { border-top: 2px dashed var(--board-muted); margin-top: 6px; }
-  /* The header is one line: the haul, and the compact countdown at its right end. */
+  /* Enlarged text can exhaust the name column even at the same viewport.
+     Compare the available width to the user's type, rather than the device. */
+  @container departures (width < 17rem) {
+    .board-wrap .ui-board__row { grid-template-columns: auto minmax(0, 1fr); }
+    .board-wrap .ui-board__row th { grid-column: 1 / -1; }
+    .board-wrap .ui-board__row td:nth-child(2) { text-align: left; }
+  }
+}
+
+@media (max-width: 480px) {
+  /* Keep the haul and countdown together. When enlarged, let the haul wrap. */
   .board-wrap .ui-board__header { font-size: 0.75rem; margin-bottom: 4px; flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
-  .board-header-haul { flex-shrink: 0; }
+  .board-header-haul { flex-shrink: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   .board-wrap .ui-board { padding: 8px; margin-bottom: 8px; }
   .board-countdown--narrow { margin-left: auto; flex-shrink: 0; }
   /* Compact words: left-out words stay readable (visually hidden), others go. */
@@ -313,15 +334,6 @@
     box-shadow: inset 0 3px 0 #fbfdff, 0 -2px 0 #e6eef7;
     background-position: 0 -2px, 18px -2px;
   }
-  /* The header already names the haul; the caption stays for screen readers. */
-  .board-wrap .ui-board__caption {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   .board-delivered { padding: 10px 12px 12px; }
   .board-delivered .ui-panel__title { margin-bottom: 8px; }
   /* The source label's line follows the heading with no extra gap (US-101 fold). */
@@ -333,9 +345,6 @@
   .postcards__counter--phone { display: block; margin: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .board-delivered .source-row .source-label { grid-column: 2; margin-left: auto; }
   .postcards__info .postcards__counter { display: none; }
-  .board-wrap .ui-board__row td { text-align: right; white-space: nowrap; }
-  .board-wrap .ui-board__row td:nth-child(3) { font-size: 0.6875rem; }
-  .board-wrap .board-tag { font-size: 0.625rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
