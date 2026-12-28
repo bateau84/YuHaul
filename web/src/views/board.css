@@ -276,7 +276,9 @@
   }
   .board-wrap .ui-board__row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    /* "Unknown" and "Route status unavailable" must wrap before they
+       squeeze the route link below its tap target. */
+    grid-template-columns: minmax(7rem, 1fr) auto auto;
     align-items: center;
     margin-bottom: 3px;
     font-size: 0.8125rem;

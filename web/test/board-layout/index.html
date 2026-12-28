@@ -4,18 +4,33 @@
   <body>
     <div id="root"></div>
     <script type="module">
-      import { createElement } from 'react'
+      import { createElement, useLayoutEffect } from 'react'
       import { createRoot } from 'react-dom/client'
       import '../../src/index.css'
       import { DesignApp } from '../../src/elyx/DesignApp'
 
       // App, production styles and deterministic data. Never import Elyx's renderer CSS.
       const params = new URLSearchParams(location.search)
-      createRoot(document.getElementById('root')).render(createElement(DesignApp, {
-        scenario: params.get('scenario') || 'out-of-fuel',
-        look: params.get('look') || 'tv-cart',
-        motion: 'still',
-      }))
+      function BoardFixture() {
+        // DesignApp installs the fixture fetch during render. Fail only the
+        // delivered-video request before the Board's effects read it.
+        useLayoutEffect(() => {
+          if (!params.has('fail-deliveries')) return
+          const saved = window.fetch
+          window.fetch = async (input, init) => {
+            const url = new URL(input instanceof Request ? input.url : input, location.href)
+            if (/^\/api\/runs\/\d+\/videos$/.test(url.pathname)) throw new Error('Deliveries unavailable')
+            return saved(input, init)
+          }
+          return () => { window.fetch = saved }
+        }, [])
+        return createElement(DesignApp, {
+          scenario: params.get('scenario') || 'out-of-fuel',
+          look: params.get('look') || 'tv-cart',
+          motion: 'still',
+        })
+      }
+      createRoot(document.getElementById('root')).render(createElement(BoardFixture))
     </script>
   </body>
 </html>

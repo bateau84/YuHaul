@@ -46,12 +46,15 @@ function measure() {
   if (innerWidth <= 640 && getComputedStyle(document.documentElement).fontSize === '16px') {
     check(holding.closest('tr').getBoundingClientRect().height === 30, 'expected 28 px + 2 px separator')
   }
+  return [...new Set(failures)]
+}
+
+function titleClearance() {
   const scroller = document.querySelector('.main-scroll')
   scroller.scrollTop = 0
   const title = document.createRange()
   title.selectNodeContents(document.querySelector('.postcards__title'))
-  const clearance = document.querySelector('.bottom-nav').getBoundingClientRect().top - title.getClientRects()[0].bottom
-  return { failures: [...new Set(failures)], clearance }
+  return document.querySelector('.bottom-nav').getBoundingClientRect().top - title.getClientRects()[0].bottom
 }
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 0, proxy: {} }, logLevel: 'error' })
@@ -75,11 +78,25 @@ try {
           await page.setViewportSize({ width, height: 740 })
           await holding.waitFor({ timeout: 3000 })
           await status.waitFor({ state: 'attached', timeout: 3000 })
-          const { failures, clearance } = await page.evaluate(measure)
-          if (size === 16 && [360, 480, 481, 640].includes(width) && clearance < 4) {
-            failures.push(`first title line clears the bottom bar by ${clearance}px`)
+          const failures = await page.evaluate(measure)
+          if (size === 16 && [360, 480, 481, 640].includes(width)) {
+            const clearance = await page.evaluate(titleClearance)
+            if (clearance < 4) failures.push(`first title line clears the bottom bar by ${clearance}px`)
           }
           if (failures.length) errors.push(`${locale} ${look} ${width}px font ${size}px: ${failures.join(', ')}`)
+        }
+      }
+      // A failed delivery request replaces a number and a short status
+      // with two long strings. The route link must still be usable.
+      await page.goto(url + '?fail-deliveries&look=' + look)
+      const route = page.getByRole('row', { name: /New Discoveries Unknown Route status unavailable/ })
+      await route.waitFor({ timeout: 3000 })
+      for (const size of [16, 32]) {
+        await page.evaluate(px => { document.documentElement.style.fontSize = px + 'px' }, size)
+        for (const width of [320, 332, 360, 481]) {
+          await page.setViewportSize({ width, height: 740 })
+          const failures = await page.evaluate(measure)
+          if (failures.length) errors.push(`${locale} ${look} missing deliveries ${width}px font ${size}px: ${failures.join(', ')}`)
         }
       }
     }

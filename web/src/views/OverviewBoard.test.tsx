@@ -557,7 +557,7 @@ describe('Phone fold layout (≤ 480 px)', () => {
     expect(rule(css, '.board-wide-none')).toMatch(/display:\s*none/)
     expect(rule(narrow, '.board-wide-none')).toMatch(/display:\s*inline/)
     // Route, count and status share one line when they fit. Allow enlarged text to wrap.
-    expect(rule(compact, '.board-wrap .ui-board__row')).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto/)
+    expect(rule(compact, '.board-wrap .ui-board__row')).toMatch(/grid-template-columns:\s*minmax\(7rem, 1fr\) auto auto/)
     expect(rule(compact, '.board-wrap .ui-board__row td')).toMatch(/overflow-wrap:\s*anywhere/)
     // The header is one line, the countdown at its right end.
     expect(rule(narrow, '.board-wrap .ui-board__header')).toMatch(/flex-wrap:\s*nowrap/)

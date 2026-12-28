@@ -40,7 +40,7 @@ describe('compact board reflow (§11.10)', () => {
   })
 
   it('keeps one line when it fits and gives the route its own line at large text sizes', () => {
-    expect(compact).toMatch(/grid-template-columns:\s*minmax\(0, 1fr\) auto auto/)
+    expect(compact).toMatch(/grid-template-columns:\s*minmax\(7rem, 1fr\) auto auto/)
     const enlarged = block(compact, '@container departures (width < 17rem)')
     expect(enlarged).toMatch(/\.ui-board__row th\s*\{[^}]*grid-column:\s*1 \/ -1/)
   })
