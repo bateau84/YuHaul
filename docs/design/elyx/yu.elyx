@@ -227,7 +227,7 @@ export yuSheet = frame {
     layout: {stack: {direction: .column, item-gap: 6px}},
     children: [outfitsTitle, outfitsNote, outfitsItems],
     outfitsTitle = text {contents: "Calendar outfits", fill: nt.notes.note-title, font-style: "Bold", font-size: 18}
-    outfitsNote = text {max-width: 1500px, contents: "Design spec §6.4: the outfit follows the calendar while Seasonal outfits is on. Santa is a stage-only costume (Christmas Eve).", fill: nt.notes.note-text, font-size: 13}
+    outfitsNote = text {max-width: 1500px, contents: "Design spec §6.4: the outfit follows the calendar while Seasonal outfits is on. Santa is a stage-only costume on 24 and 25 December.", fill: nt.notes.note-text, font-size: 13}
     outfitsItems = frame {
       layout: {stack: {direction: .row, item-gap: 8px}},
       children: [outfitNewYear, outfitDeepWinter, outfitSpring, outfitEaster, outfitMay17, outfitSummer, outfitMidsummer, outfitAutumn, outfitHalloween, outfitChristmas, outfitLucia, outfitSanta],

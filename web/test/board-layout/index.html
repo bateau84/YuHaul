@@ -27,7 +27,8 @@
         return createElement(DesignApp, {
           scenario: params.get('scenario') || 'out-of-fuel',
           look: params.get('look') || 'tv-cart',
-          motion: 'still',
+          motion: params.get('motion') || 'still',
+          date: params.get('date') || undefined,
         })
       }
       createRoot(document.getElementById('root')).render(createElement(BoardFixture))

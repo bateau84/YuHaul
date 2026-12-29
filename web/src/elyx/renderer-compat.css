@@ -51,3 +51,9 @@
   .yu-stage .yu-stage__yu svg { height: 56.57px; }
   .yu-stage:not(.yu-stage--santa) > .yu-stage__talk { min-height: 80px; }
 }
+
+/* Elyx also misses the stretch on desktop, including side-by-side Santa.
+   yu.css sets a 140px stage minimum with 10px padding on each side vertically. */
+@media (min-width: 1024px) {
+  .yu-stage > .yu-stage__talk { min-height: 120px; }
+}

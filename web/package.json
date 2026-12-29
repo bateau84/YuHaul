@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "test": "vitest run",
     "test:board-layout": "node test/board-layout/check.mjs",
+    "test:elyx-pause": "node test/board-layout/elyx-pause.mjs",
     "test:santa-reins": "node test/santa-reins/check.mjs",
     "test:after-hours": "node test/after-hours/check.mjs",
     "lint": "oxlint && tsc --noEmit -p tsconfig.contract.json",
