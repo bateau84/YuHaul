@@ -5,24 +5,11 @@ import { afterEach, expect, it } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import type { Overview } from '../api/overview'
 import type { Run } from '../types'
-import { DesignApp, type DesignAppProps } from './DesignApp'
+import { DesignApp } from './DesignApp'
 import { restoreDesignRuntime } from './design-runtime'
 import { answer, type Scenario } from './fixtures'
+import { frames, root, sheet } from '../../test/board-layout/sheet'
 
-const root = resolve(import.meta.dirname, '../../..')
-const sheet = readFileSync(resolve(root, 'docs/design/elyx/board.elyx'), 'utf8')
-
-// The Board uses direct DesignApp frames with flat string/boolean props and metadata.
-// A new spelling (including indirect instances) needs its own qualification.
-function fields(body: string, key: string) {
-  const value = body.match(new RegExp(key + ':\\s*(\\{[^{}]*\\})'))?.[1]
-  if (!value) throw new Error('Missing ' + key)
-  return JSON.parse(value.replace(/([{,]\s*)(\w+):/g, '$1"$2":').replace(/:\s*\.(true|false)/g, ':$1'))
-}
-
-const frames = [...sheet.matchAll(/(?:^@with-context\(([^\n]+)\)\n)?^(\w+) = frame : app\.DesignApp \{([\s\S]*?)^\}/gm)].map(([, context, name, body]) => ({
-  name, context, meta: fields(body, 'meta'), props: fields(body, 'props') as DesignAppProps & { scenario: Scenario; date: string },
-}))
 const scenarios = {
   proudDesktop: 'proud', readyDesktop: 'ready', haulingDesktop: 'hauling', needsYouDesktop: 'needs-you',
   outOfFuelDesktop: 'out-of-fuel', illDesktop: 'ill', firstRunDesktop: 'first-run', offlineDesktop: 'offline',
@@ -32,10 +19,18 @@ const scenarios = {
   stillState: 'sc-103', darkState: 'proud',
 } satisfies Record<string, Scenario>
 
-const links: Record<string, string> = {
-  christmasMorningState: 'docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md',
-  stillState: 'docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md',
-  illDesktop: 'docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md',
+const clocks: Record<string, string> = {
+  christmasMorningState: '2026-12-09T08:40:00Z',
+  christmasEveState: '2026-12-24T15:30:00Z',
+  illDesktop: '2026-12-10T00:50:00Z',
+  nightState: '2026-11-18T22:30:00Z',
+  stillState: '2026-12-16T11:00:00Z',
+}
+
+const links: Partial<Record<Scenario, string>> = {
+  'sc-101': 'docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md',
+  'sc-103': 'docs/design/scenarios/sc-103-reduced-motion-and-screen-reader.md',
+  ill: 'docs/design/scenarios/sc-104-a-failed-haul-makes-yu-ill.md',
 }
 
 function checkRenderTargets(source: string) {
@@ -57,19 +52,37 @@ it('rejects an unexamined instance that inherits the illness link for a ready st
   expect(() => checkRenderTargets(sheet + '\n' + override)).toThrow()
 })
 
-it.each(frames)('$name links to the intended scenario and has coherent schedule and quota data', async ({ name, context, props, meta }) => {
+function checkScenarioLink(scenario: Scenario, linked?: string) {
+  expect(linked).toBe(links[scenario])
+  if (linked) expect(readFileSync(resolve(root, linked), 'utf8')).toContain('type: scenario')
+}
+
+it('rejects a resolved Ready state that still claims to illustrate SC-104, even at the same frame count', () => {
+  const ill = frames.find(f => f.name === 'illDesktop')!
+  expect(() => checkScenarioLink('ready', ill.meta.scenario)).toThrow()
+})
+
+it('keeps the Proud delivery note consistent with the haul it describes', async () => {
+  const { props } = frames.find(f => f.name === 'proudDesktop')!
+  const { last_run } = await answer(props.scenario, new Date(props.date), '/api/overview').json() as Overview
+  const note = sheet.match(/^  proudDesktopNote = text .*?contents: "([^"]+)"/m)?.[1]
+  expect(note).toContain(`delivered ${last_run!.videos_accepted} videos`)
+})
+
+it.each(frames)('$name links to the intended scenario and has coherent schedule and quota data', async ({ name, context, props, meta, width, height }) => {
+  const desktop = name.endsWith('Desktop')
+  expect([width, height]).toEqual(desktop ? [1280, 1600] : [360, 740])
+  expect(props.date).toBe(clocks[name] ?? '2026-11-18T11:00:00Z')
+  expect(props.motion).toBe(name === 'stillState' ? 'lively' : 'cozy')
+  expect(props.reducedMotion).toBe(name === 'stillState')
   expect(context).toBe(name === 'darkState' ? 'appearance = "dark"' : undefined)
   expect(props.path).toBe('/')
   expect(props.look).toBe(name === 'classicState' ? 'classic' : 'tv-cart')
-  expect(Boolean(props.fullPage)).toBe(name.endsWith('Desktop'))
+  expect(Boolean(props.fullPage)).toBe(desktop)
+  checkScenarioLink(props.scenario, meta.scenario)
   expect(props.scenario).toBe(scenarios[name as keyof typeof scenarios])
   expect(meta.code).toBe('web/src/views/Overview.tsx#Overview')
   expect(meta.spec).toBe('docs/design/design-spec/depot-board-redesign.md#91-board-')
-  expect(meta.scenario).toBe(links[name])
-  if (links[name]) expect(readFileSync(resolve(root, meta.scenario), 'utf8')).toContain('type: scenario')
-  if (name === 'christmasMorningState') expect(props.date).toBe('2026-12-09T08:40:00Z')
-  if (name === 'illDesktop') expect(props.date).toBe('2026-12-10T00:50:00Z')
-  if (name === 'nightState') expect(props.date).toBe('2026-11-18T22:30:00Z')
   const now = new Date(props.date)
   expect(Number.isFinite(now.getTime())).toBe(true)
   const response = answer(props.scenario, now, '/api/overview')

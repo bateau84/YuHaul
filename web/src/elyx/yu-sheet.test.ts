@@ -7,7 +7,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { moods } from '../yu/mood'
 import { yuLooks, yuProps } from '../yu/stageLayout'
-import { outfits } from '../yu/calendar'
+import { outfits, stageOutfitForDate } from '../yu/calendar'
 
 const sheet = readFileSync(resolve(import.meta.dirname, '../../../docs/design/elyx/yu.elyx'), 'utf8')
 const sections = ['moodsTv', 'moodsClassic', 'pageProps', 'outfits'] as const
@@ -54,4 +54,11 @@ describe('yu.elyx variant lists match the code', () => {
   it('shows every outfit and the Santa stage costume', () => {
     expect(sync('outfits', figures('outfits').map((f) => f.outfit), [...outfits, 'santa'])).toBe('in sync')
   })
+})
+
+it('describes both days of the Santa stage costume', () => {
+  const days = Array.from({ length: 31 }, (_, i) => i + 1)
+    .filter(day => stageOutfitForDate(new Date(2026, 11, day), true) === 'santa')
+  expect(days).toEqual([24, 25])
+  expect(sheet).toContain(`Santa is a stage-only costume on ${days.join(' and ')} December.`)
 })

@@ -4,7 +4,7 @@ title: YuHaul design — visual identity, principles and design authority
 description: "YuHaul's visual identity and design principles, which representation owns each design concern (OKF documents, CSS tokens, React, Elyx, browser validation), and how to inspect and propose interface changes through the Elyx design project without maintaining a second implementation."
 tags: [design-spec, visual-design, design-system, design-authority, elyx, web-ui]
 status: accepted
-timestamp: 2026-12-28T00:00:00Z
+timestamp: 2026-12-29T00:00:00Z
 relationships:
   derived-from:
     - docs/design/design-spec/yuhaul-admin-ui-design.md
@@ -31,6 +31,12 @@ external_refs:
     path: web/src/elyx/DesignApp.test.tsx
   - relation: verified_by
     path: web/src/elyx/board-sheet.test.tsx
+  - relation: verified_by
+    path: web/src/elyx/design-runtime.test.ts
+  - relation: verified_by
+    path: web/src/elyx/yu-sheet.test.ts
+  - relation: verified_by
+    path: web/test/board-layout/elyx-pause.mjs
   - relation: verified_by
     path: web/src/lib/schedule.test.ts
   - relation: verified_by
@@ -66,10 +72,25 @@ Change a concern where it is owned. Every other representation reads or renders 
 - `web/src/elyx/renderer-compat.css` approximates the night ground's `filter: brightness(0.75)` from `web/src/yu/yu.css` with a 25% dark overlay. Change both if the night ground's brightness changes; only Elyx renders are affected if they disagree.
 - `web/src/elyx/design-runtime.ts` writes Yu's preferences, the proud and confetti memories under the app's local-storage keys and clears the session's Pause; `DesignApp.test.tsx` observes each key through the app's own reading of it: the look and motion props (`yuhaul.yu-looks`), the Ready state after a proud render (`yuhaul.yu.proud-seen-run`), a Pause set with the app's own `setAnimationPaused` (`yuhaul.yu-paused`) and confetti on a second lively proud render (`yuhaul.yu.confetti-run`). Renaming any of the four in the app fails at least one of these tests. Restoring puts back each key's earlier value or absence and the globals present before the first install (`design-runtime.test.ts`).
 
-- Product CSS repeats some light-theme token values as literals: `--ink` `#2b1a05` on `.button--primary` and `.ui-button--primary` (`index.css`) and on `.postcard` (`views/board.css`); `--paper` `#fffaf2` on postcards and stamps; `--danger-text` `#b42318` on the danger button, the stamp and the postmark; `--board` `#1b1a17` on Yu's Pause button and its tip (`yu/yu.css`); `--board-cell` `#2c2a25` on the cover fallback; `--ink-muted` `#7a5523` on the postcard duration. Most are deliberately fixed across themes (postcards and text on orange stay the same in dark mode), but a change to the token does not reach them, and `contrast.test.ts` checks the literal `#2b1a05`, not its equality with `--ink`. `.postcard__duration` and `.postcard__postmark` also set the mono family as a literal `ui-monospace, monospace` instead of `var(--font-mono)`. Whether to name these as theme-invariant tokens is an open decision for the design owner.
 - [SC-101](docs/design/scenarios/sc-101-christmas-morning-out-of-quota.md) step 3 lists the board rows without "Turned away / No entry", which §9.1 added on 2026-12-12 after the scenario was written; the `sc-101` fixture and the Board show that row. This documentation drift is open for the design owner.
 
-No other copies of token values are known. The fixtures in `web/src/elyx/` are data, not visuals; they are typed with the app's own API types and `web/src/elyx/DesignApp.test.tsx` fails when they stop producing the intended states.
+**Matching literals in product CSS.** These colours match light-theme values. A token change does not reach these declarations, and matching white alone says little about design intent. Postcards and text on orange deliberately retain the same colours across themes.
+
+| Token | Literal | Where to check |
+|---|---|---|
+| `--ink` | `#2b1a05` | `.button--primary` and `.ui-button--primary` in `index.css`, `.postcard` in `views/board.css`. `contrast.test.ts` checks the literal independently. |
+| `--paper` | `#fffaf2` | Postcards and stamps |
+| `--danger-text` | `#b42318` | Danger button, stamp and postmark |
+| `--board` | `#1b1a17` | Pause button and tip in `yu/yu.css` |
+| `--board-cell` | `#2c2a25` | `.cover-art--fallback` in `views/board.css` and `.journey-thumb` in `views/journey.css` |
+| `--board-ok` | `#6ee7a0` | Green Board confetti |
+| `--ink-muted` | `#7a5523` | Postcard duration |
+| `--panel` | `#ffffff` | Danger button text, switch thumb, ambient seed and shooting star, Pause icon, ring and tip |
+| `--panel` | `#fff` | Default backgrounds of `.board-particle` in `views/board.css` and `.yu-particle` and `.yu-star` in `yu/yu.css` |
+
+The postcard picture uses `var(--board-cell, #2c2a25)`. It follows the token while defined and only uses the literal as a fallback. The duration and postmark set `ui-monospace, monospace` directly. Whether to name theme-invariant tokens remains a design-owner decision.
+
+Fixtures in `web/src/elyx/` use the app’s API types. `web/src/elyx/DesignApp.test.tsx` exercises the states they produce.
 
 ## Visual identity
 
@@ -143,7 +164,8 @@ Opening these files runs the app's code, in the Elyx app and the CLI. Only open 
 | Elyx 1.0.2 layout limits with a production workaround | Elyx 1.0.2 positions an absolutely placed element against its parent rather than the nearest positioned ancestor, drops a space text node before an element inside a link, and does not wrap flex rows. So the Yu stage's 152 px desktop margin sits on the talk column's two rows (keeping Pause in the stage corner), a board route's number and name are one text node, and on phones the Just delivered header is a two-column grid. Browsers render these pages as they rendered the earlier rules: the same layout, text and computed styles (checked on 23 Dec 2026: 44 pages at widths from 320 to 1280 px). The pixels are identical except for the route text: as one text node, a last-stop route's small "LAST" tag is antialiased slightly differently in Chrome 158 (about 34 pixels at 360 px and 70 at 1280 px, not visible). | Workaround in production code; keep the forms when editing these rules |
 | Renderer limits with a design-time workaround (`web/src/elyx/renderer-compat.css`) | The Yu stage's scene painted over Yu; the page background; the off-screen skip link; the Christmas countdown, which Elyx's width measurement would hide (whether it fits is for the browser to judge); the night ground's `filter: brightness()`, approximated by a dark overlay; the Christmas board's string of lights, which Elyx would paint as a solid yellow board, so **Elyx shows the Christmas board without its lights** | Workarounds; browsers already draw these correctly |
 | Phone layout in Elyx 1.0.2 | Without the design-only compatibility rules the bottom navigation bunches left, Yu keeps the SVG height attribute, and short bubbles put the mood and Pause too low. The explicit bottom bar width, proportional 56.57 px drawing height and 80 px minimum talk height approximate browser positions. Tall bubbles can still differ. | Verify the fold and controls in a browser. Keep these approximations out of production CSS. |
-| Silent drawing losses in Elyx 1.0.2 | SVG text disappears, including Yu’s sleep marks and question mark. Transformed groups can place the reindeer’s face outside the viewBox and clip the ill mood’s thermometer. Both Yu sheets and Board states need a browser check even when diagnostics are quiet. | Keep the original artwork. Review it in the browser. |
+| Desktop Yu stage in Elyx 1.0.2 | Elyx leaves the talk column at its content height. Without a correction, Pause and the mood label sit 38 px too low in Hauling and First run and 3 px too low in Needs you, Ill and Offline. At widths of 1024 px and up, the design-only stylesheet sets a 120 px minimum height on that column, including the side-by-side Santa layout. | Revisit [renderer-compat.css](web/src/elyx/renderer-compat.css) if the [stage](web/src/yu/yu.css) changes its 140 px minimum or 10 px vertical padding. Keep this rule out of production. |
+| Silent drawing losses in Elyx 1.0.2 | SVG text disappears, including Yu’s sleep marks and question mark. The reindeer’s face and legs can be cut off, as can the ill mood’s thermometer. The workshop toolbox can be displaced by about 7 px. Both Yu sheets and Board states need a browser check even when diagnostics are quiet. | Keep the original artwork. Review it in the browser. |
 | Unresolved renderer differences | Board column widths differ because Elyx shares table width by text length. Check the compact Holding bay row in a browser. "◷" is drawn as a box (missing glyph), and the desktop top bar's "⚙" as a colour emoji where browsers draw a plain text glyph. On phones the offline state's error message ("Failed to load overview. Check your connection and try again.") stays on one line and is cut off at the card's edge: Elyx does not narrow the message to the card, and gives no warning; browsers wrap it onto two lines. The postcard postmark is underlined, because Elyx carries the postcard link's underline into the absolutely placed stamp; browsers do not. The phone status "▲ 21 DAYS" loses its space ("▲21 DAYS"), the same space limit as above outside a link. The small "LAST" and "LAST STOP" tags sit raised above the text baseline. `elyx render` also warns about `clip`/`clip-path`, `transform-box`, `z-index` in flow and `@supports`, with no visible effect on these states. No browser-identical fix exists for these. | Known; trust the browser for table layout, wrapping, glyphs and text decoration |
 | Not editable without an adapter | Object props such as the sky (`SkyState`) or cover art (`Cover`) | The Board states show them through the design clock instead |
 
@@ -153,14 +175,17 @@ Opening these files runs the app's code, in the Elyx app and the CLI. Only open 
 
 ### Board qualification
 
-From `web/`, run `npm test -- src/elyx src/views/OverviewBoard.test.tsx src/lib/schedule.test.ts`. The sheet test reads the 21 direct DesignApp frames, checks the scenario and destination of each link against the expected state, and exercises the schedule and quota day. It mounts key states with their actual props. It understands this sheet’s flat props and metadata. An indirect or overridden instance needs an explicit resolved-state check before it can replace one of these frames.
+From `web/`, run `npm test -- src/elyx src/views/OverviewBoard.test.tsx src/lib/schedule.test.ts`. The sheet test reads the 21 direct DesignApp frames, checks viewport dimensions, date, motion, look and context for each, and matches the scenario links to the actual fixture. The Proud delivery count in the note must match the haul. These checks cover specific claims, not arbitrary prose. It mounts key states with their actual props. It understands this sheet’s flat props and metadata. An indirect or overridden instance needs an explicit resolved-state check before it can replace one of these frames.
 
 - In a disposable copy, change `readyDesktop` to scenario `raedy`, move `christmasMorningState` to July, or break the SC-104 path on `illDesktop`. Each change alone must fail its own case. An unknown scenario must also stop before installing browser shims. Only the deliberate Offline fixture should present the offline state.
+- Repeat with Christmas Eve in July, Still on the Proud desktop, a Proud note claiming seven deliveries or a 720 px Proud phone. Each must fail even when the inventory still contains 21 states. The Santa stage note on the Yu sheet covers 24 and 25 December.
 - Add a compact indirect frame such as `recovered = frame:illDesktop { props: {scenario: "ready"} }` in a disposable copy. The inventory must fail because the instance can inherit SC-104’s illness link. Changing the `app` import to a different module must also fail.
-- Move `outOfFuelPhone` to 18 Nov at 08:40 UTC in a disposable copy. The 21-minute haul must have completed since 08:00. Verify 0 units remaining, Yu asleep, 12 deferred until 08:00 tomorrow and the full Holding bay link name. From 08:00 up to 08:21 UTC the ordinary out-of-fuel fixture rejects the clock before changing browser state. Its completed haul cannot fit yet. SC-101 retains its separate 09:00 reset and 14-day warning.
+- Exercise the saved `outOfFuelPhone` props with a test clock of 18 Nov at 08:40 UTC, leaving the sheet at its documented 11:00. The 21-minute haul must have completed since 08:00. Verify 0 units remaining, Yu asleep, 12 deferred until 08:00 tomorrow and the full Holding bay link name. From 08:00 up to 08:21 UTC the ordinary out-of-fuel fixture rejects the clock before changing browser state. Its completed haul cannot fit yet. SC-101 retains its separate 09:00 reset and 14-day warning.
+- Check both direct fixture requests and runtime installation at the clock boundaries. Ill requires the failed haul to have finished at 00:41 UTC. Stuck requires a start at 09:00 UTC. SC-101 requires 06:02 UTC or later and strictly before its 09:00 UTC reset. Invalid times must fail before browser state changes. Check both the value and property descriptor of `matchMedia` after test cleanup.
 - Inspect `nightState` with the Elyx CLI. At 22:30 both Yu and the Board must name tomorrow’s 17:00 haul. Watch for the application error screen even on exit 0. Day comparison uses UTC ISO keys or named-zone calendar fields because the host’s formatted date may use slashes. Quota resets at the next 08:00 UTC (09:00 in SC-101). Only listed runs in that quota day contribute to spending.
 - Confirm Stop for the running hauls 158 and 43 in the browser. Scroll the phone if necessary. The saved, stuck haul has no Stop. SC-103 also needs a separate reduced-motion and screen-reader check.
 - From `web/` after `npm ci`, run `npm run test:board-layout`. Set `CHROME_BIN` if the Chromium executable is outside `/usr/bin/google-chrome`. The [browser check](web/test/board-layout/check.mjs) mounts the exhausted-quota and offline states with the app stylesheet. It also fails just the deliveries request to check that “Unknown” and “Route status unavailable” leave room for the route link. It probes actual link targets, text bounds with normal and doubled root font sizes, the full accessible name of “Holding bay (deferred)”, the 480/481 and 640/641 px transitions and the 16 px warning icon. A passing Elyx image cannot establish these properties.
+- From `web/`, run `npm run test:elyx-pause` with the npm Elyx launcher on PATH or in `ELYX_BIN` and the same `CHROME_BIN`. This [comparison](web/test/board-layout/elyx-pause.mjs) renders all eight desktop frames in Elyx and measures the browser with production styles. Pause starts 10 px below the stage top. The first solid pixels of Pause and the mood label should each be within 1 px of their respective browser offsets. Removing only the desktop rule must fail in the five named states. When revisiting the rule, compare all 13 phone-size renders before and after separately. Use identical CLI and font versions and inspect the output, including any warnings.
 - Repeat the [US-101 reference fold](docs/design/design-spec/depot-board-redesign.md#91-board-) separately with 100 deliveries and both zone cases. The browser regression uses the ordinary three-delivery example. Also check real browser zoom, device text settings and a screen reader separately.
 
 **Not represented on the Board sheet.** These Board states exist in the product but are not drawn: the results of Haul Now and Test drive (interactive; check them in a browser), and the sections' own loading and failure lines ("Loading routes…", "Route status unavailable", §9.1). Add them as `DesignApp` scenarios when they are needed.

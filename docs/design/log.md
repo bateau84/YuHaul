@@ -3,8 +3,13 @@ type: Log
 title: Design documentation change log
 description: Records maintenance of the accepted human-facing design documentation.
 tags: [design, documentation, change-log]
-timestamp: 2026-12-28T00:00:00Z
+timestamp: 2026-12-29T00:00:00Z
 ---
+
+## 2026-12-29
+
+- The [Elyx renderer notes](../../DESIGN.md#what-elyx-can-and-cannot-show) cover the design-only desktop talk height, reindeer clipping and displaced workshop toolbox. The [design authority](../../DESIGN.md) also records additional CSS literal matches. The Yu sheet names both Santa days.
+- [Board qualification](../../DESIGN.md#board-qualification) now compares Pause and mood positions in Elyx and Chromium. It checks saved sizes, clocks, motion, scenario links and the Proud delivery note, rejects impossible fixture times and checks test isolation for `matchMedia`. The shipped app is unchanged.
 
 ## 2026-12-28
 

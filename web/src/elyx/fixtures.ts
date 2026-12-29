@@ -140,12 +140,23 @@ function quotaDay(now: Date, resetHour = 8) {
 
 // A full completed haul must fit after the reset. Report impossible clocks
 // before installing browser shims as well as for direct fixture readers.
-export function exhaustedDayStart(now: Date): number {
+function checkExhaustedDay(now: Date) {
   const { start } = quotaDay(now)
   if (now.getTime() - start < haulMinutes * 60_000) {
     throw new Error(`out-of-fuel needs ${haulMinutes} minutes after the 08:00 UTC reset`)
   }
-  return start
+}
+
+// The clock can be edited independently of the fixed events in these examples.
+// Reject an impossible combination before installing shims or returning any API data.
+export function checkFixtureClock(scenario: Scenario, now: Date) {
+  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes()
+  if (scenario === 'out-of-fuel') checkExhaustedDay(now)
+  if (scenario === 'ill' && minutes < 41) throw new Error('ill needs the failure at 00:41 UTC')
+  if (scenario === 'stuck' && minutes < 9 * 60) throw new Error('stuck needs the 09:00 UTC haul to have started')
+  if (scenario === 'sc-101' && (minutes < 6 * 60 + 2 || minutes >= 9 * 60)) {
+    throw new Error('sc-101 needs the completed 06:02 haul before the 09:00 UTC reset')
+  }
 }
 
 // These fixtures have no off-haul spending and no haul straddles a reset.
@@ -183,6 +194,7 @@ type AccountStatus = Awaited<ReturnType<typeof getAccountStatus>>
 const connected: AccountStatus = { connected: true, authorization_state: 'usable', email: 'depot@example.com' }
 
 function depotData(scenario: Scenario, now: Date): DepotData {
+  checkFixtureClock(scenario, now)
   const completed = haul(now)
   const base: DepotData = { ...history(now, [completed]), account: connected, routes, rates: matchRates(now), delivered: deliveredVideos() }
   switch (scenario) {
@@ -211,7 +223,7 @@ function depotData(scenario: Scenario, now: Date): DepotData {
       return { ...base, ...history(now, [completed], { schedule_status: { state: 'zone_unavailable', enabled: true, next_run_at: null, zone: { source: 'saved', name: 'Europe/Oslo', utc_offset_seconds: null } } }) }
     case 'out-of-fuel': {
       const exhausted = { ...completed, videos_discovered: 16, videos_selected: 16, videos_deferred: 12, quota_cost: 10000 }
-      const start = exhaustedDayStart(now)
+      const { start } = quotaDay(now)
       if (Date.parse(exhausted.started_at) < start) {
         exhausted.started_at = new Date(start).toISOString()
         exhausted.completed_at = new Date(start + haulMinutes * 60_000).toISOString()
