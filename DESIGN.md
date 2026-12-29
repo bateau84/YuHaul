@@ -86,6 +86,7 @@ Change a concern where it is owned. Every other representation reads or renders 
 | `--board-ok` | `#6ee7a0` | Green Board confetti |
 | `--ink-muted` | `#7a5523` | Postcard duration |
 | `--panel` | `#ffffff` | Danger button text, switch thumb, ambient seed and shooting star, Pause icon, ring and tip |
+| `--panel` | `#fff` | Default backgrounds of `.board-particle` in `views/board.css` and `.yu-particle` and `.yu-star` in `yu/yu.css` |
 
 The postcard picture uses `var(--board-cell, #2c2a25)`. It follows the token while defined and only uses the literal as a fallback. The duration and postmark set `ui-monospace, monospace` directly. Whether to name theme-invariant tokens remains a design-owner decision.
 
