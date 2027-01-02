@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { QuotaDay, QuotaForecast } from '../api/analytics'
 import { buildQuotaInsights } from '../api/mock-quota'
+import { setYuPrefs } from '../yu/prefs'
 import {
   callsCovered, countText, dayButtonParts, notRecordedTotals,
   chosenDay, dayButtonName, dayInterval, didntSucceedText, failedLead, failedTotals, fitText, hourSummary, niceCeil,
@@ -151,6 +152,16 @@ describe('the day picker', () => {
       .toBe('8 Dec 09:00 to 9 Dec 09:00, your time')
     expect(resetScheduleLine(q.day)).toBe("YouTube's quota day starts at midnight Pacific Time.")
     expect(resetScheduleLine({ starts_at: '2026-12-10T23:00:00Z', reset_zone: 'Europe/Oslo' })).toBe("YouTube's quota day starts at 00:00 Europe/Oslo.")
+  })
+  it('keeps Pacific-midnight wording independent of the selected display format', () => {
+    setYuPrefs({ timeFormat: '12-hour' })
+    try {
+      expect(resetScheduleLine(q.day)).toBe("YouTube's quota day starts at midnight Pacific Time.")
+      expect(resetScheduleLine({ starts_at: '2026-12-10T23:00:00Z', reset_zone: 'Europe/Oslo' }))
+        .toBe("YouTube's quota day starts at 12:00 am Europe/Oslo.")
+    } finally {
+      setYuPrefs({ timeFormat: 'default' })
+    }
   })
 })
 

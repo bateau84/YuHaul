@@ -13,6 +13,7 @@ function chooseOutcome(group: string, value: string) {
   fireEvent.click(radio)
 }
 import type { Run, RunStatus, VideoFinalOutcome, VideoOutcome } from '../types'
+import { setYuPrefs } from '../yu/prefs'
 
 const mockGetRun = vi.fn()
 const mockGetRunVideos = vi.fn()
@@ -142,6 +143,14 @@ describe('RunDetailView outcome filter (BR-032 AC5)', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    setYuPrefs({ timeFormat: 'default' })
+  })
+
+  it('uses the selected 24-hour format for haul header timestamps', async () => {
+    setYuPrefs({ timeFormat: '24-hour' })
+    renderView()
+    const expected = new Date(runFixture.started_at).toLocaleString(undefined, { hourCycle: 'h23' })
+    expect(await screen.findByText(new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeInTheDocument()
   })
 
   it.each([undefined, 'future_mode'])('gates results when haul type is %s and retries context', async (runType) => {

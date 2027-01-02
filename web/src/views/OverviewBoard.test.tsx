@@ -8,6 +8,7 @@ import { zonePlace } from '../lib/schedule'
 import { ToastProvider } from '../components/ToastProvider'
 import type { Overview as OverviewData } from '../api/overview'
 import type { Route, RouteMatchRate, Run, VideoOutcome } from '../types'
+import { setYuPrefs } from '../yu/prefs'
 
 // The departures board, Just delivered and the account mood (design §9.1, §12).
 
@@ -92,7 +93,7 @@ function video(id: string, routeId: string, titled = true): VideoOutcome {
 }
 
 function setMotion(motion: 'still' | 'cozy' | 'lively', reduced = false) {
-  localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion, chattiness: 'brief' }))
+  setYuPrefs({ motion, chattiness: 'brief' })
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
     matches: reduced && query.includes('reduce'),
     media: query,
@@ -148,7 +149,7 @@ describe('Departures board', () => {
     if (state === 'pending') listRuns.mockReturnValue(new Promise(() => {}))
     else listRuns.mockRejectedValue(new Error('down'))
     setMotion('still')
-    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'still', chattiness: 'chatty' }))
+    setYuPrefs({ motion: 'still', chattiness: 'chatty' })
     renderBoard()
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
     if (state === 'failed') await screen.findByText('The latest production haul could not be read.')

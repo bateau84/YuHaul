@@ -1,4 +1,5 @@
 import { SourceLabel } from '../components/SourceAttribution'
+import { formatClock, formatDateTime } from '../yu/prefs'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useParams, Link, useNavigate, useLocation } from 'react-router-dom'
 import * as api from '../api/client'
@@ -206,7 +207,7 @@ const haulStatusTone: Partial<Record<RunStatus, ChipTone>> = { completed: 'ok', 
 function timeText(iso?: string): string | null {
   if (!iso) return null
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? null : formatDateTime(d)
 }
 
 function statusChipText(run: Run): string {
@@ -634,7 +635,7 @@ function RunDetailContent({ id }: { id?: string }) {
           {run.status === 'running' && run.videos_selected != null && <p style={{ margin: '8px 0 0' }}>Selected inputs: {run.videos_selected}</p>}
           {run.status === 'running' && run.videos_selected == null && run.current_phase !== 'discovery' && <p style={{ margin: '8px 0 0' }}>Selected inputs: Unknown. The selected input count was not captured or is not available.</p>}
           <p style={{ margin: '8px 0 0' }}>Videos with recorded route decisions: {run.videos_evaluated ?? 'Unavailable'}. Counts reflect saved evidence, not overall completion.</p>
-          <p style={{ margin: '8px 0 0' }}>Status checked at {statusCheckedAt?.toLocaleTimeString() ?? 'unknown'}.</p>
+          <p style={{ margin: '8px 0 0' }}>Status checked at {statusCheckedAt ? formatClock(statusCheckedAt, { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'unknown'}.</p>
           {canOfferStop(run) && <StopRunControl run={run} onOutcome={handleStopOutcome} />}
         </section>
       )}
@@ -650,7 +651,7 @@ function RunDetailContent({ id }: { id?: string }) {
             </h2>
             {run.completed_at && (
               <span style={{ color: 'var(--ink-faint)', fontSize: '0.875rem' }}>
-                {new Date(run.completed_at).toLocaleString()}
+                {formatDateTime(new Date(run.completed_at))}
               </span>
             )}
           </div>

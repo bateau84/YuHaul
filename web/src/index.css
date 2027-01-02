@@ -1280,6 +1280,10 @@ button.bottom-nav-link:focus-visible {
   outline-offset: -4px;
 }
 
+.ui-segmented__option:has(input:checked):has(input:focus-visible) {
+  outline-color: var(--paper);
+}
+
 .ui-board {
   background: var(--board);
   color: var(--board-text);

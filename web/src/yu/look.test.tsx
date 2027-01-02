@@ -16,8 +16,14 @@ import { intersects, propBoxes, shelfSlot, yuLooks, yuProps } from './stageLayou
 const NIGHT = { sky: 'night', lightNight: false } as const
 const FACE = { x: 38, y: 40, w: 64, h: 28 }
 
-beforeEach(() => localStorage.clear())
-afterEach(() => localStorage.clear())
+beforeEach(() => {
+  localStorage.clear()
+  setYuPrefs(defaultYuPrefs)
+})
+afterEach(() => {
+  localStorage.clear()
+  setYuPrefs(defaultYuPrefs)
+})
 
 describe('the look setting', () => {
   it('defaults to the TV cart and is stored per browser', () => {
@@ -30,8 +36,14 @@ describe('the look setting', () => {
   })
 
   it('an unknown stored look falls back to the TV cart', () => {
-    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ look: 'spaceship' }))
     const { container } = render(<Yu mood="ready" />)
+    act(() => setYuPrefs({ look: 'classic' }))
+    expect(container.querySelector('svg.yu')).toHaveAttribute('data-look', 'classic')
+    const invalid = JSON.stringify({ look: 'spaceship' })
+    localStorage.setItem('yuhaul.yu-looks', invalid)
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'yuhaul.yu-looks', newValue: invalid, storageArea: localStorage }))
+    })
     expect(container.querySelector('svg.yu')).toHaveAttribute('data-look', 'tv-cart')
   })
 

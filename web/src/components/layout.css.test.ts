@@ -50,3 +50,10 @@ describe('one scroll area and one page column', () => {
     expect(rule('.page-column')).toMatch(/margin:\s*0 auto/)
   })
 })
+
+describe('selected radio keeps keyboard focus visible', () => {
+  it('uses a ring contrasting with the selected ink background', () => {
+    const selectedFocus = css.match(/\.ui-segmented__option:has\(input:checked\):has\(input:focus-visible\)\s*\{([^}]*)\}/)?.[1]
+    expect(selectedFocus).toMatch(/outline-color:\s*var\(--paper\)/)
+  })
+})

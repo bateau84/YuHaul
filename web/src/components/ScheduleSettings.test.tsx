@@ -5,6 +5,7 @@ import { ScheduleSettings } from './ScheduleSettings'
 import { ApiError } from '../api/core'
 import type { ScheduleStatus, ZoneCheck } from '../lib/schedule'
 import type { Settings } from '../types'
+import { setYuPrefs } from '../yu/prefs'
 
 // Settings → Schedule and its time zone (admin design; BR-016 AC6–AC7.8).
 
@@ -47,6 +48,7 @@ const field = () => screen.getByLabelText('Cron expression')
 const saveButton = () => screen.getByRole('button', { name: /Save schedule|Saving…/ })
 
 beforeEach(() => {
+  setYuPrefs({ timeFormat: 'default' })
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   setBrowserZone('Europe/Oslo')
@@ -54,6 +56,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setYuPrefs({ timeFormat: 'default' })
   vi.useRealTimers()
   vi.restoreAllMocks()
   updateSettings.mockReset()
@@ -61,6 +64,98 @@ afterEach(() => {
 })
 
 describe('ScheduleSettings', () => {
+  it('reformats the existing save confirmation without another save', async () => {
+    setYuPrefs({ timeFormat: '12-hour' })
+    const next = { ...serverUTC, next_run_at: '2027-01-11T17:00:00Z' }
+    const { onSaved } = renderCard(serverUTC)
+    const savedStatus = screen.getByRole('status')
+    expect(savedStatus).toBeEmptyDOMElement()
+    updateSettings.mockResolvedValue({ schedule: '0 17 * * *', schedule_status: next } as Settings)
+    fireEvent.change(field(), { target: { value: '0 17 * * *' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('The next haul is today at 05:00 PM.'))
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+
+    act(() => setYuPrefs({ timeFormat: '24-hour' }))
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'off')
+    expect(savedStatus).toHaveTextContent('The next haul is today at 17:00.')
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a cross-tab format-only confirmation update non-live', async () => {
+    setYuPrefs({ timeFormat: '12-hour' })
+    const next = { ...serverUTC, next_run_at: '2027-01-11T17:00:00Z' }
+    const { onSaved } = renderCard(serverUTC)
+    const savedStatus = screen.getByRole('status')
+    updateSettings.mockResolvedValue({ schedule: '0 17 * * *', schedule_status: next } as Settings)
+    fireEvent.change(field(), { target: { value: '0 17 * * *' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(savedStatus).toHaveTextContent('The next haul is today at 05:00 PM.'))
+    expect(savedStatus).not.toHaveAttribute('aria-live', 'off')
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+
+    const stored = JSON.parse(localStorage.getItem('yuhaul.yu-looks') ?? '{}')
+    const newValue = JSON.stringify({ ...stored, timeFormat: '24-hour' })
+    localStorage.setItem('yuhaul.yu-looks', newValue)
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', {
+        key: 'yuhaul.yu-looks',
+        newValue,
+        storageArea: localStorage,
+      }))
+    })
+
+    expect(savedStatus).toHaveTextContent('The next haul is today at 17:00.')
+    expect(savedStatus).toHaveAttribute('aria-live', 'off')
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
+  it('suppresses a confirmation reformat before the queued cross-tab event without saving the draft', async () => {
+    setYuPrefs({ timeFormat: '12-hour' })
+    const next = { ...serverUTC, next_run_at: '2027-01-11T17:00:00Z' }
+    const { onSaved } = renderCard(serverUTC)
+    const savedStatus = screen.getByRole('status')
+    updateSettings.mockResolvedValue({ schedule: '0 17 * * *', schedule_status: next } as Settings)
+    fireEvent.change(field(), { target: { value: '0 17 * * *' } })
+    fireEvent.click(saveButton())
+    await waitFor(() => expect(savedStatus).toHaveTextContent('The next haul is today at 05:00 PM.'))
+    expect(savedStatus).not.toHaveAttribute('aria-live', 'off')
+
+    const stored = JSON.parse(localStorage.getItem('yuhaul.yu-looks') ?? '{}')
+    const newValue = JSON.stringify({ ...stored, timeFormat: '24-hour' })
+    localStorage.setItem('yuhaul.yu-looks', newValue)
+
+    fireEvent.change(field(), { target: { value: '0 7 * * *' } })
+    expect(savedStatus).toHaveTextContent('The next haul is today at 17:00.')
+    expect(savedStatus).toHaveAttribute('aria-live', 'off')
+    expect(field()).toHaveValue('0 7 * * *')
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', {
+        key: 'yuhaul.yu-looks',
+        newValue,
+        storageArea: localStorage,
+      }))
+    })
+    expect(savedStatus).toHaveAttribute('aria-live', 'off')
+    expect(field()).toHaveValue('0 7 * * *')
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+
+    act(() => setYuPrefs({ timeFormat: '12-hour' }))
+    expect(savedStatus).toHaveTextContent('The next haul is today at 05:00 PM.')
+    expect(savedStatus).toHaveAttribute('aria-live', 'off')
+    expect(field()).toHaveValue('0 7 * * *')
+    expect(updateSettings).toHaveBeenCalledTimes(1)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+  })
+
   it('walks the owner from server time to the browser zone with one explicit save', async () => {
     const { onSaved } = renderCard(serverUTC)
     expect(screen.getByText("Times are in the server's time zone (UTC). YuHaul uses it until you choose a time zone for the schedule and save.")).toBeInTheDocument()

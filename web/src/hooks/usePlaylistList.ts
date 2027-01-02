@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSavedPlaylists, refreshPlaylists, type SavedPlaylistList } from '../api/playlists'
 import { getOverview } from '../api/client'
+import { formatClock } from '../yu/prefs'
 
 export type ListRead =
   | { phase: 'reading' }
@@ -38,7 +39,7 @@ function resetClock(iso: string | undefined): string | null {
   if (!iso) return null
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return null
-  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  return formatClock(d)
 }
 
 export function usePlaylistList(enabled = true): PlaylistListState {

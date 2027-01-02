@@ -6,7 +6,7 @@ import type { Route, Run, VideoOutcome } from '../types'
 import { Board, BoardRow, BoardStatus, FlipNumber, Panel } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
 import { daysToChristmasEve, isChristmasScene, outfitForDate, type Outfit } from '../yu/calendar'
-import { useEffectiveMotion, useNow, useYuPrefs, type MotionLevel } from '../yu/prefs'
+import { formatClock, formatDateTime, useEffectiveMotion, useNow, useYuPrefs, type MotionLevel } from '../yu/prefs'
 import {
   accountNeed,
   boardRouteOrder,
@@ -565,7 +565,7 @@ export function Overview() {
               {canOfferStop(activeRun) && <StopRunControl run={activeRun} onOutcome={handleStopOutcome} />}
               {statusStale
                 ? <p role="alert" aria-live="assertive" style={{ margin: 0 }}>Could not refresh haul status; this haul may still be processing.</p>
-                : <p style={{ margin: 0 }}>Status checked at {statusCheckedAt?.toLocaleTimeString() ?? 'unknown'}.</p>}
+                : <p style={{ margin: 0 }}>Status checked at {statusCheckedAt ? formatClock(statusCheckedAt, { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'unknown'}.</p>}
             </>
           )}
           {run && !activeRun && (
@@ -678,7 +678,7 @@ export function Overview() {
           </span>
         </div>
         <p className="board-muted">
-          Resets at {overview.quota.reset_at ? new Date(overview.quota.reset_at).toLocaleString() : 'unknown'}
+          Resets at {overview.quota.reset_at ? formatDateTime(new Date(overview.quota.reset_at)) : 'unknown'}
         </p>
       </Panel>
 

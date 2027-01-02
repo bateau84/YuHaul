@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { formatDateTime } from '../yu/prefs'
 import * as api from '../api/client'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
 import { useToast } from '../hooks/useToast'
@@ -9,7 +10,7 @@ import { YuStage } from '../components/ui'
 import { YuLoading } from '../components/ui/YuLoading'
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString()
+  return formatDateTime(new Date(iso))
 }
 
 function RecordedDuplicateExplanation() {

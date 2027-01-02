@@ -7,6 +7,7 @@ import * as queueApi from '../api/queue'
 import { ErrorsView } from '../views/ErrorsView'
 import { ToastProvider } from './ToastProvider'
 import type { SourceFailure, SourceFailurePage } from '../types'
+import { setYuPrefs } from '../yu/prefs'
 
 const CH_B = `UC${'B'.repeat(22)}`
 const CH_C = `UC${'C'.repeat(22)}`
@@ -36,20 +37,26 @@ function renderSection() {
   )
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  setYuPrefs({ timeFormat: 'default' })
+  vi.restoreAllMocks()
+})
 
 describe('Errors: Channel scan errors', () => {
   it('shows one read-only entry with the accepted copy and only a View haul link', async () => {
+    setYuPrefs({ timeFormat: '24-hour' })
     vi.spyOn(sourceApi, 'getSourceFailures').mockResolvedValue(page([failure()]))
     renderSection()
 
     const heading = await screen.findByRole('heading', { name: 'Channel scan errors' })
     const section = heading.closest('section')!
+    await within(section).findByText('Channel scan error')
     expect(within(section).getByText(/A history of channel scans that failed, newest first\./)).toBeInTheDocument()
     expect(within(section).getByText('Channel scan error')).toBeInTheDocument()
     expect(within(section).getByText('Channel B')).toBeInTheDocument()
     expect(within(section).getByText(`Channel ID: ${CH_B}`)).toBeInTheDocument()
-    expect(within(section).getByText(/Failed in haul 9 on /)).toBeInTheDocument()
+    const when = new Date('2026-11-20T12:00:00Z').toLocaleString(undefined, { hourCycle: 'h23' })
+    expect(section.textContent).toContain(`Failed in haul 9 on ${when}`)
     expect(within(section).getByText(/Uploads could not be scanned\. YouTube reported that the uploads playlist was not found\./)).toBeInTheDocument()
     expect(within(section).getByText(/This entry records what happened in haul 9\. It does not show whether this channel scans successfully now\./)).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: 'View haul 9' })).toHaveAttribute('href', '/runs/9')

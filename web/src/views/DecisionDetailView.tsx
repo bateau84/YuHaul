@@ -1,5 +1,6 @@
 import { SourceLabel, WatchOnYouTube } from '../components/SourceAttribution'
 import { sourceSentence } from '../lib/source-sentence'
+import { formatDateTime } from '../yu/prefs'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { Check, X, AlertTriangle, Ban, Clock, Minus, PlayCircle } from 'lucide-react'
@@ -76,7 +77,7 @@ function actionBadge(outcome: string, reason?: string, simulation?: boolean): { 
 
 function attemptedLabel(iso: string): string {
   const attempt = new Date(iso)
-  return `Attempted ${Number.isNaN(attempt.getTime()) ? iso : attempt.toLocaleString()}`
+  return `Attempted ${Number.isNaN(attempt.getTime()) ? iso : formatDateTime(attempt)}`
 }
 
 function currentField(value: string | number | null | undefined, availability: string | undefined, fallback: string): string {
@@ -440,7 +441,7 @@ function DecisionDetailContent({ id, videoId }: { id?: string; videoId?: string 
               <p>Playlist {mutation.target_playlist_id}</p>
               <p>Playlist outcome unknown</p>
               <p>YuHaul cannot confirm whether this playlist action was sent or applied. Repeating it could add the video again, so it remains blocked.</p>
-              {mutation.prepared_at && <p>Prepared {new Date(mutation.prepared_at).toLocaleString()} — not an attempt time.</p>}
+              {mutation.prepared_at && <p>Prepared {formatDateTime(new Date(mutation.prepared_at))} — not an attempt time.</p>}
             </div>
           ))}
           {(detail.route_decisions ?? []).every((decision) => decision.actions.length === 0) && (

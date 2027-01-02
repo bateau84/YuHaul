@@ -1,6 +1,7 @@
 import { SourceLabel } from './SourceAttribution'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
+import { formatDateTime } from '../yu/prefs'
 import * as sourceApi from '../api/source-failures'
 import { useSourceFailures } from '../hooks/useSourceFailures'
 import { showSourceChannelId, sourceChannelLabel, sourceFailureSentence } from '../lib/source-failure'
@@ -13,7 +14,7 @@ import type { SourceFailure } from '../types'
 function when(f: SourceFailure): string | null {
   if (!f.occurred_at) return null
   const d = new Date(f.occurred_at)
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? null : formatDateTime(d)
 }
 
 export function ChannelScanErrors() {

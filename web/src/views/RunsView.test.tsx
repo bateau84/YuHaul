@@ -5,6 +5,7 @@ import { RunsView, RUN_POLL_INTERVAL_MS } from './RunsView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
 import type { Run } from '../types'
+import { setYuPrefs } from '../yu/prefs'
 
 const runFixture = (overrides: Partial<Run> = {}): Run => ({
   id: 1,
@@ -41,6 +42,7 @@ describe('RunsView', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    setYuPrefs({ timeFormat: 'default' })
   })
 
   it('Yu is ill while the latest haul failed, with Open haul (§6.2, §6.3)', async () => {
@@ -70,6 +72,14 @@ describe('RunsView', () => {
     const table = screen.getByRole('table')
     expect(within(table).getByText('Scheduled')).toBeInTheDocument()
     expect(within(table).getByText('42')).toBeInTheDocument()
+  })
+
+  it('uses the selected 24-hour format for haul start times', async () => {
+    setYuPrefs({ timeFormat: '24-hour' })
+    vi.spyOn(mock, 'listRuns').mockResolvedValueOnce([runFixture()])
+    renderView()
+    const expected = new Date(runFixture().started_at).toLocaleString(undefined, { hourCycle: 'h23' })
+    expect(await screen.findByRole('link', { name: expected })).toBeInTheDocument()
   })
 
   it('offers Stop haul N only in rows of running hauls', async () => {

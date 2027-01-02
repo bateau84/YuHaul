@@ -3,7 +3,7 @@
 import { useId, type Ref } from 'react'
 import { Panel, SegmentedControl, Switch } from '../components/ui'
 import { outfitLabels, outfits } from './calendar'
-import { setYuPrefs, usePrefersReducedMotion, useYuPrefs, type MotionLevel, type YuLook } from './prefs'
+import { isTimeFormatMemoryOnly, setYuPrefs, usePrefersReducedMotion, useYuPrefs, type MotionLevel, type TimeFormat, type YuLook } from './prefs'
 import { skyLabels, skies } from './sky'
 import type { OutfitChoice, SkyChoice, WardrobePreview } from './wardrobe'
 import type { Chattiness } from './speech'
@@ -17,6 +17,7 @@ export interface YuLooksSettingsProps {
 
 export function YuLooksSettings({ preview, onPreviewChange, outfitSelectRef }: YuLooksSettingsProps) {
   const prefs = useYuPrefs()
+  const storageUnavailable = isTimeFormatMemoryOnly()
   const reduced = usePrefersReducedMotion()
   const outfitId = useId()
   const skyId = useId()
@@ -87,6 +88,18 @@ export function YuLooksSettings({ preview, onPreviewChange, outfitSelectRef }: Y
           { value: 'brief', label: 'Brief' },
         ]}
       />
+      <SegmentedControl<TimeFormat>
+        legend="Time format"
+        value={prefs.timeFormat}
+        onChange={(v) => setYuPrefs({ timeFormat: v })}
+        note="Changes how times are displayed, not when hauls run. Saved in this browser."
+        options={[
+          { value: 'default', label: 'Default' },
+          { value: '12-hour', label: '12-hour', description: '3:45 PM' },
+          { value: '24-hour', label: '24-hour', description: '15:45' },
+        ]}
+      />
+      {storageUnavailable && <p role="status">Could not save this preference. It will apply until this page is closed.</p>}
       <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.875rem' }}>
         These settings are saved in this browser only. Your device's reduced-motion setting always keeps Yu still.
       </p>

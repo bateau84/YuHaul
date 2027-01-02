@@ -4,6 +4,7 @@
 // ticked. The facts come from the server's schedule_status.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLocation } from 'react-router-dom'
+import { getTimeFormatRevision, useYuPrefs } from '../yu/prefs'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
 import type { Settings } from '../types'
@@ -26,7 +27,7 @@ const MUTED: CSSProperties = { color: 'var(--ink-faint)', fontSize: '0.875rem', 
 const LINE: CSSProperties = { margin: '0 0 8px' }
 
 type Message =
-  | { kind: 'saved'; text: string }
+  | { kind: 'saved'; text: string; confirmation?: { before: ScheduleStatus | undefined; after: ScheduleStatus; now: Date; timeFormatRevision: number } }
   | { kind: 'alert'; text: string } // "Saved, but …"
   | { kind: 'invalid' | 'zone' | 'unknown'; text: string }
 
@@ -42,6 +43,7 @@ function Rich({ parts }: { parts: RichText }) {
 }
 
 export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: ScheduleSettingsProps) {
+  useYuPrefs()
   const status = rawStatus ?? undefined
   const [draft, setDraft] = useState<string | null>(null)
   const [ticked, setTicked] = useState(false)
@@ -137,8 +139,13 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
       setTicked(false)
       const after = updated.schedule_status ?? undefined
       if (after) {
-        const m = saveSuccessMessage(before, after, new Date())
-        setMessage({ kind: m.alert ? 'alert' : 'saved', text: m.text })
+        const savedAt = new Date()
+        const m = saveSuccessMessage(before, after, savedAt)
+        setMessage({
+          kind: m.alert ? 'alert' : 'saved',
+          text: m.text,
+          ...(m.alert ? {} : { confirmation: { before, after, now: savedAt, timeFormatRevision: getTimeFormatRevision() } }),
+        })
       } else {
         setMessage({ kind: 'saved', text: 'Saved.' })
       }
@@ -229,8 +236,17 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
           </button>
           {dirty && !saving && <span>Not saved yet.</span>}
         </div>
-        <p role="status" style={{ margin: '8px 0 0' }} className={message?.kind === 'saved' ? 'form-success' : undefined}>
-          {message?.kind === 'saved' ? message.text : ''}
+        <p
+          role="status"
+          aria-live={message?.kind === 'saved' && message.confirmation && message.confirmation.timeFormatRevision !== getTimeFormatRevision() ? 'off' : undefined}
+          style={{ margin: '8px 0 0' }}
+          className={message?.kind === 'saved' ? 'form-success' : undefined}
+        >
+          {message?.kind === 'saved'
+            ? message.confirmation
+              ? saveSuccessMessage(message.confirmation.before, message.confirmation.after, message.confirmation.now).text
+              : message.text
+            : ''}
         </p>
         {errorMessage && (
           <p role="alert" id="schedule-message" ref={messageRef} tabIndex={-1} className="form-error">
