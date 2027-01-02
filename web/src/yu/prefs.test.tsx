@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { YuLooksSettings } from './YuLooksSettings'
 import { todaysLook } from './wardrobe'
-import { formatClock, formatDateTime, isTimeFormatMemoryOnly, setYuPrefs } from './prefs'
+import { formatClock, formatDateTime, isTimeFormatMemoryOnly, setYuPrefs, useYuPrefs } from './prefs'
 
 describe('time format preference', () => {
   beforeEach(() => {
@@ -153,6 +153,34 @@ describe('time format preference', () => {
       } finally {
         view.unmount()
       }
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('rebases a pending field on the current durable snapshot during a render before storage notification', () => {
+    setYuPrefs({ timeFormat: '12-hour', chattiness: 'chatty' })
+    const storage = localStorage
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => storage.getItem(key),
+      setItem: () => { throw new Error('blocked') },
+    })
+    function Preferences() {
+      const prefs = useYuPrefs()
+      return <output>{prefs.timeFormat}/{prefs.chattiness}</output>
+    }
+    try {
+      expect(setYuPrefs({ chattiness: 'brief' })).toBe(false)
+      const view = render(<Preferences />)
+      expect(screen.getByText('12-hour/brief')).toBeInTheDocument()
+
+      vi.unstubAllGlobals()
+      const durable = JSON.stringify({ ...JSON.parse(storage.getItem('yuhaul.yu-looks') ?? '{}'), timeFormat: '24-hour' })
+      storage.setItem('yuhaul.yu-looks', durable)
+      view.rerender(<Preferences />)
+
+      expect(screen.getByText('24-hour/brief')).toBeInTheDocument()
+      expect(isTimeFormatMemoryOnly()).toBe(false)
     } finally {
       vi.unstubAllGlobals()
     }

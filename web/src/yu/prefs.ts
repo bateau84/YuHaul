@@ -30,7 +30,6 @@ export const defaultYuPrefs: YuPrefs = {
 const PREFS_KEY = 'yuhaul.yu-looks'
 const PAUSE_KEY = 'yuhaul.yu-paused'
 const CHANGE = 'yuhaul:yu-prefs'
-export const TIME_FORMAT_CHANGE = 'yuhaul:time-format-change'
 
 function parsePrefs(raw: string | null): YuPrefs {
   if (!raw) return defaultYuPrefs
@@ -69,11 +68,7 @@ function write(storage: () => Storage, key: string, value: string): boolean {
 function subscribe(onChange: () => void) {
   const onStorage = (event: StorageEvent) => {
     if (event.key === PREFS_KEY || event.key === null) {
-      const previousTimeFormat = prefsSnapshot().timeFormat
       refreshStoredPrefs()
-      pendingPrefs = withoutStoredValues(cachedPrefs, pendingPrefs)
-      memoryPrefs = null
-      if (prefsSnapshot().timeFormat !== previousTimeFormat) window.dispatchEvent(new Event(TIME_FORMAT_CHANGE))
     }
     onChange()
   }
@@ -90,6 +85,9 @@ let cachedRaw: string | null | undefined
 let cachedPrefs = defaultYuPrefs
 let pendingPrefs: Partial<YuPrefs> = {}
 let memoryPrefs: YuPrefs | null = null
+let observedTimeFormat = defaultYuPrefs.timeFormat
+// Monotonic so a later return to the original format stays non-live too.
+let timeFormatRevision = 0
 
 function updateStoredPrefs(raw: string | null) {
   if (raw === cachedRaw) return
@@ -99,7 +97,14 @@ function updateStoredPrefs(raw: string | null) {
 
 function refreshStoredPrefs() {
   try {
-    updateStoredPrefs(localStorage.getItem(PREFS_KEY))
+    const raw = localStorage.getItem(PREFS_KEY)
+    const previousRaw = cachedRaw
+    updateStoredPrefs(raw)
+    const nextPending = withoutStoredValues(cachedPrefs, pendingPrefs)
+    const pendingChanged = Object.keys(nextPending).length !== Object.keys(pendingPrefs).length
+    pendingPrefs = nextPending
+    if (raw !== previousRaw || pendingChanged) memoryPrefs = null
+    observeTimeFormat()
   } catch {
     // Keep the last durable snapshot when storage cannot be read.
   }
@@ -114,14 +119,25 @@ function withoutStoredValues(base: YuPrefs, changes: Partial<YuPrefs>): Partial<
 }
 
 function prefsSnapshot(): YuPrefs {
-  if (cachedRaw === undefined) refreshStoredPrefs()
+  refreshStoredPrefs()
+  return cachedPrefsSnapshot()
+}
+
+function cachedPrefsSnapshot(): YuPrefs {
   if (Object.keys(pendingPrefs).length === 0) return cachedPrefs
   if (!memoryPrefs) memoryPrefs = { ...cachedPrefs, ...pendingPrefs }
   return memoryPrefs
 }
 
+function observeTimeFormat() {
+  const current = cachedPrefsSnapshot().timeFormat
+  if (current !== observedTimeFormat) {
+    observedTimeFormat = current
+    timeFormatRevision++
+  }
+}
+
 export function setYuPrefs(patch: Partial<YuPrefs>) {
-  const previousTimeFormat = prefsSnapshot().timeFormat
   refreshStoredPrefs()
   const next = { ...cachedPrefs, ...pendingPrefs, ...patch }
   const saved = write(() => localStorage, PREFS_KEY, JSON.stringify(next))
@@ -133,14 +149,19 @@ export function setYuPrefs(patch: Partial<YuPrefs>) {
     pendingPrefs = withoutStoredValues(cachedPrefs, { ...pendingPrefs, ...patch })
   }
   memoryPrefs = null
-  if (next.timeFormat !== previousTimeFormat) window.dispatchEvent(new Event(TIME_FORMAT_CHANGE))
+  observeTimeFormat()
   window.dispatchEvent(new Event(CHANGE))
   return saved
 }
 
 export function isTimeFormatMemoryOnly(): boolean {
-  if (cachedRaw === undefined) refreshStoredPrefs()
+  refreshStoredPrefs()
   return pendingPrefs.timeFormat !== undefined && pendingPrefs.timeFormat !== cachedPrefs.timeFormat
+}
+
+export function getTimeFormatRevision(): number {
+  prefsSnapshot()
+  return timeFormatRevision
 }
 
 export function useYuPrefs(): YuPrefs {
