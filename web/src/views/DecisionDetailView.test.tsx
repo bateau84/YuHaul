@@ -10,6 +10,7 @@ import { ToastProvider } from '../components/ToastProvider'
 import type { DecisionDetail } from '../types'
 import { DepotContext, type DepotState } from '../yu/depot'
 import type { Overview } from '../api/overview'
+import { defaultYuPrefs, setYuPrefs } from '../yu/prefs'
 
 const mockGetDecisionDetail = vi.fn()
 const mockGetRun = vi.fn()
@@ -842,6 +843,7 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
   }
   beforeEach(() => {
     localStorage.clear()
+    setYuPrefs(defaultYuPrefs)
     sessionStorage.clear()
     setReducedMotion(false)
     mockGetRun.mockReset().mockResolvedValue({ id: 1, run_type: 'manual' })
@@ -915,7 +917,7 @@ describe('Journey road (Depot Board §7, §8, §9.4)', () => {
   })
 
   it('does not drive in when Motion is Still', async () => {
-    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'still' }))
+    setYuPrefs({ motion: 'still' })
     mockGetDecisionDetail.mockResolvedValue(baseDetail)
     renderJourney()
     expect(await screen.findByTestId('journey-yu')).not.toHaveClass('journey-yu--drive')

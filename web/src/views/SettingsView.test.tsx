@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react'
+import { setYuPrefs } from '../yu/prefs'
 import { SettingsView } from './SettingsView'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
@@ -703,6 +704,7 @@ describe('SettingsView corpus import recency', () => {
   })
 
   afterEach(() => {
+    setYuPrefs({ timeFormat: 'default' })
     vi.restoreAllMocks()
   })
 
@@ -719,6 +721,8 @@ describe('SettingsView corpus import recency', () => {
     expect(screen.queryByText(RECENCY_NULL_VALUE)).toBeNull()
     expect(screen.queryByText(/No reliable import date is available/)).toBeNull()
     expect(screen.queryByText(/12:34/)).toBeNull()
+    act(() => fireEvent.click(screen.getByRole('radio', { name: '24-hour' })))
+    expect(screen.getByText('October 24, 2026 at 08:34')).toBeInTheDocument()
   })
 
   it('shows the accepted null-state copy, associated and not error-styled, when no timestamp is recorded', async () => {

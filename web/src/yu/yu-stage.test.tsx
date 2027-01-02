@@ -10,7 +10,7 @@ import { todaysLook } from './wardrobe'
 import { propBoxes } from './stageLayout'
 import { moods } from './mood'
 import { outfits } from './calendar'
-import { setYuPrefs } from './prefs'
+import { defaultYuPrefs, setYuPrefs } from './prefs'
 import { DepotContext, type DepotState } from './depot'
 import type { Overview } from '../api/overview'
 
@@ -27,6 +27,8 @@ const renderStage = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</Memor
 const stage = () => screen.getByRole('region', { name: "Yu's summary" })
 
 beforeEach(() => {
+  localStorage.clear()
+  setYuPrefs(defaultYuPrefs)
   localStorage.clear()
   sessionStorage.clear()
   mockReducedMotion(false)
@@ -287,7 +289,7 @@ describe('Settings → Yu & looks (design §9.5)', () => {
   })
 
   it('says when the system reduced-motion setting is in effect (SC-103 step 4)', () => {
-    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ motion: 'lively' }))
+    setYuPrefs({ motion: 'lively' })
     mockReducedMotion(true)
     const { unmount } = render(<MemoryRouter><YuLooksSettings preview={todaysLook} onPreviewChange={() => {}} /></MemoryRouter>)
     const motion = screen.getByRole('group', { name: 'Motion' })

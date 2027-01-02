@@ -1,4 +1,5 @@
 import { SourceLabel } from './SourceAttribution'
+import { formatDateTime } from '../yu/prefs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Trash2, Plus, GripVertical, ArrowUp, ArrowDown, Copy, X } from 'lucide-react'
 import { DeleteConfirmDialog } from './DeleteConfirmDialog'
@@ -50,7 +51,7 @@ function operatorsForField(field: ConditionField) {
 }
 
 function formatMetadataTimestamp(iso: string): string {
-  return iso ? new Date(iso).toLocaleString() : '—'
+  return iso ? formatDateTime(new Date(iso)) : '—'
 }
 
 interface RouteEditorProps {

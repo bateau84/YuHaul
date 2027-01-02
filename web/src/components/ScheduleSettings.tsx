@@ -4,6 +4,7 @@
 // ticked. The facts come from the server's schedule_status.
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLocation } from 'react-router-dom'
+import { TIME_FORMAT_CHANGE, useYuPrefs } from '../yu/prefs'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
 import type { Settings } from '../types'
@@ -26,7 +27,7 @@ const MUTED: CSSProperties = { color: 'var(--ink-faint)', fontSize: '0.875rem', 
 const LINE: CSSProperties = { margin: '0 0 8px' }
 
 type Message =
-  | { kind: 'saved'; text: string }
+  | { kind: 'saved'; text: string; confirmation?: { before: ScheduleStatus | undefined; after: ScheduleStatus; now: Date } }
   | { kind: 'alert'; text: string } // "Saved, but …"
   | { kind: 'invalid' | 'zone' | 'unknown'; text: string }
 
@@ -42,10 +43,12 @@ function Rich({ parts }: { parts: RichText }) {
 }
 
 export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: ScheduleSettingsProps) {
+  useYuPrefs()
   const status = rawStatus ?? undefined
   const [draft, setDraft] = useState<string | null>(null)
   const [ticked, setTicked] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [announceSavedMessage, setAnnounceSavedMessage] = useState(true)
   const savingRef = useRef(false)
   const [message, setMessage] = useState<Message | null>(null)
   const [browser, setBrowser] = useState<string | undefined>(browserZone)
@@ -60,6 +63,14 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
   const messageRef = useRef<HTMLParagraphElement>(null)
   const location = useLocation()
   const focusedHash = useRef(false)
+
+  // A format change can update a saved confirmation's clock, but is not a
+  // second save and must not announce that visual reformatting as new status.
+  useEffect(() => {
+    const suppressAnnouncement = () => setAnnounceSavedMessage(false)
+    window.addEventListener(TIME_FORMAT_CHANGE, suppressAnnouncement)
+    return () => window.removeEventListener(TIME_FORMAT_CHANGE, suppressAnnouncement)
+  }, [])
 
   // The browser's zone is read when Settings opens and when the page becomes
   // visible again. A changed zone unticks the box; nothing was saved yet.
@@ -126,6 +137,7 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
     if (savingRef.current || !dirty) return
     savingRef.current = true
     setSaving(true)
+    setAnnounceSavedMessage(true)
     setMessage(null)
     const before = status
     const sentZone = boxTicked && control.kind === 'checkbox' ? control.zone : undefined
@@ -137,8 +149,14 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
       setTicked(false)
       const after = updated.schedule_status ?? undefined
       if (after) {
-        const m = saveSuccessMessage(before, after, new Date())
-        setMessage({ kind: m.alert ? 'alert' : 'saved', text: m.text })
+        setAnnounceSavedMessage(true)
+        const savedAt = new Date()
+        const m = saveSuccessMessage(before, after, savedAt)
+        setMessage({
+          kind: m.alert ? 'alert' : 'saved',
+          text: m.text,
+          ...(m.alert ? {} : { confirmation: { before, after, now: savedAt } }),
+        })
       } else {
         setMessage({ kind: 'saved', text: 'Saved.' })
       }
@@ -229,8 +247,17 @@ export function ScheduleSettings({ schedule, status: rawStatus, onSaved }: Sched
           </button>
           {dirty && !saving && <span>Not saved yet.</span>}
         </div>
-        <p role="status" style={{ margin: '8px 0 0' }} className={message?.kind === 'saved' ? 'form-success' : undefined}>
-          {message?.kind === 'saved' ? message.text : ''}
+        <p
+          role="status"
+          aria-live={message?.kind === 'saved' && !announceSavedMessage ? 'off' : undefined}
+          style={{ margin: '8px 0 0' }}
+          className={message?.kind === 'saved' ? 'form-success' : undefined}
+        >
+          {message?.kind === 'saved'
+            ? message.confirmation
+              ? saveSuccessMessage(message.confirmation.before, message.confirmation.after, message.confirmation.now).text
+              : message.text
+            : ''}
         </p>
         {errorMessage && (
           <p role="alert" id="schedule-message" ref={messageRef} tabIndex={-1} className="form-error">

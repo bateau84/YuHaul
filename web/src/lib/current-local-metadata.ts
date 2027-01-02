@@ -1,4 +1,5 @@
 import type { CurrentLocalMetadata, MetadataAvailability } from '../types'
+import { formatClock } from '../yu/prefs'
 
 export type CurrentLocalField = 'title' | 'channel_name' | 'duration_seconds'
 
@@ -59,7 +60,7 @@ export function currentLocalObservedAt(sourceFetchedAt?: string | null, now: Dat
 
   const when = new Date(sourceFetchedAt)
   if (Number.isNaN(when.getTime())) return undefined
-  const time = when.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  const time = formatClock(when, { hour: '2-digit', minute: '2-digit' }, undefined, locale)
   const sameDay = when.getFullYear() === now.getFullYear() && when.getMonth() === now.getMonth() && when.getDate() === now.getDate()
   const date = when.toLocaleDateString(locale, when.getFullYear() === now.getFullYear()
     ? { day: 'numeric', month: 'short' }

@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import App from '../App'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
+import { defaultYuPrefs, setYuPrefs } from '../yu/prefs'
 
 // Offline is not a Board-only mood (design §6.2, §6.3): on every page whose
 // main data request fails, Yu "can't reach the depot" and no bubble states a
@@ -36,7 +37,7 @@ let failing: RegExp | null = null
 const realFetch = globalThis.fetch
 
 beforeEach(() => {
-  localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ chattiness: 'brief' }))
+  setYuPrefs({ chattiness: 'brief' })
   globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     const path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0]
@@ -52,6 +53,7 @@ afterEach(() => {
   failing = null
   vi.restoreAllMocks()
   localStorage.clear()
+  setYuPrefs(defaultYuPrefs)
 })
 
 describe('Yu offline on every page whose main request fails', () => {

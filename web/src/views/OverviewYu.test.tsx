@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { Overview } from './Overview'
 import { ToastProvider } from '../components/ToastProvider'
 import * as mock from '../api/mock'
+import { defaultYuPrefs, setYuPrefs } from '../yu/prefs'
 
 function renderBoard() {
   return render(
@@ -18,6 +19,7 @@ function renderBoard() {
 afterEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
+  setYuPrefs(defaultYuPrefs)
 })
 
 // Yu on the Board takes its mood and bubbles from the page's own data (design §6.2, §6.3).
@@ -31,7 +33,7 @@ describe('Board Yu stage', () => {
       deferred_count: 12,
       quota: { ...base.quota, remaining: 0 },
     })
-    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ chattiness: 'brief' }))
+    setYuPrefs({ chattiness: 'brief' })
     renderBoard()
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
     expect(within(stage).getByText('Yu · out of fuel')).toBeInTheDocument()
@@ -53,7 +55,7 @@ describe('Board Yu stage', () => {
     const base = await mock.getOverview()
     const run = { ...base.last_run!, id: 901, status: 'completed' as const, run_type: 'scheduled' as const, videos_accepted: 3 }
     vi.spyOn(mock, 'getOverview').mockResolvedValue({ ...base, error_count: 0, last_run: run, quota: { ...base.quota, remaining: 50 } })
-    localStorage.setItem('yuhaul.yu-looks', JSON.stringify({ chattiness: 'brief' }))
+    setYuPrefs({ chattiness: 'brief' })
     const first = renderBoard()
     const stage = await screen.findByRole('region', { name: "Yu's summary" })
     expect(within(stage).getByText('Yu · proud')).toBeInTheDocument()

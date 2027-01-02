@@ -2,6 +2,7 @@
 // design "Settings → Schedule and Its Time Zone"; Depot Board design §6.3 and
 // §9.1). The server reports the facts (ARS-025 §2); this module only words
 // them, so the Board, Yu and Settings say the same thing.
+import { formatClock } from '../yu/prefs'
 
 export interface ScheduleZone {
   source: 'saved' | 'server'
@@ -157,7 +158,7 @@ export type DayWord = 'today' | 'tomorrow' | 'other'
 
 function dayParts(instant: Date, zone: ZoneRef, now: Date, locale?: string): { word: DayWord; date: string; clock: string } {
   const z = inZone(instant, zone)
-  const clock = z.date.toLocaleTimeString(locale ? [locale] : [], { hour: '2-digit', minute: '2-digit', timeZone: z.timeZone })
+  const clock = formatClock(z.date, { hour: '2-digit', minute: '2-digit', timeZone: z.timeZone }, undefined, locale ? [locale] : [])
   const day = civilDate(instant, zone)
   const today = civilDate(now, zone)
   const word: DayWord = day === today ? 'today' : day === nextCivilDate(today) ? 'tomorrow' : 'other'

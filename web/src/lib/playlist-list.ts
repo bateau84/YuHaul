@@ -2,13 +2,14 @@
 // Pickers — Saved List and Explicit Refresh", D2 and D3).
 import type { PlaylistListState } from '../hooks/usePlaylistList'
 import type { Playlist } from '../types'
+import { formatClock } from '../yu/prefs'
 
 // listTime formats a saved list's fetched_at in the device's time zone:
 // "today at 08:40", "yesterday at 21:15", "3 Dec at 08:40" (year only if it
 // differs from the current year). No relative age (design D2).
 export function listTime(iso: string, now: Date = new Date()): string {
   const d = new Date(iso)
-  const clock = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const clock = formatClock(d)
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
   const diffDays = Math.round((day(now) - day(d)) / 86_400_000)
   if (diffDays === 0) return `today at ${clock}`

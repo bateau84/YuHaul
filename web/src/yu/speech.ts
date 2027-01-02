@@ -6,6 +6,7 @@ import type { Mood } from './mood'
 import type { Sky } from './sky'
 import type { Run } from '../types'
 import { illBoardBubble } from './hauls'
+import { formatClock } from './prefs'
 import { readyText, viewerOptions, scheduleNeedsYou, scheduleNeedsYouText, type ScheduleStatus } from '../lib/schedule'
 
 export interface BubbleAction {
@@ -68,7 +69,7 @@ export function accountBubble(need: AccountNeed): BubbleData {
 export function clockTime(iso?: string): string | undefined {
   if (!iso) return undefined
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? undefined : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  return Number.isNaN(d.getTime()) ? undefined : formatClock(d, { hour: '2-digit', minute: '2-digit' }, undefined, [])
 }
 
 // Offline (§6.3): the only thing Yu says when the page's data is missing.

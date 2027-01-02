@@ -3,8 +3,13 @@ type: Log
 title: Design documentation change log
 description: Records maintenance of the accepted human-facing design documentation.
 tags: [design, documentation, change-log]
-timestamp: 2026-12-29T00:00:00Z
+timestamp: 2027-01-02T00:00:00Z
 ---
+
+## 2027-01-02
+
+- [Depot Board §9.5](design-spec/depot-board-redesign.md#95-settings-settings) adds an immediate per-browser Time format radio group. Default preserves locale behavior; explicit 12/24-hour display affects wall-clock presentation only, not scheduling or quota reset behavior.
+- The same rule now rebases pending per-control edits over newer same-origin saved preferences so one tab cannot roll back another's clock, follows clock persistence when clearing Settings' warning, preserves precision, pins explicit midnight to `00:00`, and silently reformats saved schedule confirmation from either tab without another save.
 
 ## 2026-12-29
 

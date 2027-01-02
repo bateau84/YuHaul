@@ -3,6 +3,7 @@
 // ledger; this module only words and formats what it sent. Times are shown in
 // the viewer's zone (or the zone a test passes).
 import { isStoppedState } from './schedule'
+import { formatClock } from '../yu/prefs'
 import type { QuotaActivity, QuotaDay, QuotaDaySummary, QuotaForecast, QuotaInsights, QuotaOperation, QuotaSpender } from '../api/analytics'
 
 export interface QuotaFormat {
@@ -18,7 +19,7 @@ export function num(n: number, f: QuotaFormat = {}): string {
 
 /** "09:00" in the viewer's zone. */
 export function clock(iso: string, f: QuotaFormat = {}): string {
-  return new Date(iso).toLocaleTimeString(locales(f), { hour: '2-digit', minute: '2-digit', timeZone: f.timeZone })
+  return formatClock(new Date(iso), { hour: '2-digit', minute: '2-digit', timeZone: f.timeZone }, undefined, locales(f))
 }
 
 function civilDate(at: Date, f: QuotaFormat): string {
@@ -234,11 +235,15 @@ export function dayInterval(day: Pick<QuotaDay, 'starts_at' | 'ends_at' | 'is_to
 
 /** "YouTube's quota day starts at midnight Pacific Time." or the stored schedule. */
 export function resetScheduleLine(day: Pick<QuotaDay, 'starts_at' | 'reset_zone'>): string {
-  if (day.reset_zone === 'America/Los_Angeles') {
-    const local = new Date(day.starts_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: day.reset_zone })
-    if (local === '00:00') return "YouTube's quota day starts at midnight Pacific Time."
-  }
-  const c = new Date(day.starts_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: day.reset_zone })
+  const at = new Date(day.starts_at)
+  const local = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: day.reset_zone,
+  }).format(at)
+  if (day.reset_zone === 'America/Los_Angeles' && local === '00:00') return "YouTube's quota day starts at midnight Pacific Time."
+  const c = clock(day.starts_at, { locale: 'en-GB', timeZone: day.reset_zone })
   return `YouTube's quota day starts at ${c} ${day.reset_zone}.`
 }
 

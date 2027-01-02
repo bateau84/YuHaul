@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { formatClock } from '../yu/prefs'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
@@ -284,7 +285,7 @@ export function RequeueStrandedView() {
           </>
         )}
         <p className="u-flex u-gap-12 u-center u-wrap">
-          <span>Counts read at {readAt?.toLocaleTimeString()}. They are checked again when you confirm.</span>
+          <span>Counts read at {readAt ? formatClock(readAt, { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'unknown'}. They are checked again when you confirm.</span>
           {/* aria-disabled, not disabled: a disabled button drops keyboard focus to <body>. */}
           <button
             type="button"
@@ -300,7 +301,7 @@ export function RequeueStrandedView() {
         </p>
         {refreshFailed && (
           <div role="alert" className="form-error">
-            Could not count the stranded videos again. Nothing was changed. The counts shown were read at {readAt?.toLocaleTimeString()}.
+            Could not count the stranded videos again. Nothing was changed. The counts shown were read at {readAt ? formatClock(readAt, { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : 'unknown'}.
           </div>
         )}
         {n > 0 && (

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from '../api/client'
+import { formatDateTime } from '../yu/prefs'
 import { FetchErrorRegion } from '../components/FetchErrorRegion'
 import { StopRunControl, StopRunMessage, type StopOutcome } from '../components/StopRunControl'
 import { useToast } from '../hooks/useToast'
@@ -401,7 +402,7 @@ export function RunsView() {
                     <tr key={r.id} ref={i === 0 ? firstRowRef : undefined} tabIndex={i === 0 ? -1 : undefined}>
                       <td data-label="Haul" className="hauls-list__id">{r.id}</td>
                       <td data-label="Started">
-                        <Link to={`/runs/${r.id}`}>{new Date(r.started_at).toLocaleString()}</Link>
+                        <Link to={`/runs/${r.id}`}>{formatDateTime(new Date(r.started_at))}</Link>
                       </td>
                       <td data-label="Type">{runTypeLabels[r.run_type] ?? r.run_type}</td>
                       <td data-label="Status">

@@ -13,6 +13,7 @@ import { accountBubble, scheduleBubble } from '../yu/speech'
 import { scheduleNeedsYou } from '../lib/schedule'
 import { ScheduleSettings } from '../components/ScheduleSettings'
 import { YuLooksSettings } from '../yu/YuLooksSettings'
+import { formatClock, useYuPrefs } from '../yu/prefs'
 import { isPreviewing, previewStageProps, todaysLook, type WardrobePreview } from '../yu/wardrobe'
 import type {
   Settings,
@@ -116,20 +117,20 @@ const CORPUS_RECENCY_NULL_HELPER =
 // Renders the durable RFC 3339 value in the user's local timezone as
 // "<Month> <Day>, <Year> at <Time>". A malformed wire value yields null and is
 // presented like the recorded-null state rather than crashing Settings.
-function formatCorpusRecency(iso: string): string | null {
+function formatCorpusRecency(iso: string, format: 'default' | '12-hour' | '24-hour'): string | null {
   const at = new Date(iso)
   if (Number.isNaN(at.getTime())) return null
-  return new Intl.DateTimeFormat('en-US', {
+  const date = new Intl.DateTimeFormat('en-US', {
     month: 'long',
     day: 'numeric',
     year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
   }).format(at)
+  const time = formatClock(at, { hour: 'numeric', minute: '2-digit' }, format, 'en-US')
+  return `${date} at ${time}`
 }
 
 export function SettingsView() {
+  const { timeFormat } = useYuPrefs()
   // The wardrobe preview shown on this page's one Yu stage. Page state only:
   // leaving Settings drops it.
   const [wardrobe, setWardrobe] = useState<WardrobePreview>(todaysLook)
@@ -808,6 +809,7 @@ export function SettingsView() {
       <div className="card">
         <h2 className="section-title">Data</h2>
         <CorpusImportRecency
+          timeFormat={timeFormat}
           metadata={corpusRecency}
           error={corpusRecencyError}
           onRetry={() => setCorpusRecencyKey((k) => k + 1)}
@@ -1054,6 +1056,7 @@ function CorpusImportJobPanel({ job, cancelPending, onCancel, onReset }: CorpusI
 }
 
 interface CorpusImportRecencyProps {
+  timeFormat: 'default' | '12-hour' | '24-hour'
   metadata: CorpusImportMetadata | null
   error: string | null
   onRetry: () => void
@@ -1064,7 +1067,7 @@ interface CorpusImportRecencyProps {
 // Three distinct states: a formatted local-time timestamp, a recorded null
 // ("Not recorded", not an error state), and a fetch error ("unavailable"),
 // which is shown as such rather than being conflated with a recorded null.
-function CorpusImportRecency({ metadata, error, onRetry }: CorpusImportRecencyProps) {
+function CorpusImportRecency({ metadata, error, onRetry, timeFormat }: CorpusImportRecencyProps) {
   if (error) {
     return (
       <div style={{ margin: '0 0 16px' }}>
@@ -1088,7 +1091,7 @@ function CorpusImportRecency({ metadata, error, onRetry }: CorpusImportRecencyPr
   if (!metadata) return null
 
   const timestamp = metadata.last_successful_corpus_import_at
-    ? formatCorpusRecency(metadata.last_successful_corpus_import_at)
+    ? formatCorpusRecency(metadata.last_successful_corpus_import_at, timeFormat)
     : null
 
   return (

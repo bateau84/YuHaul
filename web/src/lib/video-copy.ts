@@ -1,11 +1,12 @@
 import { currentLocalUnavailableLabel } from './current-local-metadata'
 import { deferredReasonLabels } from './outcome'
 import type { DeferredReason, MetadataAvailability, SearchAvailability, VideoSummary } from '../types'
+import { formatDateTime } from '../yu/prefs'
 
 export function formatWhen(iso: string | null | undefined): string | null {
   if (!iso) return null
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleString()
+  return Number.isNaN(d.getTime()) ? null : formatDateTime(d)
 }
 
 export const mutedStyle = { color: 'var(--ink-muted)', fontSize: '0.875rem' } as const

@@ -3,6 +3,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useLinkFocusOnce } from '../lib/focus'
 import { Link, useSearchParams } from 'react-router-dom'
+import { formatDateTime } from '../yu/prefs'
 import * as api from '../api/client'
 import { ApiError } from '../api/core'
 import type { DeferredPageQuery } from '../api/deferred-page'
@@ -84,7 +85,7 @@ function reasonText(d: DeferredItem): string {
 }
 
 function eligibilityText(d: DeferredItem): string {
-  if (d.retry_after) return new Date(d.retry_after).toLocaleString()
+  if (d.retry_after) return formatDateTime(new Date(d.retry_after))
   return isHandedOver(d) || d.deferral_reason === 'requeued_by_user' ? 'Eligible for the next haul' : 'Next haul'
 }
 
